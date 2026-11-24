@@ -109,11 +109,18 @@ access and the full loop; `runs/fable52-lemon-tart-smoke-02` replay-verifies. Th
 smoke run does not: it was logged after `env.step` and is kept only as the record of that
 bug. These are integration checks, not results.
 
-Skills: the oracle (`runs/dev/skill-oracle-03.log` on vector) latched 12 milestones in
-order through `curd_started`, including both bakes' knob handling for the crust. It then
-stopped progressing because `take` treated the tart pan on the pulled-out oven rack as
-already out; that is fixed and the full sequence is being rerun. Sliding the oven rack
-brushes a knob, so the feedback line can say a knob will not turn when no knob was meant.
+Skills: the oracle (`runs/dev/skill-oracle-05.log` on vector, 99 skills, a failed skill
+retried up to twice as a model could) latched 19 of 21 milestones in order, through
+`ingredients_restored`, with both bakes' unlocking and knob handling. Retries were needed
+for the egg pour and for putting the lemon half back. It misses `tools_washed` and
+`tools_restored`: picking the bowl off the counter for the dishwasher failed three times,
+and later the whisk and the saucepan would not come off the rack. Those are the scripted
+controller's own weak spots: `lemon_tart_full.py` run from reset reaches 20 of 21
+(`videos/lemon-tart/lemon-tart-full.json`) and finishes only from a saved state. So the
+skills can complete the cooking, and the cleanup stages are not yet reliable. Whether an
+item is on the oven or dishwasher rack is decided by contact with the rack. Sliding the
+oven rack and turning knobs can brush a knob or the door, so the feedback line sometimes
+says a knob will not turn, or the door is locked, when that was not the action.
 A 12-decision `claude-fable-5-2` smoke run
 (`runs/fable52-lemon-tart-skills-smoke-01`) opened the visible drawer, read the recipe,
 put the card back and closed it (`recipe_stowed`), then took the fridge items and went to

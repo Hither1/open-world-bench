@@ -99,6 +99,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--steps", type=int, default=None, help="Stop after this many skills")
+    p.add_argument("--retries", type=int, default=2, help="Retries of a skill that failed (not refused)")
     args = p.parse_args()
     env = build_env(args.seed, 200000)
     skills = lts.Skills(env)
@@ -120,6 +121,11 @@ def main():
         action = dict(skill=skill, target=ids[target], destination=ids[dest] if dest else 0, direction=direction)
         t0, s0 = time.time(), steps
         said = skills.run(action) + senses.update()
+        for retry in range(args.retries):  # a model would try again too
+            if not skills.last_error or skills.last_error.startswith("refused"):
+                break
+            print(json.dumps(dict(i=i, retry=retry + 1, error=skills.last_error)), flush=True)
+            said = skills.run(action) + senses.update()
         done = [k for k, v in milestones(env).items() if v]
         print(json.dumps(dict(i=i, skill=skill, target=target[1], dest=dest[1] if dest else None,
                               direction=direction, feedback=said, error=skills.last_error,

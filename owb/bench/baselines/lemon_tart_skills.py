@@ -272,6 +272,11 @@ class Skills:
                 return place
         for key in inside:
             return key
+        # standing on a rack, pulled out or not
+        for place, joint in (("toaster_oven", "toaster_oven_main_group_rack0_joint"),
+                             ("dishwasher", "dishwasher_main_group_rack1_joint")):
+            if self._on_body_of(item, joint):
+                return place
         p = self.driver.obj_pos(item)
         # with a rack pulled out, what stands on it is in front of the oven's or dishwasher's box
         ov = self.env.toaster_oven
@@ -285,6 +290,28 @@ class Skills:
                 and dw.pos[1] - half[1] - 0.6 < p[1] < dw.pos[1] + half[1]):
             return "dishwasher"
         return "out"
+
+    def _on_body_of(self, item, joint):
+        """True if a geom of `item` touches the body that `joint` moves, or one below it."""
+        sim = self.env.sim
+        m = sim.model._model
+        rack = int(m.jnt_bodyid[sim.model.joint_name2id(joint)])
+        root = sim.model.body_name2id(self.env.objects[item].root_body)
+
+        def under(b, top):
+            while b > 0:
+                if b == top:
+                    return True
+                b = int(m.body_parentid[b])
+            return False
+
+        data = sim.data._data
+        for i in range(data.ncon):
+            c = data.contact[i]
+            b1, b2 = int(m.geom_bodyid[c.geom1]), int(m.geom_bodyid[c.geom2])
+            if (under(b1, root) and under(b2, rack)) or (under(b2, root) and under(b1, rack)):
+                return True
+        return False
 
     def _is_open(self, key):
         cls, name = key
