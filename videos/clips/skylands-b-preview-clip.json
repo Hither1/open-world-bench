@@ -1,0 +1,65 @@
+{
+  "renderer": {
+    "engine": "Blender Cycles",
+    "device": "OPTIX GPU",
+    "width": 1280,
+    "height": 720,
+    "samples": 64,
+    "denoising": true,
+    "max_bounces": 6,
+    "upscaling": false,
+    "geometry": "exact full-world surfaces",
+    "foliage": "all trees at detail 2; complete high-tier ground-cover instances",
+    "blender_version": "4.5.4 LTS",
+    "accelerators": [
+      "NVIDIA H200"
+    ],
+    "render_sources": {
+      "blender_campaign.py": "0b5f0bd6dbf8670e43ff6c9f7fb34006dea6a806764a07d0d6355de7e8e05c88",
+      "blender_scene.py": "ae3b16fa80e1dbc0148badcad620ddfb6b964745ad922d8f30df8333dea43990",
+      "blender_campaign_baked.py": "aacdb64f7c4c7c41f9c922d422e46053bbfe7bae22f9fe354186428885e1232c"
+    },
+    "ground_cover": {
+      "method": "fixed native meshes in one collection instance",
+      "source_instances": 5697504,
+      "triangles": 113950080,
+      "vertices": 227900160,
+      "stored_faces": 63619674,
+      "prototype_triangulation_verified": true,
+      "full_geometry": true,
+      "distance_culling": false
+    }
+  },
+  "playback": "PREVIEW CLIP of steps 1-800,22400-22600,22740-22830; production sampling (16x walking / 8x craft / 1x mechanisms).",
+  "clip_windows": [
+    [
+      1,
+      800
+    ],
+    [
+      22400,
+      22600
+    ],
+    [
+      22740,
+      22830
+    ]
+  ],
+  "duration_seconds": 122.9999999999999,
+  "frames": 1230,
+  "rendered_states": 136,
+  "source_seconds": 5702.800000003215,
+  "trace_sha256": "7f4e8bd8d43e96b4349598c29f2d01c69842baddac9d45f8e472223825e9e226",
+  "trace_note": "Skylands B definitive re-collection (Nov 21: relief, settlements, castle, camps, trailside wildlife); replay-verified 24/24; not yet copied into assets/demos.",
+  "video_sha256": "2745c169f423367186fac7e308f5fb0d19863825e91a06e75d7a007acf03147b",
+  "encoded_size": [
+    1600,
+    900
+  ],
+  "source_render_size": [
+    1280,
+    720
+  ],
+  "encoded_fps": 10,
+  "replay": "Every action up to the last window replayed and checked against the trace during export."
+}
