@@ -272,9 +272,14 @@ class Skills:
                 return place
         for key in inside:
             return key
-        # with the rack pulled out, what stands on it is in front of the dishwasher's box
-        dw = self.env.dishwasher
         p = self.driver.obj_pos(item)
+        # with a rack pulled out, what stands on it is in front of the oven's or dishwasher's box
+        ov = self.env.toaster_oven
+        half = 0.5 * np.asarray(ov.size)
+        if (abs(p[0] - ov.pos[0]) < half[0] + 0.05 and abs(p[2] - ov.pos[2]) < half[2]
+                and ov.pos[1] - half[1] - 0.35 < p[1] < ov.pos[1] + half[1]):
+            return "toaster_oven"
+        dw = self.env.dishwasher
         half = 0.5 * np.asarray(dw.size)
         if (abs(p[0] - dw.pos[0]) < half[0] and p[2] < 0.85
                 and dw.pos[1] - half[1] - 0.6 < p[1] < dw.pos[1] + half[1]):
@@ -317,7 +322,7 @@ class Skills:
         skill = action["skill"]
         self.last_error = None  # for the run log only; the model sees the category
         try:
-            said = getattr(self, "do_" + skill)(action) or []
+            said = getattr(self, "do_" + skill)(action) or [f"{skill}: done"]
         except Refused as r:
             self.last_error = f"refused: {r}"
             return [f"{skill}: {r}"]

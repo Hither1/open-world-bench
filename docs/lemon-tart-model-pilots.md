@@ -109,5 +109,16 @@ access and the full loop; `runs/fable52-lemon-tart-smoke-02` replay-verifies. Th
 smoke run does not: it was logged after `env.step` and is kept only as the record of that
 bug. These are integration checks, not results.
 
-Skills: see the oracle results below. Seed 1 is the default because its homes have been
-checked with the scripted controller. Other seeds have not.
+Skills: the oracle (`runs/dev/skill-oracle-03.log` on vector) latched 12 milestones in
+order through `curd_started`, including both bakes' knob handling for the crust. It then
+stopped progressing because `take` treated the tart pan on the pulled-out oven rack as
+already out; that is fixed and the full sequence is being rerun. Sliding the oven rack
+brushes a knob, so the feedback line can say a knob will not turn when no knob was meant.
+A 12-decision `claude-fable-5-2` smoke run
+(`runs/fable52-lemon-tart-skills-smoke-01`) opened the visible drawer, read the recipe,
+put the card back and closed it (`recipe_stowed`), then took the fridge items and went to
+the dishwasher; it replay-verifies (6,126 control steps). Successful skills now report
+"<skill>: done"; in that run they reported nothing.
+
+Seed 1 is the default because its homes have been checked with the scripted controller.
+Other seeds have not.
