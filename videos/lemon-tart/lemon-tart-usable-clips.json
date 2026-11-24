@@ -79,10 +79,10 @@
   "note": "Flour, sugar and egg are open containers of loose grains; the checks count the grains inside the bowl. Butter and lemon are two welded halves that the environment releases when the knife blade comes down through the seam.",
   "renderer": null,
   "clips": {
-    "sugar-pour": "videos/lemon-tart-usable-sugar-pour.mp4",
-    "flour-pour": "videos/lemon-tart-usable-flour-pour.mp4",
-    "egg-pour": "videos/lemon-tart-usable-egg-pour.mp4",
-    "cut": "videos/lemon-tart-usable-cut.mp4"
+    "sugar-pour": "videos/lemon-tart/lemon-tart-usable-sugar-pour.mp4",
+    "flour-pour": "videos/lemon-tart/lemon-tart-usable-flour-pour.mp4",
+    "egg-pour": "videos/lemon-tart/lemon-tart-usable-egg-pour.mp4",
+    "cut": "videos/lemon-tart/lemon-tart-usable-cut.mp4"
   },
   "actions": "/tmp/claude-1011/-home-yirantao-long-horizon/feb19a0c-e514-4c54-b214-7efc9fe8f456/scratchpad/clips-run-actions.npz"
 }
