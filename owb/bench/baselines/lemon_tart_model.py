@@ -66,9 +66,10 @@ Simulated time does not advance while you think.
 proprio.gripper_position and gripper_rpy are in the robot frame. base_odometry is the
 base's position (m) and heading (rad) relative to where it started. gripper_opening is the
 finger gap in metres; holding is true when the gripper is closed on something.
-text.feedback reports what the robot felt or heard during the last decision: the gripper
-closing on something or nothing, something slipping out, a click from the oven's button,
-a door that will not move, a knob that will not turn further, a blade cutting through.
+text.feedback reports what the robot felt, heard or saw happen during the last decision:
+the gripper closing on something or nothing, something slipping out, a click from the
+oven's button, a door that will not move, a knob that will not turn further, a blade
+cutting through, a door or drawer opening or closing.
 text.recipe is the recipe card's text while the card is legible: in the gripper, or inside
 its open drawer or cabinet. Otherwise it is null.
 
@@ -243,7 +244,14 @@ class Senses:
         lock = env.oven_lock.state() if env.oven_lock is not None else {}
         knobs = env.knob_order.state() if env.knob_order is not None else {}
         cut = env.prep.state()["cut"] if env.prep is not None else {}
-        return dict(holding=self.control.holding(), grip=self.control.grip,
+        flow = env._sense_flow() if getattr(env, "flow", False) else {"open": set(), "oven": {"angle": 0.0}}
+        drawers = {d.name for d in getattr(env, "drawers", [])}
+        cabinets = {c.name for c in getattr(env, "cabinets", [])}
+        opened = set(flow["open"])
+        doors = dict(fridge="fridge" in opened, dishwasher="dishwasher" in opened,
+                     oven=flow["oven"]["angle"] > 0.3,
+                     drawers=len(opened & drawers), cabinets=len(opened & cabinets))
+        return dict(holding=self.control.holding(), grip=self.control.grip, doors=doors,
                     presses=lock.get("unlock_presses", 0), idle=lock.get("presses_while_unlocked", 0),
                     locked_pulls=lock.get("locked_pulls", 0), relocks=lock.get("relocks", 0),
                     blocked=sum((knobs.get("blocked_turns") or {}).values()),
@@ -271,6 +279,15 @@ class Senses:
             said.append("the knob will not turn any further that way")
         if len(now["cut"]) > len(before["cut"]):
             said.append("the blade cuts through; it falls apart in two halves")
+        b, n = before["doors"], now["doors"]
+        for key, door in (("fridge", "the fridge door"), ("dishwasher", "the dishwasher door"), ("oven", "the oven door")):
+            if n[key] != b[key]:
+                said.append(f"{door} {'opens' if n[key] else 'closes'}")
+        for key, what in (("drawers", "a drawer"), ("cabinets", "an overhead cabinet door")):
+            if n[key] > b[key]:
+                said.append(f"{what} opens")
+            elif n[key] < b[key]:
+                said.append(f"{what} closes")
         self.snapshot = now
         return said
 

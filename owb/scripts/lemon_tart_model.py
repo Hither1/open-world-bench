@@ -1,4 +1,9 @@
-"""Run a bounded observation-only model episode on the 21-milestone lemon tart.
+"""Run a bounded model episode on the 21-milestone lemon tart.
+
+Two action interfaces:
+- `low_level` (default, observation-only): arm/torso/base/gripper primitives.
+- `skills` (labelled assisted condition): object-level skills that run the
+  scripted controllers, which read simulator state. Report separately.
 
 Same protocol as the Wildlands/Skylands/Teyvat model pilots: allowlisted
 observations, model-authored memory, six recent records, decision/action/wall
@@ -24,7 +29,16 @@ SOURCES = ("owb/tasks/lemon_tart_env.py", "owb/tasks/lemon_tart_flow.py", "owb/t
            "owb/bench/baselines/lemon_tart_model.py", "owb/bench/baselines/wildlands_model.py",
            "owb/bench/baselines/codex_policy.py", "owb/bench/baselines/claude_policy.py",
            "owb/scripts/lemon_tart_model.py")
+SKILL_SOURCES = ("owb/bench/baselines/lemon_tart_skills.py", "owb/scripts/lemon_tart_full.py",
+                 "owb/scripts/lemon_tart_mix.py", "owb/scripts/lemon_tart_oven_lock.py",
+                 "owb/scripts/lemon_tart_reference.py")
 TRANSIENT = ("timed out", "inference failed")
+INTERFACES = ("low_level", "skills")
+
+
+class BudgetReached(BaseException):
+    """Raised from inside a running skill when the control-step budget is used up.
+    A BaseException, so the skills' own failure handling does not swallow it."""
 
 
 def sha(path):
@@ -72,10 +86,13 @@ def render(env):
     return ltm.tile([env.sim.render(camera_name=c, width=w, height=h)[::-1].copy() for c in ltm.CAMERAS])
 
 
-def observe(env, control, feedback):
-    return {"rgb": render(env), "proprio": control.proprio(),
-            "feedback": "; ".join(feedback) if feedback else "nothing felt or heard",
-            "recipe": env.read_recipe(), "simulated_seconds": float(env.sim.data.time)}
+def observe(env, control, feedback, targets=None):
+    obs = {"rgb": render(env), "proprio": control.proprio(),
+           "feedback": "; ".join(feedback) if feedback else "nothing felt or heard",
+           "recipe": env.read_recipe(), "simulated_seconds": float(env.sim.data.time)}
+    if targets is not None:
+        obs["targets"] = targets.listing()
+    return obs
 
 
 def verify_run(directory):
@@ -108,116 +125,172 @@ def verify_run(directory):
 
 
 def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium", max_calls=200,
-        max_actions=5000, wall_seconds=3600, memory_chars=6000, transport="claude", stop_after=None):
+        max_actions=5000, wall_seconds=3600, memory_chars=6000, transport="claude", stop_after=None,
+        interface="low_level"):
     from PIL import Image
     from owb.bench.baselines.claude_policy import ClaudePolicyError
     from owb.bench.baselines.codex_policy import CodexPolicyError
 
+    if interface not in INTERFACES:
+        raise ValueError(f"Unknown interface {interface}")
     directory.mkdir(parents=True, exist_ok=False)
     for name in ("observations", "requests", "responses"):
         (directory / name).mkdir()
-    horizon = max_actions * ltm.CONTROL_STEPS + 10  # the runner's budgets end the episode, not robosuite
+    max_control = max_actions * ltm.CONTROL_STEPS
+    horizon = max_control + 10  # the runner's budgets end the episode, not robosuite
     env = build_env(seed, horizon)
     control = ltm.Control(env)
     senses = ltm.Senses(env, control)
     mission = env.instruction()
-    policy = ltm.LemonTartModelPolicy(client, model=model, effort=effort, memory_chars=memory_chars,
-                                      max_calls=max_calls)
+    skills = targets = None
+    if interface == "skills":
+        from owb.bench.baselines import lemon_tart_skills as lts
+        skills = lts.Skills(env)
+        targets = skills.targets
+        policy = lts.LemonTartSkillPolicy(client, model=model, effort=effort, memory_chars=memory_chars,
+                                          max_calls=max_calls)
+        condition = "assisted_skills"
+    else:
+        policy = ltm.LemonTartModelPolicy(client, model=model, effort=effort, memory_chars=memory_chars,
+                                          max_calls=max_calls)
+        condition = "observation_only"
+    sources = SOURCES + (SKILL_SOURCES if skills else ())
     config = dict(world="lemon_tart", task="lemon_tart_21", seed=seed, model=model, transport=transport,
                   reasoning_effort=effort, max_model_decisions=max_calls, max_primitive_actions=max_actions,
-                  max_wall_seconds=wall_seconds, memory_chars=memory_chars, history_steps=6,
-                  max_action_repeat=ltm.MAX_REPEAT, control_steps_per_action=ltm.CONTROL_STEPS,
+                  max_control_steps=max_control, max_wall_seconds=wall_seconds, memory_chars=memory_chars,
+                  history_steps=6, control_steps_per_action=ltm.CONTROL_STEPS,
+                  max_action_repeat=ltm.MAX_REPEAT if not skills else 1,
                   seconds_per_action=ltm.CONTROL_STEPS / ltm.CONTROL_HZ, environment_horizon=horizon,
                   max_consecutive_transport_errors=3, request_timeout_seconds=getattr(client, "timeout", None),
                   output_token_limit_enforced=transport == "openai",
                   observation_cameras=list(ltm.CAMERAS), observation_tile_size=list(ltm.CAMERA_SIZE),
                   observation_renderer="MuJoCo native offscreen renderer (no Cycles exporter for RoboCasa)",
-                  action_interface="low_level_primitives", skills=None,
-                  recipe_channel="text_when_legible",
-                  observation_only=True, information_condition="observation_only", oracle_supplied=False,
-                  initial_digest=digest(env), sources={p: sha(ROOT / p) for p in SOURCES},
+                  action_interface=interface, recipe_channel="text_when_legible",
+                  skills_read_simulator_state=bool(skills),
+                  observation_only=condition == "observation_only", information_condition=condition,
+                  oracle_supplied=False,
+                  initial_digest=digest(env), sources={p: sha(ROOT / p) for p in sources},
                   started_utc=datetime.now(timezone.utc).isoformat(), mission=mission,
                   stop_after_milestones=stop_after,
                   scope="Single-seed pilot; not a full long-horizon memory benchmark or an ablation."
-                        + (f" Scored on the first {stop_after} milestones only." if stop_after else ""))
+                        + (f" Scored on the first {stop_after} milestones only." if stop_after else "")
+                        + (" Assisted skills: scripted controllers with simulator state execute each skill;"
+                           " report separately from observation-only runs." if skills else ""))
     save(directory / "config.json", config)
     (directory / "control-guide.txt").write_text(policy.guide)
     started = time.monotonic()
     reason, failure, transport_errors = "running", None, 0
-    primitives, control_steps, feedback = 0, 0, []
+    counts = dict(primitives=0, control=0)
+    feedback = []
+    natives = []
+
+    # Every native action goes through here, from either interface. Log a copy taken
+    # before stepping: robosuite edits the array in place.
+    raw_step = env.step
+
+    def logged_step(action):
+        if counts["control"] >= max_control:
+            raise BudgetReached()
+        action = np.asarray(action, dtype=np.float64)
+        natives.append(action.tolist())
+        counts["control"] += 1
+        return raw_step(action.copy())
+
+    env.step = logged_step
 
     def done_count():
         return sum(milestones(env).values())
 
     def status(state):
         ms = milestones(env)
-        return dict(status=state, model=model, model_decisions=policy.calls, primitive_actions=primitives,
-                    control_steps=control_steps, milestones_completed=sum(ms.values()), required=len(ms),
+        return dict(status=state, model=model, interface=interface, model_decisions=policy.calls,
+                    primitive_actions=counts["primitives"], control_steps=counts["control"],
+                    milestones_completed=sum(ms.values()), required=len(ms),
                     completed=[k for k, v in ms.items() if v], elapsed_wall_seconds=time.monotonic() - started,
                     simulated_seconds=float(env.sim.data.time), input_tokens=policy.input_tokens,
                     output_tokens=policy.output_tokens)
 
+    def write_row(stream, call, action, heard, latched, extra=None):
+        row = dict(primitive=counts["primitives"], control_step=counts["control"], decision=call,
+                   action=action, native=list(natives), feedback=heard, seconds=float(env.sim.data.time))
+        if extra:
+            row.update(extra)
+        if latched:
+            row["milestones"] = [k for k, v in milestones(env).items() if v]
+            row["digest"] = digest(env)
+        natives.clear()
+        stream.write(json.dumps(row, allow_nan=False) + "\n")
+        stream.flush()
+
     save(directory / "status.json", status("running"))
     try:
         with (directory / "actions.jsonl").open("w") as stream:
-            while not env.done:
-                if policy.calls >= max_calls:
-                    reason = "model_decision_limit"; break
-                if primitives >= max_actions:
-                    reason = "primitive_action_limit"; break
-                if time.monotonic() - started >= wall_seconds:
-                    reason = "wall_time_limit"; break
-                if stop_after and done_count() >= stop_after:
-                    reason = "milestone_target_reached"; break
-                obs = observe(env, control, feedback)
-                call = policy.calls + 1
-                Image.fromarray(obs["rgb"]).save(directory / "observations" / f"{call:04}.png")
-                try:
-                    action, repeat = policy.decide(obs, mission)
-                    transport_errors = 0
-                except (CodexPolicyError, ClaudePolicyError) as error:
-                    transport_errors += 1
-                    save(directory / "responses" / f"{call:04}-error.json",
-                         dict(type=type(error).__name__, reason=str(error)))
-                    if transport_errors >= 3 or not any(s in str(error).lower() for s in TRANSIENT):
-                        raise
-                    continue
-                finally:
-                    if policy.last_request is not None:
-                        save(directory / "requests" / f"{call:04}.json", policy.last_request)
-                    if policy.last_response is not None:
-                        save(directory / "responses" / f"{call:04}.json", policy.last_response)
-                feedback = []
-                for _ in range(min(repeat, max_actions - primitives)):
-                    before = done_count()
-                    control.begin(action)
-                    natives, reward = [], 0.0
-                    for _ in range(ltm.CONTROL_STEPS):
-                        native = control.native()
-                        natives.append(native.tolist())  # log before stepping: robosuite edits the array in place
-                        _, r, terminated, _ = env.step(native.copy())
-                        reward += float(r)
-                        control_steps += 1
-                        if terminated:
-                            break
-                    primitives += 1
-                    heard = senses.update()
-                    feedback.extend(heard)
-                    latched = done_count() > before
-                    row = dict(primitive=primitives, control_step=control_steps, decision=call,
-                               action=action, native=natives, reward=reward, feedback=heard,
-                               seconds=float(env.sim.data.time))
-                    if latched:
-                        row["milestones"] = [k for k, v in milestones(env).items() if v]
-                        row["digest"] = digest(env)
-                    stream.write(json.dumps(row, allow_nan=False) + "\n")
-                    stream.flush()
-                    if env.done or latched or heard:
-                        break
-                save(directory / "status.json", status("running"))
-                print(f"decision {call}/{max_calls}: {done_count()}/21 milestones, {primitives} actions", flush=True)
-            if env.done:
-                reason = "success" if env.evaluator_state()["success"] else "environment_time_limit"
+            try:
+                while not env.done:
+                    if policy.calls >= max_calls:
+                        reason = "model_decision_limit"; break
+                    if counts["primitives"] >= max_actions or counts["control"] >= max_control:
+                        reason = "primitive_action_limit"; break
+                    if time.monotonic() - started >= wall_seconds:
+                        reason = "wall_time_limit"; break
+                    if stop_after and done_count() >= stop_after:
+                        reason = "milestone_target_reached"; break
+                    if skills:
+                        control.grip = skills.driver.grip
+                    obs = observe(env, control, feedback, targets)
+                    call = policy.calls + 1
+                    Image.fromarray(obs["rgb"]).save(directory / "observations" / f"{call:04}.png")
+                    try:
+                        action, repeat = policy.decide(obs, mission)
+                        transport_errors = 0
+                    except (CodexPolicyError, ClaudePolicyError) as error:
+                        transport_errors += 1
+                        save(directory / "responses" / f"{call:04}-error.json",
+                             dict(type=type(error).__name__, reason=str(error)))
+                        if transport_errors >= 3 or not any(s in str(error).lower() for s in TRANSIENT):
+                            raise
+                        continue
+                    finally:
+                        if policy.last_request is not None:
+                            save(directory / "requests" / f"{call:04}.json", policy.last_request)
+                        if policy.last_response is not None:
+                            save(directory / "responses" / f"{call:04}.json", policy.last_response)
+                    feedback = []
+                    if skills:
+                        before, said = done_count(), []
+                        try:
+                            said = skills.run(action)
+                        finally:  # also when the budget runs out mid-skill
+                            control.grip = skills.driver.grip
+                            counts["primitives"] = -(-counts["control"] // ltm.CONTROL_STEPS)
+                            heard = said + senses.update()
+                            feedback.extend(heard)
+                            write_row(stream, call, action, heard, done_count() > before,
+                                      dict(skill_error=skills.last_error))
+                    else:
+                        for _ in range(min(repeat, max_actions - counts["primitives"])):
+                            before = done_count()
+                            control.begin(action)
+                            for _ in range(ltm.CONTROL_STEPS):
+                                _, _, terminated, _ = env.step(control.native())
+                                if terminated:
+                                    break
+                            counts["primitives"] += 1
+                            heard = senses.update()
+                            feedback.extend(heard)
+                            latched = done_count() > before
+                            write_row(stream, call, action, heard, latched)
+                            if env.done or latched or heard:
+                                break
+                    save(directory / "status.json", status("running"))
+                    print(f"decision {call}/{max_calls}: {done_count()}/21 milestones, "
+                          f"{counts['control']} control steps", flush=True)
+                if env.done:
+                    reason = "success" if env.evaluator_state()["success"] else "environment_time_limit"
+            except BudgetReached:
+                reason = "primitive_action_limit"
+                if natives:
+                    write_row(stream, policy.calls, None, [], False, dict(interrupted_by_budget=True))
     except Exception as error:
         reason = "inference_or_interface_error"
         failure = dict(type=type(error).__name__, code=getattr(error, "code", None))
@@ -225,6 +298,7 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
             failure["reason"] = str(error)
         save(directory / "error.json", failure)
     finally:
+        env.step = raw_step
         state = env.evaluator_state()
         summary = dict(**status("finished"), stop_reason=reason, success=bool(state["success"]),
                        milestones=milestones(env), failure=failure, final_digest=digest(env),
@@ -233,12 +307,13 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
                        evaluator=dict(opens_during_restore=state.get("opens_during_restore"),
                                       wrong_opens=state.get("wrong_opens"), oven_lock=env.lock_state(),
                                       knobs=env.knob_state()),
-                       score_available=primitives > 0)
+                       score_available=counts["control"] > 0)
         save(directory / "summary.json", summary)
         save(directory / "status.json", summary)
         env.close()
     verify_run(directory)
-    print(json.dumps(dict(world="lemon_tart", stop_reason=reason, milestones=summary["milestones_completed"],
+    print(json.dumps(dict(world="lemon_tart", interface=interface, stop_reason=reason,
+                          milestones=summary["milestones_completed"],
                           score_available=summary["score_available"])), flush=True)
     return summary
 
@@ -256,8 +331,10 @@ def make_client(args):
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__)
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--output", type=Path, required=True)
+    p.add_argument("--interface", choices=INTERFACES, default="low_level",
+                   help="low_level: observation-only primitives; skills: labelled assisted condition")
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--transport", choices=("claude", "codex", "openai"), default="claude")
     p.add_argument("--account-home", type=Path, help="Saved CLI login (~/.claude for claude, a CODEX_HOME for codex)")
@@ -265,7 +342,8 @@ def main():
     p.add_argument("--model", default="claude-fable-5-2")
     p.add_argument("--effort", choices=("low", "medium", "high", "xhigh", "max"), default="medium")
     p.add_argument("--max-calls", type=int, default=200)
-    p.add_argument("--max-actions", type=int, default=5000, help="Primitive actions (0.2 s each); 5000 = the 20000-step pilot horizon")
+    p.add_argument("--max-actions", type=int, default=5000,
+                   help="Budget in 0.2 s primitives (x4 control steps); 5000 = the 20000-step pilot horizon")
     p.add_argument("--wall-seconds", type=float, default=3600)
     p.add_argument("--timeout", type=float, default=120)
     p.add_argument("--memory-chars", type=int, default=6000)
@@ -276,12 +354,13 @@ def main():
         p.error("Limits must be positive")
     if args.transport == "codex" and args.account_home is None:
         p.error("--account-home is required for Codex")
-    folder = args.output / f"lemon-tart-seed-{args.seed}"
+    folder = args.output / f"lemon-tart-{args.interface.replace('_', '-')}-seed-{args.seed}"
     if folder.exists():
         p.error("Output folder already exists")
     summary = run(folder, make_client(args), seed=args.seed, model=args.model, effort=args.effort,
                   max_calls=args.max_calls, max_actions=args.max_actions, wall_seconds=args.wall_seconds,
-                  memory_chars=args.memory_chars, transport=args.transport, stop_after=args.stop_after_milestones)
+                  memory_chars=args.memory_chars, transport=args.transport, stop_after=args.stop_after_milestones,
+                  interface=args.interface)
     save(args.output / "results.json", [summary])
 
 
