@@ -160,6 +160,7 @@ class PrepKit:
                     solref="0.006 1",
                 )
         ET.SubElement(model.asset, "mesh", name="lemon_half_b_mesh", file=mjcf("lemon_half_b.obj"))
+        ET.SubElement(model.asset, "mesh", name="lemon_half_b_col_mesh", file=mjcf("lemon_half_b_col.obj"))
         half = dict(contype=str(HALF_CONTYPE), conaffinity=str(HALF_UNCUT), density="100", friction="0.95 0.3 0.1")
         for name in CUTTABLE:
             body = ET.SubElement(world, "body", name=f"{name}_half_b", pos="0 0 0", gravcomp="0")
@@ -174,7 +175,7 @@ class PrepKit:
                 )
             else:
                 ET.SubElement(
-                    body, "geom", name="lemon_half_b_col", type="mesh", mesh="lemon_half_b_mesh", group="0",
+                    body, "geom", name="lemon_half_b_col", type="mesh", mesh="lemon_half_b_col_mesh", group="0",
                     condim="6", **half,
                 )
                 ET.SubElement(
@@ -193,6 +194,10 @@ class PrepKit:
                 body1=self.env.objects[name].root_body,
                 body2=f"{name}_half_b",
                 relpose="0 0 0 1 0 0 0",
+                # stiff: with the default the two halves creep against each
+                # other in a pinch grip, and the whole thing squirts out
+                solref="0.004 1",
+                solimp="0.99 0.999 0.001",
                 # switched on by reset(), once the second half has been put in
                 # place; before that it would drag the object to the origin
                 active="false",
@@ -416,15 +421,24 @@ def _container(name, width, height, rgba, band):
     _write(name, rows)
 
 
-def _lemon_mesh(sign, rings=8, segments=20):
-    """Half an ellipsoid on the +y (sign=1) or -y side, closed by a flat face at y = 0."""
+def _lemon_mesh(sign, rings=8, segments=20, power=2.0, power_y=2.0):
+    """Half an ellipsoid on the +y (sign=1) or -y side, closed by a flat face at y = 0.
+
+    `power` shapes the cross-section across the long axis and `power_y` the
+    profile along it: 2 is an ellipse, 4 a rounded square. The collision shape
+    uses 4 for both, so that the sides and the tip are flat over a couple of
+    centimetres: a parallel gripper holds that, where it squeezes a rounded or
+    tapering shape out of its fingers like a pip. The drawn lemon stays round."""
     a, b, c = LEMON
     verts = [(0.0, sign * b, 0.0)]
     for i in range(1, rings + 1):
         theta = 0.5 * np.pi * i / rings
         for j in range(segments):
             phi = 2 * np.pi * j / segments
-            verts.append((a * np.sin(theta) * np.cos(phi), sign * b * np.cos(theta), c * np.sin(theta) * np.sin(phi)))
+            cx = np.sign(np.cos(phi)) * abs(np.cos(phi)) ** (2.0 / power)
+            cz = np.sign(np.sin(phi)) * abs(np.sin(phi)) ** (2.0 / power)
+            wide = np.sin(theta) ** (2.0 / power_y)
+            verts.append((a * wide * cx, sign * b * np.cos(theta) ** (2.0 / power_y), c * wide * cz))
     verts.append((0.0, 0.0, 0.0))
     centre = len(verts) - 1
     ring = lambda i, j: 1 + (i - 1) * segments + j % segments
@@ -457,14 +471,21 @@ def build_assets():
 
     (ASSETS / "lemon_half_a.obj").write_text(_lemon_mesh(-1.0))
     (ASSETS / "lemon_half_b.obj").write_text(_lemon_mesh(1.0))
+    (ASSETS / "lemon_half_a_col.obj").write_text(_lemon_mesh(-1.0, rings=12, segments=32, power=4.0, power_y=4.0))
+    (ASSETS / "lemon_half_b_col.obj").write_text(_lemon_mesh(1.0, rings=12, segments=32, power=4.0, power_y=4.0))
     rows = [
         _bbox(LEMON),
         f'<geom class="visual" type="mesh" mesh="lemon_half_a" rgba="{LEMON_RGBA}"/>',
         f'<geom class="visual" type="cylinder" size="{LEMON[2] - 0.002:.5f} 0.0004" pos="0 -0.0002 0" '
         f'quat="0.7071068 0.7071068 0 0" rgba="{LEMON_FLESH_RGBA}"/>',
-        f'<geom class="collision" type="mesh" mesh="lemon_half_a" condim="6"{half}/>',
+        f'<geom class="collision" type="mesh" mesh="lemon_half_a_col" condim="6"{half}/>',
     ]
-    _write("lemon_halves.xml", rows, asset='\n    <mesh file="lemon_half_a.obj" name="lemon_half_a"/>\n  ')
+    _write(
+        "lemon_halves.xml",
+        rows,
+        asset='\n    <mesh file="lemon_half_a.obj" name="lemon_half_a"/>'
+        '\n    <mesh file="lemon_half_a_col.obj" name="lemon_half_a_col"/>\n  ',
+    )
 
     rows = [_bbox((HANDLE[0], HANDLE[1] + BLADE[1], HANDLE[2]), (0, BLADE[1], 0))]
     rows += _box((0, 0, 0), HANDLE, "0.20 0.13 0.08 1")

@@ -1,0 +1,88 @@
+{
+  "seed": 1,
+  "usable": true,
+  "steps": 12297,
+  "simulated_seconds": 614.85,
+  "wall_seconds": 1002.2,
+  "stages": [
+    {
+      "stage": "bowl_out",
+      "steps": 1089,
+      "ends_at": 1099
+    },
+    {
+      "stage": "dry_out",
+      "steps": 2303,
+      "ends_at": 3402
+    },
+    {
+      "stage": "sugar_in_bowl",
+      "steps": 832,
+      "ends_at": 4234
+    },
+    {
+      "stage": "flour_poured",
+      "steps": 772,
+      "ends_at": 5006
+    },
+    {
+      "stage": "fridge_out",
+      "steps": 3600,
+      "ends_at": 8606
+    },
+    {
+      "stage": "egg_poured",
+      "steps": 807,
+      "ends_at": 9413
+    },
+    {
+      "stage": "knife_out",
+      "steps": 1191,
+      "ends_at": 10604
+    },
+    {
+      "stage": "cut",
+      "steps": 1149,
+      "ends_at": 11753
+    },
+    {
+      "stage": "halves_lifted",
+      "steps": 524,
+      "ends_at": 12277
+    }
+  ],
+  "checks": {
+    "sugar_grains_in_bowl": 36,
+    "sugar_grains_total": 36,
+    "flour_grains_in_bowl": 48,
+    "flour_grains_total": 48,
+    "egg_grains_in_bowl": 27,
+    "egg_grains_total": 27,
+    "butter_cut": true,
+    "butter_halves_apart_mm": 32.5,
+    "butter_half_lifted_cm": 10.2,
+    "lemon_cut": true,
+    "lemon_halves_apart_mm": 19.7,
+    "lemon_half_lifted_cm": 10.2,
+    "sugar_upright_on_counter": true,
+    "egg_upright_on_counter": true,
+    "knife_on_counter": true,
+    "fridge_closed": true,
+    "flour_max_tilt_deg_over_bowl": 114.3,
+    "flour_steps_past_90_deg": 64,
+    "flour_upright_on_counter": true,
+    "bowl_upright_on_counter": true,
+    "drawers_closed": true
+  },
+  "success": true,
+  "error": null,
+  "note": "Flour, sugar and egg are open containers of loose grains; the checks count the grains inside the bowl. Butter and lemon are two welded halves that the environment releases when the knife blade comes down through the seam.",
+  "renderer": null,
+  "clips": {
+    "sugar-pour": "videos/lemon-tart-usable-sugar-pour.mp4",
+    "flour-pour": "videos/lemon-tart-usable-flour-pour.mp4",
+    "egg-pour": "videos/lemon-tart-usable-egg-pour.mp4",
+    "cut": "videos/lemon-tart-usable-cut.mp4"
+  },
+  "actions": "/tmp/claude-1011/-home-yirantao-long-horizon/feb19a0c-e514-4c54-b214-7efc9fe8f456/scratchpad/clips-run-actions.npz"
+}

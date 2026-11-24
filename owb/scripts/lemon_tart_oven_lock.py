@@ -85,16 +85,16 @@ class LockChef(Chef):
         d = self.d
         hinge, top = self.oven_door_geom()
         R = self.hook_R(np.deg2rad(60))
-        for _ in range(3):
+        for _ in range(4):
             cur = d.joint(self.OVEN_DOOR)
-            if cur >= top - 0.03:
+            if cur >= top - 0.008:
                 break
             ang = cur + self._phi0
             p = np.array([self._tip_x, hinge[1] - 0.13 * np.sin(ang), hinge[2] + 0.13 * np.cos(ang)])
             d.arm_to(p + np.array([0, 0.03, 0.07]), R, max_steps=60, tol=0.02, quiet=True)
             for _ in range(60):
                 cur = d.joint(self.OVEN_DOOR)
-                if cur >= top - 0.02:
+                if cur >= top - 0.004:
                     break
                 ang = min(cur + 0.3, top + 0.1) + self._phi0
                 d.goal_pos = np.array([self._tip_x, hinge[1] - 0.13 * np.sin(ang) + 0.01, hinge[2] + 0.13 * np.cos(ang) + 0.012])

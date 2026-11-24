@@ -1,0 +1,9 @@
+{
+  "started_from": "saved state after ingredients_restored (not from reset)",
+  "steps_at_end": 55208,
+  "milestones_reached": 21,
+  "success": true,
+  "error": null,
+  "opens_during_restore": 3,
+  "wrong_opens": 0
+}

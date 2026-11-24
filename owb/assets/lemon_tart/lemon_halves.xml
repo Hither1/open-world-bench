@@ -3,6 +3,7 @@
   <compiler angle="radian"/>
   <asset>
     <mesh file="lemon_half_a.obj" name="lemon_half_a"/>
+    <mesh file="lemon_half_a_col.obj" name="lemon_half_a_col"/>
   </asset>
   <default>
     <default class="visual">
@@ -21,7 +22,7 @@
         <geom class="region" name="reg_bbox" type="box" pos="0.00000 0.00000 0.00000" size="0.03000 0.04500 0.02750"/>
         <geom class="visual" type="mesh" mesh="lemon_half_a" rgba="0.98 0.86 0.12 1"/>
         <geom class="visual" type="cylinder" size="0.02550 0.0004" pos="0 -0.0002 0" quat="0.7071068 0.7071068 0 0" rgba="0.99 0.96 0.70 1"/>
-        <geom class="collision" type="mesh" mesh="lemon_half_a" condim="6" contype="3" conaffinity="2"/>
+        <geom class="collision" type="mesh" mesh="lemon_half_a_col" condim="6" contype="3" conaffinity="2"/>
       </body>
     </body>
   </worldbody>

@@ -214,18 +214,27 @@ class MixChef(Chef):
         # come in along whichever horizontal axis of the bag points away from the robot
         Ro = d.obj_R(name)
         heading = max((s * Ro[:2, i] for i in (0, 1) for s in (1.0, -1.0)), key=lambda v: v[1])
-        R0 = self.pick(name, pitch_deg=30, heading=tuple(heading))
+        # The egg cup is the shortest container: its grip point is too low for
+        # the arm to reach with the wrist only 30 degrees down. It is picked
+        # with a steeper wrist, and the wrist is levelled off again over the
+        # bowl, because a roll about a steep wrist cannot tip the cup past 90.
+        steep = name == "egg"
+        roll = self.POUR_ROLL
+        R0 = self.pick(name, pitch_deg=45 if steep else 30, heading=tuple(heading))
         self.carry(fwd=0.42, z=1.18)
         bowl = d.obj_pos("bowl")
         self.drive(bowl[0], self.STANCE_Y)
         if not self.held(name, 0.08):
             raise Failed(f"dropped the {name} on the way to the bowl")
         bowl = d.obj_pos("bowl")
-        approach = R0[:, 2]
+        # the orientation the roll starts from: the grasp, levelled to 25 degrees if it was steep
+        level = [axis_rot(R0[:, 0], -np.deg2rad(20.0) * k / 4) @ R0 for k in range(1, 5)] if steep else []
+        Rb = level[-1] if steep else R0
+        approach = Rb[:, 2]
         # rolling the wrist about the approach axis tips the bag's top to one
         # side; start with the bag on the other side of the bowl's centre
         side = -1.0
-        R1 = axis_rot(approach, side * self.POUR_ROLL) @ R0
+        R1 = axis_rot(approach, side * roll) @ Rb
         up1 = R1 @ R0.T @ np.array([0.0, 0.0, 1.0])  # where the bag's up axis ends
         reach = float(self.env.objects[name].top_offset[2])
         centre = np.array([bowl[0], bowl[1], self.COUNTER_Z + self.POUR_HEIGHT])
@@ -233,9 +242,11 @@ class MixChef(Chef):
         off0 = d.obj_pos(name) - d.eef_pos()
         start = centre - off0
         d.arm_to(start, R0, max_steps=150, tol=0.015)
+        for Rk in level:
+            d.arm_to(centre - Rk @ R0.T @ off0, Rk, max_steps=40, tol=0.015, rot_tol=0.12, quiet=True)
         steps = 14 if self.usable else 7
         for k in range(1, steps + 1):
-            Rk = axis_rot(approach, side * self.POUR_ROLL * k / steps) @ R0
+            Rk = axis_rot(approach, side * roll * k / steps) @ Rb
             pk = centre - Rk @ R0.T @ off0
             d.arm_to(pk, Rk, max_steps=40, tol=0.015, rot_tol=0.12, quiet=True)
             self.watch_pour(name)
@@ -247,9 +258,11 @@ class MixChef(Chef):
         if not self.held(name, 0.08):
             raise Failed(f"the {name} bag slipped out while pouring")
         for k in range(steps - 1, -1, -1):
-            Rk = axis_rot(approach, side * self.POUR_ROLL * k / steps) @ R0
+            Rk = axis_rot(approach, side * roll * k / steps) @ Rb
             pk = centre - Rk @ R0.T @ off0
             d.arm_to(pk, Rk, max_steps=40, tol=0.015, rot_tol=0.12, quiet=True)
+        for Rk in reversed([R0] + level[:-1]):
+            d.arm_to(centre - Rk @ R0.T @ off0, Rk, max_steps=40, tol=0.015, rot_tol=0.12, quiet=True)
         if tilt < 100.0:
             raise Failed(f"the {name} bag only tipped {tilt:.0f} deg")
         self.grasp_R = R0
@@ -262,51 +275,86 @@ class MixChef(Chef):
 
     # ---------- usable variant only ----------
     def pick(self, name, pitch_deg=30.0, heading=(0.0, 1.0), **kw):
-        if heading == "long" and name in ("flour", "sugar", "egg"):
-            # a square container has no long axis: come in along whichever of
-            # its own axes points most nearly away from the robot
-            Ro = self.d.obj_R(name)
-            heading = tuple(max((s * Ro[:2, i] for i in (0, 1) for s in (1.0, -1.0)), key=lambda v: v[1]))
+        if name in ("lemon", "butter") and self.usable and "offset" not in kw:
+            # The arm tends to arrive a centimetre or two low, which puts the
+            # finger pads on the bottom edge of something this small. Aim a little high.
+            kw["offset"] = (0.0, 0.0, 0.012 if name == "lemon" else 0.008)
+        if name in ("flour", "sugar", "egg"):
+            if heading == "long":
+                # a square container has no long axis: come in along whichever of
+                # its own axes points most nearly away from the robot
+                Ro = self.d.obj_R(name)
+                heading = tuple(max((s * Ro[:2, i] for i in (0, 1) for s in (1.0, -1.0)), key=lambda v: v[1]))
             # hold it above its middle, so that it hangs rather than balances
             off = np.asarray(kw.get("offset", (0.0, 0.0, 0.0)), float)
             if off[2] == 0.0:
                 kw["offset"] = (off[0], off[1], 0.012)
             # The arm does not always get down to the grasp height. A grip on
             # the rim lets the container slip out later, so let go and try again.
-            want = kw["offset"][2]
+            # high enough is fine as long as the fingers are a centimetre below the rim
+            limit = 0.5 * float(self.env.objects[name].size[2]) - 0.010
             for attempt in range(3):
                 start = self.d.obj_pos(name).copy()
                 R = super().pick(name, pitch_deg, heading, **kw)
-                high = self.d.eef_pos()[2] - self.d.obj_pos(name)[2] - want
-                if high < 0.015:
+                above = self.d.eef_pos()[2] - self.d.obj_pos(name)[2]
+                if above < limit:
                     return R
-                self.d.say(f"{name} gripped {1000 * high:.0f} mm too high, putting it back")
+                self.d.say(f"{name} gripped {1000 * above:.0f} mm above its middle, too near the rim; putting it back")
                 self.place(name, start + np.array([0, 0, 0.003]), above=0.04)
                 self.carry(fwd=0.40, z=max(self.d.eef_pos()[2], 1.05))
                 self.home()
             raise Failed(f"could not get a low enough grip on the {name}")
+        if name in ("butter", "lemon") and self.usable:
+            # A square grip closes to the object's width. A narrower one has it
+            # by a corner, and it will not survive the carry: put it back and retry.
+            size = self.env.objects[name].size
+            width = float(min(size[0], size[1]))
+            for attempt in range(4):
+                start = self.d.obj_pos(name).copy()
+                R = super().pick(name, pitch_deg, heading, **kw)
+                w = self.d.finger_width()
+                if width - 0.005 < w < width + 0.003:
+                    return R
+                self.d.say(f"{name} gripped askew (fingers {1000 * w:.0f} mm apart, it is {1000 * width:.0f} mm wide); putting it back")
+                self.place(name, start + np.array([0, 0, 0.003]), above=0.03)
+                self.carry(fwd=0.40, z=max(self.d.eef_pos()[2], 1.05))
+                self.home()
+            raise Failed(f"could not get a square grip on the {name}")
         return super().pick(name, pitch_deg, heading, **kw)
 
     def fridge_take(self, name):
-        if name != "egg" or not self.usable:
+        if not self.usable:
             return super().fridge_take(name)
-        # The cup is on the top shelf. Go up for it, and come down gently
-        # once it is out, so that the egg stays in the cup.
+        # Take it off the shelf and make sure it is still in the hand once it is
+        # out of the fridge: a grip that slips there would otherwise go unnoticed.
         d = self.d
-        self.drive(min(4.48, d.obj_pos(name)[0] - 0.02), -1.12)
-        d.torso_to(0.2)
-        self.pick(name, self.FRIDGE_PITCH[name], heading="long")
-        self.carry(fwd=0.42)
-        for height in (0.15, 0.10, 0.05, 0.0):
-            d.torso_to(height)
-            d.wait(4)
-        if d.obj_R(name)[2, 2] < 0.9:
+        high = d.obj_pos(name)[2] > 1.25  # top shelf, whatever is on it: go up for it
+        for attempt in range(3):
+            self.drive(min(4.48, d.obj_pos(name)[0] - 0.02), -1.12)
+            if high:
+                d.torso_to(0.2)
+            self.pick(name, self.FRIDGE_PITCH[name], heading="long")
+            self.carry(fwd=0.42)
+            if self.held(name, 0.08):
+                break
+            d.say(f"{name} slipped out on the way out of the fridge, going back for it")
+            d.set_gripper(False)
+        else:
+            raise Failed(f"could not bring the {name} out of the fridge")
+        if high:
+            # come down gently, so that the egg stays in the cup
+            for height in (0.15, 0.10, 0.05, 0.0):
+                d.torso_to(height)
+                d.wait(4)
+        if name == "egg" and d.obj_R(name)[2, 2] < 0.9:
             raise Failed("the egg cup tipped over in the hand")
         spot = self.SPOTS[name]
         self.drive(spot[0], -1.15)
         z = self.COUNTER_Z - self.env.objects[name].bottom_offset[2] + 0.002
         self.place(name, [spot[0], spot[1], z])
         self.carry(z=1.15, fwd=0.40)
+        if abs(d.obj_pos(name)[2] - z) > 0.03:
+            raise Failed(f"the {name} did not end up on the counter: {np.round(d.obj_pos(name), 3)}")
 
     def stage_fridge_out(self):
         """Egg cup, butter and lemon from the fridge to the right-hand counter."""
