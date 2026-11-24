@@ -137,7 +137,7 @@ Kitchen assets are already on the machine used for this work. Textures, fixtures
 
 The PandaOmron gripper bottoms out near 0.29 m, so a drawer whose handle is below 0.30 m is not used as a home. Dishwasher objects sit on the upper rack. See [lemon_tart_reference.md](lemon_tart_reference.md). Whether this arm can open layout 001's overhead cabinets has not been measured.
 
-Not done: finishing `tools_restored`, other seeds, a one-hour horizon, the transparent-cabinet and spoken-inventory controls, and a `owb.make_env` adapter. The PandaOmron's 12-dimensional action does not fit schema 2. `videos/lemon-tart/lemon-tart-state-walkthrough.mp4` poses objects directly. It is not robot actions, and it shows the old milestones.
+Not done: finishing `tools_restored`, other seeds, a one-hour horizon, the transparent-cabinet and spoken-inventory controls, and a `owb.make_env` adapter. An observation-only model runner exists outside that framework: [lemon-tart-model-pilots.md](lemon-tart-model-pilots.md). The PandaOmron's 12-dimensional action does not fit schema 2. `videos/lemon-tart/lemon-tart-state-walkthrough.mp4` poses objects directly. It is not robot actions, and it shows the old milestones.
 
 ## Task 2: the guest's dessert
 

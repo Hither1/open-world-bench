@@ -1660,10 +1660,10 @@ def main():
 
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--seed", type=int, default=1)
-    parser.add_argument("--out", type=Path, default=REPO / "videos" / "lemon-tart-full.mp4")
+    parser.add_argument("--out", type=Path, default=REPO / "videos" / "lemon-tart" / "lemon-tart-full.mp4")
     parser.add_argument("--no-video", action="store_true")
     parser.add_argument("--every", type=int, default=6, help="render every N-th control step")
-    parser.add_argument("--summary", type=Path, default=REPO / "videos" / "lemon-tart-full.json")
+    parser.add_argument("--summary", type=Path, default=REPO / "videos" / "lemon-tart" / "lemon-tart-full.json")
     parser.add_argument("--actions", type=Path, default=None)
     parser.add_argument("--quiet", action="store_true")
     args = parser.parse_args()
