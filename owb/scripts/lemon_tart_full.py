@@ -853,11 +853,6 @@ class FullChef(MixChef, LockChef):
     def is_cabinet(self, home):
         return home.startswith("cab_")
 
-    def take_tool(self, drawer, name, spot, offset=None, heading="long", hold_tol=0.12, side_x=None):
-        """Like take_from_drawer, for a tool that is pinched off-centre (the whisk, by its
-        handle: where comes from its shape, not from `offset`)."""
-        self.take_from_drawer(drawer, name, spot, side_x=side_x)
-
     # the whisk the grip and tip offsets were measured on (lightwheel Whisk006): its length
     WHISK_LEN = 0.2729098
     WHISK_GRIP = -0.07  # from its origin along the handle, on that whisk
@@ -1336,7 +1331,9 @@ class FullChef(MixChef, LockChef):
         # The whisk is held level by its handle. To stand it head down the wrist
         # has to be levelled with the head pointing back at the robot (the hand
         # then points away from it, which the arm can do; the other way it cannot).
-        if self.whisk_head()[1] > 0:
+        turned = self.whisk_head()[1] > 0
+        took = d.goal_R.copy()  # the hand as it took the whisk
+        if turned:
             R0, p0 = d.goal_R.copy(), d.eef_pos().copy()
             for k in range(1, 7):
                 d.arm_to(p0, axis_rot([0.0, 0.0, 1.0], -np.deg2rad(30.0 * k)) @ R0, max_steps=40, tol=0.03, rot_tol=0.08, quiet=True)
@@ -1381,9 +1378,33 @@ class FullChef(MixChef, LockChef):
             touched = vessel in self.env._sense()["stirring"]
         d.hold_here()
         d.say(f"whisk stirred in the {vessel}: upright with its head in the cup {touched}")
+        self.whisk_out_and_down(vessel, rest, over, R0, Rv, finger, sign, touched, took if turned else None)
+
+    def whisk_out_and_down(self, vessel, rest, over, R0, Rv, finger, sign, touched, took=None):
+        """After the stir: lift the whisk out of `vessel`, level it again and lay it down at `rest`.
+
+        `took` is how the hand held the whisk when it took it, if the wrist was then
+        turned half round to stand it up."""
+        d = self.d
         d.arm_line(over, Rv, speed=0.012, max_steps=60, tol=0.02, quiet=True)
         for k in range(5, -1, -1):  # level again
             d.arm_to(over, axis_rot(finger, sign * np.deg2rad(15.0 * k)) @ R0, max_steps=30, tol=0.02, rot_tol=0.08, quiet=True)
+            if took is not None and k >= 2 and np.linalg.norm(d.eef_pos() - over) > self.LEVEL_SAG:
+                # The hand gives way while the whisk still stands steep: turning
+                # back the way it went is winding the wrist onto its stops, and from
+                # there the arm cannot reach out to `rest` (seed 31: the whisk was
+                # let go over the front edge of the counter and fell to the floor;
+                # seed 39: it was let go 0.3 m off). From here, undo the half turn
+                # of the wrist and the rest of the tilt together, back to the way
+                # the whisk was taken. (Near level the hand may lag a few cm: seed 1
+                # at 15 deg, which lays the whisk down fine.)
+                d.say(f"levelling the whisk: hand {np.linalg.norm(d.eef_pos() - over):.2f} m off at {15 * k} deg; unwinding the wrist as it levels")
+                d.arm_to(over, axis_rot(finger, sign * np.deg2rad(15.0 * k)) @ R0, max_steps=40, tol=0.02, rot_tol=0.08, quiet=True)
+                for j in range(1, 13):
+                    t = j / 12.0
+                    Rj = axis_rot([0.0, 0.0, 1.0], np.pi * t) @ axis_rot(finger, sign * np.deg2rad(15.0 * k) * (1.0 - t)) @ R0
+                    d.arm_to(over, Rj, max_steps=30, tol=0.02, rot_tol=0.08, quiet=True)
+                break
         if not touched:
             raise Failed(f"the whisk did not reach the {vessel}")
         self.carry(fwd=0.40)
@@ -1394,6 +1415,8 @@ class FullChef(MixChef, LockChef):
         z = 0.92 - self.env.objects["whisk"].bottom_offset[2] + 0.004
         self.place("whisk", [rest[0], rest[1], z], retreat=(0, 0, 0.12))
         self.home()
+
+    LEVEL_SAG = 0.05  # m: the hand has given way while levelling the whisk
 
     WHISK_REST = (2.84, -0.42)  # on the stove top, left of the saucepan
     # on the stove, forward of the microwave above it: under its door handle
@@ -1421,10 +1444,21 @@ class FullChef(MixChef, LockChef):
         "saucepan": (0.08258384479978377, -0.04939731857438941, 0.026490994607631997),
     }
 
+    # A shallow bowl (depth under TIP_SHALLOW times its radius) does not throw the
+    # lump: it turns in the pinch and hangs under the hand, and the lump drops out
+    # about TIP_REACH_SHALLOW beyond the hand. Measured on seed 31's bowl_5 (depth
+    # 0.55 radius): the lump landed 4-5 cm beyond the hand with the hand 4, 7 and
+    # 18 cm short of the pan's middle. Seed 39's bowl_10 (0.73) throws it 15 cm,
+    # like the seed-1 bowl (1.10).
+    TIP_SHALLOW = 0.65
+    TIP_REACH_SHALLOW = 0.05
+
     def tip_reach(self, vessel):
         """TIP_REACH for this episode's vessel: the lump comes out over the far rim, so
-        it lands further out from a wider cup."""
+        it lands further out from a wider cup (but see TIP_SHALLOW)."""
         geo = self.env.vessel_geometry(vessel)
+        if vessel == "bowl" and geo["rim"] - geo["bottom"] < self.TIP_SHALLOW * geo["radius"]:
+            return self.TIP_REACH_SHALLOW
         return self.TIP_REACH[vessel] * (geo["radius"] / self.TIP_CUP[vessel][0])
 
     def tip_lift(self, vessel):
@@ -1676,8 +1710,7 @@ class FullChef(MixChef, LockChef):
         self.home()
         if self.is_cabinet(home):
             cab = self.open_cabinet(home)
-            side = float(np.sign(cab.handle_rel[0]))
-            self.put_in_cabinet(cab, name, (float(cab.hinge[0] + 0.25 * side), -0.25))
+            self.put_in_cabinet(cab, name, self.cabinet_floor_spot(cab))
             self.close_cabinet(cab)
         else:
             self.put_in_drawer(home, name)
@@ -1759,8 +1792,11 @@ class FullChef(MixChef, LockChef):
             Ro = d.obj_R("whisk")
             e = self.whisk_shape()["dir"]  # along its length, handle to head
             # anywhere on the handle will do: on the rack, take the point nearest the robot
-            spots = [self.whisk_grip() @ e] if not low else [-0.11, -0.09, -0.07, -0.05, -0.03]
-            along = min(spots, key=lambda a: (d.obj_pos("whisk") + Ro @ (e * a))[1] + 0.3 * attempt * abs(a + 0.07))
+            # (the rack candidates were measured on the seed-1 whisk: scaled with its length)
+            g0 = float(self.whisk_grip() @ e)
+            sc = self.whisk_shape()["scale"]
+            spots = [g0] if not low else [a * sc for a in (-0.11, -0.09, -0.07, -0.05, -0.03)]
+            along = min(spots, key=lambda a: (d.obj_pos("whisk") + Ro @ (e * a))[1] + 0.3 * attempt * abs(a - g0))
             grip = d.obj_pos("whisk") + Ro @ (e * along)
             go(grip[0], min(self.STANCE_Y, grip[1] - 0.50))
             Ro = d.obj_R("whisk")

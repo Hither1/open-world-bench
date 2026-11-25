@@ -33,9 +33,15 @@ def test_tip_numbers_follow_a_shallow_wide_bowl():
     # seed 31: bowl_5, 5 cm deep
     chef = _chef(dict(FullChef.TIP_CUP, bowl=(0.0915, -0.0251, 0.0251)))
     r1, b1, t1 = FullChef.TIP_CUP["bowl"]
-    assert chef.tip_reach("bowl") == pytest.approx(0.16 * 0.0915 / r1)
+    assert chef.tip_reach("bowl") == pytest.approx(FullChef.TIP_REACH_SHALLOW)  # it drops the lump, does not throw it
     assert chef.tip_lift("bowl") == pytest.approx(0.26 + 0.0502 - (t1 - b1))
     assert chef.tip_lift("bowl") < FullChef.TIP_LIFT["bowl"]
+
+
+def test_tip_reach_scales_with_the_radius_of_a_deep_enough_bowl():
+    # seed 39: bowl_10, depth 0.73 of its radius: it throws the lump like the seed-1 bowl
+    chef = _chef(dict(FullChef.TIP_CUP, bowl=(0.0793, -0.0429, 0.0148)))
+    assert chef.tip_reach("bowl") == pytest.approx(0.16 * 0.0793 / FullChef.TIP_CUP["bowl"][0])
 
 
 def test_whisk_offsets_scale_with_its_length():
