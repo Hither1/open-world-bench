@@ -29,6 +29,15 @@ OBJECTS = INGREDIENTS + TOOLS + (CARD,)
 # these out of a cabinet: it pinches them from the front. The bowl, whisk,
 # saucepan and knife it picks from above, which needs a drawer.)
 FRONT_GRASP = ("flour", "sugar", CARD)
+# Homes that cannot be built, and that assign_homes never draws. The overhead
+# cabinets' sampling region (LemonTart._flow_obj_cfgs, 0.16 x 0.10 m on the
+# bottom shelf) is narrower than any bowl or saucepan and shorter than the
+# whisk and the knife: RoboCasa never places these there. The saucepan, with
+# its handle, never finds room in its counter slot, which is where the dishwasher
+# objects are sampled before they are moved onto the rack. Over seeds 1-60,
+# with homes drawn afresh at each placement attempt, none of these ever built.
+DRAWER_ONLY = HAND_TOOLS + ("knife",)
+NOT_WASHER = ("saucepan",)
 
 MILESTONES = (
     "recipe_stowed",
@@ -380,17 +389,32 @@ def assign_homes(drawers: Sequence[str], cabinets: Sequence[str], rng) -> dict[s
     """One episode's homes.
 
     Butter, egg and lemon are in the fridge, the tart pan in the dishwasher, and
-    exactly one of bowl, whisk and saucepan in the dishwasher too. Flour, sugar,
-    the recipe card, the knife and the other two hand tools get six different
-    homes, drawn at random from all the drawers and overhead cabinets together.
+    exactly one of bowl and whisk in the dishwasher too (never the saucepan, see
+    NOT_WASHER). Flour, sugar, the recipe card, the knife and the other two hand
+    tools get six different homes, drawn at random from all the drawers and
+    overhead cabinets together; the knife and the hand tools only ever get a
+    drawer (DRAWER_ONLY). A draw that breaks either rule is thrown away and
+    drawn again from the same generator, so a draw that keeps them comes out
+    exactly as it did before the rules.
     """
-    hand = list(HAND_TOOLS)
-    rng.shuffle(hand)
-    stored = ["flour", "sugar", CARD, "knife", hand[1], hand[2]]
     places = list(drawers) + list(cabinets)
-    if len(places) < len(stored):
+    if len(places) < 6:
         raise ValueError(f"not enough homes: {len(drawers)} drawers, {len(cabinets)} cabinets")
-    rng.shuffle(places)
+    if len(drawers) < len(DRAWER_ONLY) - 1:
+        raise ValueError(f"not enough drawers for {DRAWER_ONLY}: {len(drawers)}")
+    drawer_set = set(drawers)
+    for _ in range(10_000):
+        hand = list(HAND_TOOLS)
+        rng.shuffle(hand)
+        stored = ["flour", "sugar", CARD, "knife", hand[1], hand[2]]
+        places = list(drawers) + list(cabinets)
+        rng.shuffle(places)
+        if hand[0] not in NOT_WASHER and all(
+            place in drawer_set for name, place in zip(stored, places) if name in DRAWER_ONLY
+        ):
+            break
+    else:
+        raise RuntimeError("could not draw homes that keep DRAWER_ONLY and NOT_WASHER")
     homes = {name: FRIDGE for name in ("butter", "egg", "lemon")}
     homes["tart_pan"] = DISHWASHER
     homes[hand[0]] = DISHWASHER
