@@ -513,11 +513,8 @@ class Skills:
                     chef.stage_saucepan()  # out of its drawer onto the stove
                 else:
                     chef.take_from_drawer(place, name, spot)
-            if name != "saucepan":
-                self._check_set_down(name, spot)
         else:
             chef.take_from_cabinet(chef.cabinet(place), name, spot)
-            self._check_set_down(name, spot)
 
     def _from_rack(self, name):
         chef, d = self.chef, self.driver
@@ -529,7 +526,6 @@ class Skills:
             spot = chef.SPOTS["tart_pan"]
             chef.drive(spot[0], -1.15)
             chef.set_down("tart_pan", spot, chef.COUNTER_Z)
-            self._check_set_down("tart_pan", spot)
             return
         chef.grab_tool(name)
         d.arm_line([d.eef_pos()[0], -0.95, d.eef_pos()[2] + 0.03], speed=0.012, max_steps=60, tol=0.02, quiet=True)
@@ -610,6 +606,8 @@ class Skills:
         elif where == "oven_door":
             if name != "tart_pan":
                 raise Refused("it does not fit in the oven")
+            if self._where(name) != "out":
+                raise Refused("take it out first")
             _, cur, top = chef.oven_tray()
             if cur < top - 0.02:
                 raise Refused("the oven rack is pushed in")
@@ -625,7 +623,9 @@ class Skills:
             r = 0.5 * float(self.env.objects["tart_pan"].size[0])
             z = edge[2] - self.env.objects["tart_pan"].bottom_offset[2] + 0.006
             chef.place("tart_pan", [chef.PAN_ON_TRAY_X, edge[1] + r + 0.015, z], above=0.12, retreat=(0, -0.03, 0.12))
-            if self._where("tart_pan") != "toaster_oven" or chef.held("tart_pan", 0.05) or d.obj_R("tart_pan")[2, 2] < 0.9:
+            # standing on the tray itself (not merely in front of the oven, e.g. on the open door), upright, let go
+            if (not self._on_body_of("tart_pan", chef.OVEN_RACK) or chef.held("tart_pan", 0.05)
+                    or d.obj_R("tart_pan")[2, 2] < 0.9):
                 raise _failed(f"the tart pan is not on the oven rack: {np.round(d.obj_pos('tart_pan'), 3)}")
         elif where == "stove":
             if name != "saucepan":

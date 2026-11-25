@@ -627,7 +627,7 @@ class FullChef(MixChef, LockChef):
         if d.obj_pos(name)[2] < 0.95:
             raise Failed(f"lost the {name} while lifting it out of the drawer")
         self.carry(fwd=0.40)
-        side_x = self.beside_drawer(handle, spot) if side_x is None else side_x
+        side_x = handle[0] + 0.55 if side_x is None else side_x
         d.base_goto([side_x, d.base_pos()[1]], np.pi / 2, tol=0.04)
         d.base_goto([side_x, -0.92], np.pi / 2)
         self.grasp_off = d.obj_pos(name) - d.eef_pos()

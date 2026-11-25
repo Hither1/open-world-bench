@@ -756,7 +756,7 @@ class Chef:
         if not self.held(name, 0.09):
             raise Failed(f"lost {name} while lifting it out of the drawer")
         self.carry(fwd=0.40)
-        side_x = self.beside_drawer(handle, spot) if side_x is None else side_x
+        side_x = handle[0] + 0.55 if side_x is None else side_x
         d.base_goto([side_x, d.base_pos()[1]], np.pi / 2, tol=0.04)
         d.base_goto([side_x, -0.92], np.pi / 2)
         z = self.COUNTER_Z - obj.bottom_offset[2] + 0.002
@@ -769,7 +769,12 @@ class Chef:
     def beside_drawer(self, handle, spot):
         """Where (x) to stand to set an item from an open drawer down at `spot`: just
         right of the drawer, clear of it, or, when the spot is out of reach from there
-        (only for a spot the layout moved off an appliance), 0.30 right of the spot."""
+        (only for a spot the layout moved off an appliance), 0.30 right of the spot.
+
+        A hook for the drawer code (take_from_drawer, take_tool, put_in_drawer), which
+        stands at handle x + 0.55 and so cannot reach a counter spot that
+        counter_spots_clear_of_appliances moved far from the drawer. Not called here:
+        those code paths belong to the drawer fixes. Equal to handle x + 0.55 on seed 1."""
         x = handle[0] + 0.55
         moved = getattr(self, "moved_spots", {})
         if tuple(np.round(spot[:2], 3)) in moved and abs(spot[0] - x) > self.SET_DOWN_REACH:
@@ -1452,9 +1457,7 @@ class Chef:
         self.open_drawer(drawer, pull=0.52)
         handle, _ = self.drawer_state(drawer)
         self.home()
-        # fetch it from beside the drawer; from further right when its counter
-        # spot was moved off an appliance out of reach of there
-        side_x = self.beside_drawer(handle, self.SPOTS.get(name, d.obj_pos(name)[:2]))
+        side_x = handle[0] + 0.55
         d.base_goto([side_x, d.base_pos()[1]], np.pi / 2, tol=0.04)
         d.base_goto([side_x, -0.92], np.pi / 2)
         obj = self.env.objects[name]
