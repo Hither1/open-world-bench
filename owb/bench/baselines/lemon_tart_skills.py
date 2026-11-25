@@ -498,7 +498,6 @@ class Skills:
             raise Refused("it is already out")
         if not self._is_open(self._container_key(place)):
             raise Refused("it is shut away")
-        spot = chef.SPOTS.get(name)
         if place == "fridge":
             chef.fridge_take(name)
         elif place == "toaster_oven":
@@ -506,15 +505,11 @@ class Skills:
         elif place == "dishwasher":
             self._from_rack(name)
         elif place in {x.name for x in self.env.drawers}:
+            # out to where it stands while it is out (the saucepan: the stove), checked
             with doors_disabled(chef), homes_overridden(chef, {name: place}):
-                if name == "whisk":
-                    chef.take_tool(place, "whisk", spot, (0.0, -0.07, 0.0), "long", 0.12)
-                elif name == "saucepan":
-                    chef.stage_saucepan()  # out of its drawer onto the stove
-                else:
-                    chef.take_from_drawer(place, name, spot)
+                chef.fetch_from_drawer(place, name)
         else:
-            chef.take_from_cabinet(chef.cabinet(place), name, spot)
+            chef.fetch_from_cabinet(chef.cabinet(place), name)
 
     def _from_rack(self, name):
         chef, d = self.chef, self.driver
@@ -587,8 +582,7 @@ class Skills:
                     chef.put_in_drawer(where, name)
         elif c == "cabinet":
             cab = chef.cabinet(where)
-            side = float(np.sign(cab.handle_rel[0]))
-            chef.put_in_cabinet(cab, name, (float(cab.hinge[0] + 0.25 * side), -0.25))
+            chef.put_in_cabinet(cab, name, chef.cabinet_floor_spot(cab))
         elif where == "dishwasher":
             chef.to_rack(name)
         elif where == "fridge":
@@ -692,13 +686,36 @@ class Skills:
         if self._where("whisk") != "out":
             raise Refused("the whisk has to be out")
         self.chef.stir(key[1], self.chef.WHISK_REST)
+        self._check_standing(key[1])
+        self._check_standing("whisk")
 
     def do_tip(self, action):
         key = self._target(action["target"], "item")
         dest = self._target(action["destination"], "item")
         if key[1] not in ("bowl", "saucepan") or dest[1] != "tart_pan":
             raise Refused("that does not tip there")
+        lump = "dough" if key[1] == "bowl" else "curd"
+        had = bool(self.env._in_vessel(self._body_pos(lump), key[1])[0])
         self.chef.tip_onto(key[1], "tart_pan", back=(-0.14, 0.0) if key[1] == "bowl" else (0.0, 0.0))
+        self._check_standing(key[1])
+        if had:  # what was in it has to have come out onto the tart pan
+            from owb.scripts.lemon_tart_reference import Failed
+
+            off = self._body_pos(lump)[:2] - self.driver.obj_pos("tart_pan")[:2]
+            if float(np.linalg.norm(off)) > 0.5 * float(self.env.objects["tart_pan"].size[0]):
+                raise Failed(f"the {lump} did not land in the tart pan: it lies {np.round(off, 3)} from its centre")
+
+    def _body_pos(self, body):
+        d = self.driver
+        return np.array(d.sim.data.body_xpos[d.sim.model.body_name2id(body)], float)
+
+    def _check_standing(self, name):
+        """Failed unless `name` is resting on a worktop (counter or stove), not on the floor."""
+        from owb.scripts.lemon_tart_reference import Failed
+
+        p = self.driver.obj_pos(name)
+        if p[2] < 0.85:
+            raise Failed(f"the {name} fell off the counter: it is at {np.round(p, 3)}")
 
     def do_press(self, action):
         key = self._target(action["target"], "fixture")
