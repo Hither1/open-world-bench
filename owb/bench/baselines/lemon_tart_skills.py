@@ -409,12 +409,13 @@ class Skills:
         elif name == "fridge":
             chef.open_fridge()
         elif name == "dishwasher":
-            if not chef.open_dishwasher():
+            chef.open_dishwasher()
+            if "dishwasher" not in self._state()["open"]:
                 raise Failed("dishwasher door did not open")
             chef.home()
             # the fingertips catch the rack's front wall where nothing on the rack is in the way
-            if not chef.pull_rack():
-                raise Failed("dishwasher rack did not come out")
+            chef.pull_rack()
+            chef.ensure_rack_out()  # pulls again if it did not come all the way out
         elif name == "oven_door":
             if chef.pull_handle() < 1.0 or not chef.press_flat():
                 raise Failed("oven door did not open")
@@ -437,9 +438,11 @@ class Skills:
             if not chef.close_fridge():
                 raise Failed("fridge still open")
         elif name == "dishwasher":
-            if not chef.push_rack_in():
+            chef.push_rack_in()
+            chef.close_dishwasher()
+            if chef.d.joint(chef.DW_RACK) > 0.02:
                 raise Failed("dishwasher rack did not go back in")
-            if not chef.close_dishwasher():
+            if "dishwasher" in self._state()["open"]:
                 raise Failed("dishwasher door did not shut")
         elif name == "oven_door":
             _, cur, top = chef.oven_tray()
@@ -518,9 +521,7 @@ class Skills:
     def _from_rack(self, name):
         from owb.scripts.lemon_tart_reference import Failed
         chef, d = self.chef, self.driver
-        rb = chef.rack_box()
-        if rb["out"] < rb["top"] - 0.05:
-            raise Failed(f"the dishwasher rack is only {rb['out']:.3f} m out")
+        chef.ensure_rack_out()
         chef.clear_whisk_from(name)  # taken out with the bowl, the whisk would come along
         if name == "tart_pan":
             d.base_goto([d.obj_pos("tart_pan")[0], -1.25], np.pi / 2)
@@ -556,7 +557,9 @@ class Skills:
     def _check_out_of_rack(self, name):
         from owb.scripts.lemon_tart_reference import Failed
         d = self.driver
-        if self.chef.on_rack(name) or d.obj_pos(name)[2] < 0.9 or self.chef.held_now(name):
+        self.chef.home()  # the hand away from it
+        d.wait(5)
+        if self.chef.on_rack(name) or d.obj_pos(name)[2] < 0.9 or self.chef.gripping(name):
             raise Failed(f"the {name} is not out on the counter (it is at {np.round(d.obj_pos(name), 3)})")
 
     def _pan_out_of_oven(self):

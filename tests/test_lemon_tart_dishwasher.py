@@ -58,4 +58,5 @@ def test_rack_geometry_on_seed_1():
     bowl = chef.object_points("bowl")[:, :2]
     for dx, dy, r in chef.footprint("saucepan", np.diag([-1.0, -1.0, 1.0])):
         assert np.min(np.hypot(bowl[:, 0] - xy[0] - dx, bowl[:, 1] - xy[1] - dy)) >= r
-        assert rb["front"] <= xy[1] + dy - r and xy[1] + dy + r <= rb["back"]
+        # (the cup may stand out over the front wall by RACK_POT_OVERHANG)
+        assert rb["front"] - chef.RACK_POT_OVERHANG <= xy[1] + dy - r and xy[1] + dy + r <= rb["back"]
