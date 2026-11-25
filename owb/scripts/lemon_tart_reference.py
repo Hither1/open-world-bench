@@ -430,6 +430,7 @@ class Chef:
 
     # ---------- fridge ----------
     FRIDGE_HINGE = "fridge_main_group_fridge_door_joint"
+    FRIDGE_OPEN_ENOUGH = np.deg2rad(60)  # wide enough to reach the shelves past the door
     HANDLE_PITCH = np.deg2rad(25)
 
     def fridge_geometry(self):
@@ -459,6 +460,7 @@ class Chef:
         c, s = np.cos(-theta), np.sin(-theta)
         handle0 = np.array([hinge[0] + c * rel[0] - s * rel[1], hinge[1] + s * rel[0] + c * rel[1], handle[2]])
         z = 1.30
+        self.torso_down()
         d.say("fridge: drive to the door")
         d.base_goto([handle0[0] - 0.08, handle0[1] - 0.72], np.pi / 2)
         d.set_gripper(False)
@@ -580,13 +582,24 @@ class Chef:
         d = self.d
         z = 0.86
         theta = d.joint(self.FRIDGE_HINGE)
+        edge = hinge[:2] + 0.78 * np.array([-np.cos(theta), -np.sin(theta)])
         d.say("fridge: move round the door edge to push it from inside")
-        d.base_goto([4.30, -1.65], np.pi / 2)
+        # stand far enough back that the hand can pass well in front of the door's edge
+        d.base_goto([4.30, min(-1.65, edge[1] - 0.36)], np.pi / 2)
+        theta = d.joint(self.FRIDGE_HINGE)  # where the door is now
         edge = hinge[:2] + 0.78 * np.array([-np.cos(theta), -np.sin(theta)])
         R = self.DOWN_Y
         w1 = np.array([edge[0] - 0.10, edge[1] - 0.06, 1.0])
-        d.arm_to(w1, R, max_steps=120, tol=0.02)
+        # the open hand is wide along y: back off from the edge first, cross over in
+        # front of it, then step in beside it (going straight across knocks the door shut)
+        clear_y = edge[1] - 0.15
+        p = d.eef_pos()
+        if p[1] > clear_y:
+            d.arm_to([p[0], clear_y, max(p[2], 1.0)], R, max_steps=60, tol=0.03)
+        d.arm_to([w1[0], clear_y, 1.0], R, max_steps=120, tol=0.02)
+        d.arm_to(w1, R, max_steps=60, tol=0.02)
         d.arm_to([w1[0], w1[1], z], R, max_steps=60, tol=0.02)
+        theta = d.joint(self.FRIDGE_HINGE)
         inside = self.fridge_face_point(theta, hinge, 0.60, 0.12, z)
         d.arm_to([w1[0], inside[1] + 0.05, z], R, max_steps=80, tol=0.02)
         d.arm_to(inside, R, max_steps=80, tol=0.02)
@@ -605,6 +618,7 @@ class Chef:
     def close_fridge(self):
         d = self.d
         hinge, _, theta = self.fridge_geometry()
+        self.torso_down()
         z = 1.15
         r = 0.55
         R = self.DOWN_Y
@@ -929,6 +943,22 @@ class Chef:
         """Stance x for the door: at the oven's middle."""
         return 2.44 + self.oven_shift()
 
+    OVEN_TORSO = 0.0  # torso height the oven, knob and fridge-door motions were tuned at
+
+    def torso_down(self, height=None):
+        """Bring a raised torso back down to `height` (default OVEN_TORSO) in small
+        steps, so that nothing in the hand is shaken. An earlier skill can leave the
+        torso up (a high shelf); every stance and reach here assumes it is down."""
+        d = self.d
+        height = self.OVEN_TORSO if height is None else height
+        if abs(d.torso() - height) < 0.01:
+            return
+        for h in (0.15, 0.10, 0.05, 0.0):
+            if d.torso() > h + height + 0.01:
+                d.torso_to(h + height)
+                d.wait(3)
+        d.torso_to(height)
+
     def oven_door_geom(self):
         d = self.d
         m = d.sim.model
@@ -942,6 +972,7 @@ class Chef:
         hinge, top = self.oven_door_geom()
         d.say("oven: open the door")
         self.home()
+        self.torso_down()
         self.drive(self.OVEN_X, -1.13)
         handle = d.geom_pos("toaster_oven_main_group_door_handle_main")
         R = self.hook_R(np.deg2rad(60))
@@ -1005,6 +1036,7 @@ class Chef:
         if x is None:
             x = 2.50 + self.oven_shift()
         self.home()
+        self.torso_down()
         self.drive(*self.TRAY_STANCE)
         edge, cur, top = self.oven_tray()
         # straight in, wrist pitched 35 degrees: flat enough to pass under the
@@ -1069,16 +1101,61 @@ class Chef:
         lo, hi = m.jnt_range[m.joint_name2id(self.KNOB_JOINT[knob])]
         return (d.joint(self.KNOB_JOINT[knob]) - lo) / (hi - lo)
 
-    def turn_knob(self, knob, target, max_grasps=6):
+    FINGER_T = 0.011  # outer face of an open finger beyond its pad (the Panda finger's thickness)
+
+    def open_fingers_to(self, width, steps=40):
+        """Open (or close) the fingers to about `width` and hold them there.
+
+        The gripper action only says which way to move, so servo on the measured
+        width; a zero action then keeps the fingers where they are."""
+        d = self.d
+        for _ in range(steps):
+            e = width - d.finger_width()
+            d.grip = -1.0 if e > 0.004 else (1.0 if e < -0.004 else 0.0)
+            d.step()
+        d.grip = 0.0
+        return d.finger_width()
+
+    def knob_reach(self, knob):
+        """Radius the knob's parts (fin, dial) stick out from its axis, from the live geoms."""
+        m = self.d.sim.model
+        body = m.geom_bodyid[m.geom_name2id(self.KNOB_GEOM[knob])]
+        r = 0.0
+        for g in range(m.ngeom):
+            if m.geom_bodyid[g] == body and m.geom_contype[g]:
+                r = max(r, float(np.max(m.geom_size[g])))
+        return r
+
+    def knob_finger_opening(self, knob):
+        """How wide to open the fingers around a knob: enough to clear its dial with a
+        centimetre to spare, but not so wide that an open finger reaches a neighbouring
+        knob's fin (they stand only a few cm apart, and a fin turned sideways sticks
+        out towards the neighbour)."""
+        d = self.d
+        c = d.geom_pos(self.KNOB_GEOM[knob])
+        own = self.knob_reach(knob)
+        room = np.inf
+        for other in self.KNOB_GEOM:
+            if other != knob:
+                gap = float(np.linalg.norm((d.geom_pos(self.KNOB_GEOM[other]) - c)[[0, 2]]))
+                room = min(room, gap - self.knob_reach(other) - self.FINGER_T - 0.010)
+        return float(np.clip(min(2 * own + 0.02, 2 * room), 2 * own + 0.004, 0.078))
+
+    def turn_knob(self, knob, target, max_grasps=6, up=None):
         """Pinch the knob's fin and twist the wrist about the knob axis until the
-        knob passes `target` (normalised). target > current turns it up, else down."""
+        knob passes `target` (normalised). target > current turns it up, else down
+        (or `up` says which way; a knob already past the target in that direction is done)."""
         d = self.d
         m = d.sim.model
         lo, hi = m.jnt_range[m.joint_name2id(self.KNOB_JOINT[knob])]
-        up = target > self.knob_value(knob)
+        self.torso_down()
+        if up is None:
+            up = target > self.knob_value(knob)
         pitch = np.deg2rad(30)
         approach = np.array([0.0, np.cos(pitch), -np.sin(pitch)])
         R0 = grip_R(approach, [-1.0, 0, 0])
+        # open only part way: fully open fingers reach the neighbouring knobs and turn them too
+        opening = self.knob_finger_opening(knob)
         for _ in range(max_grasps):
             val = self.knob_value(knob)
             if (up and val >= target) or (not up and val <= target):
@@ -1093,11 +1170,11 @@ class Chef:
                 g += np.pi
             Rg = rot_y(g) @ R0
             c = d.geom_pos(self.KNOB_GEOM[knob])
-            d.set_gripper(False, steps=6)
             # get in front of the knob with a neutral wrist, then roll in place:
             # asking for a rolled pose from far away sends the arm through a singularity
             pre = c - approach * 0.07
             d.arm_to(pre, R0, max_steps=100, tol=0.012, rot_tol=0.06, quiet=True)
+            self.open_fingers_to(opening, steps=24)
             n_roll = int(abs(g) / 0.05) + 1
             for i in range(n_roll):
                 d.goal_pos, d.goal_R = pre, rot_y(g * (i + 1) / n_roll) @ R0
@@ -1118,7 +1195,7 @@ class Chef:
                 d.goal_pos = c + approach * 0.002
                 d.step()
             d.hold_here()
-            d.set_gripper(False)
+            self.open_fingers_to(opening, steps=16)
             d.arm_line(d.eef_pos() - approach * 0.07, speed=0.012, max_steps=20, tol=0.02, quiet=True)
             # unwind the wrist before going anywhere else
             d.arm_to(pre, R0, max_steps=50, tol=0.02, rot_tol=0.1, quiet=True)

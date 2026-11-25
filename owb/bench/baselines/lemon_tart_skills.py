@@ -410,15 +410,19 @@ class Skills:
         from owb.scripts.lemon_tart_reference import Failed
         key = self._target(action["target"], "drawer", "cabinet", "fixture")
         c, name = key
-        if self._is_open(key):
-            raise Refused("it is already open")
         chef = self.chef
+        # a fridge door knocked ajar counts as open, but it is not open far enough to reach in: open it the rest of the way
+        ajar = name == "fridge" and chef.d.joint(chef.FRIDGE_HINGE) < chef.FRIDGE_OPEN_ENOUGH
+        if self._is_open(key) and not ajar:
+            raise Refused("it is already open")
         if c == "drawer":
             chef.open_drawer(name, pull=0.52)
         elif c == "cabinet":
             chef.open_cabinet(name)
         elif name == "fridge":
             chef.open_fridge()
+            if not self._is_open(key) or chef.d.joint(chef.FRIDGE_HINGE) < chef.FRIDGE_OPEN_ENOUGH:
+                raise Failed(f"fridge door did not open (it is at {np.rad2deg(chef.d.joint(chef.FRIDGE_HINGE)):.0f} deg)")
         elif name == "dishwasher":
             chef.open_dishwasher()
             if "dishwasher" not in self._state()["open"]:
@@ -574,6 +578,7 @@ class Skills:
         _, cur, top = chef.oven_tray()
         if cur < top - 0.02:
             raise Refused("the oven rack is pushed in")
+        chef.torso_down()
         p = d.obj_pos("tart_pan")
         d.base_goto([p[0], -1.20], np.pi / 2)
         chef.pick_pan()
@@ -650,6 +655,7 @@ class Skills:
             _, cur, top = chef.oven_tray()
             if cur < top - 0.02:
                 raise Refused("the oven rack is pushed in")
+            chef.torso_down()
             p = d.obj_pos("tart_pan")
             chef.drive(p[0], chef.STANCE_Y)
             chef.pick_pan()
@@ -798,7 +804,7 @@ class Skills:
         order = getattr(self.env, "knob_order", None)
         # the oven's order rule, as it stands before the attempt
         held = order is not None and not (order.free(key[1]) if up else order.free_down(key[1]))
-        if not chef.turn_knob(key[1], target):
+        if not chef.turn_knob(key[1], target, up=up):
             if held:
                 raise Refused("the knob will not turn that way")
             raise _failed(f"knob {key[1]} stopped at {chef.knob_value(key[1]):.3f}, wanted {target:.2f}")
