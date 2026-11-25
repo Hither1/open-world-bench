@@ -473,7 +473,10 @@ class FullChef(MixChef, LockChef):
             self.drive(x, stance_y)
         if not self.held(name, self.held_tol(name)):
             raise Failed(f"dropped the {name} on the way to the counter (it is at {np.round(d.obj_pos(name), 3)})")
-        self.grasp_off = d.obj_pos(name) - d.eef_pos()
+        if name in ("whisk",) + self.VESSELS:
+            # these hang from the fingers and settle in the hand on the way: aim with
+            # where it hangs now (bags and the knife keep the offset of the pick)
+            self.grasp_off = d.obj_pos(name) - d.eef_pos()
         z = floor_z - self.env.objects[name].bottom_offset[2] + drop
         self.place(name, [spot[0], spot[1], z], above=above, retreat=retreat)
         self.check_set_down(name, spot, floor_z)
