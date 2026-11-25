@@ -1773,8 +1773,9 @@ class FullChef(MixChef, LockChef):
         self.ensure_rack_out()
         if not self.on_rack(name):
             raise Failed(f"the {name} is not on the dishwasher rack (it is at {np.round(d.obj_pos(name), 3)})")
-        if clear_whisk:
+        if clear_whisk and name in ("bowl", "saucepan") and self.on_rack("whisk") and self.whisk_in(name):
             self.clear_whisk_from(name)
+            self.ensure_rack_out()  # setting the whisk down pressed the rack in a little
         for attempt in range(first_attempt, first_attempt + attempts):
             z0 = d.obj_pos(name)[2]
             try:
