@@ -281,8 +281,11 @@ class Skills:
         # with a rack pulled out, what stands on it is in front of the oven's or dishwasher's box
         ov = self.env.toaster_oven
         half = 0.5 * np.asarray(ov.size)
+        # (in front of the box only while the rack is out: with it in, that is the counter top,
+        # and where the oven stands over the dishwasher things lie there on their way to the rack)
+        front = ov.pos[1] - half[1] - (0.35 if self.driver.joint("toaster_oven_main_group_rack0_joint") > 0.03 else 0.0)
         if (abs(p[0] - ov.pos[0]) < half[0] + 0.05 and abs(p[2] - ov.pos[2]) < half[2]
-                and ov.pos[1] - half[1] - 0.35 < p[1] < ov.pos[1] + half[1]):
+                and front < p[1] < ov.pos[1] + half[1]):
             return "toaster_oven"
         dw = self.env.dishwasher
         half = 0.5 * np.asarray(dw.size)
@@ -581,6 +584,7 @@ class Skills:
         chef.place("tart_pan", [spot[0], spot[1], z], above=0.12, retreat=(0, -0.03, 0.12))
 
     def do_put(self, action):
+        from owb.scripts.lemon_tart_reference import Failed
         key = self._target(action["target"], "item", "half")
         dest = self._target(action["destination"], "drawer", "cabinet", "fixture")
         chef, d = self.chef, self.driver
@@ -611,7 +615,10 @@ class Skills:
                 chef.put_in_cabinet(cab, name, (float(cab.hinge[0] + 0.25 * side), -0.25))
         elif where == "dishwasher":
             if origin == "dishwasher":
-                return  # it is in there already
+                if chef.on_rack(name):
+                    return  # it is in there already
+                # lying on the open door or the tub floor, under the rack: out of the hand's reach
+                raise Failed(f"the {name} is not on the rack (it is at {np.round(d.obj_pos(name), 3)})")
             chef.to_rack(name)  # checks that it ended up on the rack
         elif where == "fridge":
             if name != "egg":

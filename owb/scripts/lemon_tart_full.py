@@ -1411,6 +1411,12 @@ class FullChef(MixChef, LockChef):
     RACK_POT_REACH_Y = -0.775
     # room between things on the rack: the hand's outer finger goes down between them
     RACK_GAP = 0.025
+    # a rack this far short of all the way out is still worked on, if pulling it would
+    # mean pressing on what stands on it
+    RACK_OUT_ENOUGH = 0.06
+    # and this far short, it is not pulled at all: every pull on a loaded rack risks pushing
+    # it in instead, or knocking something off its front
+    RACK_OUT_CLOSE = 0.04
 
     def object_points(self, name):
         """World points on the collision geometry of item `name` (mesh vertices, or the corners of a primitive's box)."""
@@ -1467,14 +1473,22 @@ class FullChef(MixChef, LockChef):
         """The rack slides back a little whenever something set on it presses on it; pull it
         out again before working on it (it came out with the door the model opened)."""
         rb = self.rack_box()
-        if rb["out"] >= rb["top"] - 0.02:
+        if rb["out"] >= rb["top"] - self.RACK_OUT_CLOSE:
             return
         # (called from skills that run with the door and rack actions stubbed out: the
         # class's own pull_rack, not the instance attribute)
         for k, shift in enumerate((0.0, 0.06)):
+            hook = self.rack_lane_x(self.DW_HOOK_X + self.dw_shift() + shift, strict=True)
+            if hook is None:
+                if rb["out"] >= rb["top"] - self.RACK_OUT_ENOUGH:
+                    # Nowhere along the front wall for the fingertips: they would come down on
+                    # the saucepan's cup standing out over it, push the rack in and knock the
+                    # pan off. A few cm short of all the way out is good enough to work on.
+                    self.d.say(f"dishwasher: the rack is {rb['out']:.3f} m out; its front wall is taken, leaving it there")
+                    return
+                hook = self.DW_HOOK_X + self.dw_shift() + shift
             self.d.say(f"dishwasher: the rack is only {rb['out']:.3f} m out; pulling it out again")
             self.home()
-            hook = self.rack_lane_x(self.DW_HOOK_X + self.dw_shift() + shift)
             FullChef.pull_rack(self, hook_x=hook)
             self.home()
             rb = self.rack_box()
@@ -1500,9 +1514,10 @@ class FullChef(MixChef, LockChef):
         return bool(rb["left"] - 0.03 < p[0] < rb["right"] + 0.03 and rb["front"] - 0.08 < p[1] < rb["back"] + 0.03
                     and rb["floor"] - 0.03 < p[2] < rb["floor"] + 0.30 and not self.held_now(name))
 
-    def rack_lane_x(self, prefer, outside=False):
+    def rack_lane_x(self, prefer, outside=False, strict=False):
         """Where along the rack's front wall the hand can catch it (or, `outside`, press on
-        it): `prefer` if nothing is in the way there, else the nearest x that is clear.
+        it): `prefer` if nothing is in the way there, else the nearest x that is clear
+        (with nothing clear: `prefer`, or None if `strict`).
 
         In the way: any item with a point where the fingers go (just over the wall top,
         a few cm either side of it), within 3.5 cm of the fingertips in x; or higher up,
@@ -1538,6 +1553,8 @@ class FullChef(MixChef, LockChef):
             return float(prefer)
         options = [x for x in np.arange(lo_x, hi_x + 1e-9, 0.005) if clear(x)]
         if not options:
+            if strict:
+                return None
             self.d.say(f"dishwasher: no clear stretch of the rack wall; using x = {prefer:.3f}")
             return float(prefer)
         x = float(min(options, key=lambda v: abs(v - prefer)))
@@ -1554,17 +1571,31 @@ class FullChef(MixChef, LockChef):
         top = self.env.objects[name].size[2]
         # in front of the rack, low enough to pass under the counter lip
         z_in = self.RACK_FLOOR + top + 0.10
+        if name in ("knife", "whisk"):
+            # (the long thin ones, held at one end: the bowl and the saucepan go in as tuned,
+            # lifted higher they come down harder on the rack and slide it in)
+            z_in = self.rack_pass_z(name, xy, off, z_in)
         p = d.eef_pos()
         if p[1] > -0.80:
             # the hand is still out over the counter (a carry that fell short): back out
             # over the floor first, or the way down runs into the counter's edge
             d.arm_to(np.array([p[0], -0.92, max(p[2], 1.05)]), max_steps=120, tol=0.03, quiet=True)
-        d.arm_to(np.array([xy[0], -0.92, z_in + 0.10]) - off, max_steps=130, tol=0.02, quiet=True)
-        d.arm_line(np.array([xy[0], -0.92, z_in]) - off, speed=0.012, max_steps=40, tol=0.02, quiet=True)
         goal = np.array([xy[0], xy[1], z_in]) - off
         if reach_y is not None:
             goal[1] = min(goal[1], reach_y)
-        d.arm_line(goal, speed=0.01, max_steps=50, tol=0.015, quiet=True)
+        for k in range(2):
+            d.arm_to(np.array([xy[0], -0.92, z_in + 0.10]) - off, max_steps=130, tol=0.02, quiet=True)
+            d.arm_line(np.array([xy[0], -0.92, z_in]) - off, speed=0.012, max_steps=40, tol=0.02, quiet=True)
+            d.arm_line(goal, speed=0.01, max_steps=50, tol=0.015, quiet=True)
+            if d.eef_pos()[1] > self.rack_box()["front"] - 0.05 or k:
+                break
+            # The arm folded up on its stops this close to the base and did not get in
+            # under the counter: let go here and the thing drops past the rack. Back out,
+            # step the base back, and go in again with the arm further out.
+            d.say(f"the hand did not get in over the rack (at y {d.eef_pos()[1]:.3f} for {goal[1]:.3f}); stepping back")
+            d.arm_line(np.array([d.eef_pos()[0], -0.95, z_in + 0.12]) - np.array([0.0, 0.0, off[2]]), speed=0.012, max_steps=50, tol=0.03, quiet=True)
+            pb = d.base_pos()
+            d.base_goto([pb[0], pb[1] - 0.07], d.base_yaw())
         last = d.obj_pos(name)[2]
         still = 0
         r0 = d.joint(self.DW_RACK)
@@ -1581,6 +1612,47 @@ class FullChef(MixChef, LockChef):
         d.wait(4)
         d.arm_line(d.eef_pos() - d.eef_R()[:, 2] * 0.12, speed=0.012, max_steps=30, tol=0.02, quiet=True)
         d.say(f"{name} on the rack at {np.round(d.obj_pos(name), 3)} (rack {r0:.3f} -> {d.joint(self.DW_RACK):.3f} m out)")
+
+    # the held thing's lowest point is not taken in over the rack higher than this: the hand
+    # above it has to pass under the counter's edge
+    RACK_PASS_TOP = 0.72
+
+    def hand_points(self):
+        """World corners of the gripper's hand (the wide part above the fingers)."""
+        d = self.d
+        m, data = d.sim.model._model, d.sim.data._data
+        g = d.sim.model.geom_name2id("gripper0_right_hand_collision")
+        c, h = np.asarray(m.geom_aabb[g][:3], float), np.asarray(m.geom_aabb[g][3:], float)
+        local = c + h * np.array([[sx, sy, sz] for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)], float)
+        return np.asarray(data.geom_xpos[g]) + local @ np.asarray(data.geom_xmat[g]).reshape(3, 3).T
+
+    def rack_pass_z(self, name, xy, off, z_in):
+        """Height for the held `name`'s origin as it goes in over the rack to `xy`: `z_in`, or
+        higher so that neither it nor the hand holding it runs into what already stands in
+        the way (the hand, wider than the knife, catches the saucepan's cup beside the
+        cutlery tray, say: it pushes the rack in, and the knife is let go over the open door)."""
+        d = self.d
+        o = d.obj_pos(name)
+        need, high = -np.inf, -np.inf
+        for part, carried in ((name, self.object_points(name) - o), ("hand", self.hand_points() - o)):
+            x_lo, x_hi = xy[0] + carried[:, 0].min() - 0.015, xy[0] + carried[:, 0].max() + 0.015
+            y_lo, y_hi = -0.92 + off[1] + carried[:, 1].min(), xy[1] + carried[:, 1].max() + 0.01
+            top = -np.inf
+            for n in self.env.objects:
+                if n == name:
+                    continue
+                q = self.object_points(n)
+                sel = (q[:, 0] > x_lo) & (q[:, 0] < x_hi) & (q[:, 1] > y_lo) & (q[:, 1] < y_hi) & (q[:, 2] < 0.85)
+                if sel.any():
+                    top = max(top, float(q[sel, 2].max()))
+            if top + 0.015 - carried[:, 2].min() > need:
+                need, high = top + 0.015 - carried[:, 2].min(), top
+        if need <= z_in:
+            return z_in
+        low = float((self.object_points(name) - o)[:, 2].min())
+        z = min(need, self.RACK_PASS_TOP - low)
+        d.say(f"{name}: going in over the rack at z {z:.3f} instead of {z_in:.3f}, over what is in the way (top {high:.3f})")
+        return max(z, z_in)
 
     def pull_rack(self, hook_x=None):
         """Pull the rack out, the fingertips on a clear stretch of its front wall."""
@@ -1628,9 +1700,17 @@ class FullChef(MixChef, LockChef):
 
     def push_rack_in(self, x=None):
         """Push the rack in, the fingertips on a stretch of its front wall that nothing sticks out over."""
-        if x is None:
-            x = self.rack_lane_x(self.DW_PUSH_X + self.dw_shift(), outside=True)
-        return super().push_rack_in(x=x)
+        lane = x
+        for attempt in range(2):
+            if lane is None:
+                x = self.rack_lane_x(self.DW_PUSH_X + self.dw_shift(), outside=True)
+            if super().push_rack_in(x=x):
+                return True
+            # Stopped short (the arm runs out of reach once the base is at the open door's
+            # end): press again from the new stance, before the door is shut on it; shut
+            # against a rack still out, the door shoves the saucepan's cup off the front.
+            self.d.say(f"dishwasher: rack still {self.d.joint(self.DW_RACK):.3f} m out; pressing again")
+        return self.d.joint(self.DW_RACK) < 0.02
 
     def footprint(self, name, R=None):
         """Discs (dx, dy, r), relative to `name`'s origin, covering its outline seen from above
@@ -1823,6 +1903,8 @@ class FullChef(MixChef, LockChef):
         else:
             raise Failed(f"could not lift the {name}")
         self.carry(fwd=0.40)
+        if self.elbow() > -0.45:
+            self.unlock_elbow()
         self.onto_rack(name)
 
     def onto_rack(self, name, avoid=()):
@@ -1868,6 +1950,7 @@ class FullChef(MixChef, LockChef):
             for k in (1, 2, 3):
                 d.arm_to(p0, axis_rot([0.0, 0.0, 1.0], turn * k / 3) @ R0, max_steps=40, tol=0.03, rot_tol=0.08, quiet=True)
             d.say(f"knife turned: blade now along {np.round(self.knife_dir(), 2)}")
+        steps = need = 0
         if name == "saucepan":
             # Turn it so that the handle points into the machine. Pointing out
             # of the front it keeps the door from shutting. (Clockwise: the
@@ -1895,6 +1978,14 @@ class FullChef(MixChef, LockChef):
         # out from under the counter's edge and up, before the arm is drawn in
         d.arm_line([d.eef_pos()[0], -0.95, d.eef_pos()[2] + 0.04], speed=0.012, max_steps=50, tol=0.03, quiet=True)
         d.arm_line([d.eef_pos()[0], -0.95, 1.20], speed=0.012, max_steps=70, tol=0.03, quiet=True)
+        if name == "saucepan" and steps:
+            # The turn that set the handle pointing in left the wrist on its stops (joints 5
+            # and 7 at 2.9 rad): turned back the same way round, the empty hand unwinds it.
+            # Otherwise the arm cannot get back to its rest pose, and every later pick misses.
+            R0 = d.eef_R().copy()
+            p0 = d.eef_pos().copy()
+            for k in range(1, steps + 1):
+                d.arm_to(p0, axis_rot([0.0, 0.0, 1.0], need * k / steps) @ R0, max_steps=40, tol=0.03, rot_tol=0.08, quiet=True)
         d.say(f"{name} in the dishwasher at {np.round(d.obj_pos(name), 3)}")
         self.carry(fwd=0.40)
         d.wait(5)

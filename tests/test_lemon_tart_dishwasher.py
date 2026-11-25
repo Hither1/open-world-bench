@@ -50,6 +50,14 @@ def test_rack_geometry_on_seed_1():
         assert abs(chef.rack_lane_x(2.02) - 2.02) >= 0.035
     finally:
         chef.object_points = pts
+    # things along the whole wall: no hook point; strict says so, otherwise the preferred x
+    row = np.array([[x, rb["wall_y"] + 0.02, rb["wall_top"] + 0.01] for x in np.arange(1.6, 2.6, 0.01)])
+    chef.object_points = lambda n: row if n == "whisk" else pts(n)
+    try:
+        assert chef.rack_lane_x(2.02, strict=True) is None
+        assert chef.rack_lane_x(2.02) == 2.02
+    finally:
+        chef.object_points = pts
     # a bag standing on the counter top over the dishwasher is not in the hand's way
     bag = np.array([[2.02, rb["wall_y"] + 0.02, rb["wall_top"] + 0.40]])
     chef.object_points = lambda n: bag if n == "flour" else pts(n)
