@@ -14,8 +14,9 @@ What the skills do not give away:
   door actions disabled, so which door to open stays the model's choice.
 - The knob order. turn(knob, up) on the wrong knob is simply refused by the oven.
 
-Skill coverage is tuned to seed 1's layout (the scripted controller's counter
-spots and stances). Other seeds have not been checked.
+Skill coverage was tuned on seed 1's layout. The toaster oven's stances and
+tray points follow the oven wherever the layout puts it, and counter spots that
+would land on an appliance move to free worktop.
 """
 from __future__ import annotations
 
@@ -41,6 +42,13 @@ POUR_SHARE = {"flour": 0.40, "sugar": 0.33, "egg": 0.36}
 
 class Refused(RuntimeError):
     """A skill that cannot start; the message is a player-facing category."""
+
+
+def _failed(message):
+    """The scripted controller's Failed (the model sees "the attempt did not work").
+    Imported late: the controller pulls in the simulator."""
+    from owb.scripts.lemon_tart_reference import Failed
+    return Failed(message)
 
 
 GUIDE = f"""You control a PandaOmron mobile manipulator in a simulated kitchen through
@@ -413,7 +421,7 @@ class Skills:
             chef.pull_rack(hook_x=2.02)
         elif name == "oven_door":
             if chef.pull_handle() < 1.0 or not chef.press_flat():
-                raise Failed("oven door did not open")
+                raise _failed("oven door did not open")
         else:
             raise Refused("that does not open")
 
@@ -430,7 +438,7 @@ class Skills:
         elif name == "fridge":
             chef.carry(z=1.15, fwd=0.40)
             if not chef.close_fridge():
-                raise Failed("fridge still open")
+                raise _failed("fridge still open")
         elif name == "dishwasher":
             chef.push_rack_in()
             chef.close_dishwasher()
@@ -518,6 +526,7 @@ class Skills:
             spot = chef.SPOTS["tart_pan"]
             chef.drive(spot[0], -1.15)
             chef.set_down("tart_pan", spot, chef.COUNTER_Z)
+            self._check_set_down("tart_pan", spot)
             return
         chef.grab_tool(name)
         d.arm_line([d.eef_pos()[0], -0.95, d.eef_pos()[2] + 0.03], speed=0.012, max_steps=60, tol=0.02, quiet=True)
@@ -549,6 +558,14 @@ class Skills:
         chef.grasp_off = d.obj_pos("tart_pan") - d.eef_pos()
         z = chef.COUNTER_Z - self.env.objects["tart_pan"].bottom_offset[2] + 0.005
         chef.place("tart_pan", [spot[0], spot[1], z], above=0.12, retreat=(0, -0.03, 0.12))
+        self._check_set_down("tart_pan", spot)
+
+    def _check_set_down(self, name, spot, tol=0.10):
+        """Raise Failed unless `name` stands on the worktop near `spot`, not in the gripper."""
+        p = self.driver.obj_pos(name)
+        if (np.linalg.norm(p[:2] - np.asarray(spot[:2], float)) > tol or p[2] < self.chef.COUNTER_Z - 0.03
+                or p[2] > self.chef.COUNTER_Z + 0.25 or self.chef.held(name, 0.05)):
+            raise _failed(f"the {name} did not end up at {np.round(spot, 3)}: it is at {np.round(p, 3)}")
 
     def do_put(self, action):
         key = self._target(action["target"], "item", "half")
@@ -605,6 +622,8 @@ class Skills:
             r = 0.5 * float(self.env.objects["tart_pan"].size[0])
             z = edge[2] - self.env.objects["tart_pan"].bottom_offset[2] + 0.006
             chef.place("tart_pan", [chef.PAN_ON_TRAY_X, edge[1] + r + 0.015, z], above=0.12, retreat=(0, -0.03, 0.12))
+            if self._where("tart_pan") != "toaster_oven" or chef.held("tart_pan", 0.05) or d.obj_R("tart_pan")[2, 2] < 0.9:
+                raise _failed(f"the tart pan is not on the oven rack: {np.round(d.obj_pos('tart_pan'), 3)}")
         elif where == "stove":
             if name != "saucepan":
                 raise Refused("it does not go on the stove")
@@ -627,6 +646,7 @@ class Skills:
         if self._where(key[1]) != "out":
             raise Refused("take it out first")
         self.chef.pour_part(key[1], dest[1], POUR_SHARE[key[1]], self.chef.SPOTS[key[1]])
+        self._check_set_down(key[1], self.chef.SPOTS[key[1]])
 
     def do_cut(self, action):
         key = self._target(action["target"], "item")
@@ -681,10 +701,22 @@ class Skills:
         key = self._target(action["target"], "fixture")
         if key[1] != "oven_button":
             raise Refused("nothing to press there")
+        env = self.env
+        if getattr(env, "oven_lock", None) is None:
+            try:
+                self.chef.press_button()
+            except Exception:
+                pass
+            return
+        before = env.lock_state()
         try:
             self.chef.press_button()
         except Exception:
             pass  # a press while unlocked changes nothing; Senses reports the click
+        after = env.lock_state()
+        if (after["unlock_presses"] == before["unlock_presses"]
+                and after["presses_while_unlocked"] == before["presses_while_unlocked"]):
+            raise _failed("the button was not pushed in far enough to click")
 
     def do_turn(self, action):
         key = self._target(action["target"], "knob")
@@ -693,9 +725,15 @@ class Skills:
         chef = self.chef
         chef.home()
         chef.drive(*chef.KNOB_STANCE)
-        target = chef.KNOB_ON + (0.25 if key[1] == "time" else 0.0) if action["direction"] == "up" else chef.KNOB_OFF
+        up = action["direction"] == "up"
+        target = chef.KNOB_ON + (0.25 if key[1] == "time" else 0.0) if up else chef.KNOB_OFF
+        order = getattr(self.env, "knob_order", None)
+        # the oven's order rule, as it stands before the attempt
+        held = order is not None and not (order.free(key[1]) if up else order.free_down(key[1]))
         if not chef.turn_knob(key[1], target):
-            raise Refused("the knob will not turn that way")
+            if held:
+                raise Refused("the knob will not turn that way")
+            raise _failed(f"knob {key[1]} stopped at {chef.knob_value(key[1]):.3f}, wanted {target:.2f}")
 
     def do_slide(self, action):
         key = self._target(action["target"], "fixture")

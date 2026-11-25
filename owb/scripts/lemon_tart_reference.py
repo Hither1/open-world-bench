@@ -897,7 +897,20 @@ class Chef:
     # ---------- toaster oven ----------
     OVEN_DOOR = "toaster_oven_main_group_door_joint"
     OVEN_RACK = "toaster_oven_main_group_rack0_joint"
-    OVEN_X = 2.44
+    # The stances and offsets below were tuned on seed 1, where the toaster oven
+    # stands at x = OVEN_X_SEED1. The layout samples the oven's x per seed, so
+    # every oven x is written as its seed-1 value plus oven_shift(), which is
+    # exactly 0.0 on seed 1.
+    OVEN_X_SEED1 = 2.4400675
+
+    def oven_shift(self):
+        """How far right of its seed-1 place the toaster oven stands (rounded to 0.1 mm)."""
+        return round(float(self.env.toaster_oven.pos[0]) - self.OVEN_X_SEED1, 4) + 0.0
+
+    @property
+    def OVEN_X(self):
+        """Stance x for the door: at the oven's middle."""
+        return 2.44 + self.oven_shift()
 
     def oven_door_geom(self):
         d = self.d
@@ -963,12 +976,17 @@ class Chef:
         top = m.jnt_range[m.joint_name2id(self.OVEN_RACK)][1]
         return np.array([g[0], g[1] - half[1], g[2] + half[2]]), d.joint(self.OVEN_RACK), top
 
-    TRAY_STANCE = (2.50, -1.13)
+    @property
+    def TRAY_STANCE(self):
+        return (2.50 + self.oven_shift(), -1.13)
 
-    def slide_oven_tray(self, out, x=2.50):
+    def slide_oven_tray(self, out, x=None):
         """Slide the tray out (True) or in (False). It has no handle: going out,
-        the fingertips press down on it and drag; going in, they push its front edge."""
+        the fingertips press down on it and drag; going in, they push its front edge.
+        `x` is where the fingertips touch it (default: 6 cm right of the oven's middle)."""
         d = self.d
+        if x is None:
+            x = 2.50 + self.oven_shift()
         self.home()
         self.drive(*self.TRAY_STANCE)
         edge, cur, top = self.oven_tray()
@@ -1023,7 +1041,9 @@ class Chef:
         "temperature": "toaster_oven_main_group_knob_temp_main",
         "time": "toaster_oven_main_group_knob_time_main",
     }
-    KNOB_STANCE = (2.47, -1.0)
+    @property
+    def KNOB_STANCE(self):
+        return (2.47 + self.oven_shift(), -1.0)
 
     def knob_value(self, knob):
         """Normalised knob position, the same number the tracker thresholds."""
@@ -1270,7 +1290,10 @@ class Chef:
 
     STOVE_SPOT = (3.02, -0.48)
 
-    DISH_X = 2.385  # where a dish sits on the oven tray: left of the stretch the fingers push
+    @property
+    def DISH_X(self):
+        """Where a dish sits on the oven tray: left of the stretch the fingers push."""
+        return 2.385 + self.oven_shift()
     PAN_SPOT = (3.60, -0.52)  # where the tart ends up on the counter
     KNOB_ON = 0.32
     KNOB_OFF = 0.03

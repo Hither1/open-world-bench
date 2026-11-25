@@ -89,8 +89,118 @@ class FullChef(MixChef, LockChef):
     def __init__(self, driver, usable=True):
         super().__init__(driver, usable=True)
         self.SPOTS = dict(self.SPOTS, **self.FLOW_SPOTS)
+        self.SPOTS.update(self.counter_spots_clear_of_appliances())
         self.POT_GRIP = self.FLOW_POT_GRIP
         self.recipe = None
+
+    # ---------- counter spots on other layouts ----------
+    # FLOW_SPOTS were laid out on seed 1. The layout samples where the toaster
+    # oven, coffee machine and toaster stand along the back of the worktop, so on
+    # other seeds some spots fall on (or under the drop-down door of) one of them.
+    # Only those spots move; on seed 1 none does.
+    OVEN_DOOR_SWEEP = 0.23  # the open door reaches this far in front of the oven, metres
+    ROW = ("flour", "sugar", "egg")  # the containers' row over the dishwasher
+    ROW_PITCH = 0.15  # centre to centre, as on seed 1: the side grip needs the room
+    ROW_STRETCH_LEFT = 1.78  # right of the sink: the row's left end on seed 1
+
+    def appliance_footprints(self):
+        """{fixture name: (x0, x1, y0, y1)} of what stands on the worktops, with the
+        toaster oven's door swept out in front of it."""
+        boxes = {}
+        for name, f in self.env.fixtures.items():
+            kind = type(f).__name__
+            if kind not in ("ToasterOven", "CoffeeMachine", "Toaster") and not (kind == "Accessory" and f.pos[2] > 0.5):
+                continue
+            p, s = np.asarray(f.pos, float), 0.5 * np.asarray(f.size, float)
+            y0 = p[1] - s[1] - (self.OVEN_DOOR_SWEEP if kind == "ToasterOven" else 0.0)
+            boxes[name] = (p[0] - s[0], p[0] + s[0], y0, p[1] + s[1])
+        return boxes
+
+    @staticmethod
+    def hits(xy, half, box, clear=0.02):
+        """Does a rectangle of half-extents `half` (x, y) at xy come within `clear` of the box?"""
+        x0, x1, y0, y1 = box
+        dx = max(x0 - xy[0] - half[0], 0.0, xy[0] - half[0] - x1)
+        dy = max(y0 - xy[1] - half[1], 0.0, xy[1] - half[1] - y1)
+        return dx == 0.0 and dy == 0.0 or float(np.hypot(dx, dy)) < clear
+
+    def item_half(self, name):
+        """Half-extents (x, y) an item takes on the counter. The whisk lies front to
+        back, the knife along x (KNIFE_SPOT)."""
+        if name not in self.env.objects:
+            return (0.05, 0.05)
+        size = np.asarray(self.env.objects[name].size, float)
+        if name == "whisk":
+            return (0.04, 0.5 * float(max(size)))
+        if name == "knife":
+            return (0.5 * float(max(size)), 0.02)
+        r = 0.5 * float(max(size[0], size[1]))
+        return (r, r)
+
+    def counter_spots_clear_of_appliances(self):
+        """Replacement spots for those of FLOW_SPOTS that collide with an appliance."""
+        try:
+            boxes = list(self.appliance_footprints().values())
+            half = {n: self.item_half(n) for n in self.FLOW_SPOTS}
+            sink = next(f for f in self.env.fixtures.values() if type(f).__name__ == "Sink")
+            sx, sy = np.asarray(sink.pos, float), 0.5 * np.asarray(sink.size, float)
+            avoid = boxes + [(sx[0] - sy[0], sx[0] + sy[0], sx[1] - sy[1], sx[1] + sy[1])]
+        except Exception:
+            return {}
+        spots = dict(self.FLOW_SPOTS)
+        moved = {}
+
+        def blocked(name, xy, among=boxes, clear=0.02):
+            return any(self.hits(xy, half[name], b, clear) for b in among)
+
+        # the containers' row: keep its y, slide the blocked ones along the stretch
+        # between the sink and the stove, nearest free place first, a pitch apart
+        def free(name, x, placed):
+            if any(abs(x - px) < self.ROW_PITCH - 1e-9 for px in placed):
+                return False
+            return not blocked(name, (x, spots[name][1]))
+
+        try:
+            stove = self.env.stove
+            right_end = float(stove.pos[0] - 0.5 * stove.size[0]) - 0.07
+        except Exception:
+            right_end = 2.68
+        row = [n for n in self.ROW if n in spots]
+        if any(not free(n, spots[n][0], []) for n in row):
+            placed = {}
+            for n in sorted(row, key=lambda n: not free(n, spots[n][0], [])):
+                x0 = spots[n][0]
+                cands = np.round(np.arange(self.ROW_STRETCH_LEFT, right_end + 1e-9, 0.005), 3)
+                for x in sorted(cands, key=lambda x: (abs(x - x0), x)):
+                    if free(n, float(x), placed.values()):
+                        placed[n] = float(x)
+                        break
+            for n, x in placed.items():
+                if x != spots[n][0]:
+                    moved[n] = (x, spots[n][1])
+
+        # everything else, if an appliance is in the way: step forward (not past the
+        # counter's front edge at y = -0.65) and/or sideways (not into the sink, not
+        # off the worktop) by the least that clears
+        for n, (x, y) in spots.items():
+            if n in self.ROW or not blocked(n, (x, y)):
+                continue
+            hx, hy = half[n]
+            best = None
+            for dy in np.arange(0.0, 0.25, 0.01):
+                ny = y - dy
+                if dy > 0 and ny - hy < -0.645:
+                    break
+                for dx in sorted(np.arange(-0.40, 0.401, 0.01), key=abs):
+                    nx = x + dx
+                    cost = abs(dx) + dy
+                    if (best is not None and cost >= best[0]) or not 0.26 + hx <= nx <= 4.20 - hx:
+                        continue
+                    if not blocked(n, (nx, ny)) and not blocked(n, (nx, ny), avoid[-1:], 0.0):
+                        best = (cost, (round(float(nx), 3), round(float(ny), 3)))
+            if best is not None:
+                moved[n] = best[1]
+        return moved
 
     def arm_joints(self):
         d = self.d
@@ -1122,7 +1232,10 @@ class FullChef(MixChef, LockChef):
         self.d.say(f"bowl back upright: {upright}; the dough is in the tart pan")
 
     # ---------- the toaster oven ----------
-    PAN_ON_TRAY_X = 2.385
+    @property
+    def PAN_ON_TRAY_X(self):
+        """Where the pan's centre goes on the oven tray (2.385 on seed 1's oven)."""
+        return 2.385 + self.oven_shift()
 
     def pick_pan(self):
         """Pinch the tart pan's wall from above, on the side towards the robot."""
