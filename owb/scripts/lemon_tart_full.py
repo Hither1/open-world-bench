@@ -1700,17 +1700,13 @@ class FullChef(MixChef, LockChef):
 
     def push_rack_in(self, x=None):
         """Push the rack in, the fingertips on a stretch of its front wall that nothing sticks out over."""
-        lane = x
-        for attempt in range(2):
-            if lane is None:
-                x = self.rack_lane_x(self.DW_PUSH_X + self.dw_shift(), outside=True)
-            if super().push_rack_in(x=x):
-                return True
-            # Stopped short (the arm runs out of reach once the base is at the open door's
-            # end): press again from the new stance, before the door is shut on it; shut
-            # against a rack still out, the door shoves the saucepan's cup off the front.
-            self.d.say(f"dishwasher: rack still {self.d.joint(self.DW_RACK):.3f} m out; pressing again")
-        return self.d.joint(self.DW_RACK) < 0.02
+        # (A rack left a little out is shut in by the door, which squares the saucepan's cup
+        # up with the front wall on the way. Pressed all the way in first, the rack is at its
+        # stop when the door meets the cup, and the cup is shoved deep into the machine, out
+        # of the hand's reach for taking it out again.)
+        if x is None:
+            x = self.rack_lane_x(self.DW_PUSH_X + self.dw_shift(), outside=True)
+        return super().push_rack_in(x=x)
 
     def footprint(self, name, R=None):
         """Discs (dx, dy, r), relative to `name`'s origin, covering its outline seen from above
