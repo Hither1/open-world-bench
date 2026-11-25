@@ -1347,6 +1347,9 @@ class FullChef(MixChef, LockChef):
             Ro = d.obj_R("whisk")
             # anywhere on the handle will do: on the rack, take the point nearest the robot
             spots = [-0.07] if not low else [-0.11, -0.09, -0.07, -0.05, -0.03]
+            # only points on this whisk's handle (it runs to the -y end; a short whisk's handle is short)
+            end = float(np.min(((self.object_points("whisk") - d.obj_pos("whisk")) @ Ro)[:, 1]))
+            spots = [a for a in spots if a >= end + 0.012] or [end + 0.025]
             along = min(spots, key=lambda a: (d.obj_pos("whisk") + Ro @ np.array([0.0, a, 0.0]))[1] + 0.3 * attempt * abs(a + 0.07))
             grip = d.obj_pos("whisk") + Ro @ np.array([0.0, along, 0.0])
             self.drive(grip[0], min(self.STANCE_Y, grip[1] - 0.50))
@@ -1380,93 +1383,233 @@ class FullChef(MixChef, LockChef):
         else:
             raise KeyError(name)
 
-    # The saucepan well towards the front of the rack: it is taken out again
-    # with the wrist turned, and the hand, 20 cm long that way round, must come
-    # down clear of the counter's edge above the rack.
-    RACK_SPOT = {"saucepan": (2.00, -0.735), "bowl": (2.215, -0.705)}
+    # ---------- the dishwasher rack, read from the simulator ----------
+    # Where things go on the pulled-out rack, as tuned on seed 1 (its
+    # dishwasher at x = DW_X_REF, the rack all the way out). The saucepan well
+    # towards the front: it is taken out again with the wrist turned, and the
+    # hand, 20 cm long that way round, must come down clear of the counter's
+    # edge above the rack. These are preferences: a spot that is taken, or
+    # that this episode's bigger saucepan does not fit, gives way to the
+    # nearest free one (rack_spot).
+    RACK_SPOT = {"saucepan": (2.00, -0.735), "bowl": (2.215, -0.705), "whisk": (2.215, -0.705), "tart_pan": (2.165, -0.68)}
+    # where the fingertips catch the rack's front wall to pull it out (seed 1)
+    DW_HOOK_X = 2.02
+    # a cup may stand this far in under the edge of the cutlery tray, which is above it
+    RACK_TRAY_LIP = 0.01
 
-    def to_rack(self, name):
-        """Tool from wherever it lies onto the pulled-out dishwasher rack."""
+    def object_points(self, name):
+        """World points on the collision geometry of item `name` (mesh vertices, or the corners of a primitive's box)."""
+        import mujoco
+
         d = self.d
-        for attempt in range(3):
-            z0 = d.obj_pos(name)[2]
-            self.grab_tool(name, attempt)
-            d.arm_line([d.eef_pos()[0], d.eef_pos()[1] - 0.03, 1.26], speed=0.012, max_steps=100, tol=0.02, quiet=True)
-            d.wait(5)
-            if d.obj_pos(name)[2] > z0 + 0.08:
-                break
-            d.say(f"the {name} did not come up (it is at {np.round(d.obj_pos(name), 3)}, hand at {np.round(d.eef_pos(), 3)}, fingers {1000 * d.finger_width():.0f} mm); trying again")
-            d.set_gripper(False)
-        else:
-            raise Failed(f"could not lift the {name}")
-        self.carry(fwd=0.40)
-        if name in self.RACK_SPOT:
-            xy = self.RACK_SPOT[name]
-        elif name == "knife":
-            # in the cutlery tray along the rack's left side, handle towards the robot
-            tray = d.geom_pos("dishwasher_cutlery_0")
-            xy = (float(tray[0]), float(tray[1]) - 0.07)
-        else:
-            xy = tuple(d.obj_pos("bowl")[:2])  # the whisk goes in the bowl
-        off = d.obj_pos(name) - d.eef_pos()
-        self.drive(xy[0] - off[0], -1.27)
-        if name == "knife":
-            # a quarter turn, so that the blade points away from the robot
-            R0 = d.goal_R.copy()
-            p0 = d.eef_pos().copy()
-            turn = np.arctan2(1.0, 0.0) - np.arctan2(*self.knife_dir()[::-1])
-            turn = (turn + np.pi) % (2 * np.pi) - np.pi
-            for k in (1, 2, 3):
-                d.arm_to(p0, axis_rot([0.0, 0.0, 1.0], turn * k / 3) @ R0, max_steps=40, tol=0.03, rot_tol=0.08, quiet=True)
-            d.say(f"knife turned: blade now along {np.round(self.knife_dir(), 2)}")
-        if name == "saucepan":
-            # Turn it half way round, so that the handle points into the
-            # machine. Pointing out of the front it keeps the door from shutting.
-            # (Clockwise: the wrist has the range for that, not for the other way.)
-            R0 = d.goal_R.copy()
-            p0 = d.eef_pos().copy()
-            for k in range(1, 7):
-                d.arm_to(p0, axis_rot([0.0, 0.0, 1.0], -np.deg2rad(30.0 * k)) @ R0, max_steps=40, tol=0.03, rot_tol=0.08, quiet=True)
-            handle = -d.obj_R("saucepan")[:2, 1]
-            d.say(f"saucepan turned: handle now along {np.round(handle, 2)}")
-        if name == "tart_pan":
-            # flat into the bowl: let go of it on the rack itself and it drops through the wires
-            self.grasp_off = d.obj_pos(name) - d.eef_pos()
-            floor = self.cup("bowl")["bottom"]
-            self.place(name, [xy[0], xy[1], floor + 0.03], above=0.14, retreat=(0, -0.04, 0.14))
-        else:
-            self.rack_lower(name, xy)
-        # out from under the counter's edge and up, before the arm is drawn in
-        d.arm_line([d.eef_pos()[0], -0.95, d.eef_pos()[2] + 0.04], speed=0.012, max_steps=50, tol=0.03, quiet=True)
-        d.arm_line([d.eef_pos()[0], -0.95, 1.20], speed=0.012, max_steps=70, tol=0.03, quiet=True)
-        d.say(f"{name} in the dishwasher at {np.round(d.obj_pos(name), 3)}")
-        self.carry(fwd=0.40)
+        m, data = d.sim.model._model, d.sim.data._data
+        cache = self.__dict__.setdefault("_object_geoms", {})
+        if name not in cache:
+            root = d.sim.model.body_name2id(self.env.objects[name].root_body)
+            geoms = []
+            for g in range(m.ngeom):
+                if not (m.geom_contype[g] or m.geom_conaffinity[g]):
+                    continue
+                b = int(m.geom_bodyid[g])
+                while b > 0 and b != root:
+                    b = int(m.body_parentid[b])
+                if b != root:
+                    continue
+                if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_MESH:
+                    mid = int(m.geom_dataid[g])
+                    adr, num = int(m.mesh_vertadr[mid]), int(m.mesh_vertnum[mid])
+                    local = np.array(m.mesh_vert[adr:adr + num], float)
+                    if len(local) > 400:
+                        local = local[:: len(local) // 400 + 1]
+                else:
+                    c, h = np.asarray(m.geom_aabb[g][:3], float), np.asarray(m.geom_aabb[g][3:], float)
+                    local = c + h * np.array([[sx, sy, sz] for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)], float)
+                geoms.append((g, local))
+            cache[name] = geoms
+        pts = [np.asarray(data.geom_xpos[g]) + local @ np.asarray(data.geom_xmat[g]).reshape(3, 3).T for g, local in cache[name]]
+        return np.concatenate(pts) if pts else np.asarray(d.obj_pos(name), float)[None]
 
-    def stage_wash(self):
-        """All five tools onto the dishwasher's rack, rack in, door shut."""
-        self.home()
-        self.open_dishwasher()
-        self.pull_rack(hook_x=2.02)
-        for name in ("saucepan", "bowl", "whisk", "knife"):  # the tart pan stays out, with the tart in it
-            self.to_rack(name)
-            self.d.say(f"rack is {self.d.joint(self.DW_RACK):.3f} m out")
-        self.home()
-        self.push_rack_in()
-        self.close_dishwasher()
-        self.home()
-        if not self.milestones()["tools_washed"]:
-            st = self.env._sense()
-            raise Failed(f"tools_washed did not latch: {[(n, sorted(st['inside'][n])) for n in ('bowl', 'whisk', 'saucepan', 'knife')]} open {sorted(st['open'])}")
-
-
-    def rack_to_drawer(self, name):
-        """Open the tool's drawer, fetch the tool from the dishwasher rack, lower it in, close the drawer."""
+    def rack_box(self):
+        """The upper rack as it is now: the inner faces of its front and back walls (y), its
+        sides (x), the top of its floor, the right-hand edge and underside of the cutlery
+        tray, the top of the front wall, and how far out it is of how far it goes."""
         d = self.d
-        drawer = self.homes()[name]
+        m = d.sim.model
+
+        def box(geom):
+            return np.asarray(d.geom_pos(geom), float), np.asarray(m.geom_size[m.geom_name2id(geom)], float)
+
+        fp, fh = box("dishwasher_rack1_floor")
+        wp, wh = box("dishwasher_main_group_g64")
+        bp, bh = box("dishwasher_main_group_g65")
+        tp, th = box("dishwasher_cutlery_0")
+        return dict(front=wp[1] + wh[1], back=bp[1] - bh[1], left=fp[0] - fh[0], right=fp[0] + fh[0],
+                    floor=fp[2] + fh[2], tray_right=tp[0] + th[0], tray_under=tp[2] - th[2],
+                    wall_x=wp[0], wall_half=wh[0], wall_y=wp[1], wall_top=wp[2] + wh[2],
+                    out=d.joint(self.DW_RACK), top=float(m.jnt_range[m.joint_name2id(self.DW_RACK)][1]))
+
+    def held_now(self, name):
+        return name in self.env._sense_flow()["held"]
+
+    def on_rack(self, name):
+        """`name` stands on (or in something on) the upper rack, and is not in the hand."""
+        rb = self.rack_box()
+        p = self.d.obj_pos(name)
+        return bool(rb["left"] - 0.03 < p[0] < rb["right"] + 0.03 and rb["front"] - 0.03 < p[1] < rb["back"] + 0.03
+                    and rb["floor"] - 0.03 < p[2] < rb["floor"] + 0.30 and not self.held_now(name))
+
+    def rack_lane_x(self, prefer, outside=False):
+        """Where along the rack's front wall the hand can catch it (or, `outside`, press on
+        it): `prefer` if nothing is in the way there, else the nearest x that is clear.
+
+        In the way: any item with a point where the fingers go (just over the wall top,
+        a few cm either side of it), within 3.5 cm of the fingertips in x; or higher up,
+        where the hand itself is, within 11 cm."""
+        rb = self.rack_box()
+        wy, top = rb["wall_y"], rb["wall_top"]
+        y_lo, y_hi = (wy - 0.12, wy + 0.01) if outside else (wy - 0.03, wy + 0.05)
+        lo_x = rb["wall_x"] - rb["wall_half"] + 0.088
+        hi_x = rb["wall_x"] + rb["wall_half"] - 0.088
+        near, high = [], []
+        for n in self.env.objects:
+            p = self.object_points(n)
+            sel = (p[:, 1] > y_lo) & (p[:, 1] < y_hi) & (p[:, 2] > top - (0.04 if outside else 0.02)) & (np.abs(p[:, 0] - rb["wall_x"]) < rb["wall_half"] + 0.12)
+            if sel.any():
+                near += list(p[sel & (p[:, 2] <= top + 0.04), 0])
+                high += list(p[sel & (p[:, 2] > top + 0.04), 0])
+        near, high = np.asarray(near), np.asarray(high)
+
+        def clear(x):
+            return (not len(near) or np.min(np.abs(near - x)) >= 0.035) and (not len(high) or np.min(np.abs(high - x)) >= 0.11)
+
+        if clear(prefer):
+            return float(prefer)
+        options = [x for x in np.arange(lo_x, hi_x + 1e-9, 0.005) if clear(x)]
+        if not options:
+            self.d.say(f"dishwasher: no clear stretch of the rack wall; using x = {prefer:.3f}")
+            return float(prefer)
+        x = float(min(options, key=lambda v: abs(v - prefer)))
+        self.d.say(f"dishwasher: {'pressing' if outside else 'hooking'} the rack wall at x = {x:.3f} instead of {prefer:.3f}, clear of what is on the rack")
+        return x
+
+    def pull_rack(self, hook_x=None):
+        """Pull the rack out, the fingertips on a clear stretch of its front wall."""
+        if hook_x is None:
+            hook_x = self.rack_lane_x(self.DW_HOOK_X + self.dw_shift())
+        return super().pull_rack(hook_x=hook_x)
+
+    def push_rack_in(self, x=None):
+        """Push the rack in, the fingertips on a stretch of its front wall that nothing sticks out over."""
+        if x is None:
+            x = self.rack_lane_x(self.DW_PUSH_X + self.dw_shift(), outside=True)
+        return super().push_rack_in(x=x)
+
+    def footprint(self, name, R=None):
+        """Discs (dx, dy, r), relative to `name`'s origin, covering its outline seen from above
+        with the orientation R (its current one by default): one disc for a round thing,
+        a row of them along a long one."""
+        d = self.d
+        obj = self.env.objects[name]
+        size = np.asarray(obj.size, float)
+        R = d.obj_R(name) if R is None else np.asarray(R, float)
+        bo = np.asarray(obj.bottom_offset, float)
+        centre = (R @ np.array([bo[0], bo[1], 0.0]))[:2]
+        k = int(np.argmax(size[:2]))
+        L, w = float(size[k]), float(size[1 - k])
+        if name in ("bowl", "saucepan"):
+            w = max(w, 2.0 * float(self.env.vessel_geometry(name)["radius"]))
+        if L - w < 0.02:
+            return [(centre[0], centre[1], 0.5 * max(L, w))]
+        axis = R[:2, k] / max(np.linalg.norm(R[:2, k]), 1e-6)
+        n = int(np.ceil((L - w) / (0.25 * w))) + 1
+        return [(centre[0] + axis[0] * s, centre[1] + axis[1] * s, 0.5 * w) for s in np.linspace(-(L - w) / 2, (L - w) / 2, n)]
+
+    def items_in(self, box, skip=()):
+        """xy of the item points inside `box` = (x_lo, x_hi, y_lo, y_hi, z_lo, z_hi)."""
+        x0, x1, y0, y1, z0, z1 = box
+        out = [np.zeros((0, 2))]
+        for n in self.env.objects:
+            if n in skip:
+                continue
+            p = self.object_points(n)
+            sel = (p[:, 0] > x0) & (p[:, 0] < x1) & (p[:, 1] > y0) & (p[:, 1] < y1) & (p[:, 2] > z0) & (p[:, 2] < z1)
+            out.append(p[sel, :2])
+        return np.concatenate(out)
+
+    @staticmethod
+    def free_spot(foot, bounds, obstacles, prefer, gap=0.012, y_cost=1.5, step=0.01):
+        """The origin (x, y) nearest `prefer` at which every disc of `foot` lies within
+        bounds = (x_lo, x_hi, y_lo, y_hi) and at least `gap` from every obstacle point."""
+        x_lo, x_hi, y_lo, y_hi = bounds
+
+        def free(x, y):
+            for dx, dy, r in foot:
+                cx, cy = x + dx, y + dy
+                if cx - r < x_lo or cx + r > x_hi or cy - r < y_lo or cy + r > y_hi:
+                    return False
+                if len(obstacles) and np.min(np.hypot(obstacles[:, 0] - cx, obstacles[:, 1] - cy)) < r + gap:
+                    return False
+            return True
+
+        if free(*prefer):
+            return (float(prefer[0]), float(prefer[1]))
+        cands = [(x, y) for x in np.arange(x_lo, x_hi + 1e-9, step) for y in np.arange(y_lo, y_hi + 1e-9, step)]
+        cands.sort(key=lambda q: np.hypot(q[0] - prefer[0], y_cost * (q[1] - prefer[1])))
+        for q in cands:
+            if free(*q):
+                return (float(q[0]), float(q[1]))
+        return None
+
+    def rack_pref(self, name):
+        """RACK_SPOT[name] for this kitchen's dishwasher and the rack as far out as it is now."""
+        rb = self.rack_box()
+        x, y = self.RACK_SPOT.get(name, self.RACK_SPOT["bowl"])
+        return (x + self.dw_shift(), y + (rb["top"] - rb["out"]))
+
+    def rack_spot(self, name, R=None, skip=()):
+        """A free spot on the pulled-out rack for `name`'s origin, nearest its preferred one, or None."""
+        rb = self.rack_box()
+        bounds = (rb["tray_right"] - self.RACK_TRAY_LIP, rb["right"], rb["front"], rb["back"])
+        obstacles = self.items_in((rb["left"] - 0.03, rb["right"] + 0.03, rb["front"] - 0.03, rb["back"] + 0.03,
+                                   rb["floor"] - 0.01, rb["floor"] + 0.35), skip=(name,) + tuple(skip))
+        return self.free_spot(self.footprint(name, R), bounds, obstacles, self.rack_pref(name))
+
+    def whisk_in(self, vessel):
+        """The whisk lies in `vessel` (its middle over the cup, or the two touching)."""
+        d = self.d
+        cup = self.cup(vessel)
+        p = d.obj_pos("whisk")
+        over = np.linalg.norm((p - cup["centre"])[:2]) < cup["radius"] + 0.03 and p[2] > cup["bottom"] - 0.01
+        return bool(over or self.env.check_contact(self.env.objects["whisk"], self.env.objects[vessel]))
+
+    def clear_whisk_from(self, vessel):
+        """If the whisk lies in `vessel` on the rack, move it: into the other vessel on the
+        rack, or flat onto a free spot of it. Taken out with the vessel it would go wherever
+        the vessel goes."""
+        d = self.d
+        if vessel not in ("bowl", "saucepan") or not self.on_rack("whisk") or not self.whisk_in(vessel):
+            return
+        d.say(f"the whisk is in the {vessel}: setting it aside on the rack first")
+        self.lift_off_rack("whisk", clear_whisk=False)
+        self.onto_rack("whisk", avoid=(vessel,))
+        if self.whisk_in(vessel) or not self.on_rack("whisk"):
+            raise Failed(f"could not set the whisk aside (it is at {np.round(d.obj_pos('whisk'), 3)})")
         self.home()
-        self.open_drawer(drawer, pull=0.52)
-        handle, _ = self.drawer_state(drawer)
-        for attempt in range(4):
+
+    def lift_off_rack(self, name, attempts=4, clear_whisk=True, first_attempt=0):
+        """Take `name` off the pulled-out rack: out from under the counter's edge, up, held in front of the base.
+
+        A bowl or saucepan with the whisk lying in it is emptied first: the whisk goes
+        into the other vessel on the rack, or flat onto a free spot of it."""
+        d = self.d
+        rb = self.rack_box()
+        if rb["out"] < rb["top"] - 0.05:
+            raise Failed(f"the dishwasher rack is only {rb['out']:.3f} m out")
+        if not self.on_rack(name):
+            raise Failed(f"the {name} is not on the dishwasher rack (it is at {np.round(d.obj_pos(name), 3)})")
+        if clear_whisk:
+            self.clear_whisk_from(name)
+        for attempt in range(first_attempt, first_attempt + attempts):
             z0 = d.obj_pos(name)[2]
             try:
                 self.grab_tool(name, attempt)
@@ -1479,13 +1622,125 @@ class FullChef(MixChef, LockChef):
             d.arm_line([d.eef_pos()[0], -0.97, d.eef_pos()[2] + 0.04], speed=0.012, max_steps=60, tol=0.03, quiet=True)
             d.arm_line([d.eef_pos()[0], -0.97, 1.26], speed=0.012, max_steps=100, tol=0.03, quiet=True)
             d.wait(5)
-            if d.obj_pos(name)[2] > z0 + 0.20:
+            if d.obj_pos(name)[2] > z0 + 0.20 and self.held_now(name):
                 break
             d.say(f"the {name} did not come off the rack (it is at {np.round(d.obj_pos(name), 3)}); trying again")
             d.set_gripper(False)
+            d.wait(5)
+            self.carry(fwd=0.40, z=max(d.eef_pos()[2], 1.05))
+            if not self.on_rack(name):
+                raise Failed(f"the {name} fell off the rack (it is at {np.round(d.obj_pos(name), 3)})")
         else:
             raise Failed(f"could not take the {name} off the rack")
         self.carry(fwd=0.40)
+
+    def to_rack(self, name):
+        """Tool from wherever it lies onto the pulled-out dishwasher rack."""
+        d = self.d
+        rb = self.rack_box()
+        if rb["out"] < rb["top"] - 0.05:
+            raise Failed(f"the dishwasher rack is only {rb['out']:.3f} m out")
+        for attempt in range(3):
+            z0 = d.obj_pos(name)[2]
+            self.grab_tool(name, attempt)
+            d.arm_line([d.eef_pos()[0], d.eef_pos()[1] - 0.03, 1.26], speed=0.012, max_steps=100, tol=0.02, quiet=True)
+            d.wait(5)
+            if d.obj_pos(name)[2] > z0 + 0.08:
+                break
+            d.say(f"the {name} did not come up (it is at {np.round(d.obj_pos(name), 3)}, hand at {np.round(d.eef_pos(), 3)}, fingers {1000 * d.finger_width():.0f} mm); trying again")
+            d.set_gripper(False)
+        else:
+            raise Failed(f"could not lift the {name}")
+        self.carry(fwd=0.40)
+        self.onto_rack(name)
+
+    def onto_rack(self, name, avoid=()):
+        """Set the held tool down on the pulled-out rack: the knife in the cutlery tray, the
+        whisk in the bowl (or the saucepan) if one is on the rack and not in `avoid`, anything
+        else on the free spot nearest its preferred one."""
+        d = self.d
+        vessel = None
+        if name == "whisk":
+            vessel = next((v for v in ("bowl", "saucepan") if v not in avoid and self.on_rack(v)), None)
+        if name == "knife":
+            # in the cutlery tray along the rack's left side, handle towards the robot
+            tray = d.geom_pos("dishwasher_cutlery_0")
+            xy = (float(tray[0]), float(tray[1]) - 0.07)
+        elif vessel == "bowl" or (name == "tart_pan" and self.on_rack("bowl")):
+            xy = tuple(d.obj_pos("bowl")[:2])  # the whisk goes in the bowl
+        elif vessel == "saucepan":
+            xy = tuple(self.cup("saucepan")["centre"][:2])
+        else:
+            # the saucepan is turned below so that its handle points into the machine
+            R = np.diag([-1.0, -1.0, 1.0]) if name == "saucepan" else None
+            xy = self.rack_spot(name, R=R)
+            if xy is None:
+                raise Failed(f"no room for the {name} on the rack")
+        d.say(f"{name} goes onto the rack at {np.round(xy, 3)}" + (f", into the {vessel}" if vessel else ""))
+        off = d.obj_pos(name) - d.eef_pos()
+        self.drive(xy[0] - off[0], -1.27)
+        if name == "knife":
+            # a quarter turn, so that the blade points away from the robot
+            R0 = d.goal_R.copy()
+            p0 = d.eef_pos().copy()
+            turn = np.arctan2(1.0, 0.0) - np.arctan2(*self.knife_dir()[::-1])
+            turn = (turn + np.pi) % (2 * np.pi) - np.pi
+            for k in (1, 2, 3):
+                d.arm_to(p0, axis_rot([0.0, 0.0, 1.0], turn * k / 3) @ R0, max_steps=40, tol=0.03, rot_tol=0.08, quiet=True)
+            d.say(f"knife turned: blade now along {np.round(self.knife_dir(), 2)}")
+        if name == "saucepan":
+            # Turn it so that the handle points into the machine. Pointing out
+            # of the front it keeps the door from shutting. (Clockwise: the
+            # wrist has the range for that, not for the other way.)
+            R0 = d.goal_R.copy()
+            p0 = d.eef_pos().copy()
+            handle = -d.obj_R("saucepan")[:2, 1]
+            need = (np.arctan2(handle[1], handle[0]) - np.pi / 2) % (2 * np.pi)  # clockwise turn to +y
+            steps = int(np.ceil(need / np.deg2rad(30.0)))
+            for k in range(1, steps + 1):
+                d.arm_to(p0, axis_rot([0.0, 0.0, 1.0], -need * k / steps) @ R0, max_steps=40, tol=0.03, rot_tol=0.08, quiet=True)
+            handle = -d.obj_R("saucepan")[:2, 1]
+            d.say(f"saucepan turned: handle now along {np.round(handle, 2)}")
+        if name == "tart_pan":
+            # flat into the bowl: let go of it on the rack itself and it drops through the wires
+            self.grasp_off = d.obj_pos(name) - d.eef_pos()
+            floor = self.cup("bowl")["bottom"] if self.on_rack("bowl") else self.rack_box()["floor"]
+            self.place(name, [xy[0], xy[1], floor + 0.03], above=0.14, retreat=(0, -0.04, 0.14))
+        else:
+            self.rack_lower(name, xy)
+        # out from under the counter's edge and up, before the arm is drawn in
+        d.arm_line([d.eef_pos()[0], -0.95, d.eef_pos()[2] + 0.04], speed=0.012, max_steps=50, tol=0.03, quiet=True)
+        d.arm_line([d.eef_pos()[0], -0.95, 1.20], speed=0.012, max_steps=70, tol=0.03, quiet=True)
+        d.say(f"{name} in the dishwasher at {np.round(d.obj_pos(name), 3)}")
+        self.carry(fwd=0.40)
+        d.wait(5)
+        if not self.on_rack(name):
+            raise Failed(f"the {name} did not end up on the rack (it is at {np.round(d.obj_pos(name), 3)})")
+
+    def stage_wash(self):
+        """All five tools onto the dishwasher's rack, rack in, door shut."""
+        self.home()
+        self.open_dishwasher()
+        self.pull_rack()
+        for name in ("saucepan", "bowl", "whisk", "knife"):  # the tart pan stays out, with the tart in it
+            self.to_rack(name)
+            self.d.say(f"rack is {self.d.joint(self.DW_RACK):.3f} m out")
+        self.home()
+        self.push_rack_in()
+        self.close_dishwasher()
+        self.home()
+        if not self.milestones()["tools_washed"]:
+            st = self.env._sense()
+            raise Failed(f"tools_washed did not latch: {[(n, sorted(st['inside'][n])) for n in ('bowl', 'whisk', 'saucepan', 'knife')]} open {sorted(st['open'])}")
+
+    def rack_to_drawer(self, name):
+        """Open the tool's drawer, fetch the tool from the dishwasher rack, lower it in, close the drawer."""
+        d = self.d
+        drawer = self.homes()[name]
+        self.home()
+        self.open_drawer(drawer, pull=0.52)
+        self.lift_off_rack(name)
+        handle, _ = self.drawer_state(drawer)
         self.drive(handle[0], handle[1] - 0.20)
         fixture = self.env._drawer(drawer)
         p0, px, py, _ = [np.asarray(q, float) for q in fixture.get_int_sites(relative=False)["int"]]
@@ -1514,18 +1769,87 @@ class FullChef(MixChef, LockChef):
         d.arm_line(d.eef_pos() + np.array([0, -0.05, 0.30]), speed=0.015, max_steps=60, tol=0.03, quiet=True)
         d.say(f"{name} in its drawer at {np.round(d.obj_pos(name), 3)}")
         self.home()
+        d.wait(5)
+        st = self.env._sense_flow()
+        if drawer not in st["inside"][name] or name in st["held"]:
+            raise Failed(f"the {name} did not end up in {drawer} (it is at {np.round(d.obj_pos(name), 3)})")
         self.close_drawer(drawer)
+
+    def cabinet_spot(self, cab, name):
+        """A free spot (x, y) on the floor of the open cabinet `cab` for `name` as it is held:
+        behind the door that opens, nearest the middle of it."""
+        side = float(np.sign(cab.handle_rel[0]))
+        width = abs(float(cab.handle_rel[0]))
+        xs = sorted((float(cab.hinge[0] + side * 0.05), float(cab.hinge[0] + side * (width - 0.03))))
+        front = float(cab.hinge[1])
+        bounds = (xs[0], xs[1], front + 0.07, front + 0.36)
+        obstacles = self.items_in((xs[0] - 0.1, xs[1] + 0.1, front, front + 0.45, cab.floor - 0.01, cab.floor + 0.4), skip=(name,))
+        prefer = (float(cab.hinge[0] + 0.25 * side), front + 0.15)
+        return self.free_spot(self.footprint(name), bounds, obstacles, prefer)
+
+    def rack_to_cabinet(self, name, cab):
+        """Fetch a tool from the pulled-out dishwasher rack and set it down in the open overhead cabinet `cab`.
+
+        The tool stays in the grip it was taken off the rack with (from above), so it goes
+        into the cabinet hanging under the hand: in over the cabinet's front edge, along
+        to a free spot of its floor, and down."""
+        d = self.d
+        self.home()
+        self.lift_off_rack(name)
+        xy = self.cabinet_spot(cab, name)
+        if xy is None:
+            raise Failed(f"no room for the {name} in {cab.name}")
+        obj = self.env.objects[name]
+        off = d.obj_pos(name) - d.eef_pos()
+        self.drive(xy[0] - off[0] + 0.02, -1.0)
+        d.torso_to(self.CAB_TORSO)
+        d.wait(3)
+        off = d.obj_pos(name) - d.eef_pos()
+        R = d.goal_R.copy()
+        lowest = float(np.min(self.object_points(name)[:, 2]))
+        clearance = d.obj_pos(name)[2] - lowest  # from its origin down to its lowest point
+        front = float(cab.hinge[1])
+        z_in = cab.floor + clearance + 0.05
+        d.arm_to([xy[0] - off[0], front - 0.20 - off[1], z_in - off[2] + 0.04], R, max_steps=160, tol=0.02, quiet=True)
+        d.arm_line([xy[0] - off[0], front - 0.20 - off[1], z_in - off[2]], R, speed=0.012, max_steps=60, tol=0.015, quiet=True)
+        d.arm_line([xy[0] - off[0], xy[1] - off[1], z_in - off[2]], R, speed=0.010, max_steps=90, tol=0.015, quiet=True)
+        last, still = d.obj_pos(name)[2], 0
+        for _ in range(60):
+            d.goal_pos = d.goal_pos + np.array([0, 0, -0.003])
+            d.step()
+            z = d.obj_pos(name)[2]
+            still = still + 1 if z > last - 0.0008 else 0
+            last = z
+            if still >= 6:
+                break
+        d.hold_here()
+        d.set_gripper(False)
+        d.wait(4)
+        d.arm_line(d.eef_pos() + np.array([0, 0, 0.03]), R, speed=0.010, max_steps=20, tol=0.02, quiet=True)
+        d.arm_line([d.eef_pos()[0], front - 0.24, d.eef_pos()[2]], R, speed=0.012, max_steps=80, tol=0.02, quiet=True)
+        d.say(f"{name} in {cab.name} at {np.round(d.obj_pos(name), 3)}")
+        self.carry(fwd=0.40)
+        self.lower_torso()
+        d.wait(5)
+        st = self.env._sense_flow()
+        if cab.name not in st["inside"][name] or name in st["held"]:
+            raise Failed(f"the {name} did not end up in {cab.name} (it is at {np.round(d.obj_pos(name), 3)})")
 
     def stage_tools_home(self):
         """Out of the dishwasher again: whisk, knife and saucepan back to their drawers. The bowl lives in the dishwasher."""
         homes = self.homes()
         self.home()
         self.open_dishwasher()
-        self.pull_rack(hook_x=2.07)
+        self.pull_rack(hook_x=self.rack_lane_x(2.07 + self.dw_shift()))
         for name in ("whisk", "knife", "saucepan", "bowl"):
             if homes[name] == "dishwasher":
                 continue
-            self.rack_to_drawer(name)
+            if self.is_cabinet(homes[name]):
+                cab = self.open_cabinet(homes[name])
+                self.rack_to_cabinet(name, cab)
+                self.close_cabinet(cab)
+            else:
+                self.rack_to_drawer(name)
         self.home()
         self.push_rack_in()
         self.close_dishwasher()
