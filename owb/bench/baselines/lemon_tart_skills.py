@@ -490,7 +490,6 @@ class Skills:
             raise Refused("it is already out")
         if not self._is_open(self._container_key(place)):
             raise Refused("it is shut away")
-        spot = chef.SPOTS.get(name)
         if place == "fridge":
             chef.fridge_take(name)
         elif place == "toaster_oven":
@@ -498,15 +497,11 @@ class Skills:
         elif place == "dishwasher":
             self._from_rack(name)
         elif place in {x.name for x in self.env.drawers}:
+            # out to where it stands while it is out (the saucepan: the stove), checked
             with doors_disabled(chef), homes_overridden(chef, {name: place}):
-                if name == "whisk":
-                    chef.take_tool(place, "whisk", spot, (0.0, -0.07, 0.0), "long", 0.12)
-                elif name == "saucepan":
-                    chef.stage_saucepan()  # out of its drawer onto the stove
-                else:
-                    chef.take_from_drawer(place, name, spot)
+                chef.fetch_from_drawer(place, name)
         else:
-            chef.take_from_cabinet(chef.cabinet(place), name, spot)
+            chef.fetch_from_cabinet(chef.cabinet(place), name)
 
     def _from_rack(self, name):
         chef, d = self.chef, self.driver
