@@ -8,6 +8,8 @@ target listing at a few poses is printed separately.
     MUJOCO_GL=egl python -m owb.scripts.lemon_tart_skill_oracle --until tools_restored
 """
 import argparse
+import os
+import pickle
 import json
 import time
 
@@ -67,6 +69,26 @@ def full_sequence(homes, order, drawers):
     return seq + [S("close", dw)]
 
 
+def save_state(path, env, skills):
+    """Everything a later run needs to continue from here (see load_state)."""
+    snap = skills.driver.snapshot()
+    snap["prep_cut"] = dict(env.prep.cut)
+    snap["homes"] = dict(env.homes)
+    with open(path, "wb") as f:
+        pickle.dump(snap, f)
+
+
+def load_state(path, env, skills):
+    with open(path, "rb") as f:
+        snap = pickle.load(f)
+    skills.driver.restore(snap)
+    for n, c in snap["prep_cut"].items():
+        env.prep._set_cut(n, c)
+    env.sim.forward()
+    env.baker.sync(env.tracker)
+    return snap
+
+
 def main():
     from owb.bench.baselines import lemon_tart_skills as lts
     from owb.scripts.lemon_tart_model import build_env, milestones
@@ -76,8 +98,18 @@ def main():
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--steps", type=int, default=None, help="Stop after this many skills")
     p.add_argument("--retries", type=int, default=2, help="Retries of a skill that failed (not refused)")
+    p.add_argument("--save-states", default=None, help="Directory: pickle the state before each skill as sNNN.pkl")
+    p.add_argument("--resume", default=None, help="A state pickled by --save-states: start from it")
+    p.add_argument("--start", type=int, default=0, help="With --resume: index of the first skill to run")
+    p.add_argument("--no-offscreen", action="store_true", help="Build without the offscreen renderer (no GPU)")
     args = p.parse_args()
-    env = build_env(args.seed, 200000)
+    if args.no_offscreen:
+        from owb.tasks.lemon_tart_env import LemonTart
+        env = LemonTart(has_renderer=False, has_offscreen_renderer=False, use_camera_obs=False, seed=args.seed,
+                        flow="full", horizon=200000, renderer="mujoco")
+        env.reset()
+    else:
+        env = build_env(args.seed, 200000)
     skills = lts.Skills(env)
     senses = ltm.Senses(env, ltm.Control(env))
     print("visible at start:", skills.targets.listing(), flush=True)
@@ -94,7 +126,15 @@ def main():
         return raw(a)
 
     env.step = counted
+    if args.resume:
+        load_state(args.resume, env, skills)
+    if args.save_states:
+        os.makedirs(args.save_states, exist_ok=True)
     for i, (skill, target, dest, direction) in enumerate(seq[:args.steps or len(seq)]):
+        if i < args.start:
+            continue
+        if args.save_states:
+            save_state(os.path.join(args.save_states, f"s{i:03d}.pkl"), env, skills)
         action = dict(skill=skill, target=ids[target], destination=ids[dest] if dest else 0, direction=direction)
         t0, s0 = time.time(), steps
         said = skills.run(action) + senses.update()
