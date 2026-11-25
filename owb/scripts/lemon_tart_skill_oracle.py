@@ -11,84 +11,60 @@ import argparse
 import json
 import time
 
-SEQUENCE = (
-    # (skill, target, destination, direction); targets are (class, name) keys
-    ("open", ("drawer", "stack_4_main_group_2"), None, "none"),
-    ("read", ("item", "recipe_card"), None, "none"),
-    ("close", ("drawer", "stack_4_main_group_2"), None, "none"),
-    ("open", ("drawer", "stack_1_main_group_2"), None, "none"),
-    ("take", ("item", "knife"), None, "none"),
-    ("close", ("drawer", "stack_1_main_group_2"), None, "none"),
-    ("open", ("drawer", "stack_1_main_group_3"), None, "none"),
-    ("take", ("item", "whisk"), None, "none"),
-    ("close", ("drawer", "stack_1_main_group_3"), None, "none"),
-    ("open", ("cabinet", "cab_main_main_group"), None, "none"),
-    ("take", ("item", "flour"), None, "none"),
-    ("close", ("cabinet", "cab_main_main_group"), None, "none"),
-    ("open", ("drawer", "stack_1_main_group_4"), None, "none"),
-    ("take", ("item", "saucepan"), None, "none"),
-    ("close", ("drawer", "stack_1_main_group_4"), None, "none"),
-    ("open", ("fixture", "dishwasher"), None, "none"),
-    ("take", ("item", "tart_pan"), None, "none"),
-    ("take", ("item", "bowl"), None, "none"),
-    ("close", ("fixture", "dishwasher"), None, "none"),
-    ("open", ("cabinet", "cab_1_main_group"), None, "none"),
-    ("take", ("item", "sugar"), None, "none"),
-    ("close", ("cabinet", "cab_1_main_group"), None, "none"),
-    ("open", ("fixture", "fridge"), None, "none"),
-    ("take", ("item", "lemon"), None, "none"),
-    ("take", ("item", "butter"), None, "none"),
-    ("take", ("item", "egg"), None, "none"),
-    ("close", ("fixture", "fridge"), None, "none"),
-    ("cut", ("item", "butter"), None, "none"),
-    ("cut", ("item", "lemon"), None, "none"),
-    ("pour", ("item", "flour"), ("item", "bowl"), "none"),
-    ("pour", ("item", "sugar"), ("item", "bowl"), "none"),
-    ("add", ("half", "butter:1"), ("item", "bowl"), "none"),
-    ("stir", ("item", "bowl"), None, "none"),
-    ("tip", ("item", "bowl"), ("item", "tart_pan"), "none"),
-    ("press", ("fixture", "oven_button"), None, "none"),
-    ("open", ("fixture", "oven_door"), None, "none"),
-    ("slide", ("fixture", "oven_rack"), None, "out"),
-    ("put", ("item", "tart_pan"), ("fixture", "oven_door"), "none"),
-    ("close", ("fixture", "oven_door"), None, "none"),
-)
+def full_sequence(homes, order, drawers):
+    """A correct skill sequence for this episode's homes and knob order (the oracle knows
+    both; a model has to find the homes and read the order on the card)."""
+    def box(name):
+        home = homes[name]
+        if home in ("fridge", "dishwasher"):
+            return ("fixture", home)
+        return ("drawer" if home in drawers else "cabinet", home)
 
+    def S(skill, target, dest=None, direction="none"):
+        return (skill, target, dest, direction)
 
-def full_sequence(order):
-    """SEQUENCE through the first bake, then the rest of the task, knobs in this episode's
-    order (the oracle knows it; a model has to read it on the card)."""
+    def fetch(names):
+        """Open the home, take each item out, close it."""
+        b = box(names[0])
+        return [S("open", b)] + [S("take", ("item", n)) for n in names] + [S("close", b)]
+
+    seq = [S("open", box("recipe_card")), S("read", ("item", "recipe_card")), S("close", box("recipe_card"))]
+    in_dw = [n for n in ("tart_pan", "bowl", "whisk", "saucepan") if homes[n] == "dishwasher"]
+    stored = [n for n in ("knife", "whisk", "flour", "saucepan", "sugar", "bowl") if homes[n] != "dishwasher"]
+    for n in stored:
+        seq += fetch([n])
+    seq += fetch(in_dw) + fetch(["lemon", "butter", "egg"])
+    seq += [S("cut", ("item", "butter")), S("cut", ("item", "lemon")),
+            S("pour", ("item", "flour"), ("item", "bowl")), S("pour", ("item", "sugar"), ("item", "bowl")),
+            S("add", ("half", "butter:1"), ("item", "bowl")), S("stir", ("item", "bowl")),
+            S("tip", ("item", "bowl"), ("item", "tart_pan"))]
+
     def bake():
-        return ([("turn", ("knob", k), None, "up") for k in order]
-                + [("turn", ("knob", k), None, "down") for k in reversed(order)])
+        return ([S("turn", ("knob", k), None, "up") for k in order]
+                + [S("turn", ("knob", k), None, "down") for k in reversed(order)])
 
     def oven(take):
-        steps = [("press", ("fixture", "oven_button"), None, "none"), ("open", ("fixture", "oven_door"), None, "none"),
-                 ("slide", ("fixture", "oven_rack"), None, "out")]
-        steps.append(("take", ("item", "tart_pan"), None, "none") if take
-                     else ("put", ("item", "tart_pan"), ("fixture", "oven_door"), "none"))
-        return steps + [("close", ("fixture", "oven_door"), None, "none")]
+        return [S("press", ("fixture", "oven_button")), S("open", ("fixture", "oven_door")),
+                S("slide", ("fixture", "oven_rack"), None, "out"),
+                S("take", ("item", "tart_pan")) if take else S("put", ("item", "tart_pan"), ("fixture", "oven_door")),
+                S("close", ("fixture", "oven_door"))]
 
-    seq = list(SEQUENCE) + bake() + oven(take=True)
-    seq += [("pour", ("item", "egg"), ("item", "saucepan"), "none"),
-            ("pour", ("item", "sugar"), ("item", "saucepan"), "none"),
-            ("add", ("half", "lemon:1"), ("item", "saucepan"), "none"),
-            ("add", ("half", "butter:0"), ("item", "saucepan"), "none"),
-            ("stir", ("item", "saucepan"), None, "none"),
-            ("tip", ("item", "saucepan"), ("item", "tart_pan"), "none")]
     seq += oven(take=False) + bake() + oven(take=True)
-    for item, home in (("flour", ("cabinet", "cab_main_main_group")), ("sugar", ("cabinet", "cab_1_main_group"))):
-        seq += [("open", home, None, "none"), ("put", ("item", item), home, "none"), ("close", home, None, "none")]
-    seq += [("open", ("fixture", "fridge"), None, "none"), ("put", ("item", "egg"), ("fixture", "fridge"), "none"),
-            ("add", ("half", "lemon:0"), ("fixture", "fridge"), "none"), ("close", ("fixture", "fridge"), None, "none")]
-    seq += [("open", ("fixture", "dishwasher"), None, "none")]
-    seq += [("put", ("item", n), ("fixture", "dishwasher"), "none") for n in ("saucepan", "bowl", "whisk", "knife")]
-    seq += [("close", ("fixture", "dishwasher"), None, "none"), ("open", ("fixture", "dishwasher"), None, "none")]
-    for item, drawer in (("whisk", "stack_1_main_group_3"), ("knife", "stack_1_main_group_2"),
-                         ("saucepan", "stack_1_main_group_4")):
-        d = ("drawer", drawer)
-        seq += [("open", d, None, "none"), ("put", ("item", item), d, "none"), ("close", d, None, "none")]
-    return seq + [("close", ("fixture", "dishwasher"), None, "none")]
+    seq += [S("pour", ("item", "egg"), ("item", "saucepan")), S("pour", ("item", "sugar"), ("item", "saucepan")),
+            S("add", ("half", "lemon:1"), ("item", "saucepan")), S("add", ("half", "butter:0"), ("item", "saucepan")),
+            S("stir", ("item", "saucepan")), S("tip", ("item", "saucepan"), ("item", "tart_pan"))]
+    seq += oven(take=False) + bake() + oven(take=True)
+    for n in ("flour", "sugar"):
+        seq += [S("open", box(n)), S("put", ("item", n), box(n)), S("close", box(n))]
+    fridge = ("fixture", "fridge")
+    seq += [S("open", fridge), S("put", ("item", "egg"), fridge), S("add", ("half", "lemon:0"), fridge), S("close", fridge)]
+    dw = ("fixture", "dishwasher")
+    seq += [S("open", dw)] + [S("put", ("item", n), dw) for n in ("saucepan", "bowl", "whisk", "knife")]
+    seq += [S("close", dw), S("open", dw)]
+    for n in ("whisk", "knife", "saucepan", "bowl"):
+        if homes[n] != "dishwasher":
+            seq += [S("open", box(n)), S("put", ("item", n), box(n)), S("close", box(n))]
+    return seq + [S("close", dw)]
 
 
 def main():
@@ -107,7 +83,8 @@ def main():
     print("visible at start:", skills.targets.listing(), flush=True)
     skills.targets.visible = lambda key: True  # test execution only
     ids = skills.targets.ids
-    seq = full_sequence(env.knob_state()["order"])
+    print("homes:", json.dumps(env.homes), "order:", env.knob_state()["order"], flush=True)
+    seq = full_sequence(env.homes, env.knob_state()["order"], {x.name for x in env.drawers})
     steps = 0
     raw = env.step
 
