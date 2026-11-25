@@ -440,6 +440,7 @@ class Skills:
         elif name == "dishwasher":
             chef.push_rack_in()
             chef.close_dishwasher()
+            chef.d.wait(10)  # a door held back by something on the rack springs open again
             if chef.d.joint(chef.DW_RACK) > 0.02:
                 raise Failed("dishwasher rack did not go back in")
             if "dishwasher" in self._state()["open"]:
@@ -545,7 +546,9 @@ class Skills:
                 raise RuntimeError("lost it")
             chef.lift_off_rack(name, first_attempt=1)
         chef.carry(fwd=0.40)
-        spot = chef.STOVE_SPOT if name == "saucepan" else chef.SPOTS.get(name, chef.SPOTS["bowl"])
+        # the whisk to where it rests while cooking, on the stove top (its counter spot
+        # left of the sink is over the basin in some kitchens)
+        spot = chef.STOVE_SPOT if name == "saucepan" else chef.WHISK_REST if name == "whisk" else chef.SPOTS.get(name, chef.SPOTS["bowl"])
         chef.grasp_off = d.obj_pos(name) - d.eef_pos()
         chef.drive(spot[0] - chef.grasp_off[0], -0.98)
         chef.grasp_off = d.obj_pos(name) - d.eef_pos()
