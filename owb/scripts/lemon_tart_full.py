@@ -423,12 +423,9 @@ class FullChef(MixChef, LockChef):
             heading = (axis[0], axis[1]) if axis[1] > 0 else (-axis[0], -axis[1])
             Chef.pick(self, name, pitch_deg=90, heading=heading, offset=tuple(Ro @ self.whisk_grip()), lift=0.05, back=0.10, hold_tol=0.12)
         else:
-            # Straight down, the arm stops a few centimetres short of a bag at the back of
-            # the lowest drawer, which leaves it holding the rim: come in from in front there.
-            low = name in ("flour", "sugar") and d.obj_pos(name)[2] < 0.5
             self.pick(
                 name,
-                pitch_deg=60.0 if low else 90,
+                pitch_deg=90,
                 heading=self.drawer_heading(drawer, d.obj_pos(name)),
                 # a container: just above its middle (MixChef.pick), well clear of the rim, since
                 # down in the lowest drawer the arm tends to stop a centimetre short
