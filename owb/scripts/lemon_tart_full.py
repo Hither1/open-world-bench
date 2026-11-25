@@ -1688,7 +1688,7 @@ class FullChef(MixChef, LockChef):
         """Where the pan's centre goes on the oven tray (2.385 on seed 1's oven)."""
         return 2.385 + self.oven_shift()
 
-    def pick_pan(self):
+    def pick_pan(self, back=0.10):
         """Pinch the tart pan's wall from above, on the side towards the robot.
 
         The pick's own hold check is loose for the pan (hold_tol=0.2), so check
@@ -1699,7 +1699,7 @@ class FullChef(MixChef, LockChef):
         r = 0.5 * float(self.env.objects["tart_pan"].size[0])
         z0 = float(d.obj_pos("tart_pan")[2])
         off = np.array([0.0, -(r - 0.0035), 0.004])
-        Chef.pick(self, "tart_pan", pitch_deg=90, heading=(1.0, 0.0), offset=tuple(off), lift=0.04, back=0.10, hold_tol=0.2)
+        Chef.pick(self, "tart_pan", pitch_deg=90, heading=(1.0, 0.0), offset=tuple(off), lift=0.04, back=back, hold_tol=0.2)
         if d.obj_pos("tart_pan")[2] > z0 + 0.02:
             return
         d.say("tart pan did not come up with the near wall pinched; trying a side wall")
@@ -1720,7 +1720,7 @@ class FullChef(MixChef, LockChef):
             self.drive(pan[0] + sx * r, self.STANCE_Y)
             off = np.array([sx * (r - 0.0035), 0.0, 0.004])
             try:
-                Chef.pick(self, "tart_pan", pitch_deg=90, heading=(0.0, 1.0), offset=tuple(off), lift=0.04, back=0.10, hold_tol=0.2, tries=2)
+                Chef.pick(self, "tart_pan", pitch_deg=90, heading=(0.0, 1.0), offset=tuple(off), lift=0.04, back=back, hold_tol=0.2, tries=2)
             except Failed:
                 continue
             if d.obj_pos("tart_pan")[2] > z0 + 0.02:
@@ -1728,6 +1728,68 @@ class FullChef(MixChef, LockChef):
             d.set_gripper(False)
             d.arm_line(d.eef_pos() + np.array([0, 0, 0.10]), speed=0.012, max_steps=40, tol=0.02, quiet=True)
         raise Failed("could not get hold of the tart pan")
+
+    def oven_front_y(self):
+        """y of the most forward part of the oven's front: its box, or the knobs standing out of it."""
+        d = self.d
+        ov = self.env.toaster_oven
+        ys = [float(d.geom_pos(g)[1]) - self.knob_reach(k) for k, g in self.KNOB_GEOM.items()]
+        return min(ys + [float(ov.pos[1] - 0.5 * ov.size[1])])
+
+    def oven_panel_bottom(self):
+        """Lowest point of the knobs over the oven's mouth."""
+        d = self.d
+        return min(float(d.geom_pos(g)[2]) - self.knob_reach(k) for k, g in self.KNOB_GEOM.items())
+
+    def pan_off_tray(self):
+        """Pick the tart pan off the pulled-out oven tray and bring it out in front of the oven.
+
+        On the tray the far rim of the pan still lies under the knob panel, so the
+        pick's usual straight lift of 14 cm catches it on a knob and tears it out of
+        the hand. When it lies there, lift only as high as the panel allows (from
+        the live knob and pan geometry), draw the pan straight out until its far rim
+        is clear of the oven front, and only then lift it away."""
+        d = self.d
+        obj = self.env.objects["tart_pan"]
+        r = 0.5 * float(obj.size[0])
+        p = d.obj_pos("tart_pan")
+        front = self.oven_front_y()
+        under = p[1] + r > front - 0.015
+        back = 0.10
+        if under:
+            rim_top = float(p[2] + 0.5 * obj.size[2])
+            back = float(np.clip(self.oven_panel_bottom() - 0.02 - rim_top - 0.04, 0.02, 0.10))
+            # get over the near wall from high up first, so that the short last approach is straight down
+            above = p + np.array([0.0, -(r - 0.0035), 0.004 + 0.10])
+            d.set_gripper(False, steps=6)
+            d.arm_to(above, grip_R(np.array([0.0, 0.0, -1.0]), [0.0, 1.0, 0.0]), max_steps=130, tol=0.03, quiet=True)
+            d.say(f"tart pan: far rim under the knob panel, lift only {back + 0.04:.3f} m before drawing it out")
+        self.pick_pan(back=back)
+        if under:
+            out = float(d.obj_pos("tart_pan")[1] + r - (front - 0.03))
+            if out > 0:
+                d.arm_line(d.eef_pos() + np.array([0.0, -out, 0.0]), speed=0.008, max_steps=60, tol=0.01, quiet=True)
+        d.arm_line(d.eef_pos() + np.array([0, -0.06, 0.20]), speed=0.012, max_steps=60, tol=0.02, quiet=True)
+
+    def pan_onto_tray(self):
+        """Set the held tart pan down on the pulled-out oven tray.
+
+        Its spot puts the far rim under the knob panel: coming down onto it from
+        12 cm up drags that rim along under the knobs. Then line up in front of
+        the oven no higher than the panel allows and move in level over the tray."""
+        d = self.d
+        obj = self.env.objects["tart_pan"]
+        r = 0.5 * float(obj.size[0])
+        edge, _, _ = self.oven_tray()
+        target = np.array([self.PAN_ON_TRAY_X, edge[1] + r + 0.015, edge[2] - obj.bottom_offset[2] + 0.006])
+        above = 0.12
+        front = self.oven_front_y()
+        if target[1] + r > front - 0.015:
+            rim_top = float(target[2] + 0.5 * obj.size[2])
+            above = float(np.clip(self.oven_panel_bottom() - 0.02 - rim_top, 0.03, 0.12))
+            stage = target + np.array([0.0, -(target[1] + r - (front - 0.03)), above]) - self.grasp_off
+            d.arm_to(stage, self.grasp_R, max_steps=150, tol=0.015, quiet=True)
+        self.place("tart_pan", target, above=above, retreat=(0, -0.03, 0.12))
 
     def open_oven_unlocked(self):
         """Press the button, then open the door all the way."""
@@ -1759,10 +1821,7 @@ class FullChef(MixChef, LockChef):
         self.grasp_off = d.obj_pos("tart_pan") - d.eef_pos()
         self.drive(self.PAN_ON_TRAY_X - self.grasp_off[0], -1.20)
         self.grasp_off = d.obj_pos("tart_pan") - d.eef_pos()
-        edge, _, _ = self.oven_tray()
-        r = 0.5 * float(self.env.objects["tart_pan"].size[0])
-        z = edge[2] - self.env.objects["tart_pan"].bottom_offset[2] + 0.006
-        self.place("tart_pan", [self.PAN_ON_TRAY_X, edge[1] + r + 0.015, z], above=0.12, retreat=(0, -0.03, 0.12))
+        self.pan_onto_tray()
         d.wait(8)
         d.say(f"tart pan on the oven tray at {np.round(d.obj_pos('tart_pan'), 3)}, up {d.obj_R('tart_pan')[2, 2]:.2f}")
         self.tray(False)
@@ -1778,8 +1837,7 @@ class FullChef(MixChef, LockChef):
         self.torso_down()
         p = d.obj_pos("tart_pan")
         d.base_goto([p[0], -1.20], np.pi / 2)
-        self.pick_pan()
-        d.arm_line(d.eef_pos() + np.array([0, -0.06, 0.20]), speed=0.012, max_steps=60, tol=0.02, quiet=True)
+        self.pan_off_tray()
         self.carry(fwd=0.42)
         self.grasp_off = d.obj_pos("tart_pan") - d.eef_pos()
         spot = self.SPOTS["tart_pan"]

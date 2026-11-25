@@ -462,7 +462,11 @@ class Chef:
         z = 1.30
         self.torso_down()
         d.say("fridge: drive to the door")
-        d.base_goto([handle0[0] - 0.08, handle0[1] - 0.72], np.pi / 2)
+        # along the lane, clear of whatever lies on the floor in front of the counter
+        stance = np.array([handle0[0] - 0.08, handle0[1] - 0.72])
+        self.drive(*stance)
+        if np.linalg.norm(d.base_pos()[:2] - stance) > 0.08:
+            raise Failed(f"could not get to the fridge door (the base is at {np.round(d.base_pos()[:2], 2)})")
         d.set_gripper(False)
         p, R = self.fridge_handle_pose(theta, z, hinge, handle0)
         approach = R[:, 2]
@@ -632,7 +636,7 @@ class Chef:
             cur = d.joint(self.FRIDGE_HINGE)
             d.arm_to(self.fridge_face_point(cur, hinge, r, -0.12, z), R, max_steps=40, tol=0.03)
             self.carry(z=z, fwd=0.40)
-        d.base_goto([4.42, -1.55], np.pi / 2)
+        self.drive(4.42, -1.55)
         cur = d.joint(self.FRIDGE_HINGE)
         d.arm_to(self.fridge_face_point(cur, hinge, r, -0.10, z), R, max_steps=80, tol=0.03)
         self.fridge_sweep_closed(hinge, r, z, 0.0)

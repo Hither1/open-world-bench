@@ -581,8 +581,7 @@ class Skills:
         chef.torso_down()
         p = d.obj_pos("tart_pan")
         d.base_goto([p[0], -1.20], np.pi / 2)
-        chef.pick_pan()
-        d.arm_line(d.eef_pos() + np.array([0, -0.06, 0.20]), speed=0.012, max_steps=60, tol=0.02, quiet=True)
+        chef.pan_off_tray()  # out from under the knob panel before it goes up
         chef.carry(fwd=0.42)
         chef.grasp_off = d.obj_pos("tart_pan") - d.eef_pos()
         spot = chef.SPOTS["tart_pan"]
@@ -664,10 +663,7 @@ class Skills:
             chef.grasp_off = d.obj_pos("tart_pan") - d.eef_pos()
             chef.drive(chef.PAN_ON_TRAY_X - chef.grasp_off[0], -1.20)
             chef.grasp_off = d.obj_pos("tart_pan") - d.eef_pos()
-            edge, _, _ = chef.oven_tray()
-            r = 0.5 * float(self.env.objects["tart_pan"].size[0])
-            z = edge[2] - self.env.objects["tart_pan"].bottom_offset[2] + 0.006
-            chef.place("tart_pan", [chef.PAN_ON_TRAY_X, edge[1] + r + 0.015, z], above=0.12, retreat=(0, -0.03, 0.12))
+            chef.pan_onto_tray()  # level in under the knob panel, not down past it
             # standing on the tray itself (not merely in front of the oven, e.g. on the open door), upright, let go
             if (not self._on_body_of("tart_pan", chef.OVEN_RACK) or chef.held("tart_pan", 0.05)
                     or d.obj_R("tart_pan")[2, 2] < 0.9):
