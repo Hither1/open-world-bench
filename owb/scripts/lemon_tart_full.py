@@ -1523,7 +1523,9 @@ class FullChef(MixChef, LockChef):
         near, high = [], []
         for n in self.env.objects:
             p = self.object_points(n)
-            sel = (p[:, 1] > y_lo) & (p[:, 1] < y_hi) & (p[:, 2] > top - (0.04 if outside else 0.02)) & (np.abs(p[:, 0] - rb["wall_x"]) < rb["wall_half"] + 0.12)
+            # (only what is under the counter: the bags standing on the counter top over the
+            # dishwasher are not in the hand's way)
+            sel = (p[:, 1] > y_lo) & (p[:, 1] < y_hi) & (p[:, 2] > top - (0.04 if outside else 0.02)) & (p[:, 2] < top + 0.25) & (np.abs(p[:, 0] - rb["wall_x"]) < rb["wall_half"] + 0.12)
             if sel.any():
                 near += list(p[sel & (p[:, 2] <= palm), 0])
                 high += list(p[sel & (p[:, 2] > palm), 0])
