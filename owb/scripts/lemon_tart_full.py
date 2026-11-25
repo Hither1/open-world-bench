@@ -481,7 +481,8 @@ class FullChef(MixChef, LockChef):
     def check_set_down(self, name, spot, floor_z, tol=0.10):
         """Failed unless `name` stands on `floor_z` within `tol` of `spot` (x, y)."""
         d = self.d
-        d.wait(10 if name in self.VESSELS else 4)
+        if name in self.VESSELS:  # let it settle (as stage_saucepan always did); the rest is read at once
+            d.wait(10)
         p, R = d.obj_pos(name), d.obj_R(name)
         bottom = p[2] + (R @ np.asarray(self.env.objects[name].bottom_offset, float))[2]
         miss = float(np.linalg.norm(p[:2] - np.asarray(spot[:2], float)))
@@ -713,7 +714,6 @@ class FullChef(MixChef, LockChef):
         d.say(f"{name} in the cabinet at {np.round(d.obj_pos(name), 3)}")
         self.carry(fwd=0.40)
         self.lower_torso()
-        d.wait(4)
         if cab.name not in self.env._sense_flow()["inside"][name]:
             raise Failed(f"the {name} did not go into the cabinet: it is at {np.round(d.obj_pos(name), 3)}")
 
@@ -1345,9 +1345,9 @@ class FullChef(MixChef, LockChef):
         head = self.whisk_head()
         sign = 1.0 if (axis_rot(finger, np.pi / 2) @ head)[2] < (axis_rot(finger, -np.pi / 2) @ head)[2] else -1.0
         # the hand high enough that the head, hanging about 20 cm below it on the whisk
-        # the numbers were measured on, starts just above the rim
-        scale = self.whisk_shape()["scale"]
-        over = np.array([cup["centre"][0] + 0.25 * cup["radius"], cup["centre"][1], cup["rim"] + 0.27 + (scale - 1.0) * 0.20])
+        # the numbers were measured on, starts just above the rim (a shorter whisk
+        # starts higher: the descent below finds the cup whatever its length)
+        over = np.array([cup["centre"][0] + 0.25 * cup["radius"], cup["centre"][1], cup["rim"] + 0.27])
         d.arm_to(over, R0, max_steps=150, tol=0.02)
         for k in range(1, 7):
             d.arm_to(over, axis_rot(finger, sign * np.deg2rad(15.0 * k)) @ R0, max_steps=30, tol=0.02, rot_tol=0.08, quiet=True)
