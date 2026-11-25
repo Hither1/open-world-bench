@@ -72,7 +72,23 @@ def test_rack_geometry_on_seed_1():
     xy = chef.rack_spot("saucepan", R=np.diag([-1.0, -1.0, 1.0]), skip=("tart_pan",))
     assert xy is not None
     bowl = chef.object_points("bowl")[:, :2]
-    for dx, dy, r in chef.footprint("saucepan", np.diag([-1.0, -1.0, 1.0])):
+    foot = chef.footprint("saucepan", np.diag([-1.0, -1.0, 1.0]))
+    for k, (dx, dy, r) in enumerate(foot):
         assert np.min(np.hypot(bowl[:, 0] - xy[0] - dx, bowl[:, 1] - xy[1] - dy)) >= r
-        # (the cup may stand out over the front wall by RACK_POT_OVERHANG)
-        assert rb["front"] - chef.RACK_POT_OVERHANG <= xy[1] + dy - r and xy[1] + dy + r <= rb["back"]
+        # the cup stands RACK_POT_INSET behind the front wall; only the handle (higher up than
+        # the walls) may reach out over the back wall
+        assert rb["front"] + chef.RACK_POT_INSET <= xy[1] + dy - r + 1e-9
+        assert xy[1] + dy + r <= rb["back"] + (chef.RACK_POT_HANDLE_OVER if k else 0.0) + 1e-9
+    # held by a side wall instead, the cup may stand out over the front wall
+    xy2 = chef.rack_spot("saucepan", R=np.diag([-1.0, -1.0, 1.0]), skip=("tart_pan",), overhang=True)
+    assert xy2 is not None and rb["front"] - chef.RACK_POT_OVERHANG <= xy2[1] + foot[0][1] - foot[0][2] + 1e-9
+    # the cup's radius comes from the mesh, on the side away from the handle
+    cup = chef.pan_cup()
+    assert 0.06 < cup["radius"] < 0.11
+    # the tub's roof over the rack, and the open door's top edge, read from the fixture
+    roof, roof_y = chef.tub_ceiling()
+    assert rb["wall_top"] < roof < 0.85 and roof_y < rb["back"] + 0.2
+    # going in, the saucepan's bottom clears the wall top and its handle the roof
+    pts = chef.object_points("saucepan") - chef.d.obj_pos("saucepan")
+    z = chef.rack_pot_z()
+    assert z + pts[:, 2].min() > rb["wall_top"] and z + pts[:, 2].max() < roof
