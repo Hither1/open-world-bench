@@ -1637,7 +1637,8 @@ class FullChef(MixChef, LockChef):
         cache = self.__dict__.setdefault("_cup_radius", {})
         if vessel not in cache:
             geo = self.env.vessel_geometry(vessel)
-            pts = self.mesh_points(vessel)
+            # (no simulator behind this chef, as in the unit tests: vessel_geometry's)
+            pts = self.mesh_points(vessel) if getattr(self, "d", None) is not None else np.zeros((0, 3))
             r = geo["radius"]
             if len(pts):
                 low = pts[pts[:, 2] < 0.5 * (pts[:, 2].min() + pts[:, 2].max())]
