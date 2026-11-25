@@ -530,27 +530,19 @@ class Skills:
         chef.ensure_rack_out()
         chef.clear_whisk_from(name)  # taken out with the bowl, the whisk would come along
         if name == "tart_pan":
-            d.base_goto([d.obj_pos("tart_pan")[0], -1.25], np.pi / 2)
-            chef.pick_rim("tart_pan", chef.rim_half("tart_pan"))
-            d.arm_line(d.eef_pos() + np.array([0, -0.05, 0.25]), speed=0.012, max_steps=60, tol=0.02, quiet=True)
+            self._pan_off_rack()
             chef.carry(fwd=0.42, z=1.25)
+            if not self._holding(name):
+                raise Failed(f"the tart_pan slipped out of the fingers on the way up (it is at {np.round(d.obj_pos(name), 3)})")
             spot = chef.SPOTS["tart_pan"]
             chef.drive(spot[0], -1.15)
             chef.set_down("tart_pan", spot, chef.COUNTER_Z)
             self._check_out_of_rack(name)
             return
-        chef.grab_tool(name)
-        d.arm_line([d.eef_pos()[0], -0.95, d.eef_pos()[2] + 0.03], speed=0.012, max_steps=60, tol=0.02, quiet=True)
-        d.arm_line([d.eef_pos()[0], d.eef_pos()[1], 1.26], speed=0.015, max_steps=90, tol=0.02, quiet=True)
-        if d.obj_pos(name)[2] < 0.95:
-            # it slipped out of the fingers: if it is still on the rack, take it again other ways
-            d.set_gripper(False)
-            d.wait(5)
-            chef.carry(fwd=0.40, z=max(d.eef_pos()[2], 1.05))
-            if not chef.on_rack(name):
-                raise RuntimeError("lost it")
-            chef.lift_off_rack(name, first_attempt=1)
+        self._tool_off_rack(name)
         chef.carry(fwd=0.40)
+        if not chef.gripping(name):
+            raise Failed(f"the {name} slipped out of the fingers on the way out (it is at {np.round(d.obj_pos(name), 3)})")
         # the whisk to where it rests while cooking, on the stove top (its counter spot
         # left of the sink is over the basin in some kitchens)
         spot = chef.STOVE_SPOT if name == "saucepan" else chef.WHISK_REST if name == "whisk" else chef.SPOTS.get(name, chef.SPOTS["bowl"])
@@ -561,6 +553,126 @@ class Skills:
         z = floor - self.env.objects[name].bottom_offset[2] + 0.004
         chef.place(name, [spot[0], spot[1], z], above=0.14, retreat=(0, 0, 0.12))
         self._check_out_of_rack(name)
+
+    def _tool_off_rack(self, name):
+        """Take the bowl or whisk (or saucepan) off the pulled-out rack and up in front of the
+        robot, checking that it came up in the fingers. The whisk is taken at another point
+        of its handle if the first does not hold (where its handle lies over the rack's wires
+        or another thing, the fingers cannot close round it everywhere); anything still on
+        the rack after that is taken by lift_off_rack's other stances."""
+        from owb.scripts.lemon_tart_reference import Failed
+        chef, d = self.chef, self.driver
+        if name == "whisk" and chef.on_rack("whisk"):
+            ways = [dict(whisk_along=a) for a in chef.whisk_rack_grips()]
+        elif name == "bowl":
+            # Its rim round towards the robot first: there the arm stands out from under the
+            # counter's edge and lifts the bowl straight up. Taken by the rim on its left (as
+            # grab_tool does elsewhere), the arm leans on that edge and cannot lift it: it is
+            # dragged out along the rack first, which loses it now and then.
+            ways = [dict(bowl_turn=self.BOWL_TURN), dict()]
+        else:
+            ways = [dict()]
+        for k, way in enumerate(ways):
+            if k:
+                chef.ensure_rack_out()
+            if d.obj_pos(name)[2] < 0.30:
+                raise Failed(f"the {name} fell to the floor (it is at {np.round(d.obj_pos(name), 3)})")
+            z0 = float(d.obj_pos(name)[2])
+            try:
+                chef.grab_tool(name, **way)
+            except Failed as exc:
+                d.say(f"{exc}; trying another way")
+                d.set_gripper(False)
+                chef.carry(fwd=0.40, z=max(d.eef_pos()[2], 1.05))
+                continue
+            if k + 1 < len(ways) and d.obj_pos(name)[2] < z0 + 0.03:
+                # The pick lifts what it took: this did not come up. (For the bowl: the arm
+                # leans on the counter's edge above the rack.) Pulled out from here it would be
+                # dragged along the rack: let go and take it another way.
+                why = self._arm_on_fixture()
+                d.say(f"the {name} did not come up with the fingers" + (f" (the arm is against {why})" if why else "")
+                      + "; taking it another way")
+                d.set_gripper(False)
+                d.wait(4)
+                chef.carry(fwd=0.40, z=d.eef_pos()[2])
+                chef.carry(fwd=0.40, z=max(d.eef_pos()[2], 1.05))
+                continue
+            d.arm_line([d.eef_pos()[0], -0.95, d.eef_pos()[2] + 0.03], speed=0.012, max_steps=60, tol=0.02, quiet=True)
+            d.arm_line([d.eef_pos()[0], d.eef_pos()[1], 1.26], speed=0.015, max_steps=90, tol=0.02, quiet=True)
+            if d.obj_pos(name)[2] >= 0.95 and chef.gripping(name):
+                return
+            d.say(f"the {name} did not come up in the fingers (it is at {np.round(d.obj_pos(name), 3)})")
+            d.set_gripper(False)
+            d.wait(5)
+            chef.carry(fwd=0.40, z=max(d.eef_pos()[2], 1.05))
+        if not chef.on_rack(name):
+            raise Failed(f"could not take hold of the {name}, and it is no longer on the dishwasher rack "
+                         f"(it is at {np.round(d.obj_pos(name), 3)})")
+        chef.lift_off_rack(name, first_attempt=1)  # raises Failed if it does not come off
+        if not chef.gripping(name):
+            raise Failed(f"the {name} did not come off the rack in the fingers (it is at {np.round(d.obj_pos(name), 3)})")
+
+    BOWL_TURN = 45.0  # degrees round the bowl's rim from its left, towards the robot
+
+    def _arm_on_fixture(self):
+        """The name of a fixture (counter, cabinet, ...) some link of the arm touches, or None.
+        (Contact with the items, the robot itself and the floor does not count.)"""
+        import mujoco
+        sim = self.env.sim
+        m, data = sim.model._model, sim.data._data
+        items = {sim.model.body_name2id(o.root_body) for o in self.env.objects.values()}
+
+        def body(g):
+            return mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, int(m.geom_bodyid[g])) or ""
+
+        def item(g):
+            return int(m.body_rootid[int(m.geom_bodyid[g])]) in {int(m.body_rootid[b]) for b in items}
+
+        for i in range(data.ncon):
+            c = data.contact[i]
+            for a, b in ((c.geom1, c.geom2), (c.geom2, c.geom1)):
+                if body(a).startswith("robot0_link") and not body(b).startswith(("robot0", "gripper0", "mobilebase0")) \
+                        and not item(b) and "floor" not in body(b):
+                    return body(b)
+        return None
+
+    def _holding(self, name):
+        """The fingers are closed on `name` (not merely near it) and it is off the rack."""
+        return bool(self.chef.gripping(name) and self.driver.finger_width() > 0.003 and not self.chef.on_rack(name))
+
+    # pitches of the rim pinch, the first as tuned on seed 1's pan leaning back on the rack
+    PAN_RACK_PITCHES = (70.0, 80.0, 60.0)
+
+    def _pan_off_rack(self):
+        """Pinch the tart pan's front rim on the pulled-out rack and lift it clear, checking
+        that it really comes up. (pick_rim's own check only asks that the pan is near the
+        hand. How far the pan leans back on the rack varies; lying flatter than it did on
+        seed 1, the fingers at 70 degrees close on the top of the rim and slip off as it
+        lifts: then it is taken again, pitched steeper or shallower.)"""
+        from owb.scripts.lemon_tart_reference import Failed
+        chef, d = self.chef, self.driver
+        for pitch in self.PAN_RACK_PITCHES:
+            chef.ensure_rack_out()
+            if self._where("tart_pan") != "dishwasher" or d.obj_pos("tart_pan")[2] < chef.rack_box()["floor"] - 0.05:
+                raise Failed(f"the tart_pan is no longer on the dishwasher rack (it is at {np.round(d.obj_pos('tart_pan'), 3)})")
+            p = d.obj_pos("tart_pan")
+            z0 = float(p[2])
+            d.base_goto([p[0], -1.25], np.pi / 2)
+            try:
+                chef.pick_rim("tart_pan", chef.rim_half("tart_pan"), pitch_deg=pitch, tries=1)
+            except Failed as exc:  # (it has let go and backed off)
+                d.say(f"{exc} at {pitch:.0f} degrees")
+                continue
+            if d.obj_pos("tart_pan")[2] > z0 + 0.03 and d.finger_width() > 0.003:
+                d.arm_line(d.eef_pos() + np.array([0, -0.05, 0.25]), speed=0.012, max_steps=60, tol=0.02, quiet=True)
+                if d.obj_pos("tart_pan")[2] > z0 + 0.15 and chef.gripping("tart_pan"):
+                    return
+            d.say(f"the tart pan did not come up with its rim pinched at {pitch:.0f} degrees (it is at "
+                  f"{np.round(d.obj_pos('tart_pan'), 3)}, fingers {1000 * d.finger_width():.0f} mm)")
+            d.set_gripper(False)
+            d.wait(4)
+            d.arm_line(d.eef_pos() + np.array([0, -0.04, 0.10]), speed=0.012, max_steps=40, tol=0.02, quiet=True)
+        raise Failed(f"could not get a firm hold of the tart_pan on the dishwasher rack (it is at {np.round(d.obj_pos('tart_pan'), 3)})")
 
     def _check_out_of_rack(self, name):
         from owb.scripts.lemon_tart_reference import Failed
