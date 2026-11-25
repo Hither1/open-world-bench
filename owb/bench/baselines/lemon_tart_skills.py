@@ -565,11 +565,17 @@ class Skills:
         if name == "whisk" and chef.on_rack("whisk"):
             ways = [dict(whisk_along=a) for a in chef.whisk_rack_grips()]
         elif name == "bowl":
-            # Its rim round towards the robot first: there the arm stands out from under the
-            # counter's edge and lifts the bowl straight up. Taken by the rim on its left (as
-            # grab_tool does elsewhere), the arm leans on that edge and cannot lift it: it is
-            # dragged out along the rack first, which loses it now and then.
-            ways = [dict(bowl_turn=self.BOWL_TURN), dict()]
+            # Taken by the rim on its left (as grab_tool does elsewhere), the arm leans on the
+            # counter's edge above the rack and cannot lift the bowl there: it is dragged out
+            # along the rack first and lifted then. That holds where the open fingers stay
+            # right of the cutlery tray's edge (seed 1); with the bowl further left, beside the
+            # tray, the drag loses the bowl (seeds 2, 3, 5, 39). Taken by the rim round towards
+            # the robot, the arm stands out from under the counter's edge and lifts the bowl
+            # straight up.
+            r, _ = chef.bowl_rim()
+            beside_tray = d.obj_pos("bowl")[0] - (r - 0.004) - chef.FINGER_REACH < chef.rack_box()["tray_right"]
+            turned = dict(bowl_turn=self.BOWL_TURN)
+            ways = [turned, dict()] if beside_tray else [dict(drag=True), turned]
         else:
             ways = [dict()]
         for k, way in enumerate(ways):
@@ -578,6 +584,8 @@ class Skills:
             if d.obj_pos(name)[2] < 0.30:
                 raise Failed(f"the {name} fell to the floor (it is at {np.round(d.obj_pos(name), 3)})")
             z0 = float(d.obj_pos(name)[2])
+            way = dict(way)
+            drag = way.pop("drag", False)
             try:
                 chef.grab_tool(name, **way)
             except Failed as exc:
@@ -585,7 +593,7 @@ class Skills:
                 d.set_gripper(False)
                 chef.carry(fwd=0.40, z=max(d.eef_pos()[2], 1.05))
                 continue
-            if k + 1 < len(ways) and d.obj_pos(name)[2] < z0 + 0.03:
+            if k + 1 < len(ways) and not drag and d.obj_pos(name)[2] < z0 + 0.03:
                 # The pick lifts what it took: this did not come up. (For the bowl: the arm
                 # leans on the counter's edge above the rack.) Pulled out from here it would be
                 # dragged along the rack: let go and take it another way.
