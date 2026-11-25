@@ -286,7 +286,8 @@ def run(seed=1, video=None, every=2, verbose=True, actions_path=None, mode="reci
     if video is not None:
         sink = VideoSink(video, 1280, 720, fps=20)
         recorder = Recorder(env, every=every, width=1280, height=720, sink=sink)
-        recorder.aim([3.25, -1.30, 1.80], [2.50, -0.50, 1.10], 48.0)
+        sx = round(float(env.toaster_oven.pos[0]) - Chef.OVEN_X_SEED1, 4)  # framed on seed 1's oven
+        recorder.aim([3.25 + sx, -1.30, 1.80], [2.50 + sx, -0.50, 1.10], 48.0)
 
         def status(drv):
             s = env.lock_state()
