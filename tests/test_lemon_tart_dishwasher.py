@@ -50,6 +50,14 @@ def test_rack_geometry_on_seed_1():
         assert abs(chef.rack_lane_x(2.02) - 2.02) >= 0.035
     finally:
         chef.object_points = pts
+    # a bag standing on the counter top over the dishwasher is not in the hand's way
+    bag = np.array([[2.02, rb["wall_y"] + 0.02, rb["wall_top"] + 0.40]])
+    chef.object_points = lambda n: bag if n == "flour" else pts(n)
+    try:
+        assert chef.rack_lane_x(2.02) == 2.02
+        assert chef.rack_lane_x(2.045, outside=True) == 2.045
+    finally:
+        chef.object_points = pts
     # at reset the bowl stands in the middle of the rack and the tart pan leans at its
     # right: no room for the saucepan, until the tart pan is left out of account
     assert chef.rack_spot("saucepan", R=np.diag([-1.0, -1.0, 1.0])) is None
