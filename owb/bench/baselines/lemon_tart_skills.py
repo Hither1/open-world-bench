@@ -289,8 +289,11 @@ class Skills:
         # with a rack pulled out, what stands on it is in front of the oven's or dishwasher's box
         ov = self.env.toaster_oven
         half = 0.5 * np.asarray(ov.size)
+        # (in front of the box only while the rack is out: with it in, that is the counter top,
+        # and where the oven stands over the dishwasher things lie there on their way to the rack)
+        front = ov.pos[1] - half[1] - (0.35 if self.driver.joint("toaster_oven_main_group_rack0_joint") > 0.03 else 0.0)
         if (abs(p[0] - ov.pos[0]) < half[0] + 0.05 and abs(p[2] - ov.pos[2]) < half[2]
-                and ov.pos[1] - half[1] - 0.35 < p[1] < ov.pos[1] + half[1]):
+                and front < p[1] < ov.pos[1] + half[1]):
             return "toaster_oven"
         dw = self.env.dishwasher
         half = 0.5 * np.asarray(dw.size)
@@ -404,6 +407,7 @@ class Skills:
         self.chef.drive(float(p[0]), self.chef.STANCE_Y)
 
     def do_open(self, action):
+        from owb.scripts.lemon_tart_reference import Failed
         key = self._target(action["target"], "drawer", "cabinet", "fixture")
         c, name = key
         if self._is_open(key):
@@ -417,8 +421,12 @@ class Skills:
             chef.open_fridge()
         elif name == "dishwasher":
             chef.open_dishwasher()
+            if "dishwasher" not in self._state()["open"]:
+                raise Failed("dishwasher door did not open")
             chef.home()
-            chef.pull_rack(hook_x=2.02)
+            # the fingertips catch the rack's front wall where nothing on the rack is in the way
+            chef.pull_rack()
+            chef.ensure_rack_out()  # pulls again if it did not come all the way out
         elif name == "oven_door":
             if chef.pull_handle() < 1.0 or not chef.press_flat():
                 raise _failed("oven door did not open")
@@ -426,6 +434,7 @@ class Skills:
             raise Refused("that does not open")
 
     def do_close(self, action):
+        from owb.scripts.lemon_tart_reference import Failed
         key = self._target(action["target"], "drawer", "cabinet", "fixture")
         c, name = key
         if not self._is_open(key):
@@ -442,6 +451,10 @@ class Skills:
         elif name == "dishwasher":
             chef.push_rack_in()
             chef.close_dishwasher()
+            if chef.d.joint(chef.DW_RACK) > 0.02:
+                raise Failed("dishwasher rack did not go back in")
+            if "dishwasher" in self._state()["open"]:
+                raise Failed("dishwasher door did not shut")
         elif name == "oven_door":
             _, cur, top = chef.oven_tray()
             if cur > 0.02:
@@ -512,7 +525,10 @@ class Skills:
             chef.fetch_from_cabinet(chef.cabinet(place), name)
 
     def _from_rack(self, name):
+        from owb.scripts.lemon_tart_reference import Failed
         chef, d = self.chef, self.driver
+        chef.ensure_rack_out()
+        chef.clear_whisk_from(name)  # taken out with the bowl, the whisk would come along
         if name == "tart_pan":
             d.base_goto([d.obj_pos("tart_pan")[0], -1.25], np.pi / 2)
             chef.pick_rim("tart_pan", chef.rim_half("tart_pan"))
@@ -521,20 +537,37 @@ class Skills:
             spot = chef.SPOTS["tart_pan"]
             chef.drive(spot[0], -1.15)
             chef.set_down("tart_pan", spot, chef.COUNTER_Z)
+            self._check_out_of_rack(name)
             return
         chef.grab_tool(name)
         d.arm_line([d.eef_pos()[0], -0.95, d.eef_pos()[2] + 0.03], speed=0.012, max_steps=60, tol=0.02, quiet=True)
         d.arm_line([d.eef_pos()[0], d.eef_pos()[1], 1.26], speed=0.015, max_steps=90, tol=0.02, quiet=True)
         if d.obj_pos(name)[2] < 0.95:
-            raise RuntimeError("lost it")
+            # it slipped out of the fingers: if it is still on the rack, take it again other ways
+            d.set_gripper(False)
+            d.wait(5)
+            chef.carry(fwd=0.40, z=max(d.eef_pos()[2], 1.05))
+            if not chef.on_rack(name):
+                raise RuntimeError("lost it")
+            chef.lift_off_rack(name, first_attempt=1)
         chef.carry(fwd=0.40)
-        spot = chef.STOVE_SPOT if name == "saucepan" else chef.SPOTS.get(name, chef.SPOTS["bowl"])
+        # the whisk to where it rests while cooking, on the stove top (its counter spot
+        # left of the sink is over the basin in some kitchens)
+        spot = chef.STOVE_SPOT if name == "saucepan" else chef.WHISK_REST if name == "whisk" else chef.SPOTS.get(name, chef.SPOTS["bowl"])
         chef.grasp_off = d.obj_pos(name) - d.eef_pos()
         chef.drive(spot[0] - chef.grasp_off[0], -0.98)
         chef.grasp_off = d.obj_pos(name) - d.eef_pos()
         floor = 0.919 if name == "saucepan" else chef.COUNTER_Z
         z = floor - self.env.objects[name].bottom_offset[2] + 0.004
         chef.place(name, [spot[0], spot[1], z], above=0.14, retreat=(0, 0, 0.12))
+        self._check_out_of_rack(name)
+
+    def _check_out_of_rack(self, name):
+        from owb.scripts.lemon_tart_reference import Failed
+        d = self.driver
+        # (a check only: no extra motion, so the episode runs on exactly as before)
+        if self.chef.on_rack(name) or d.obj_pos(name)[2] < 0.9 or self.chef.gripping(name):
+            raise Failed(f"the {name} is not out on the counter (it is at {np.round(d.obj_pos(name), 3)})")
 
     def _pan_out_of_oven(self):
         chef, d = self.chef, self.driver
@@ -562,29 +595,41 @@ class Skills:
             raise _failed(f"the {name} did not end up at {np.round(spot, 3)}: it is at {np.round(p, 3)}")
 
     def do_put(self, action):
+        from owb.scripts.lemon_tart_reference import Failed
         key = self._target(action["target"], "item", "half")
         dest = self._target(action["destination"], "drawer", "cabinet", "fixture")
         chef, d = self.chef, self.driver
         if key[0] == "half":
             return self.do_add(action)
         name = key[1]
-        if self._where(name) not in ("out", "dishwasher"):
+        origin = self._where(name)
+        if origin not in ("out", "dishwasher"):
             raise Refused("take it out first")
+        if origin == "dishwasher" and not self._is_open(("fixture", "dishwasher")):
+            raise Refused("it is shut away")
         c, where = dest
         if c in ("drawer", "cabinet") or where in ("fridge", "dishwasher", "oven_door"):
             if not self._is_open(dest):
                 raise Refused("it is closed")
         if c == "drawer":
             with doors_disabled(chef), homes_overridden(chef, {name: where}):
-                if self._where(name) == "dishwasher":
-                    chef.rack_to_drawer(name)
+                if origin == "dishwasher":
+                    chef.rack_to_drawer(name)  # checks that it ended up in the drawer
                 else:
                     chef.put_in_drawer(where, name)
         elif c == "cabinet":
             cab = chef.cabinet(where)
-            chef.put_in_cabinet(cab, name, chef.cabinet_floor_spot(cab))
+            if origin == "dishwasher":
+                chef.rack_to_cabinet(name, cab)  # checks that it ended up in the cabinet
+            else:
+                chef.put_in_cabinet(cab, name, chef.cabinet_floor_spot(cab))
         elif where == "dishwasher":
-            chef.to_rack(name)
+            if origin == "dishwasher":
+                if chef.on_rack(name):
+                    return  # it is in there already
+                # lying on the open door or the tub floor, under the rack: out of the hand's reach
+                raise Failed(f"the {name} is not on the rack (it is at {np.round(d.obj_pos(name), 3)})")
+            chef.to_rack(name)  # checks that it ended up on the rack
         elif where == "fridge":
             if name != "egg":
                 raise Refused("it does not belong in there")
@@ -624,8 +669,11 @@ class Skills:
         elif where == "stove":
             if name != "saucepan":
                 raise Refused("it does not go on the stove")
-            chef.grab_tool("saucepan")
-            d.arm_line([d.eef_pos()[0], d.eef_pos()[1], 1.26], speed=0.015, max_steps=90, tol=0.02, quiet=True)
+            if origin == "dishwasher":
+                chef.lift_off_rack("saucepan")  # out from under the counter's edge before going up
+            else:
+                chef.grab_tool("saucepan")
+                d.arm_line([d.eef_pos()[0], d.eef_pos()[1], 1.26], speed=0.015, max_steps=90, tol=0.02, quiet=True)
             chef.carry(fwd=0.40)
             chef.grasp_off = d.obj_pos("saucepan") - d.eef_pos()
             chef.drive(chef.STOVE_SPOT[0] - chef.grasp_off[0], -0.98)

@@ -1593,13 +1593,25 @@ class Chef:
         self.close_dishwasher()
         self.home()
 
-    def push_rack_in(self):
+    # the dishwasher's x where the rack literals were tuned (seed 1's kitchen)
+    DW_X_REF = 2.075
+    # where the fingertips press on the rack's front wall to push it in, on seed 1:
+    # between the saucepan handle and the bowl
+    DW_PUSH_X = 2.045
+
+    def dw_shift(self):
+        """How far this kitchen's dishwasher stands to the right of seed 1's."""
+        # (to the 0.1 mm: on seed 1 the offsets then come out exactly as tuned)
+        return round(float(self.env.dishwasher.pos[0]) - self.DW_X_REF, 4)
+
+    def push_rack_in(self, x=None):
         """Fingertips against the rack's front wall, base driving forward."""
         d = self.d
         d.say("dishwasher: push the rack in")
         self.home()
         wall = d.geom_pos("dishwasher_main_group_g64")
-        x = 2.045  # between the saucepan handle and the bowl
+        if x is None:
+            x = self.DW_PUSH_X + self.dw_shift()
         d.base_goto([x, wall[1] - 0.64], np.pi / 2)
         wall = d.geom_pos("dishwasher_main_group_g64")
         R = self.hook_R(np.deg2rad(50))
