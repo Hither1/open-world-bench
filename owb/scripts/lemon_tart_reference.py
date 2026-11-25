@@ -1452,7 +1452,9 @@ class Chef:
         self.open_drawer(drawer, pull=0.52)
         handle, _ = self.drawer_state(drawer)
         self.home()
-        side_x = handle[0] + 0.55
+        # fetch it from beside the drawer; from further right when its counter
+        # spot was moved off an appliance out of reach of there
+        side_x = self.beside_drawer(handle, self.SPOTS.get(name, d.obj_pos(name)[:2]))
         d.base_goto([side_x, d.base_pos()[1]], np.pi / 2, tol=0.04)
         d.base_goto([side_x, -0.92], np.pi / 2)
         obj = self.env.objects[name]
