@@ -1734,7 +1734,11 @@ class FullChef(MixChef, LockChef):
                 return True
             return any(np.min(np.abs(xs - h)) >= self.HOOK_CLEAR for h in np.arange(lo_x, hi_x + 1e-9, 0.005))
 
-        return self.free_spot(foot, bounds, obstacles, self.rack_pref(name), gap=self.RACK_GAP, ok=hook_free)
+        xy = self.free_spot(foot, bounds, obstacles, self.rack_pref(name), gap=self.RACK_GAP, ok=hook_free)
+        if xy is None:
+            # a crowded rack: closer together, as long as it fits at all
+            xy = self.free_spot(foot, bounds, obstacles, self.rack_pref(name), ok=hook_free)
+        return xy
 
     def whisk_in(self, vessel):
         """The whisk lies in `vessel` (its middle over the cup, or the two touching)."""
@@ -1752,6 +1756,9 @@ class FullChef(MixChef, LockChef):
         if vessel not in ("bowl", "saucepan") or not self.on_rack("whisk") or not self.whisk_in(vessel):
             return
         d.say(f"the whisk is in the {vessel}: setting it aside on the rack first")
+        if not (vessel == "saucepan" and self.on_rack("bowl")) and self.rack_spot("whisk") is None:
+            # checked before it is picked up: with nowhere to put it, it would be dropped anywhere
+            raise Failed(f"the whisk lies in the {vessel}, and there is no room on the rack to set it aside")
         self.lift_off_rack("whisk", clear_whisk=False)
         self.onto_rack("whisk", avoid=(vessel,))
         if self.whisk_in(vessel) or not self.on_rack("whisk"):

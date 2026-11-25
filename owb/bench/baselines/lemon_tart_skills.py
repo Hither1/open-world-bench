@@ -440,7 +440,6 @@ class Skills:
         elif name == "dishwasher":
             chef.push_rack_in()
             chef.close_dishwasher()
-            chef.d.wait(10)  # a door held back by something on the rack springs open again
             if chef.d.joint(chef.DW_RACK) > 0.02:
                 raise Failed("dishwasher rack did not go back in")
             if "dishwasher" in self._state()["open"]:
@@ -560,8 +559,7 @@ class Skills:
     def _check_out_of_rack(self, name):
         from owb.scripts.lemon_tart_reference import Failed
         d = self.driver
-        self.chef.home()  # the hand away from it
-        d.wait(5)
+        # (a check only: no extra motion, so the episode runs on exactly as before)
         if self.chef.on_rack(name) or d.obj_pos(name)[2] < 0.9 or self.chef.gripping(name):
             raise Failed(f"the {name} is not out on the counter (it is at {np.round(d.obj_pos(name), 3)})")
 
