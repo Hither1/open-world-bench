@@ -80,6 +80,14 @@ HALF_HEAPED = 0.10  # how far above a vessel's rim the centre of a solid piece i
 # An overhead cabinet is used as a home only if its floor is below this.
 CABINET_MAX_BOTTOM = 1.50
 
+# RoboCasa's Kitchen._load_model retries a failed placement by loading the
+# whole model again (up to 50 times), and that re-runs
+# _setup_kitchen_references. The flow's homes are drawn from a generator
+# seeded with [seed, k]: k = 0 for the first HOMES_REDRAW_EVERY attempts, then
+# 1, 2, ... for each further block of attempts. A home an object cannot be put
+# in is then given up on after a few tries (each try also draws new object
+# models from `self.rng`), and the same seed still builds the same episode.
+HOMES_REDRAW_EVERY = 3
 COUNTER_SLOTS = ((-0.8, -0.6), (0.0, -0.6), (0.8, -0.6), (-0.4, 0.4), (0.4, 0.4))
 REQUIRED_FIXTURES = ("toaster_oven", "stove", "dishwasher")
 
@@ -168,7 +176,7 @@ class LemonTart(Kitchen):
                 self.rng.shuffle(list(range(n)))
             self.homes = flow.assign_homes(
                 [fixture.name for fixture in self.drawers], [fixture.name for fixture in self.cabinets],
-                np.random.default_rng(None if self.seed is None else [int(self.seed), 0]),
+                np.random.default_rng(None if self.seed is None else [int(self.seed), self._homes_draw()]),
             )
             self.knife_home = self.homes["knife"]
             self.storage_ids = (
@@ -186,6 +194,15 @@ class LemonTart(Kitchen):
             # are the same with and without the option
             pick = np.random.default_rng([0 if self.seed is None else int(self.seed), 20261116])
             self.knife_home = self.drawers[int(pick.integers(len(self.drawers)))].name
+
+    def _load_model(self, attempt_num=1):
+        # Kitchen._load_model calls itself again, through here, on every retry
+        self._load_attempt = attempt_num
+        super()._load_model(attempt_num=attempt_num)
+
+    def _homes_draw(self) -> int:
+        """Which draw of the flow's homes this placement attempt uses: 0, then 1, 2, ... after failed attempts."""
+        return (int(getattr(self, "_load_attempt", 1)) - 1) // HOMES_REDRAW_EVERY
 
     def _names(self):
         """The objects of the task in play: the old nine-step one or the 21-milestone flow."""
