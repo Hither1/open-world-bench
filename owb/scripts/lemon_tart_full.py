@@ -89,7 +89,10 @@ class FullChef(MixChef, LockChef):
     def __init__(self, driver, usable=True):
         super().__init__(driver, usable=True)
         self.SPOTS = dict(self.SPOTS, **self.FLOW_SPOTS)
-        self.SPOTS.update(self.counter_spots_clear_of_appliances())
+        moved = self.counter_spots_clear_of_appliances()
+        self.SPOTS.update(moved)
+        # where the moved spots are: set-down stances adapt only for these (beside_drawer)
+        self.moved_spots = {tuple(np.round(xy, 3)): n for n, xy in moved.items()}
         self.POT_GRIP = self.FLOW_POT_GRIP
         self.recipe = None
 
@@ -184,6 +187,12 @@ class FullChef(MixChef, LockChef):
         # off the worktop) by the least that clears
         for n, (x, y) in spots.items():
             if n in self.ROW or not blocked(n, (x, y)):
+                continue
+            if n == "whisk":
+                # between the coffee machine and the sink there is no other room, and
+                # left of the machine is out of reach beside an open drawer: keep it
+                # where it rests between stirs anyway, on the stove top
+                moved[n] = tuple(self.WHISK_REST)
                 continue
             hx, hy = half[n]
             best = None
@@ -618,7 +627,7 @@ class FullChef(MixChef, LockChef):
         if d.obj_pos(name)[2] < 0.95:
             raise Failed(f"lost the {name} while lifting it out of the drawer")
         self.carry(fwd=0.40)
-        side_x = handle[0] + 0.55 if side_x is None else side_x
+        side_x = self.beside_drawer(handle, spot) if side_x is None else side_x
         d.base_goto([side_x, d.base_pos()[1]], np.pi / 2, tol=0.04)
         d.base_goto([side_x, -0.92], np.pi / 2)
         self.grasp_off = d.obj_pos(name) - d.eef_pos()
@@ -1238,11 +1247,45 @@ class FullChef(MixChef, LockChef):
         return 2.385 + self.oven_shift()
 
     def pick_pan(self):
-        """Pinch the tart pan's wall from above, on the side towards the robot."""
+        """Pinch the tart pan's wall from above, on the side towards the robot.
+
+        The pick's own hold check is loose for the pan (hold_tol=0.2), so check
+        that the pan really came up. When the crust lies against the near wall
+        the inner finger lands on it and the pinch slips off: then let go and
+        pinch the left or right wall instead, whichever is further from the crust."""
         d = self.d
         r = 0.5 * float(self.env.objects["tart_pan"].size[0])
+        z0 = float(d.obj_pos("tart_pan")[2])
         off = np.array([0.0, -(r - 0.0035), 0.004])
         Chef.pick(self, "tart_pan", pitch_deg=90, heading=(1.0, 0.0), offset=tuple(off), lift=0.04, back=0.10, hold_tol=0.2)
+        if d.obj_pos("tart_pan")[2] > z0 + 0.02:
+            return
+        d.say("tart pan did not come up with the near wall pinched; trying a side wall")
+        d.set_gripper(False)
+        d.arm_line(d.eef_pos() + np.array([0, 0, 0.10]), speed=0.012, max_steps=40, tol=0.02, quiet=True)
+        pan = d.obj_pos("tart_pan")
+        sides = [1.0, -1.0]  # right wall first
+        try:
+            dough = np.array(self.env.sim.data.body_xpos[self.env.sim.model.body_name2id("dough")])
+            if np.linalg.norm(dough[:2] - pan[:2]) < r:
+                sides.sort(key=lambda sx: -abs(pan[0] + sx * r - dough[0]))
+        except Exception:
+            pass
+        for sx in sides:
+            pan = d.obj_pos("tart_pan")
+            z0 = float(pan[2])
+            self.home()
+            self.drive(pan[0] + sx * r, self.STANCE_Y)
+            off = np.array([sx * (r - 0.0035), 0.0, 0.004])
+            try:
+                Chef.pick(self, "tart_pan", pitch_deg=90, heading=(0.0, 1.0), offset=tuple(off), lift=0.04, back=0.10, hold_tol=0.2, tries=2)
+            except Failed:
+                continue
+            if d.obj_pos("tart_pan")[2] > z0 + 0.02:
+                return
+            d.set_gripper(False)
+            d.arm_line(d.eef_pos() + np.array([0, 0, 0.10]), speed=0.012, max_steps=40, tol=0.02, quiet=True)
+        raise Failed("could not get hold of the tart pan")
 
     def open_oven_unlocked(self):
         """Press the button, then open the door all the way."""

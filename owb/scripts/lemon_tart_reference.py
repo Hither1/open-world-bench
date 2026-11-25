@@ -756,13 +756,25 @@ class Chef:
         if not self.held(name, 0.09):
             raise Failed(f"lost {name} while lifting it out of the drawer")
         self.carry(fwd=0.40)
-        side_x = handle[0] + 0.55 if side_x is None else side_x
+        side_x = self.beside_drawer(handle, spot) if side_x is None else side_x
         d.base_goto([side_x, d.base_pos()[1]], np.pi / 2, tol=0.04)
         d.base_goto([side_x, -0.92], np.pi / 2)
         z = self.COUNTER_Z - obj.bottom_offset[2] + 0.002
         self.place(name, [spot[0], spot[1], z], retreat=(0, 0, 0.12))
         self.home()
         self.close_drawer(drawer)
+
+    SET_DOWN_REACH = 0.5  # how far to the side of the base an item can still be set down, metres
+
+    def beside_drawer(self, handle, spot):
+        """Where (x) to stand to set an item from an open drawer down at `spot`: just
+        right of the drawer, clear of it, or, when the spot is out of reach from there
+        (only for a spot the layout moved off an appliance), 0.30 right of the spot."""
+        x = handle[0] + 0.55
+        moved = getattr(self, "moved_spots", {})
+        if tuple(np.round(spot[:2], 3)) in moved and abs(spot[0] - x) > self.SET_DOWN_REACH:
+            x = spot[0] + 0.30
+        return x
 
     def drawer_heading(self, drawer, pos, half_hand=0.105):
         """Top-down heading whose finger axis keeps the 21 cm wide hand off the drawer walls."""

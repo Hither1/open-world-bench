@@ -513,8 +513,11 @@ class Skills:
                     chef.stage_saucepan()  # out of its drawer onto the stove
                 else:
                     chef.take_from_drawer(place, name, spot)
+            if name != "saucepan":
+                self._check_set_down(name, spot)
         else:
             chef.take_from_cabinet(chef.cabinet(place), name, spot)
+            self._check_set_down(name, spot)
 
     def _from_rack(self, name):
         chef, d = self.chef, self.driver
