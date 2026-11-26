@@ -2468,6 +2468,13 @@ class FullChef(MixChef, LockChef):
                     top = max(top, float(q[sel, 2].max()))
             if top + 0.015 - carried[:, 2].min() > need:
                 need, high = top + 0.015 - carried[:, 2].min(), top
+        # and its lowest point over the top of the rack's front wall, which it passes on the
+        # way in (the whisk hangs head down from the hand: caught on the wall, it slides the
+        # whole rack in and drops into the tub)
+        wall = self.rack_box()["wall_top"]
+        low_in = float((self.object_points(name) - o)[:, 2].min())
+        if wall + 0.015 - low_in > need:
+            need, high = wall + 0.015 - low_in, wall
         if need <= z_in:
             return z_in
         low = float((self.object_points(name) - o)[:, 2].min())
@@ -3006,6 +3013,9 @@ class FullChef(MixChef, LockChef):
             # (set aside out of a vessel, the whisk stays clear of where the hand comes down for it)
             keep = [z for v in avoid if self.on_rack(v) for z in self.grip_zone(v)] if name == "whisk" else []
             xy = self.rack_spot(name, R=R, overhang=name == "saucepan" and not front_grip, keep=keep)
+            if xy is None and keep:
+                # (a crowded rack: anywhere it fits, then)
+                xy = self.rack_spot(name, R=R, overhang=name == "saucepan" and not front_grip)
             if xy is None:
                 raise Failed(f"no room for the {name} on the rack")
         d.say(f"{name} goes onto the rack at {np.round(xy, 3)}" + (f", into the {vessel}" if vessel else ""))
