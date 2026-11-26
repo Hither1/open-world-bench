@@ -1560,6 +1560,10 @@ class FullChef(MixChef, LockChef):
             d.arm_line(d.eef_pos() + np.array([0.0, 0.0, 0.08]), R, speed=0.012, max_steps=30, tol=0.02, quiet=True)
             self.carry(fwd=0.40)
             self.drive(d.base_pos()[0] - miss[0], self.STANCE_Y)
+        miss = (d.obj_pos("whisk") - pos)[:2]
+        if np.linalg.norm(miss) > 2 * tol:
+            # (still set down here: the stir itself is done; the next pick looks for the whisk where it lies)
+            d.say(f"warning: the whisk is still {np.round(miss, 3)} off its spot; setting it down there anyway")
         self.grasp_off = d.obj_pos("whisk") - d.eef_pos()
         self.place("whisk", pos, R=R, retreat=(0, 0, 0.12))
 

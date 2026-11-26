@@ -48,3 +48,32 @@ def test_cup_radius_without_a_simulator_is_vessel_geometry_s():
     chef = object.__new__(FullChef)
     chef.env = _Env(0.215)
     assert chef.cup_radius("saucepan") == pytest.approx(0.215)
+
+
+class _SenseEnv:
+    def __init__(self, grains=None, halves=None, lumps=None):
+        self.st = {"grains": grains or {}, "halves": halves or {}, "lumps": lumps or {}}
+
+    def _sense(self):
+        return self.st
+
+
+@pytest.mark.parametrize(
+    "state, bowl, saucepan",
+    [
+        (dict(), False, False),
+        (dict(grains={"flour": {"bowl": 0.6, "saucepan": 0.0, "kept": 0.4}}), True, False),
+        (dict(grains={"egg": {"bowl": 0.0, "saucepan": 0.01, "kept": 0.0}}), False, False),
+        (dict(halves={"butter": (None, "saucepan")}), False, True),
+        (dict(lumps={"dough": "bowl", "curd": None}), True, False),
+        (dict(lumps={"dough": "tart_pan", "curd": "saucepan"}), False, True),
+    ],
+)
+def test_holds_something(state, bowl, saucepan):
+    """tip fails on an empty vessel instead of reporting done: what counts as something in it."""
+    from owb.bench.baselines.lemon_tart_skills import Skills
+
+    skills = object.__new__(Skills)
+    skills.env = _SenseEnv(**state)
+    assert skills._holds_something("bowl") is bowl
+    assert skills._holds_something("saucepan") is saucepan
