@@ -82,7 +82,7 @@ def test_fridge_approach_keeps_the_palm_off_an_egg_cup_in_front():
         return chef.hand_hits(chef.box_points("egg"), [(c - approach * 0.12 * s, R) for s in np.linspace(0, 1, 7)])
 
     assert reach(pitch0, (0.0, 1.0)) > 0.02  # straight on, the palm comes down into the cup
-    assert reach(pitch, heading) < chef.FRIDGE_GRAZE
+    assert reach(pitch, heading) < chef.FRIDGE_GRAZE_TALL
     # nothing else on the shelf near the egg cup and the butter: they are taken square on
     for name in ("butter", "egg"):
         assert chef.fridge_approach(name, chef.FRIDGE_PITCH[name])[0] == chef.FRIDGE_PITCH[name]

@@ -406,6 +406,8 @@ class MixChef(Chef):
     # them (seed 1 takes the lemon with the palm 8 mm into the butter's box); the egg
     # cup stands tall and tips. Only a deeper reach than this changes the approach.
     FRIDGE_GRAZE = 0.015
+    FRIDGE_GRAZE_TALL = 0.008  # for the egg cup as a neighbour: a palm on its rim tips it, or lifts it out on the fingers (seed 6: 11 mm did)
+    TALL = ("egg",)
 
     def ceiling_above(self, name):
         """Height of the underside of whatever is straight above `name` (the shelf over it)."""
@@ -441,7 +443,11 @@ class MixChef(Chef):
         c = d.obj_pos(name)
         others = [n for n in self.env.objects if n != name and np.linalg.norm(d.obj_pos(n)[:2] - c[:2]) < 0.35
                   and abs(d.obj_pos(n)[2] - c[2]) < 0.15]
-        points = np.concatenate([self.box_points(n) for n in others]) if others else np.zeros((0, 3))
+        groups = []  # (points, graze) per kind of neighbour
+        for kind, graze in ((self.TALL, self.FRIDGE_GRAZE_TALL), (None, self.FRIDGE_GRAZE)):
+            names = [n for n in others if (n in self.TALL) == (kind is not None)]
+            if names:
+                groups.append((np.concatenate([self.box_points(n) for n in names]), graze))
         ceiling = self.ceiling_above(name)
         limit = self.FRIDGE_TURN.get(name, 0.0)
         turns = sorted({0.0} | {s * t for t in np.arange(10.0, limit + 1e-6, 10.0) for s in (1.0, -1.0)}, key=abs)
@@ -456,15 +462,16 @@ class MixChef(Chef):
                 approach = h * np.cos(a) + np.array([0.0, 0.0, -np.sin(a)])
                 R = grip_R(approach, np.cross([0.0, 0.0, 1.0], h))
                 poses = [(c - approach * back * s, R) for s in np.linspace(0.0, 1.0, 7)]
-                hits = self.hand_hits(points, poses) if len(points) else 0.0
+                # how far past its graze the hand reaches into each kind of neighbour
+                hits = max([self.hand_hits(p, poses) - g for p, g in groups] + [-1.0])
                 # under the shelf above, at the grasp (the arm comes in from in front, lower down)
                 high = max(float((c + R @ q)[2]) for q in corners)
                 hits = max(hits, high - (ceiling - 0.01))
                 if best is None or hits < best[0]:
                     best = (hits, pitch, t, tuple(h2))
-                if hits < self.FRIDGE_GRAZE:
+                if hits < 0.0:
                     break
-            if best[0] < self.FRIDGE_GRAZE:
+            if best[0] < 0.0:
                 break
         hits, pitch, t, h2 = best
         width = None
@@ -472,9 +479,9 @@ class MixChef(Chef):
             # across a diagonal of the ellipse its outline is wider
             r = np.deg2rad(t)
             width = 2.0 * float(np.hypot(0.5 * size[0] * np.cos(r), 0.5 * size[1] * np.sin(r)))
-        if t != 0.0 or pitch != pitch_deg or hits >= self.FRIDGE_GRAZE:
+        if t != 0.0 or pitch != pitch_deg or hits >= 0.0:
             d.say(f"{name} in the fridge: wrist {pitch:.0f} deg down, {t:+.0f} deg off square "
-                  f"(the hand reaches {1000 * hits:.0f} mm into {others} or the shelf above at {ceiling:.3f})")
+                  f"(the hand reaches {1000 * hits:+.0f} mm past a graze into {others} or the shelf above at {ceiling:.3f})")
         return pitch, h2, width
 
     def fridge_take(self, name):

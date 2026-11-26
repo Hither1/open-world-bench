@@ -1366,6 +1366,7 @@ class FullChef(MixChef, LockChef):
             return self.drive(x, y)
         return d.base_goto([x, y], np.pi / 2, vmax=self.HOLD_VMAX)
 
+    HALF_TURN_ABOVE = 0.05  # hand height over where the half lay while it is turned for the fridge
     HALF_TURNED = 0.006  # fingers this much closer than the slack allows after the lift: it turned in the grip
     HALF_HANG = 0.025  # hanging this far below the fingers' line after the lift: held by an edge
 
@@ -1454,9 +1455,20 @@ class FullChef(MixChef, LockChef):
             # lower one. Turn it a quarter turn, set it down and take it again.
             if turn == 0.0:
                 raise Failed(f"could not turn the {name} half to lie across")
+            # turn it just above the worktop, not up in the air: pinched by its ends it
+            # can swing out of the fingers as it turns (seed 1), and from there it only
+            # drops a couple of centimetres instead of bouncing off the counter
+            d.arm_line([d.eef_pos()[0], d.eef_pos()[1], z0 + self.HALF_TURN_ABOVE], R, speed=0.010, max_steps=60, tol=0.01, quiet=True)
             p0 = d.eef_pos().copy()
+            # as far as it takes to bring the fingers side by side: a quarter turn from
+            # front-to-back, less when the half already lies at a slant (a second turn
+            # after the first one only got it half way round)
+            ang = float(np.arctan2(finger[1], finger[0]))
+            delta = (np.pi / 2 - ang) % np.pi - np.pi / 2
+            if abs(abs(delta) - np.pi / 2) < np.deg2rad(10.0):
+                delta = turn * np.pi / 2
             for k in range(1, 4):
-                d.arm_to(p0, axis_rot([0.0, 0.0, 1.0], turn * np.deg2rad(30.0 * k)) @ R, max_steps=40, tol=0.03, rot_tol=0.08, quiet=True)
+                d.arm_to(p0, axis_rot([0.0, 0.0, 1.0], delta * k / 3) @ R, max_steps=40, tol=0.03, rot_tol=0.08, quiet=True)
             Rq = d.goal_R.copy()
             d.arm_line([p0[0], p0[1], z0 + 0.006], Rq, speed=0.010, max_steps=60, tol=0.008, quiet=True)
             d.set_gripper(False)
