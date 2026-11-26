@@ -274,11 +274,20 @@ class MixChef(Chef):
 
 
     # ---------- usable variant only ----------
+    # The butter or the lemon held this far above or below the aim is put back and
+    # taken again (a good grip: 1..7 mm; seed 47, where the lemon rolled out of the
+    # fingers on the drive, 14 mm above). A lemon gripped above its middle also
+    # closes the fingers to less than its full width.
+    GRIP_HEIGHT_TOL = 0.011
+    GRIP_NARROWER = {"lemon": 0.003, "butter": 0.005}
+    GRIP_SETTLE = 12  # steps to hold still after the grasp
+    GRIP_CREEP = 0.0012  # the fingers closing in by this much meanwhile: it is being squeezed out
     RIM_BACKOFF = (0.0, 0.008, 0.014)  # metres nearer the robot the container grasp is aimed, attempt by attempt
 
-    def pick(self, name, pitch_deg=30.0, heading=(0.0, 1.0), width=None, **kw):
+    def pick(self, name, pitch_deg=30.0, heading=(0.0, 1.0), width=None, grip_tries=4, **kw):
         """`width`: for the butter or the lemon taken across a diagonal (fridge_approach),
-        how far apart the fingers may end up on it (default: its narrow side)."""
+        how far apart the fingers may end up on it (default: its narrow side).
+        `grip_tries`: grasps of the butter or the lemon before giving up."""
         if name in ("lemon", "butter") and self.usable and "offset" not in kw:
             # The arm tends to arrive a centimetre or two low, which puts the
             # finger pads on the bottom edge of something this small. Aim a little high.
@@ -322,13 +331,30 @@ class MixChef(Chef):
             size = self.env.objects[name].size
             narrow = float(min(size[0], size[1]))
             wide = narrow if width is None else max(narrow, float(width))
-            for attempt in range(4):
+            aim = float(np.asarray(kw.get("offset", (0.0, 0.0, 0.0)), float)[2])
+            for attempt in range(grip_tries):
                 start = self.d.obj_pos(name).copy()
                 R = super().pick(name, pitch_deg, heading, **kw)
                 w = self.d.finger_width()
-                if narrow - 0.005 < w < wide + 0.003:
+                # Held above its widest part, a lemon is squeezed out of the fingers
+                # bit by bit (seed 47: they closed from 55 to 48 mm on the way out of
+                # the fridge, then it fell): hold still a moment and see whether they close in.
+                self.d.wait(self.GRIP_SETTLE)
+                creep = w - self.d.finger_width()
+                w = self.d.finger_width()
+                # The arm can also arrive off the aimed height: the fingers then close
+                # above or below the lemon's middle, and it rolls out on the drive.
+                # How far below the aim it is held:
+                low = aim - (self.d.eef_pos()[2] - self.d.obj_pos(name)[2])
+                if (narrow - self.GRIP_NARROWER[name] < w < wide + 0.003 and abs(low) < self.GRIP_HEIGHT_TOL
+                        and creep < self.GRIP_CREEP):
                     return R
-                self.d.say(f"{name} gripped askew (fingers {1000 * w:.0f} mm apart, it is {1000 * narrow:.0f} mm wide); putting it back")
+                if creep >= self.GRIP_CREEP:
+                    self.d.say(f"{name} slipping in the fingers ({1000 * creep:.1f} mm closer in {self.GRIP_SETTLE} steps); putting it back")
+                elif abs(low) >= self.GRIP_HEIGHT_TOL:
+                    self.d.say(f"{name} gripped {1000 * low:+.0f} mm off the height aimed at; putting it back")
+                else:
+                    self.d.say(f"{name} gripped askew (fingers {1000 * w:.0f} mm apart, it is {1000 * narrow:.0f} mm wide); putting it back")
                 self.place(name, start + np.array([0, 0, 0.003]), above=0.03)
                 self.carry(fwd=0.40, z=max(self.d.eef_pos()[2], 1.05))
                 self.home()
@@ -458,13 +484,29 @@ class MixChef(Chef):
         # out of the fridge: a grip that slips there would otherwise go unnoticed.
         d = self.d
         high = d.obj_pos(name)[2] > 1.25  # top shelf, whatever is on it: go up for it
+        start_pitch = float(self.FRIDGE_PITCH[name])
         try:
             for attempt in range(3):
                 self.drive(min(4.48, d.obj_pos(name)[0] - 0.02), -1.12)
                 if high:
                     d.torso_to(0.2)
-                pitch, heading, width = self.fridge_approach(name, self.FRIDGE_PITCH[name])
-                self.pick(name, pitch, heading=heading, width=width)
+                pitch, heading, width = self.fridge_approach(name, start_pitch)
+                if name in ("lemon", "butter"):
+                    # Two grasps at one wrist pitch; if neither holds (the arm keeps
+                    # arriving off the height, and the lemon is squeezed out of the
+                    # fingers), the next tries come in steeper, as long as that is clear.
+                    try:
+                        self.pick(name, pitch, heading=heading, width=width, grip_tries=2)
+                    except Failed as e:
+                        steeper = [p for p in self.FRIDGE_STEEP if p > pitch]
+                        if attempt == 2 or not steeper:
+                            raise
+                        d.say(f"{e}; coming in steeper")
+                        start_pitch = steeper[0]
+                        self.carry(fwd=0.40, z=max(d.eef_pos()[2], 1.05))
+                        continue
+                else:
+                    self.pick(name, pitch, heading=heading, width=width)
                 self.carry(fwd=0.42)
                 if self.held(name, 0.08):
                     break

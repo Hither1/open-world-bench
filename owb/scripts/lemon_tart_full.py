@@ -1228,6 +1228,8 @@ class FullChef(MixChef, LockChef):
             self.set_back_after_pour(name, R0, back)
             raise
 
+    POUR_DWELL = 60  # steps to hold a container fully tipped while it still trickles
+
     def set_back_after_pour(self, name, R0, back):
         """After a pour that did not work: if `name` is still in the hand, turn it upright
         again and set it down at `back` (its spot)."""
@@ -1279,7 +1281,10 @@ class FullChef(MixChef, LockChef):
         for Rk in level:
             d.arm_to(d.eef_pos(), Rk, max_steps=30, tol=0.02, rot_tol=0.12, quiet=True)
         before = self.share_in(name, vessel)
-        roll, top = 0.0, np.deg2rad(150.0)
+        # (rolled about the hand's axis, which points 30 degrees down, the container
+        # tilts less than the roll: 150 degrees of roll is about 95 of tilt; when the
+        # grains are slow to come, go on to 175)
+        roll, top = 0.0, np.deg2rad(175.0)
         # Nothing comes out until the container is past level; then the grains
         # start to slide, slowly at first. From 95 degrees on, go a degree at a
         # time and watch, so that the roll can be reversed while most of the
@@ -1303,7 +1308,16 @@ class FullChef(MixChef, LockChef):
                     d.step()
                     if poured() >= share:
                         break
+        if poured() < share:
+            # all the way over and still short (a slow trickle, or a vessel standing
+            # askew): hold it there a while before giving up
+            for _ in range(self.POUR_DWELL):
+                d.step()
+                if poured() >= share:
+                    break
         reached = roll
+        tilt = float(np.degrees(np.arccos(np.clip(d.obj_R(name)[2, 2], -1.0, 1.0))))
+        d.say(f"{name}: at the turn the container is tilted {tilt:.0f} deg from upright")
         back_to = max(reached - np.deg2rad(35.0), 0.0)  # past level again at once: what is still inside stays
         d.goal_pos, d.goal_R = pose(back_to)
         for _ in range(12):

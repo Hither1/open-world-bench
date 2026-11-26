@@ -720,6 +720,9 @@ class Skills:
             raise Refused("it is already cut")
         if self._where("knife") != "out" or self._where(name) != "out":
             raise Refused("the knife and the item have to be out on the counter")
+        for n in ("knife", name):  # out, but fallen to the floor: nothing to cut on there
+            if self.driver.obj_pos(n)[2] < 0.85:
+                raise _failed(f"the {n} is not on the counter: it is at {np.round(self.driver.obj_pos(n), 3)}")
         chef, d = self.chef, self.driver
         chef.home()
         chef.lower_torso()  # the grasp heights on the counter assume the torso down
