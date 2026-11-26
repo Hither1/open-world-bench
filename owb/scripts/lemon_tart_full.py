@@ -1903,6 +1903,16 @@ class FullChef(MixChef, LockChef):
 
 
     # ---------- dishwasher ----------
+    def bowl_wall(self, z, sgn=-1.0):
+        """x of the outside of the bowl's left (sgn -1) or right (+1) wall, in its own frame
+        relative to its origin, at height `z` over its origin, from its collision mesh; None
+        if the mesh has no points there."""
+        d = self.d
+        loc = (self.object_points("bowl") - d.obj_pos("bowl")) @ d.obj_R("bowl")
+        c = np.asarray(self.env.vessel_geometry("bowl")["centre"], float)
+        side = loc[(np.abs(loc[:, 2] - z) < 0.006) & (np.abs(loc[:, 1] - c[1]) < 0.012) & (sgn * (loc[:, 0] - c[0]) > 0)]
+        return float(sgn * np.max(sgn * side[:, 0])) if len(side) else None
+
     def grab_tool(self, name, attempt=0, rack_front=False):
         """Take hold of a tool wherever it lies, each in the way that works for it.
 
@@ -1928,8 +1938,32 @@ class FullChef(MixChef, LockChef):
         if name == "bowl":
             r = self.cup("bowl")["radius"]
             p = d.obj_pos("bowl")
-            go(p[0] - (r - 0.004), min(self.STANCE_Y, p[1] - 0.50))
-            off = np.array([-(r - 0.004), 0.0, self.env.vessel_geometry("bowl")["rim"] - 0.014])
+            gx, gz = -(r - 0.004), self.env.vessel_geometry("bowl")["rim"] - 0.014
+            off = np.array([gx, 0.0, gz])
+            Rb = d.obj_R("bowl")
+            if low:
+                # On the rack: where the wall really is at that height, from the mesh. For a
+                # shallow flared bowl the cup radius is the lip's, and the fingers would close
+                # just outside the wall (seeds 12 and 31).
+                sides = []
+                for sgn in (-1.0, 1.0):
+                    wall = self.bowl_wall(gz, sgn)
+                    x = sgn * (r - 0.004)
+                    if wall is not None and sgn * x > sgn * wall + 0.001:
+                        x = wall - sgn * 0.004
+                    sides.append(np.array([x, 0.0, gz]))
+                if Rb[2, 2] < 0.995:
+                    # Tilted on the rack (a shallow bowl leaning on a tine): the walls are where
+                    # its own frame puts them, one side a few cm lower, down among the rack's
+                    # wires. Take the higher side (the other one on a second attempt).
+                    sides = sorted((Rb @ q for q in sides), key=lambda q: -q[2])
+                    off = sides[attempt % 2]
+                    d.say(f"bowl: tilted (up {Rb[2, 2]:.3f}): taking its wall at {np.round(off, 3)} from its origin")
+                else:
+                    off = sides[0]
+                    if abs(off[0] - gx) > 1e-6:
+                        d.say(f"bowl: its left wall is at {off[0] - 0.004:.4f}, not {gx - 0.004:.4f}: taking it there")
+            go(p[0] + off[0], min(self.STANCE_Y, p[1] - 0.50))
             under(d.obj_pos("bowl") + off)
             Chef.pick(self, "bowl", pitch_deg=90, heading=(0.0, 1.0), offset=tuple(off), lift=0.05, back=0.10, hold_tol=0.2)
         elif name == "saucepan" and low and rack_front and attempt < 2 and -d.obj_R("saucepan")[1, 1] > 0.7:
@@ -2693,7 +2727,10 @@ class FullChef(MixChef, LockChef):
         roof, roof_y = self.tub_ceiling()
         under = pts[pts[:, 1] > roof_y - 0.01]
         if len(under) and np.isfinite(roof):
-            rise = min(rise, max(0.04, roof - 0.01 - float(under[:, 2].max())))
+            # (not even the 4 cm: the knife's blade, pointing in under the roof, is already
+            # close to it once the pick has lifted it, and knocked against it the knife is
+            # pushed out of the fingers)
+            rise = min(rise, max(0.0, roof - 0.012 - float(under[:, 2].max())))
         return float(rise)
 
     def lift_off_rack(self, name, attempts=4, clear_whisk=True, first_attempt=0):
@@ -2722,10 +2759,12 @@ class FullChef(MixChef, LockChef):
             # hangs lower than the top of the rack's front wall (a shallow bowl does) and
             # would be dragged into it, but not into the tub's roof
             rise = self.rack_lift(name)
-            if rise > 0.04 or name == "knife":
+            if (rise > 0.04 or name == "knife") and rise > 0.002:
                 # (the knife lies between the cutlery tray's rails: up out of them first)
                 d.arm_line(d.eef_pos() + np.array([0.0, 0.0, rise]), speed=0.008, max_steps=40, tol=0.01, quiet=True)
-            d.arm_line([d.eef_pos()[0], -0.97, d.eef_pos()[2] + (0.04 if rise <= 0.04 and name != "knife" else 0.0)], speed=0.012, max_steps=60, tol=0.03, quiet=True)
+            # drawn out rising 4 cm on the way, unless that would take it into the tub's roof
+            climb = 0.04 if rise >= 0.04 and name != "knife" else 0.0
+            d.arm_line([d.eef_pos()[0], -0.97, d.eef_pos()[2] + climb], speed=0.012, max_steps=60, tol=0.03, quiet=True)
             d.arm_line([d.eef_pos()[0], -0.97, 1.26], speed=0.012, max_steps=100, tol=0.03, quiet=True)
             d.wait(5)
             if d.obj_pos(name)[2] > z0 + 0.20 and self.held_now(name):
