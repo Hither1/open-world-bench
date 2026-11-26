@@ -1630,6 +1630,10 @@ class FullChef(MixChef, LockChef):
     TIP_SHAKES = 4
     TIP_CLEAR = 0.05  # m: the vessel's lowest point this far above the top of the target, while it turns
     TIP_DROP_STEP = 0.02  # m: at most this much lower (or higher) per 5-degree step
+    # m: the lip is held this far short of the target's middle (towards where the vessel
+    # came from): the lump leaves the lip moving away from the vessel and lands beyond it
+    # (seed 1's bowl, no-renderer run: it slid out at speed and landed 0.12 m on)
+    TIP_LEAD = 0.03
     TIP_MAX_DEG = 150  # how far the wrist turns at most, while the lump stays in
 
     def cup_radius(self, vessel):
@@ -1729,18 +1733,32 @@ class FullChef(MixChef, LockChef):
         top_z = float(np.max(self.object_points(target)[:, 2]))
         lift_z = float(over[2])
 
-        def follow(gain=None, step_max=None):
-            """Move the hand to bring the lip over the target, and the vessel down to just
-            above it: the lump falls out from nearer, and lands nearer to where it left the
-            lip (seed 1's bowl threw it 10 cm beyond the lip from 0.27 m up)."""
+        aim = np.asarray(tgt[:2], float) - v * self.TIP_LEAD
+
+        def follow(gain=None, step_max=None, xy=True):
+            """Move the hand to bring the lip over the target (TIP_LEAD short of its middle),
+            and the vessel down to just above it: the lump falls out from nearer, and lands
+            nearer to where it left the lip (seed 1's bowl threw it 10 cm beyond the lip
+            from 0.27 m up)."""
             gain = self.TIP_TRACK_GAIN if gain is None else gain
             step_max = self.TIP_TRACK_STEP if step_max is None else step_max
-            step = np.clip(-gain * (lip() - tgt)[:2], -step_max, step_max)
-            if np.linalg.norm(moved + step) < self.TIP_TRACK_MAX:
-                moved[:] += step
-                over[:2] += step
+            if xy:
+                step = np.clip(-gain * (lip()[:2] - aim), -step_max, step_max)
+                if np.linalg.norm(moved + step) < self.TIP_TRACK_MAX:
+                    moved[:] += step
+                    over[:2] += step
             low = float(np.min(self.object_points(vessel)[:, 2]))
             over[2] += float(np.clip(gain * (top_z + self.TIP_CLEAR - low), -self.TIP_DROP_STEP, self.TIP_DROP_STEP))
+
+        if had:
+            # down to TIP_CLEAR over the target before it turns: lowered only step by step
+            # while turning, the lump could come out from 0.2 m up (seed 1, no-renderer run)
+            low = float(np.min(self.object_points(vessel)[:, 2]))
+            drop = low - (top_z + self.TIP_CLEAR)
+            if drop > 0.01:
+                over[2] -= drop
+                d.arm_line(over, R, speed=0.010, max_steps=80, tol=0.015, quiet=True)
+                over[2] = d.eef_pos()[2]
 
         k = 0
         while k < 22 or (had and k < self.TIP_MAX_DEG // 5 and self.lump_in(lump, vessel)):
@@ -1749,8 +1767,10 @@ class FullChef(MixChef, LockChef):
             k += 1
             tilt = np.deg2rad(5.0 * k)
             d.arm_to(over, axis_rot(axis, tilt) @ R, max_steps=10, tol=0.02, rot_tol=0.06, quiet=True)
-            if had and k >= self.TIP_TRACK_FROM and self.lump_in(lump, vessel):
-                follow()
+            if had:
+                # (the lip is only well defined once the vessel leans: height from the start,
+                # and on after the lump is out, so that the turning rim does not come down on it)
+                follow(xy=k >= self.TIP_TRACK_FROM and self.lump_in(lump, vessel))
         d.wait(20)
         up = d.obj_R(vessel)[2, 2]
         d.say(f"{vessel} turned over the {target}: wrist {np.degrees(tilt):.0f} deg, vessel up-axis {up:.2f}; "
