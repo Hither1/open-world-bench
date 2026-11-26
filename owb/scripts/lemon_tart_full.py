@@ -1906,9 +1906,10 @@ class FullChef(MixChef, LockChef):
     def grab_tool(self, name, attempt=0, rack_front=False):
         """Take hold of a tool wherever it lies, each in the way that works for it.
 
-        `rack_front` (lift_off_rack): a bowl, or a saucepan with its handle pointing into the
-        machine, on the dishwasher rack is taken by the front of its cup on the even attempts
-        (the first two for the saucepan), the hand lying across the rack."""
+        `rack_front` (lift_off_rack): a saucepan with its handle pointing into the machine, on
+        the dishwasher rack, is taken by the front of its cup on the first two attempts, the
+        hand lying across the rack. (Not the bowl: hanging from its front rim it tips forward
+        over the rack's front wall.)"""
         d = self.d
         self.home()
         low = d.obj_pos(name)[2] < 0.9  # on the dishwasher rack, under the counter's edge
@@ -1924,18 +1925,7 @@ class FullChef(MixChef, LockChef):
                 d.arm_to([point[0], -0.99, point[2] + 0.12], max_steps=140, tol=0.03, quiet=True)
                 d.arm_line([point[0], point[1], point[2] + 0.12], speed=0.012, max_steps=60, tol=0.03, quiet=True)
 
-        if name == "bowl" and low and rack_front and attempt % 2 == 0:
-            # On the rack: by the front of its rim, the hand lying across the rack. Taken by
-            # its left rim, the hand has to reach as deep as the bowl's middle, under the
-            # counter's edge, and the arm catches on the counter.
-            cup = self.cup("bowl")
-            r, c, p = cup["radius"], cup["centre"], d.obj_pos("bowl")
-            h = self.wrist_heading([(1.0, 0.0), (-1.0, 0.0)])[0]
-            off = np.array([c[0] - p[0], c[1] - (r - 0.004) - p[1], self.env.vessel_geometry("bowl")["rim"] - 0.014])
-            go(p[0] + off[0], min(self.STANCE_Y, p[1] + off[1] - 0.50))
-            under(d.obj_pos("bowl") + off)
-            Chef.pick(self, "bowl", pitch_deg=90, heading=(h[0], h[1]), offset=tuple(off), lift=0.05, back=0.10, hold_tol=0.2)
-        elif name == "bowl":
+        if name == "bowl":
             r = self.cup("bowl")["radius"]
             p = d.obj_pos("bowl")
             go(p[0] - (r - 0.004), min(self.STANCE_Y, p[1] - 0.50))
@@ -2046,6 +2036,9 @@ class FullChef(MixChef, LockChef):
     DW_HOOK_X = 2.02
     # a cup may stand this far in under the edge of the cutlery tray, which is above it
     RACK_TRAY_LIP = 0.01
+    # the knife lies this far left of the cutlery tray's middle: the fingers that take it out
+    # again close either side of it, the right one next to whatever cup stands beside the tray
+    RACK_KNIFE_LEFT = 0.012
     # how far the saucepan's cup may stand out over the rack's front wall, when it is held
     # by a side wall (the fallback grip: see pan_rack_grip)
     RACK_POT_OVERHANG = 0.06
@@ -2625,7 +2618,8 @@ class FullChef(MixChef, LockChef):
 
         def over(v):
             cup = self.cup(v)
-            return bool(np.linalg.norm((p - cup["centre"])[:2]) < cup["radius"] + 0.03 and p[2] > cup["bottom"] - 0.01)
+            r = self.pan_cup()["radius"] if v == "saucepan" else cup["radius"]  # (see pan_cup)
+            return bool(np.linalg.norm((p - cup["centre"])[:2]) < r + 0.03 and p[2] > cup["bottom"] - 0.01)
 
         if over(vessel):
             return True
@@ -2651,6 +2645,19 @@ class FullChef(MixChef, LockChef):
             raise Failed(f"could not set the whisk aside (it is at {np.round(d.obj_pos('whisk'), 3)})")
         self.home()
 
+    def rack_lift(self, name):
+        """How far to raise `name`, just taken hold of on the rack, before drawing it out: its
+        lowest point to 1.5 cm over the top of the rack's front wall (at least 4 cm), but no
+        part that is under the tub's roof up to it."""
+        rb = self.rack_box()
+        pts = self.object_points(name)
+        rise = max(0.04, rb["wall_top"] + 0.015 - float(pts[:, 2].min()))
+        roof, roof_y = self.tub_ceiling()
+        under = pts[pts[:, 1] > roof_y - 0.01]
+        if len(under) and np.isfinite(roof):
+            rise = min(rise, max(0.04, roof - 0.01 - float(under[:, 2].max())))
+        return float(rise)
+
     def lift_off_rack(self, name, attempts=4, clear_whisk=True, first_attempt=0):
         """Take `name` off the pulled-out rack: out from under the counter's edge, up, held in front of the base.
 
@@ -2673,8 +2680,14 @@ class FullChef(MixChef, LockChef):
                 d.set_gripper(False)
                 self.carry(fwd=0.40, z=max(d.eef_pos()[2], 1.05))
                 continue
-            # out from under the counter's edge first, then up
-            d.arm_line([d.eef_pos()[0], -0.97, d.eef_pos()[2] + 0.04], speed=0.012, max_steps=60, tol=0.03, quiet=True)
+            # out from under the counter's edge first, then up; first straight up, if it
+            # hangs lower than the top of the rack's front wall (a shallow bowl does) and
+            # would be dragged into it, but not into the tub's roof
+            rise = self.rack_lift(name)
+            if rise > 0.04 or name == "knife":
+                # (the knife lies between the cutlery tray's rails: up out of them first)
+                d.arm_line(d.eef_pos() + np.array([0.0, 0.0, rise]), speed=0.008, max_steps=40, tol=0.01, quiet=True)
+            d.arm_line([d.eef_pos()[0], -0.97, d.eef_pos()[2] + (0.04 if rise <= 0.04 and name != "knife" else 0.0)], speed=0.012, max_steps=60, tol=0.03, quiet=True)
             d.arm_line([d.eef_pos()[0], -0.97, 1.26], speed=0.012, max_steps=100, tol=0.03, quiet=True)
             d.wait(5)
             if d.obj_pos(name)[2] > z0 + 0.20 and self.held_now(name):
@@ -2800,7 +2813,7 @@ class FullChef(MixChef, LockChef):
         if name == "knife":
             # in the cutlery tray along the rack's left side, handle towards the robot
             tray = d.geom_pos("dishwasher_cutlery_0")
-            xy = (float(tray[0]), float(tray[1]) - 0.07)
+            xy = (float(tray[0]) - self.RACK_KNIFE_LEFT, float(tray[1]) - 0.07)
         elif vessel == "bowl":
             # into the bowl, its front end no further forward than the bowl's front rim
             # (sticking out over the rack's front wall it would be in the way of the hand
