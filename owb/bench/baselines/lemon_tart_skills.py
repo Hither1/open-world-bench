@@ -451,7 +451,9 @@ class Skills:
         elif name == "dishwasher":
             chef.push_rack_in()
             chef.close_dishwasher()
-            if chef.d.joint(chef.DW_RACK) > 0.02:
+            # (the shut door meets the rack's front wall with the rack a few cm out: in as far
+            # as that, it is shut in the machine, held there by the door)
+            if chef.d.joint(chef.DW_RACK) > 0.02 and not chef.rack_held_in():
                 raise Failed("dishwasher rack did not go back in")
             if "dishwasher" in self._state()["open"]:
                 raise Failed("dishwasher door did not shut")

@@ -92,3 +92,38 @@ def test_rack_geometry_on_seed_1():
     pts = chef.object_points("saucepan") - chef.d.obj_pos("saucepan")
     z = chef.rack_pot_z()
     assert z + pts[:, 2].min() > rb["wall_top"] and z + pts[:, 2].max() < roof
+    # a whisk set aside keeps clear of where the hand comes down for the bowl
+    zone = chef.grip_zone("bowl")
+    assert len(zone) == 1
+    gx, gy, gr = zone[0]
+    xyw = chef.rack_spot("whisk", skip=("tart_pan",), keep=zone)
+    if xyw is not None:
+        for dx, dy, r in chef.footprint("whisk"):
+            assert np.hypot(xyw[0] + dx - gx, xyw[1] + dy - gy) >= r + gr - 1e-6
+
+
+def test_rack_held_in_by_the_shut_door():
+    pytest.importorskip("robocasa")
+    import mujoco
+    from owb.scripts.lemon_tart_full import FullChef
+    from owb.scripts.lemon_tart_reference import Driver
+    from owb.tasks.lemon_tart_env import LemonTart
+
+    env = LemonTart(has_renderer=False, has_offscreen_renderer=False, use_camera_obs=False, seed=1,
+                    flow="full", horizon=1000, renderer="mujoco")
+    env.reset()
+    chef = FullChef(Driver(env, None, verbose=False))
+    m = env.sim.model
+    mm, dd = m._model, env.sim.data._data
+    door, rack = m.get_joint_qpos_addr(chef.DW_DOOR), m.get_joint_qpos_addr(chef.DW_RACK)
+
+    def at(th, r):
+        dd.qpos[door], dd.qpos[rack] = th, r
+        mujoco.mj_forward(mm, dd)
+        return chef.rack_held_in()
+
+    # door shut: the rack all the way in, or out only as far as the door holds it
+    assert at(0.0, 0.0) and at(0.0, 0.05)
+    # out further than the shut door reaches, or the door open: not held in
+    assert not at(0.0, 0.15)
+    assert not at(0.3, 0.0)
