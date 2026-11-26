@@ -57,6 +57,8 @@ def _chef(pos, ceiling=1.667):
 SEED26 = {"lemon": (4.546, -0.43, 1.397), "butter": (4.478, -0.575, 1.385), "egg": (4.623, -0.523, 1.402)}
 # the lower shelf on seed 1, where the straight approach works
 SEED1 = {"lemon": (4.565, -0.448, 1.105), "butter": (4.49, -0.506, 1.093), "egg": (4.629, -0.609, 1.11)}
+# the lower shelf on seed 20: the egg cup 14.5 cm straight in front of the lemon (the butter is upstairs)
+SEED20 = {"lemon": (4.694, -0.431, 1.105), "egg": (4.711, -0.576, 1.11)}
 
 
 def test_fridge_approach_stays_square_where_nothing_is_in_the_way():
@@ -86,6 +88,58 @@ def test_fridge_approach_keeps_the_palm_off_an_egg_cup_in_front():
     # nothing else on the shelf near the egg cup and the butter: they are taken square on
     for name in ("butter", "egg"):
         assert chef.fridge_approach(name, chef.FRIDGE_PITCH[name])[0] == chef.FRIDGE_PITCH[name]
+
+
+def test_fridge_approach_comes_in_steeper_over_an_egg_cup_straight_in_front():
+    # Square on at 30 deg the palm only grazes the cup's box on paper (5 mm), but the
+    # arm does not run exactly along that line: seed 20 landed on the rim, tilted the
+    # cup and knocked it over putting the lemon back. The steeper wrist keeps clear.
+    chef = _chef(SEED20, ceiling=1.365)
+    pitch, heading, width = chef.fridge_approach("lemon", chef.FRIDGE_PITCH["lemon"])
+    assert pitch > chef.FRIDGE_PITCH["lemon"]
+    # once the lemon is out the egg cup itself is taken as usual
+    del chef.d.pos["lemon"], chef.env.objects["lemon"]
+    assert chef.fridge_approach("egg", chef.FRIDGE_PITCH["egg"])[0] == chef.FRIDGE_PITCH["egg"]
+
+
+class _HopDriver:
+    def __init__(self, base, eef):
+        self.base, self.eef, self.said, self.went = np.asarray(base, float), np.asarray(eef, float), [], None
+
+    def base_pos(self):
+        return self.base.copy()
+
+    def eef_pos(self):
+        return self.eef.copy()
+
+    def base_goto(self, xy, yaw, **kw):
+        self.went = ("straight", tuple(xy))
+
+    def say(self, *args):
+        self.said.append(" ".join(map(str, args)))
+
+
+def _hop_chef(boxes):
+    chef = object.__new__(FullChef)
+    chef.d = _HopDriver((3.30, -1.03), (3.30, -0.55, 1.00))
+    chef.open_drawers = lambda: []
+    chef.appliance_footprints = lambda: boxes
+    chef.drive = lambda x, y: setattr(chef.d, "went", ("lane", (x, y)))
+    return chef
+
+
+def test_drive_holding_goes_straight_only_when_no_appliance_is_along_the_hop():
+    chef = _hop_chef({})
+    chef.drive_holding(2.90, -1.15)
+    assert chef.d.went[0] == "straight"
+    # a toaster oven (door swept out in front) on the worktop between the half and the bowl
+    chef = _hop_chef({"toaster_oven": (3.00, 3.20, -0.70, -0.30)})
+    chef.drive_holding(2.90, -1.15)
+    assert chef.d.went[0] == "lane"
+    # one further back along the wall, behind the hand's line, is not in the way
+    chef = _hop_chef({"coffee_machine": (3.00, 3.20, -0.25, 0.05)})
+    chef.drive_holding(2.90, -1.15)
+    assert chef.d.went[0] == "straight"
 
 
 def lts_grip_R(approach, finger):

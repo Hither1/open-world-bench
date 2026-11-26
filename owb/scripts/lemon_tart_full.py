@@ -1356,13 +1356,22 @@ class FullChef(MixChef, LockChef):
         """drive() for a base carrying something that sits loosely in the fingers (a lemon
         half held by its cut face and its tip): a short hop along the counter goes there
         directly, slowly, instead of backing out to the lane and in again at full speed.
-        By the lane as usual when it is far, or an open drawer is in the way."""
+        By the lane as usual when it is far, or an open drawer or an appliance is in the way."""
         d = self.d
         pb = d.base_pos()
         lo, hi = min(pb[0], x), max(pb[0], x)
         drawer_in_way = any(lo - self.SIDE_GAP < float(self.drawer_state(n)[0][0]) < hi + self.SIDE_GAP
                             for n in self.open_drawers())
-        if abs(pb[0] - x) > self.HOLD_HOP or drawer_in_way:
+        # the hand sweeps sideways over the worktop at its own reach: an appliance
+        # there (or the toaster oven's door swept open) along that line is in the way
+        e = d.eef_pos()
+        ex = (float(e[0]), float(e[0] + (x - pb[0])))
+        sweep = (0.5 * (ex[0] + ex[1]), float(e[1]))
+        half = (0.5 * abs(ex[1] - ex[0]) + 0.08, 0.08)
+        appliance_in_way = [n for n, box in self.appliance_footprints().items() if self.hits(sweep, half, box)]
+        if appliance_in_way:
+            d.say(f"{appliance_in_way} along the hop: going by the lane")
+        if abs(pb[0] - x) > self.HOLD_HOP or drawer_in_way or appliance_in_way:
             return self.drive(x, y)
         return d.base_goto([x, y], np.pi / 2, vmax=self.HOLD_VMAX)
 
