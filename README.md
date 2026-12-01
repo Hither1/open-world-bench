@@ -73,25 +73,19 @@ task-success criterion will remain unscored.
 
 A first, single-seed pilot (2026-11-25) of agent-memory methods on the
 [PRO-LONG harness](docs/prolong-baseline.md). All arms use GPT-6.1-Sol (Codex,
-high effort) on Wildlands Task A, seed 7, with 12 milestones. *@ours* means the
-method's memory updates are triggered by the database-memory cues instead of
-its native schedule (after each milestone or each call). *rules* is the
-database-memory store with rule-based cues.
+high effort) on Wildlands Task A, seed 7, with 12 milestones. Each published
+method runs on its own update schedule (after each milestone or each call).
+*rules* is the database-memory store with rule-based cues.
 
 | Arm | Milestones | Agent calls | Primitive actions | Wall (s) | Input tokens | Stop |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
 | Control (no memory) | 4/12 | 196 | 3020 | 6767 | 6.1B | error |
 | rules (database-memory) | **6/12** | 130 | 2618 | 3652 | 1.9B | death |
 | [ReasoningBank](https://arxiv.org/abs/2509.25140) | **6/12** | 80 | 969 | 1870 | 0.49B | death |
-| [ReasoningBank](https://arxiv.org/abs/2509.25140)@ours | 4/12 | 185 | 2740 | 6592 | 6.0B | error |
 | [Mem0](https://arxiv.org/abs/2504.19413) | 4/12 | 63 | 717 | 2362 | 0.27B | death |
-| [Mem0](https://arxiv.org/abs/2504.19413)@ours | **6/12** | 67 | 833 | 1734 | 0.31B | death |
 | [ACE](https://arxiv.org/abs/2510.04618) | 5/12 | 84 | 1189 | 1906 | 0.63B | death |
-| [ACE](https://arxiv.org/abs/2510.04618)@ours | 4/12 | 114 | 1318 | 4072 | 1.8B | death |
 | [Dynamic Cheatsheet](https://arxiv.org/abs/2504.07952) | 4/12 | 58 | 827 | 6826 | 0.46B | error |
-| [Dynamic Cheatsheet](https://arxiv.org/abs/2504.07952)@ours | 4/12 | 130 | 2150 | 6631 | 4.5B | death |
 | [A-Mem](https://arxiv.org/abs/2502.12110) | 4/12 | 73 | 834 | 6668 | 0.48B | error |
-| [A-Mem](https://arxiv.org/abs/2502.12110)@ours | 4/12 | 130 | 2034 | 5708 | 2.8B | death |
 
 These numbers are preliminary and do not rank the methods:
 
