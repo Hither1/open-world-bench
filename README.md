@@ -53,19 +53,6 @@ full walkthroughs exceed GitHub's file limit and are listed in
 [videos/skylands](videos/skylands/README.md). A separate
 [compact mechanics testbed](docs/skylands-reference-demos.md) supports regression checks.
 
-[Silence the Tempest Engine](docs/skylands-tempest.md) adds an original
-objective-driven Skylands campaign with open and extended goals, optional regional
-preparation, three shutdown methods, persistent replay checkpoints, and 50 detailed
-industrial buildings across ten architectural families.
-
-[Tempest Restoration](docs/skylands-restoration.md) extends this world with
-32 private diagnostic checkpoints, seed-dependent regional calibration,
-tooling cached and recovered across the expedition, a fabricated heavy pressure
-manifold, and live refuge power commissioning. It provides separate restoration
-and open objectives through the native Gymnasium interface.
-Two independently replayed restoration references complete all 32 checkpoints
-in approximately 3.4 simulated hours; unprepared open routes remain possible.
-
 ## Evaluation results
 
 Planned task success rates (%) for each model and environment. **—** means results

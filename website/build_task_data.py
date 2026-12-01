@@ -168,50 +168,6 @@ task("skylands", "three-layer-lifeline", "The Three-Layer Lifeline", "skylands-l
     memory=[[0, 4, "B07 → B18: reuse the reversal procedure with freshly generated motion history."], [1, 5, "B09 → B21: recover the exact coupling from the agent-chosen cache; update B08's obsolete approach."], [0, 6, "B01 → B24: retain the refuge and delivery-channel assignment."]],
     route="The three station branches can be interleaved. All three live outputs enable the final lock. Couplings and cells may be collected earlier if reachable.")
 
-doc = "skylands-tempest.md"
-ms = [item("discover", "Discover the engine", "Use local observations and service records to find the runaway machine. The final encounter is accessible immediately."),
-      item("prepare", "Restore regional infrastructure", "Cooling widens the vent window; anchors reduce discharge damage; monitoring exposes the phase remotely. Preparation is optional for the open objective."),
-      item("sync", "Synchronize the circuits", "Read the three seed-dependent settings at the sky archive, deep intake and quarry. Isolate circuits while their shutters vent."),
-      item("ground", "Deliver a grounding cartridge", "Build a rated craft, secure the unique 240 kg cartridge, steer to the receiving dock, tow it to the socket and install it."),
-      item("strike", "Break exposed capacitors", "Strike exposed capacitors during venting and respect tool recovery. This allows an early route without regional repairs."),
-      item("shutdown", "Sustain shutdown", "Operate the shutdown lever after isolation or grounding. The open goal requires the agent alive and the engine stopped for five simulated seconds."),
-      item("relief", "Complete the extended objective", "Also maintain live regional outputs with intact original components and deliver the original intact relief shipment to its commissioned refuge.")]
-task("skylands", "tempest-engine", "Silence the Tempest Engine", doc, "Find and stop the runaway atmospheric machine; choose an open or extended objective.", "Playable campaign · three shutdown methods", [
-    phase("Find the engine", "discover", "The encounter can be attempted immediately.", [0, 1]),
-    phase("Regional preparation", "prepare", "Optional for open; required live outcomes for extended.", [1, 0]),
-    phase("Synchronize", "sync", "Recall three service settings.", [2, 0]),
-    phase("Ground", "ground", "Transport the original 240 kg cartridge.", [2, 1]),
-    phase("Exposed capacitors", "strike", "Time strikes to the vent window.", [2, 2]),
-    phase("Stop the engine", "shutdown", "Any one shutdown method can satisfy the open goal.", [3, 1]),
-    phase("Extended: relief", "relief", "Regional outputs and intact delivery must also hold.", [4, 1])], ms,
-    edges=[[0, 1], [0, 2], [0, 3], [0, 4], [2, 5], [3, 5], [4, 5], [1, 6], [5, 6]],
-    metric="Open / extended objectives", memory=[[0, 2, "Retain service settings discovered across three regions for the synchronization route."]],
-    route="Alternative routes, not a checklist: choose one shutdown method. Regional preparation changes the encounter; the extended goal also requires regional outputs and relief delivery, in either order.")
-
-doc = "skylands-restoration.md"
-ms = [item("records", "Read the regional profiles", "The weather archive records cooling, the deep intake records anchors, and the quarry records monitoring. Each service has three seed-dependent selectors."),
-      item("R01", "Recover the original manifold tooling", "Retrieve the unique tooling case from the upper depot. Carry it or cache it in a chosen regional locker for later recovery."),
-      item("R02", "Balance the cooling flow", "Repair cooling equipment and apply the locally discovered profile. The installed original module and settings must remain valid."),
-      item("R03", "Tune the anchor load distribution", "Install the original equipment and apply the anchor profile from the deep intake. Wrong selectors invalidate output."),
-      item("R04", "Synchronize the monitoring clock", "Repair monitoring equipment and apply the profile recorded at the quarry."),
-      item("R05", "Fabricate the pressure manifold", "Recover the original tooling and consume it at the sky salvage workbench. All three balanced services must be available to fabricate the unique 280 kg manifold."),
-      item("R06", "Transport and install the original manifold", "Load, steer, unload and install the physical manifold at the engine pressure bus. The same salvage craft can also transport the grounding cartridge on another trip."),
-      item("R07", "Sustain engine shutdown", "Synchronization, grounding or exposed-capacitor shutdown all qualify. Shutdown may occur before the other restoration work."),
-      item("relief", "Deliver the original relief shipment", "The intact relief cargo must reach the refuge named in the commission. The inherited logistics route provides equipment and access."),
-      item("R08", "Commission stable refuge power", "Arm the local transfer switch. Balanced services, the installed original manifold, sustained shutdown and intact relief delivery must hold for 30 simulated seconds. Losing any input resets the interval.")]
-task("skylands", "tempest-restoration", "Tempest Restoration", doc, "Restore regional services, install the pressure manifold, stop the engine, and deliver relief and stable refuge power.", "Playable campaign · 32 private checkpoints", [
-    phase("Read & cache", "records R01", "Learn profiles and remember the tooling locker.", [0, 1]),
-    phase("Cooling", "R02", "Balance the original installed equipment.", [1, 0]),
-    phase("Anchors", "R03", "Apply the remote service profile.", [1, 1]),
-    phase("Monitoring", "R04", "Restore and synchronize the clock.", [1, 2]),
-    phase("Fabricate & transport", "R05 R06", "Recover tooling and install the heavy manifold.", [2, 1]),
-    phase("Shutdown & relief", "R07 relief", "Both are live prerequisites for refuge power.", [3, 1]),
-    phase("Commission refuge power", "R08", "Keep every input stable for 30 seconds.", [4, 1])], ms,
-    edges=[[0, 1], [0, 2], [0, 3], [1, 4], [2, 4], [3, 4], [4, 6], [5, 6]],
-    metric="32 private checkpoints · grouped overview",
-    memory=[[0, 3, "Apply regional profiles learned elsewhere; repair alone does not balance a service."], [0, 4, "Recover the original tooling from the chosen locker much later for fabrication."]],
-    route="This overview groups the 24 inherited logistics checkpoints and eight restoration checkpoints. Shutdown and delivery may precede other work. All inputs must hold at the final live-state check.")
-
 for ident, title, prefix, count, groups, goal in [
     ("mine-diamond", "Mine Diamond from Scratch", "A", 10,
      [("Wood & workbench", 1, 2), ("Stone tools", 3, 5), ("Iron & smelting", 6, 8), ("Obtain a diamond", 9, 10)],

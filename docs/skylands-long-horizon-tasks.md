@@ -296,8 +296,7 @@ A12, B10 and B17 carry the shared [working-memory probe contract](working-memory
 Milestone counts, IDs and order are unchanged; each probe adds a physical
 requirement and every earlier predicate still applies. The probes are on in the
 compact courses (`SkylandsReferenceEnv`) and the full-scale campaigns
-(`SkylandsCampaignEnv`). The tempest and restoration courses switch them off
-(`wm_probes_enabled = False`) because their published traces predate them.
+(`SkylandsCampaignEnv`).
 
 | Probe | Milestone | Source, read with `inspect` | Use site, keyed with `use` + `option` 0–3 | Load | Kind | Requirement |
 | --- | --- | --- | --- | ---: | --- | --- |

@@ -9,7 +9,6 @@ from owb.bench.baselines import privileged_view
 from owb.bench.baselines.skylands_reference import neutral
 from owb.core import blocks as B
 from owb.env.skylands_reference import SkylandsReferenceEnv, WM_CUE_SECONDS
-from owb.env.skylands_tempest import SkylandsTempestEnv
 from owb.scripts.skylands_reference import SkylandsWMReferencePolicy
 
 
@@ -212,7 +211,3 @@ def test_simulation_rng_and_non_wm_state_are_unchanged(task):
         np.testing.assert_array_equal(on.agent.pos, off.agent.pos)
         assert on.calibration == off.calibration and on.destination == off.destination
         for cid in off.cargo: np.testing.assert_array_equal(on.cargo[cid]['pos'], off.cargo[cid]['pos'])
-
-
-def test_published_tempest_courses_keep_probes_off():
-    assert SkylandsTempestEnv.wm_probes_enabled is False

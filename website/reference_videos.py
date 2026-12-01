@@ -43,8 +43,6 @@ def catalogue(tasks, output=None):
         "frostfall-spire": ("Reference traces are verified, but this branching campaign has not been rendered yet.", "docs/teyvat-campaign-validation.md"),
         "fivefold-cleansing": ("Reference traces are verified, but this branching campaign has not been rendered yet.", "docs/teyvat-campaign-validation.md"),
         "zenith-archive": ("Reference traces are verified, but this branching campaign has not been rendered yet.", "docs/teyvat-campaign-validation.md"),
-        "tempest-engine": ("Verified reference runs and Cycles stills exist; a reference video has not been published yet.", "docs/skylands-tempest.md"),
-        "tempest-restoration": ("Verified reference runs exist, but this campaign has not been rendered as a video yet.", "docs/skylands-restoration.md"),
         "mine-diamond": ("No reference recording is available for Mine Diamond from Scratch yet.", "docs/minecraft-long-horizon-tasks.md"),
         "guest-dessert": ("This is a proposed task. Its second room and reference recording are not implemented yet.", "docs/mobile-manipulation-tasks.md"),
     }

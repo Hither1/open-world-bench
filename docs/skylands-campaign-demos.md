@@ -76,10 +76,6 @@ The campaign worlds share the organic world code with Wildlands
   a heart (2 health). The reference keeps three apples for healing and for
   calming horses, shaking a nearby tree when it runs low.
 
-The original `skylands_tempest` and `skylands_restoration` environments keep the
-rectangular worlds and reference command set, so their published traces are
-unchanged.
-
 ## Ground-truth evidence
 
 - Task A: [complete action log](../assets/demos/skylands-campaign/task-a-seed-7/actions.jsonl),
