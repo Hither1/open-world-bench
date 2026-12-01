@@ -56,7 +56,8 @@ full walkthroughs exceed GitHub's file limit and are listed in
 ## Evaluation results
 
 Planned task success rates (%) for each model and environment. **—** means results
-are pending; no evaluation scores are reported yet.
+are pending; no benchmark success rates are reported yet. See the pilot below for
+early milestone counts.
 
 | Model | Minecraft | Teyvat | Wildlands | Skylands | Mobile robot |
 | --- | --- | --- | --- | --- | --- |
@@ -67,6 +68,42 @@ are pending; no evaluation scores are reported yet.
 Published results will include the task suite/version, seeds, episode counts, and
 action/model-call budgets used for comparison. Environments without a defined
 task-success criterion will remain unscored.
+
+### Pilot: memory baselines on Wildlands Task A
+
+A first, single-seed pilot (2026-11-25) of agent-memory methods on the
+[PRO-LONG harness](docs/prolong-baseline.md). All arms use GPT-6.1-Sol (Codex,
+high effort) on Wildlands Task A, seed 7, with 12 milestones. *@ours* means the
+method's memory updates are triggered by the database-memory cues instead of
+its native schedule (after each milestone or each call). *rules* is the
+database-memory store with rule-based cues.
+
+| Arm | Milestones | Agent calls | Primitive actions | Wall (s) | Input tokens | Stop |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| Control (no memory) | 4/12 | 196 | 3020 | 6767 | 6.1B | error |
+| rules (database-memory) | **6/12** | 130 | 2618 | 3652 | 1.9B | death |
+| ReasoningBank | **6/12** | 80 | 969 | 1870 | 0.49B | death |
+| ReasoningBank@ours | 4/12 | 185 | 2740 | 6592 | 6.0B | error |
+| Mem0 | 4/12 | 63 | 717 | 2362 | 0.27B | death |
+| Mem0@ours | **6/12** | 67 | 833 | 1734 | 0.31B | death |
+| ACE | 5/12 | 84 | 1189 | 1906 | 0.63B | death |
+| ACE@ours | 4/12 | 114 | 1318 | 4072 | 1.8B | death |
+| Dynamic Cheatsheet | 4/12 | 58 | 827 | 6826 | 0.46B | error |
+| Dynamic Cheatsheet@ours | 4/12 | 130 | 2150 | 6631 | 4.5B | death |
+| A-Mem | 4/12 | 73 | 834 | 6668 | 0.48B | error |
+| A-Mem@ours | 4/12 | 130 | 2034 | 5708 | 2.8B | death |
+
+These numbers are preliminary and do not rank the methods:
+
+- Each arm is a single run on a single seed, and all arms score 4 to 6 of 12.
+- Arms did not use equal budgets. Most stopped early at the agent's first
+  death. Runs that reached about 6,700 s wall time ended with
+  `inference_or_interface_error`, so the control was also cut short.
+- *error* is `inference_or_interface_error`; *death* is the agent dying.
+
+Runs: `runs/base-wild-a-20261125{,-ace,-amem}/` (control in
+`runs/prolong-base-20261125/wildlands-a/`), from OWB `ab7b3a9` and
+database-memory `2fcc3eb`.
 
 ## Latest demos
 
