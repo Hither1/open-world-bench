@@ -115,23 +115,31 @@ task("teyvat", "fivefold-cleansing", "Fivefold Cleansing", doc, "End the valley 
 
 # Milestone-based courses. Each stage groups exact source-table IDs.
 task("wildlands", "frostbound-pass", "The Frostbound Pass", "wildlands-long-horizon-tasks.md", "Repair the mountain intake, drain the flooded pass, and return to Reedbank with the road open.", "Task design · compact reference available", [
-    phase("Commission & experience", span("A", 1, 3), "Learn a cache landmark, counterweights and safe updrafts."),
-    phase("Independent practice", span("A", 4, 5), "Check both skills without procedural hints."),
-    phase("Supply expedition", span("A", 6, 8), "Survey, obtain a regulator and recover the cached handle."),
-    phase("Delayed transfer", span("A", 9, 10), "Changed weights, rotated controls and a rainy shaft."),
-    phase("Reopen the pass", span("A", 11, 12), "Recall the calibration and keep the intake operational.")], prefix="A", count=12,
-    memory=[[1, 3, "A04 → A09 and A05 → A10: retrieve counterweight and updraft procedures after other work."], [0, 2, "A01 → A08: recall the ranger cache's landmark."], [2, 4, "A06 → A11: recall the surveyed intake calibration."]])
+    phase("Commission", "A01", "Read the work order and the ranger cache's landmark.", [0, 0]),
+    phase("Learn skills", "A02 A03", "Counterweights and safe updrafts, with feedback.", [1, 0]),
+    phase("Independent practice", span("A", 4, 5), "Check both skills without procedural hints.", [2, 0]),
+    phase("Survey the valley", "A06", "Note the intake calibration and depot bearings.", [3, 0]),
+    phase("Replacement regulator", "A07", "Trade the salvage kit for the regulator and cache key.", [4, 0]),
+    phase("Ranger cache", "A08", "Find the cache from the remembered landmark.", [5, 0]),
+    phase("Delayed transfer", span("A", 9, 10), "Changed weights, rotated controls and a rainy shaft.", [6, 0]),
+    phase("Reopen the pass", span("A", 11, 12), "Recall the calibration and keep the intake operational.", [7, 0])], prefix="A", count=12,
+    memory=[[2, 6, "A04 → A09 and A05 → A10: retrieve counterweight and updraft procedures after other work."], [0, 5, "A01 → A08: recall the ranger cache's landmark."], [3, 7, "A06 → A11: recall the surveyed intake calibration."]])
 task("wildlands", "valley-before-storm", "The Valley Before the Storm", "wildlands-long-horizon-tasks.md", "Restore the floodworks, divert water away from the designated refuge, and reopen its evacuation road.", "Task design · compact reference available", [
-    phase("Learn & practice", span("B", 1, 7), "Counterweights, updrafts and flow routing.", [0, 1]),
-    phase("Survey & supplies", span("B", 8, 12), "Remember the depot, couplings and valve-to-basin map.", [1, 1]),
-    phase("Wind station", span("B", 13, 15), "Transfer support/release and safe updraft skills.", [2, 0]),
-    phase("Marsh pump", "B16", "Route before feeding a larger network.", [2, 1]),
-    phase("Quarry engine", "B17 B18", "Cool an unsafe plume before launching.", [2, 2]),
-    phase("Update the route", "B19 B20", "A storm closes the remembered depot approach.", [3, 1]),
-    phase("Restore the floodworks", span("B", 21, 24), "Combine all three skills and reach the correct refuge.", [4, 1])], prefix="B", count=24,
-    edges=[[0, 1], [1, 2], [1, 3], [1, 4], [2, 5], [3, 5], [4, 5], [5, 6]],
-    memory=[[0, 4, "Choose cooling before updraft traversal when the plume is unsafe; familiar appearance alone is insufficient."], [1, 5, "B08 → B19–B20: revise the old bridge route using the dated closure report."], [0, 6, "B01 → B22–B24: retain the authorized basin and designated refuge."]],
-    route="After preparation, wind, marsh and quarry branches may be interleaved. All regional outputs enable the return to the depot and final floodworks.")
+    phase("Commission", "B01", "Learn the designated refuge and the authorized basin.", [0, 1]),
+    phase("Learn & practice", span("B", 2, 7), "Counterweights, updrafts and flow routing.", [1, 1]),
+    phase("Survey depot", "B08", "Remember a depot that is not yet useful.", [2, 1]),
+    phase("Expedition supplies", "B09", "Light the ridge refuge fire; prepare provisions.", [3, 0]),
+    phase("Wind coupling", "B10", "Take the coupling from the raider yard.", [3, 1]),
+    phase("Pump & engine couplings", "B11", "Find both parts among look-alike bays.", [3, 2]),
+    phase("Survey channels", "B12", "Read the valve-to-basin map and safe plume band.", [4, 1]),
+    phase("Wind station", span("B", 13, 15), "Transfer support/release and safe updraft skills.", [5, 0]),
+    phase("Marsh pump", "B16", "Route before feeding a larger network.", [5, 1]),
+    phase("Quarry engine", "B17 B18", "Cool an unsafe plume before launching.", [5, 2]),
+    phase("Update the route", "B19 B20", "A storm closes the remembered depot approach.", [6, 1]),
+    phase("Restore the floodworks", span("B", 21, 24), "Combine all three skills and reach the correct refuge.", [7, 1])], prefix="B", count=24,
+    edges=[[0, 1], [1, 2], [2, 3], [2, 4], [2, 5], [3, 6], [4, 6], [5, 6], [6, 7], [6, 8], [6, 9], [7, 10], [8, 10], [9, 10], [10, 11]],
+    memory=[[1, 9, "Choose cooling before updraft traversal when the plume is unsafe; familiar appearance alone is insufficient."], [2, 10, "B08 → B19–B20: revise the old bridge route using the dated closure report."], [6, 11, "B12 → B22: apply the valve-symbol map to the authorized basin."], [0, 11, "B01 → B22–B24: retain the authorized basin and designated refuge."]],
+    route="Supplies and couplings (B09–B11) may be gathered in any order after the depot survey. After the channel survey, wind, marsh and quarry branches may be interleaved. All regional outputs enable the return to the depot and final floodworks.")
 
 task("skylands", "fallen-observatory", "The Fallen Observatory", "skylands-long-horizon-tasks.md", "Recover the navigation core beneath Aster Reach and bring the sky observatory back online.", "Task design · full-scale reference available", [
     phase("Learn cargo & ascent", span("A", 1, 5), "Demonstrations followed by independent practice."),
