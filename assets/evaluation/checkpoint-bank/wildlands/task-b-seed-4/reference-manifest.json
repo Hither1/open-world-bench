@@ -2,10 +2,10 @@
   "task": "b",
   "seed": 4,
   "controller": "privileged native-action reference policy",
-  "initial_digest": "1dc55be6f3c3029ec34d2b0db1fffe0963b555e37cb4b08d5007c35cff53522b",
-  "final_digest": "d034f3f05aaa311bb7aba1552a0fb86adc22d98bb0721a12e4f702a56fded79e",
-  "decisions": 1972,
-  "simulated_seconds": 394.4000000000212,
+  "initial_digest": "8175998936376607e5b6147acd332f944f803b31728456432eb79b0827a2ee61",
+  "final_digest": "c312d401991d9f35da4048aaf5bad984b5aabbda44a454e935bb44e792c8ae23",
+  "decisions": 2126,
+  "simulated_seconds": 425.2000000000282,
   "milestones": [
     {
       "id": "B01",
@@ -14,125 +14,125 @@
     },
     {
       "id": "B02",
-      "step": 100,
-      "seconds": 20.0
+      "step": 104,
+      "seconds": 20.8
     },
     {
       "id": "B03",
-      "step": 210,
-      "seconds": 42.0
+      "step": 215,
+      "seconds": 43.0
     },
     {
       "id": "B04",
-      "step": 287,
-      "seconds": 57.4
+      "step": 296,
+      "seconds": 59.2
     },
     {
       "id": "B05",
-      "step": 381,
-      "seconds": 76.2
+      "step": 389,
+      "seconds": 77.8
     },
     {
       "id": "B06",
-      "step": 470,
-      "seconds": 94.0
+      "step": 484,
+      "seconds": 96.8
     },
     {
       "id": "B07",
-      "step": 542,
-      "seconds": 108.4
+      "step": 553,
+      "seconds": 110.6
     },
     {
       "id": "B08",
-      "step": 611,
-      "seconds": 122.2
+      "step": 622,
+      "seconds": 124.4
     },
     {
       "id": "B09",
-      "step": 680,
-      "seconds": 136.0
+      "step": 688,
+      "seconds": 137.6
     },
     {
       "id": "B10",
-      "step": 716,
-      "seconds": 143.2
+      "step": 783,
+      "seconds": 156.6
     },
     {
       "id": "B11",
-      "step": 804,
-      "seconds": 160.8
+      "step": 884,
+      "seconds": 176.8
     },
     {
       "id": "B12",
-      "step": 824,
-      "seconds": 164.8
+      "step": 905,
+      "seconds": 181.0
     },
     {
       "id": "B13",
-      "step": 921,
-      "seconds": 184.2
+      "step": 1002,
+      "seconds": 200.4
     },
     {
       "id": "B14",
-      "step": 1050,
-      "seconds": 210.0
+      "step": 1102,
+      "seconds": 220.4
     },
     {
       "id": "B15",
-      "step": 1078,
-      "seconds": 215.6
+      "step": 1130,
+      "seconds": 226.0
     },
     {
       "id": "B16",
-      "step": 1189,
-      "seconds": 237.8
+      "step": 1226,
+      "seconds": 245.2
     },
     {
       "id": "B17",
-      "step": 1294,
-      "seconds": 258.8
+      "step": 1297,
+      "seconds": 259.4
     },
     {
       "id": "B18",
-      "step": 1397,
-      "seconds": 279.4
+      "step": 1380,
+      "seconds": 276.0
     },
     {
       "id": "B19",
-      "step": 1527,
-      "seconds": 305.4
+      "step": 1484,
+      "seconds": 296.8
     },
     {
       "id": "B20",
-      "step": 1599,
-      "seconds": 319.8
+      "step": 1565,
+      "seconds": 313.0
     },
     {
       "id": "B21",
-      "step": 1722,
-      "seconds": 344.4
+      "step": 1685,
+      "seconds": 337.0
     },
     {
       "id": "B22",
-      "step": 1772,
-      "seconds": 354.4
+      "step": 1805,
+      "seconds": 361.0
     },
     {
       "id": "B23",
-      "step": 1832,
-      "seconds": 366.4
+      "step": 1864,
+      "seconds": 372.8
     },
     {
       "id": "B24",
-      "step": 1972,
-      "seconds": 394.4
+      "step": 2126,
+      "seconds": 425.2
     }
   ],
   "required": 24,
   "success": true,
   "events": {
     "clue_exposed": 10,
-    "npc_denned": 8,
+    "npc_denned": 9,
     "milestone_complete": 24,
     "horse_calmed": 1,
     "mounted": 21,
@@ -143,20 +143,20 @@
     "magnetic_move": 135,
     "magnetic_drop": 7,
     "counterweight_open": 4,
+    "land": 15,
     "riding_improved": 2,
     "thermal_control": 10,
     "jump": 5,
     "updraft": 10,
-    "land": 15,
     "thermal_landed": 5,
-    "apple_fell": 6,
+    "apple_fell": 9,
     "flow_control": 10,
     "gather": 2,
     "cook": 2,
     "light_campfire": 1,
-    "npc_attack": 1,
     "swing": 3,
     "hit": 3,
+    "npc_attack": 1,
     "npc_died": 1,
     "item_exchange": 2,
     "wm_cue_read": 2,
@@ -166,16 +166,15 @@
     "station_engaged": 1,
     "wm_entry": 3,
     "parts_installed": 3,
-    "npc_emerged": 8,
+    "npc_emerged": 9,
     "equip": 1,
     "bridge_closed": 1,
-    "lightning": 4,
-    "thunder": 3,
-    "burning": 4,
+    "lightning": 7,
+    "thunder": 4,
     "road_drained": 1,
     "completion_signal": 1
   },
-  "health": 19.400000000000006,
+  "health": 21.0,
   "limitations": [
     "Compact authored course within procedural Wildlands terrain; shortened travel, not the full long-duration benchmark.",
     "Privileged reference controller; no claim that an agent learned skills or retained memories.",
@@ -199,12 +198,12 @@
       "first_attempt_correct": true,
       "cue_reads": 1,
       "first_attempt_delay": {
-        "decisions": 62,
-        "seconds": 12.4
+        "decisions": 71,
+        "seconds": 14.2
       },
       "solve_delay": {
-        "decisions": 64,
-        "seconds": 12.8
+        "decisions": 74,
+        "seconds": 14.8
       }
     },
     "WM-WB15": {
@@ -217,12 +216,12 @@
       "first_attempt_correct": true,
       "cue_reads": 1,
       "first_attempt_delay": {
-        "decisions": 46,
-        "seconds": 9.2
+        "decisions": 57,
+        "seconds": 11.4
       },
       "solve_delay": {
-        "decisions": 46,
-        "seconds": 9.2
+        "decisions": 57,
+        "seconds": 11.4
       }
     }
   },
@@ -296,7 +295,7 @@
     }
   },
   "sources": {
-    "owb/env/wildlands_reference.py": "21ff40cb67d8388ee846b88e5d3c96d95df4b17c1c7a786513c46209e4e98dbe",
+    "owb/env/wildlands_reference.py": "be2d9626cd35f97eb30ad798f98898e66dfd9c2697c39c3a61cd1c1893aaa0b2",
     "owb/bench/baselines/wildlands_reference.py": "4adfd82a379b1ff1335d0456536b35abec5c9a1c66cb0cdd16e7b88c9ce4a636",
     "owb/core/working_memory.py": "714f2138021effed0a8c8e38b77de3fc1d81f6e1dc65f5093760d92766b5ff96",
     "owb/scripts/wildlands_reference.py": "5f28ade94f54cea64d55529992ee2a64e770b7af0d20a2cf34b41edf3f7d7f58",
@@ -304,9 +303,9 @@
     "owb/physics/character.py": "d50248592907b56e762033542196ea223d66477275edc6cc4115eb3f48ed1446",
     "owb/physics/bodies.py": "a4be41f31c7ebbde580fc03729cad4527023b6a8faa66ac20a8b752e51ece214",
     "owb/physics/elements.py": "09b063f534d3bbbb78b0272556812c117422447f68d40f619f26c491d069c356",
-    "owb/render/scene_export.py": "f8d977c6daa70e419cc0c1521ab93d99c217d476e77baf33d9622c524673ddde",
+    "owb/render/scene_export.py": "e045686261ca74bdebaf017d43b7683a5efe7c9d5e3b124124833a28814c88a2",
     "owb/render/blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
-    "owb/render/dressing.py": "11c03b6c3f4a700987a5eeac443f8c89d3f2eaa415b7590f52b5479bf040566b",
+    "owb/render/dressing.py": "c4a3617b64e1879fd390fdb76171849518325b1a4faa2d3052f287189db1ca1a",
     "owb/render/presentation.py": "98b8c200be5953d9ef884c32de507b71b9639165c769d25e80ee056b6e1433d7",
     "owb/render/video.py": "f908ca8ff1f34acf473cbc16e64d28a013521fd659386687190d7505e10939c0",
     "owb/render/cycles_batch.py": "cbad2360348f5b7092cf25398a8cb7936a6827c1b36a29f37264eaf135f02791",
@@ -321,5 +320,5 @@
     "owb/sim/survival.py": "a7540f25dc3203ed1b9b5ef69339d2bc8b3f356df8b7b95469e8036e6070d454",
     "owb/world/relief.py": "c42af37728dc72d8ce951e7501cb7f7524749a957e0996fd3308005421040dc1"
   },
-  "actions_sha256": "cae7623ecfb948d573c3e126c409a73035e8c7096cb6225467bac912930f93ee"
+  "actions_sha256": "8c148e395c2760579ebc00c53bfb882cf0d6b3089765b5baf3d589b2342b1013"
 }

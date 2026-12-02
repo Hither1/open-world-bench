@@ -18,6 +18,7 @@ from .wildlands_reference import plain
 from ..core import blocks as B
 from ..core.working_memory import WorkingMemoryProbe, summaries as wm_summaries
 from ..core.config import EnvConfig, WorldConfig, RenderConfig, SimConfig
+from ..render.camera import chase_camera, entity_boxes
 from ..world.skylands import generate, _island, _tree
 from ..world.worldgen import Landmark
 
@@ -954,17 +955,32 @@ class SkylandsReferenceEnv(SkylandsEnv):
         return hashlib.sha256(json.dumps(plain(data),sort_keys=True,default=str).encode()).hexdigest()
 
     def presentation_camera(self):
+        # Low three-quarter chase view; faces the milestone's raft, lift or site
+        # when it is near, so the objective sits behind the traveler. Presentation only.
         m=self.by_id.get(getattr(self,'reference_view_id','')) or self.current or self.milestones[-1]
-        focus=self.agent.pos.astype(float)+(0,1,0)
-        if np.linalg.norm(focus[[0,2]]-m.pos[[0,2]])<22:
-            relevant=m.pos+(4,1,2)
-            if m.state.get('raft'):
-                relevant=self.rafts[m.state['raft']]['pos']+(0,1,0)
-            elif m.state.get('mover'):
-                relevant=self.movers[m.state['mover']]['pos']+(0,1,0)
-            focus=.55*focus+.45*relevant
-        rise=7 if focus[1]<30 else 10
-        return focus+(-12,rise,-15),focus
+        feet=self.agent.pos.astype(float)
+        heading=np.array((np.cos(self.agent.yaw),0.,np.sin(self.agent.yaw)))
+        relevant=self.targets[m.state['control']]['pos'] if m.state.get('control') in self.targets else m.pos+(4,0,2)
+        if m.state.get('raft'):
+            relevant=self.rafts[m.state['raft']]['pos']
+        elif m.state.get('mover'):
+            relevant=self.movers[m.state['mover']]['pos']
+        toward=np.asarray(relevant,float)-feet; toward[1]=0
+        if 2<np.linalg.norm(toward)<22: heading=toward
+        return chase_camera(self.world,feet,heading,obstacles=entity_boxes(self._extra_entities())+self.presentation_obstacles())
+
+    def presentation_obstacles(self):
+        """Boxes bounding the Cycles-only craft and cargo meshes in
+        :meth:`presentation_meshes`, which are larger than the policy impostors."""
+        out=[]
+        for r in self.rafts.values():
+            q=np.asarray(r['pos'],float)
+            if r['parts'][2] is not None: out.append((q+(-.6,1.2,.5),np.array((.45,.9,.85))))
+            if r['parts'][3] is not None: out.append((q+(.5,.45,-.2),np.array((.3,.45,.3))))
+        for c in self.cargo.values():
+            q=np.asarray(c['pos'],float)
+            out.append((q+(0,1.,0),np.array((.75,1.,.75))))
+        return out
 
     def _extra_entities(self):
         """Policy-view impostors for task objects that have no voxels: control posts,
@@ -1005,34 +1021,15 @@ class SkylandsReferenceEnv(SkylandsEnv):
             box(q+((0,.25,-.7) if slot is not None else (0,.3,0)),.3,.6,(31,166,148))
 
     def presentation_meshes(self,batch):
+        # Lashed log rafts (owb/render/craft.py) on the simulated 3 x 3 deck.
+        from ..render import craft
         for rid,r in self.rafts.items():
-            q=r['pos']
-            for k,pid in enumerate(r['parts']):
-                if pid is None: continue
-                color=(.53,.34,.14)
-                if k<2:
-                    dz=(-1 if k==0 else 1)
-                    for v in (-.22,.22): batch.tube(q+(-1.5,-.5,dz+v),q+(1.5,-.5,dz+v),.25,color)
-                    for dx in (-1.,1.): batch.tube(q+(dx,-.15,-1.4),q+(dx,-.15,1.4),.10,(.3,.22,.12))
-                elif k==2:
-                    c=q+(-1.1,1.1,0)
-                    batch.tube(q+(-1.1,0,0),c,.12,(.22,.29,.3))
-                    batch.tube(c+(-.2,0,0),c+(.2,0,0),.25,(.12,.5,.48))
-                    phase=self.elapsed*12 if r['throttle'] or r.get('driving') else 0
-                    for angle in np.arange(4)*np.pi/2+phase:
-                        end=c+(0,np.cos(angle)*.8,np.sin(angle)*.8)
-                        batch.tube(c,end,.12,(.55,.66,.58),end_radius=.24)
-                else:
-                    batch.box(q+(0,.25,-.7),(.7,.5,.5),(.12,.3,.32))
-                    batch.box(q+(0,.5,-.7),(.5,.06,.3),(.25,.9,.7),emissive=1)
+            parts={k:self.parts[pid]['kind'] for k,pid in enumerate(r['parts']) if pid is not None}
+            craft.raft(batch,r,rid,parts,self.elapsed)
         for pid,p in self.parts.items():
             if p['mounted']: continue
             q=self.agent.pos+(0,1.5,1) if self.held_part==pid else p['pos']
-            if p['kind']=='pontoon': batch.tube(q+(-.8,.3,0),q+(.8,.3,0),.3,(.53,.34,.14))
-            elif p['kind']=='fan':
-                batch.box(q+(0,.45,0),(.3,.9,1),(.23,.48,.46))
-                batch.tube(q+(0,.2,-.5),q+(0,.8,.5),.09,(.67,.7,.55))
-            else: batch.box(q+(0,.3,0),(.6,.6,.6),(.12,.65,.58),emissive=.4)
+            craft.loose(batch,p['kind'],q,pid)
         for cid,c in self.cargo.items():
             q=c['pos']; core=cid=='core'
             batch.box(q+(0,.15,0),(1.5,.3,1.5),(.25,.22,.18))

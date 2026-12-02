@@ -15,6 +15,7 @@ import numpy as np
 from gymnasium import spaces
 from .wildlands import WildlandsEnv, COMMANDS as BASE_COMMANDS
 from ..core.config import EnvConfig, WorldConfig, RenderConfig, SimConfig
+from ..render.camera import chase_camera, entity_boxes
 from ..core import blocks as B
 from ..core.working_memory import WorkingMemoryProbe, summaries as wm_summaries
 from ..physics.collide import box_collides
@@ -225,11 +226,9 @@ def _check_facilities():
 
 _check_facilities()
 
-GRID_X = (24, 52, 80, 108, 136)
 STABLE = (19.5, Y, 29.5)                   # horse tethered at the start court
 FLOOD = ((22, 28, 43), (26, 28, 47))       # water flush with the road surface
 FLOOD_BED = ((22, 27, 43), (26, 27, 47))
-GRID_Z = (24, 60, 96, 128)
 GULLY = (129.5, 96.5, 2.5, 2.6)
 # A river from the northern hills runs south between the western pad columns,
 # under three roads, then west under the return road (north of the flood) to
@@ -245,31 +244,50 @@ def storm_gully(shape):
     return ((gx - cx) / rx) ** 2 + ((gz - cz) / rz) ** 2 <= 1
 
 
+# The road network: winding links between sites, crossing the old site rows
+# diagonally so the ground between roads forms irregular triangles and
+# polygons, not rectangular blocks. Each entry is (from, to, amplitude); the
+# amplitude scales a hashed lateral meander that vanishes at both ends.
+LINKS = (
+    # Northern road along the workshop sites.
+    ((24, 24), (52, 24), 8.0), ((52, 24), (80, 24), 9.0), ((80, 24), (108, 24), 8.5), ((108, 24), (136, 24), 9.5),
+    # Down from the north: the flooded return road (authored, see below), and
+    # diagonals that skip between site rows.
+    ((52, 24), (80, 60), 6.0), ((108, 24), (96, 60), 5.0), ((136, 24), (136, 60), 7.5),
+    # Valley floor road through the kitchen, flow works and depot.
+    ((24, 60), (52, 60), 9.0), ((80, 60), (96, 60), 3.0),
+    ((96, 60), (108, 60), 1.5), ((108, 60), (136, 60), 7.0),
+    ((24, 60), (24, 96), 7.5), ((52, 60), (80, 96), 7.0), ((96, 60), (108, 96), 5.5), ((136, 60), (136, 96), 6.5),
+    # Ridge road past the archive court, intake housing and wind deck.
+    ((24, 96), (52, 96), 9.0), ((52, 96), (80, 96), 8.5), ((80, 96), (108, 96), 4.0),
+    ((24, 96), (52, 128), 6.5), ((52, 96), (80, 128), 6.0), ((108, 96), (108, 128), 8.0), ((136, 96), (136, 128), 6.0),
+    # Southern marsh and quarry road.
+    ((52, 128), (80, 128), 9.5), ((108, 128), (136, 128), 9.0),
+)
+
+
 def course_ground(shape, coords, seed):
     """Walkable course cells, paved cells and road centrelines.
 
-    Roads link neighbouring grid intersections along meandering, varying-width
-    curves. Two stretches stay straight because mechanisms are authored on
-    exact cells: the flooded return road (x 22-26, z 43-47, walked along
-    x = 24.5) and the storm bridge (plank cells x 127-131, z 95-97).
+    Roads follow LINKS along meandering, varying-width curves. Two stretches
+    stay straight because mechanisms are authored on exact cells: the flooded
+    return road (x 22-26, z 43-47, walked along x = 24.5 between z 37 and 53)
+    and the storm bridge (plank cells x 127-131, z 95-97).
     """
     centre = lambda x, z: (x + .5, z + .5)
-    roads = []
-    for z in GRID_Z:
-        for x0, x1 in zip(GRID_X, GRID_X[1:]):
-            identity = ('wildlands-road', seed, 'row', z, x0)
-            pins = ((13 / 28, 27 / 28, 1.5),) if (z, x0) == (96, 108) else ()
-            roads.append(Road.meander(centre(x0, z), centre(x1, z), identity,
-                                      amplitude=2.5 + 3.5 * unit(*identity), pins=pins))
-    for x in GRID_X:
-        for z0, z1 in zip(GRID_Z, GRID_Z[1:]):
-            identity = ('wildlands-road', seed, 'column', x, z0)
-            if (x, z0) == (24, 24):
-                roads.append(Road.meander(centre(x, z0), centre(x, z1), identity, amplitude=0,
-                                          pins=((17 / 36, 25 / 36, 2.5),)))
-            else:
-                roads.append(Road.meander(centre(x, z0), centre(x, z1), identity,
-                                          amplitude=2.5 + 4.0 * unit(*identity)))
+    roads = [Road.meander(centre(24, 24), centre(24, 60), ('wildlands-road', seed, 'column', 24, 24),
+                          amplitude=4.0, pins=((12 / 36, 29 / 36, 2.5),))]
+    nodes = {(24, 24), (24, 60)}
+    for a, b, amplitude in LINKS:
+        identity = ('wildlands-link', seed, a, b)
+        sign = 1 if unit(*identity, 'side') < .5 else -1
+        roads.append(Road.meander(centre(*a), centre(*b), identity, amplitude=sign * amplitude))
+        nodes |= {a, b}
+    # The storm bridge stretch keeps its authored line and width.
+    identity = ('wildlands-road', seed, 'row', 96, 108)
+    roads.append(Road.meander(centre(108, 96), centre(136, 96), identity,
+                              amplitude=2.5 + 3.5 * unit(*identity), pins=((13 / 28, 27 / 28, 1.5),)))
+    nodes |= {(108, 96), (136, 96)}
     # The stone detour bends north around the gully.
     roads.append(Road.smooth([(120.5, 96.5), (122.5, 92.5), (126, 89.8), (130, 89.3),
                               (134.5, 90), (138.5, 92.5), (141.5, 96.5)], 1.7))
@@ -279,9 +297,8 @@ def course_ground(shape, coords, seed):
         surface |= road.mask(shape)
     paving = surface.copy()
     gx, gz = np.meshgrid(np.arange(shape[0]) + .5, np.arange(shape[1]) + .5, indexing='ij')
-    for x in GRID_X:
-        for z in GRID_Z:
-            surface |= np.hypot(gx - x - .5, gz - z - .5) <= 3.2
+    for x, z in nodes:
+        surface |= np.hypot(gx - x - .5, gz - z - .5) <= 3.2
     for x, z in coords:
         if (x, z) == (90, 96): continue  # elevated service console, not a new pad
         identity = ('wildlands-pad', seed, x, z)
@@ -1355,8 +1372,12 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
         return lights
 
     def presentation_camera(self):
+        # Low three-quarter chase view; faces the milestone site when it is near,
+        # so the objective sits behind the traveler. Presentation only.
         m=self.by_id.get(getattr(self,'reference_view_id','')) or self.current
-        focus=self.agent.pos.astype(float)+(0,1,0)
-        if m and np.linalg.norm(focus[[0,2]]-np.asarray(m.site))<16:
-            focus=.45*focus+.55*np.array((m.site[0]+2,Y+1,m.site[1]))
-        return focus+(-11,9,-13),focus
+        feet=self.agent.pos.astype(float)
+        heading=np.array((np.cos(self.agent.yaw),0.,np.sin(self.agent.yaw)))
+        if m:
+            toward=np.array((m.site[0]+2,Y,m.site[1]))-feet; toward[1]=0
+            if 2<np.linalg.norm(toward)<16: heading=toward
+        return chase_camera(self.world,feet,heading,obstacles=entity_boxes(self._extra_entities()))

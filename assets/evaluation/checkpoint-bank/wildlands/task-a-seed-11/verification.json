@@ -1,6 +1,6 @@
 {
   "success": true,
-  "checked_actions": 1279,
+  "checked_actions": 1133,
   "checked_positions": true,
   "checked_events": true,
   "working_memory": {
@@ -14,31 +14,31 @@
       "first_attempt_correct": true,
       "cue_reads": 1,
       "first_attempt_delay": {
-        "decisions": 119,
-        "seconds": 23.8
+        "decisions": 122,
+        "seconds": 24.4
       },
       "solve_delay": {
-        "decisions": 119,
-        "seconds": 23.8
+        "decisions": 122,
+        "seconds": 24.4
       }
     }
   },
   "checked_rewards": true,
   "checked_milestones": 12,
-  "final_digest": "7d2380cffd40da829014a4de0e781a9b5139b0e319908e338802a36a8821ed34",
-  "actions_sha256": "4f545ab7410169872b324c440d9dc0e08d933355b8c4509f962d0fed0ee3a360",
+  "final_digest": "b030549495bd09ddcb4aee622474c6d285026cba016159986982441eb296ae1c",
+  "actions_sha256": "cb9f641404c1f4856f752b576c282460ec511e6e4b4dbfa2e988241ae4fa86ae",
   "sources": {
-    "owb/env/wildlands_reference.py": "21ff40cb67d8388ee846b88e5d3c96d95df4b17c1c7a786513c46209e4e98dbe",
-    "owb/bench/baselines/wildlands_reference.py": "385a3c7fde8cee46295728931a5ce2ed99037c51c018feda4055b8ac1e7a0e9e",
+    "owb/env/wildlands_reference.py": "be2d9626cd35f97eb30ad798f98898e66dfd9c2697c39c3a61cd1c1893aaa0b2",
+    "owb/bench/baselines/wildlands_reference.py": "4adfd82a379b1ff1335d0456536b35abec5c9a1c66cb0cdd16e7b88c9ce4a636",
     "owb/core/working_memory.py": "714f2138021effed0a8c8e38b77de3fc1d81f6e1dc65f5093760d92766b5ff96",
     "owb/scripts/wildlands_reference.py": "5f28ade94f54cea64d55529992ee2a64e770b7af0d20a2cf34b41edf3f7d7f58",
     "owb/env/wildlands.py": "6dc38f0300d77cc7f732d0552cde84db2c15262736dc58d27a588c4063517997",
     "owb/physics/character.py": "d50248592907b56e762033542196ea223d66477275edc6cc4115eb3f48ed1446",
     "owb/physics/bodies.py": "a4be41f31c7ebbde580fc03729cad4527023b6a8faa66ac20a8b752e51ece214",
     "owb/physics/elements.py": "09b063f534d3bbbb78b0272556812c117422447f68d40f619f26c491d069c356",
-    "owb/render/scene_export.py": "f8d977c6daa70e419cc0c1521ab93d99c217d476e77baf33d9622c524673ddde",
+    "owb/render/scene_export.py": "e045686261ca74bdebaf017d43b7683a5efe7c9d5e3b124124833a28814c88a2",
     "owb/render/blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
-    "owb/render/dressing.py": "11c03b6c3f4a700987a5eeac443f8c89d3f2eaa415b7590f52b5479bf040566b",
+    "owb/render/dressing.py": "c4a3617b64e1879fd390fdb76171849518325b1a4faa2d3052f287189db1ca1a",
     "owb/render/presentation.py": "98b8c200be5953d9ef884c32de507b71b9639165c769d25e80ee056b6e1433d7",
     "owb/render/video.py": "f908ca8ff1f34acf473cbc16e64d28a013521fd659386687190d7505e10939c0",
     "owb/render/cycles_batch.py": "cbad2360348f5b7092cf25398a8cb7936a6827c1b36a29f37264eaf135f02791",

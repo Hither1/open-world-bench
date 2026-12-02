@@ -1,5 +1,14 @@
 # Wildlands reference demonstrations
 
+**Organic-road update (2026-12-02):** the road grid became a winding network
+that links the site rows diagonally (`LINKS` in
+[`owb/env/wildlands_reference.py`](../owb/env/wildlands_reference.py)); sites, the
+flooded return road and the storm bridge keep their exact cells. Both traces,
+the working-memory copies and every Wildlands checkpoint bank were re-collected
+and replay-verified in the new world. The walkthrough videos are being
+re-rendered in Cycles for these traces; the previous videos (old road grid) are
+archived outside the repository until then.
+
 **Shared-world update (2026-11-30):** tasks A and B now run in one Wildlands
 world, the same for every task and seed ([details](#world-creatures-and-skills)).
 The traces, checkpoint bank, walkthrough videos and previews on this page were
@@ -32,8 +41,8 @@ gameplay recordings. Every intervening primitive action is preserved in the logs
 
 | Course | Milestones | Primitive actions | Simulated time | Video |
 | --- | --- | --- | --- | --- |
-| A: The Frostbound Pass | 12/12 | 1,237 | 247.4 seconds | [MP4](../assets/demos/wildlands-reference/task-a-seed-7/walkthrough.mp4) |
-| B: The Valley Before the Storm | 24/24 | 2,672 | 534.4 seconds | [MP4](../assets/demos/wildlands-reference/task-b-seed-7/walkthrough.mp4) |
+| A: The Frostbound Pass | 12/12 | 1,151 | 230.2 seconds | Re-rendering |
+| B: The Valley Before the Storm | 24/24 | 3,011 | 602.2 seconds | Re-rendering |
 
 Both runs use seed 7 and complete without a death. These are valid reference
 solutions, not optimality certificates or estimates of benchmark difficulty.
@@ -63,8 +72,8 @@ at course level.
 
 | Probe | Source (cue) | Use site | Straight line | Reference path from cue to first attempt | First-attempt delay |
 | --- | --- | --- | ---: | --- | --- |
-| `WM-WA07` | Dispatch board on the depot access road, (130.5, 30, 58.5) | Keypad on the locker at the end of the stores warehouse aisles, (119.05, 33.2, 63.5) | 12.9 m | 72.3 m on foot: about 11 m to the dock, a 3 m climb, about 61 m of aisles | 119 decisions, 23.8 s |
-| `WM-WB11` | Yard manifest at the yard gate, (35.5, 30, 62.5) | Six numbered bays south of the archive court; doors at x 28.5–33.5, (·, 30, 107.05) | 44.8 m | 57.2 m on foot, by way of the yard office | 88 decisions, 17.6 s (solved at 93, 18.6 s) |
+| `WM-WA07` | Dispatch board on the depot access road, (130.5, 30, 58.5) | Keypad on the locker at the end of the stores warehouse aisles, (119.05, 33.2, 63.5) | 12.9 m | 73.1 m on foot: about 12 m to the dock, a 3 m climb, about 61 m of aisles | 122 decisions, 24.4 s |
+| `WM-WB11` | Yard manifest at the yard gate, (35.5, 30, 62.5) | Six numbered bays south of the archive court; doors at x 28.5–33.5, (·, 30, 107.05) | 44.8 m | 68.3 m on foot, by way of the yard office | 105 decisions, 21.0 s (solved at 109, 21.8 s) |
 | `WM-WB15` | Weather board against the east face of the station base, (95.5, 30, 96.0) | Pitch dial on the deck, (92.6, 34.2, 95.4–96.6), beside the colour-tagged rotor | 5.1 m | 42.3 m including the B14 vent, launch and glide (4 m climb) | 64 decisions, 12.8 s |
 
 Delays are measured from the most recent cue read to the first judged entry or
@@ -118,9 +127,10 @@ agent leaves reach of the source.
 The probes changed collision geometry and the A07, B11 and B15 mechanisms, so
 the traces were re-collected. They were collected again on 2026-11-30 when both
 courses moved into [one shared world](#world-creatures-and-skills). Course A
-now takes 1,237 actions (247.4 simulated seconds) and course B 2,672 actions
-(534.4 seconds), both complete without a death; the probe delays in the table
-above are unchanged. The controller is `WorkingMemoryReferencePolicy` in
+took 1,237 actions and course B 2,672. On the organic road network (2026-12-02)
+course A takes 1,151 actions (230.2 simulated seconds) and course B 3,011
+(602.2 seconds), both complete without a death; the probe table above gives the
+current delays. The controller is `WorkingMemoryReferencePolicy` in
 [`owb/scripts/wildlands_reference.py`](../owb/scripts/wildlands_reference.py).
 It extends the unchanged base policy, parses each cue from the observation text
 right after inspecting its source, and keeps the cue in its own memory. It also
