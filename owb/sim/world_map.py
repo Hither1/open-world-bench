@@ -324,6 +324,8 @@ def render_map(width: int, height: int, base: np.ndarray, bounds, fog: FogOfWar,
     if agent is not None:
         _draw_agent(out, to_screen(*agent), heading, max(3.0, 0.04 * _unit(width, height)))
     for (c0, r0, c1, r1), (color, selected) in zip(tab_boxes(width, height, len(tabs)), tabs):
+        if r1 > height or c1 > width or r1 <= r0 or c1 <= c0:
+            continue  # thumbnail frames are too small for layer tabs
         out[r0:r1, c0:c1] = np.asarray(color, np.float32) * (1.0 if selected else 0.45)
         edge = ACCENT if selected else PARCHMENT * 0.5
         out[r0, c0:c1] = out[r1 - 1, c0:c1] = edge

@@ -1,8 +1,9 @@
-# Teyvat: branching long-horizon campaigns
+# Teyvat: branching long-horizon tasks
 
-Suite version: `teyvat-campaign-v1`.
+Suite version: `teyvat-campaign-v2`. All three tasks share one fixed island (v1 gave each task its own
+map, and site positions moved with the seed).
 
-Three playable, original campaigns adapt the mountain expedition, multi-shrine
+Three playable, original tasks adapt the mountain expedition, multi-shrine
 cleansing, and desert-clearance structures described in the design request.
 The agent receives one final goal and must discover local mechanics, choose a
 branch order, retain information, and satisfy persistent world prerequisites.
@@ -184,10 +185,25 @@ permissions, and consumed items persist while the agent travels elsewhere.
 
 ## World and presentation
 
-The native environment defaults to geography scale 2: a 1,280 m square regional
-heightfield. The shared `variant="full"` selects that scale; `variant="small"`
-selects scale 0.5, a 320 m square compact layout for tests. Local interaction
-distances remain fixed while regional travel distances scale.
+All three tasks take place on **one island** (`open_world_bench/campaign_world.py`,
+`teyvat-shared-world-v1`). From west to east it holds Blightroot Valley
+(`cleansing`), the Frostfall massif (`summit`), and the Zenith desert (`desert`),
+each with its own expedition camp on a shared southern trail. Terrain,
+vegetation, buildings, and gate frames are the same for every task and every
+seed. A task decides only which fixtures are live and at which camp the
+expedition starts. Seeds vary element orders, receiver arrangements, and the
+simulation RNG. They never move sites, landscape, or architecture.
+
+Every task shows the architecture of the other two regions. Their seals stay
+closed and still collide, but they are not part of the active task's
+progress. Each region keeps the relief its task was designed on, moved as a
+whole and blended across the gaps between regions. The massif is raised 30 m,
+so snow stays on the mountain, and the desert's sand cover comes from the region.
+
+The native environment defaults to geography scale 2: a 3,200 m square map
+holding about 3,000 m × 1,500 m of island (3.9 km² of land) with sea beyond an
+irregular shore. The shared `variant="full"` selects that scale; `variant="small"`
+selects scale 0.5, the same island at a quarter of the size (800 m map) for tests. Local interaction distances remain fixed while regional travel distances scale.
 
 Snowy slopes use timber buildings, windmills, and watchtowers; forest shrines use
 open pavilions; desert ruins use towers, stone gate frames, and permission seals.
@@ -241,7 +257,7 @@ traces contain privileged information and must remain outside policy context.
 
 ## Validation and research scope
 
-See [validation results](teyvat-campaign-validation.md) for checked seeds, orders,
+See [validation results](teyvat-branching-validation.md) for checked seeds, orders,
 action counts, simulation time, and replay artifacts. The reference controller
 reads hidden state for routing and planning, then emits only native controls.
 The recorder checks that calling the controller does not change simulation
@@ -253,8 +269,8 @@ Static terrain, scenery, architecture, and gate definitions have a separate hash
 This establishes feasibility and deterministic replay for the checked cases.
 It does **not** establish observation-only solvability by a particular model,
 learned exploration, skill acquisition, or memory benefit. The templates and
-regional arrangement are fixed with seeded local positions, patterns, and
-appearance; broad procedural topology generalization remains future work.
+island are fixed, with seeded patterns and receiver arrangements; broad
+procedural topology generalization remains future work.
 
 For a memory study, compare matched seeds, action budgets, decision intervals,
 and observation modalities under no persistent memory, episodic memory,
@@ -266,6 +282,6 @@ not automatically executed by the environment. Record acquisition first, actual
 time since last reuse, branch order, revisit travel, and terminal success; a
 failed initial lesson should not be reported as forgetting.
 
-The previous 12/24-step courses remain available in `ReferenceTaskEnv` for
-regression and existing recordings. Their design is retained in
-[legacy task notes](teyvat-legacy-tasks.md); they are not evidence for this new suite.
+These three tasks are the whole Teyvat suite. The earlier 12/24-step reference
+courses, the full-scale Tasks A/B, and the procedural-island exploration task were
+removed so that Teyvat has exactly one world; they remain in git history only.

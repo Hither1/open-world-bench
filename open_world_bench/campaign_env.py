@@ -1,4 +1,4 @@
-"""Native-action, goal-first campaigns with regional terrain and architecture."""
+"""Native-action, goal-first campaigns on one shared, fixed Teyvat island."""
 from __future__ import annotations
 
 from dataclasses import asdict, is_dataclass, replace
@@ -10,9 +10,10 @@ import gymnasium as gym
 from gymnasium import spaces
 import numpy as np
 
-from .architecture import Architecture, Building, RADII, _distance_to_routes
+from .architecture import Architecture
 from .camera import CameraConfig, OrbitCamera
 from .campaign_tasks import Campaign, GOALS, SUITE_VERSION
+from .campaign_world import WORLD_SEED, shared_world, terrain_config
 from .character import CharacterController
 from .elements import Element
 from .env import EnvConfig, OpenWorldEnv, RewardConfig
@@ -20,8 +21,6 @@ from .events import Event
 from .party import Party
 from .quests import Quest, QuestGraph, QuestEngine, Stage, Objective, ObjKind
 from .render import RenderSettings
-from .scatter import PropField, scatter_props, PINE, ROCK, BOULDER, CRYSTAL
-from .terrain import Terrain, TerrainConfig
 from .world import World, WorldConfig, CombatSystem
 
 
@@ -35,14 +34,19 @@ def plain(value):
 
 
 class GateCollisions:
-    """Visible seal boxes share exactly the same dimensions with collision."""
-    def __init__(self, base, campaign):
+    """Visible seal boxes share exactly the same dimensions with collision.
+
+    ``static`` seals belong to the other regions of the shared island. They stay
+    closed in this task's world state and are not part of ``active()``."""
+    def __init__(self, base, campaign, static=()):
         self.base, self.campaign = base, campaign
+        self.static = list(static)
         self.buildings = base.buildings
         self._key = None
         self._closed = Architecture()
 
     def active(self):
+        """This task's seals that are still closed."""
         result = []
         for gate in self.campaign.gates:
             requires = gate['opens']
@@ -51,8 +55,12 @@ class GateCollisions:
                 result.append(gate)
         return result
 
+    def closed(self):
+        """Every closed seal on the island: drawn and collided with."""
+        return self.active()+self.static
+
     def obstacles(self):
-        active = self.active()
+        active = self.closed()
         key = tuple(g['id'] for g in active)
         if key != self._key:
             boxes = Architecture()
@@ -114,105 +122,22 @@ class CampaignWorld(World):
         return []
 
 
-def _author_terrain(terrain, task, scale):
-    axis = np.linspace(-terrain._half, terrain._half, terrain.cfg.resolution)
-    x,z = np.meshgrid(axis/scale, axis/scale, indexing='ij')
-    if task == 'summit':
-        height = 12+48/(1+np.exp((z+45)/40))+2.2*np.sin(x/40)*np.cos(z/51)
-        terrain.moisture[:] = .38
-    elif task == 'cleansing':
-        height = 18+4*np.sin(x/57)*np.cos(z/71)+3*np.cos((x+z)/85)
-        terrain.moisture[:] = .7
-    else:
-        height = 18+3*np.sin(x/43)+2*np.cos(z/38)+4*np.exp(-((z+160)/55)**2)
-        terrain.moisture[:] = .12
-    # Keep the entire compact Zenith complex inland, including its final atlas.
-    # A coastal drop under overlapping site pads otherwise creates an impassable lip.
-    coast_start = 300 if task=='desert' else 265
-    coast = np.clip((np.maximum(np.abs(x),np.abs(z))-coast_start)/(320-coast_start),0,1)
-    terrain.height[:] = height*(1-coast)-8*coast
-    terrain._compute_normals(); terrain._compute_biomes()
-
-
-def _site_pads(world, campaign):
-    t = world.terrain
-    axis = np.linspace(-t._half,t._half,t.cfg.resolution)
-    x,z = np.meshgrid(axis,axis,indexing='ij')
-    centers = [s.center for s in campaign.sites.values()]+[campaign.spawn_xz]
-    centers += [world.get(eid).pos[[0,2]] for eid,(sid,_) in campaign.roles.items() if sid not in campaign.sites]
-    for cx,cz in centers:
-        h = float(t.height_at(cx,cz))
-        weight = np.clip((28-np.hypot(x-cx,z-cz))/10,0,1)
-        t.height[:] = t.height*(1-weight)+h*weight
-    t._compute_normals(); t._compute_biomes()
-    for e in world.entities.values():
-        e.pos = world.ground_pos(e.pos[0], e.pos[2]); e.home = e.pos.copy()
-    for g in campaign.gates:
-        g['position'] = world.ground_pos(g['position'][0],g['position'][2]).tolist()
-
-
-def _scenery(world, campaign):
-    """Regional scenery, retaining clear authored approaches to all fixtures."""
-    props = scatter_props(world.terrain, campaign.seed, .65)
-    points = np.array([e.pos[[0,2]] for e in world.entities.values()])
-    segments = np.array([(a,b) for i,a in enumerate(points) for b in points[i+1:]])
-    if campaign.task == 'desert':
-        keep = np.isin(props.kind, (ROCK, BOULDER, CRYSTAL))
-    else:
-        keep = np.ones(len(props), bool)
-        if campaign.task == 'summit':
-            props.kind[np.isin(props.kind,(0,1,2,3))] = PINE
-    # Conservative route corridors are world construction, not render cutaways.
-    for i,p in enumerate(props.pos):
-        if not keep[i]: continue
-        if np.min(np.linalg.norm(points-p[[0,2]],axis=1))<16 or _distance_to_routes(p[[0,2]],segments)<4:
-            keep[i] = False
-    props = PropField(props.pos[keep],props.yaw[keep],props.scale[keep],props.kind[keep])
-    buildings = []
-    for i,site in enumerate(campaign.sites.values()):
-        if campaign.task=='cleansing':
-            # Open shrine pavilions frame the actual ritual sockets.
-            center = world.ground_pos(*site.center)
-            buildings.append(Building('shelter:'+site.id,'pavilion',tuple(center),0,campaign.seed*100+i))
-            continue
-        kind = ('timber_house','windmill','watchtower')[i%3] if campaign.task=='summit' else 'watchtower'
-        for angle in np.arange(12)*np.pi/6:
-            xz = np.asarray(site.center)+np.array((np.cos(angle),np.sin(angle)))*32
-            r = RADII[kind]
-            if _distance_to_routes(xz,segments)<r+2: continue
-            if any(np.linalg.norm(xz-np.asarray(b.pos)[[0,2]])<r+RADII[b.kind]+2 for b in buildings): continue
-            samples = xz+np.array([(a,b) for a in (-r,0,r) for b in (-r,0,r)])
-            hs = world.terrain.height_at(samples[:,0],samples[:,1])
-            if np.ptp(hs)>3.2: continue
-            buildings.append(Building('shelter:'+site.id,kind,(float(xz[0]),float(hs.max()),float(xz[1])),
-                                      float(np.arctan2(xz[0]-site.center[0],xz[1]-site.center[1])),
-                                      campaign.seed*100+i,float(np.ceil(np.ptp(hs)*10)/10)))
-            break
-    for i,g in enumerate(campaign.gates):
-        buildings.append(Building('frame:'+g['id'],'ruin_gate',tuple(g['position']),0,campaign.seed*101+i))
-    # Clear vegetation from complete building footprints, including eaves.
-    keep = np.ones(len(props),bool)
-    for b in buildings:
-        keep &= np.linalg.norm(props.pos[:,[0,2]]-np.asarray(b.pos)[[0,2]],axis=1)>RADII[b.kind]+2
-    world.props = PropField(props.pos[keep],props.yaw[keep],props.scale[keep],props.kind[keep])
-    world.architecture = GateCollisions(Architecture(buildings),campaign)
-
-
 class TeyvatCampaignEnv(OpenWorldEnv):
     """Three original campaign tiers; the policy gets one final goal and local cues."""
     def __init__(self, task='summit', seed=7, *, render_enabled=True, width=384, height=216,
-                 geography_scale=2.0, max_steps=40000):
+                 geography_scale=2.0, max_steps=40000, presentation=False):
         if task not in GOALS: raise ValueError(f'task must be one of {tuple(GOALS)}')
         if not np.isfinite(geography_scale) or geography_scale<.5: raise ValueError('geography_scale must be at least 0.5')
         self.task, self.render_enabled, self.geography_scale = task, render_enabled, float(geography_scale)
         scale = self.geography_scale
         cfg = EnvConfig(seed=seed, text_obs=True, backend='soft', action_repeat=6, max_episode_steps=max_steps,
-            world=WorldConfig(terrain=TerrainConfig(size=640*scale,resolution=257,max_height=70,
-                              snow_line=32 if task=='summit' else 178,tree_line=50 if task=='summit' else 126),
+            world=WorldConfig(seed=WORLD_SEED,terrain=terrain_config(scale),
                               prop_density=.65,respawn_on_death=False,day_length=100000,start_time_of_day=.4),
             camera=CameraConfig(distance=7,far=400),
-            render=RenderSettings(width=width,height=height,march_steps=64,refine_steps=4,shadow_steps=0,
-                                  prop_draw_distance=180,max_view_distance=400),
+            render=(RenderSettings(width=width,height=height,march_steps=144,refine_steps=8,shadow_steps=6,
+                                   supersample=2,prop_draw_distance=280,max_view_distance=400) if presentation else
+                    RenderSettings(width=width,height=height,march_steps=64,refine_steps=4,shadow_steps=0,
+                                   prop_draw_distance=180,max_view_distance=400)),
             reward=RewardConfig(objective=0,quest=0,shaping=0,time_penalty=0,damage_penalty=0,
                                 death_penalty=0,discovery=0,finish_bonus=1))
         super().__init__(cfg)
@@ -220,15 +145,18 @@ class TeyvatCampaignEnv(OpenWorldEnv):
 
     def _build(self, seed):
         self.rng = np.random.default_rng(seed)
-        terrain = Terrain(replace(self.cfg.world.terrain,seed=seed))
-        _author_terrain(terrain,self.task,self.geography_scale)
+        # One island for every task and seed; only fixtures and the camp differ.
+        self.island = island = shared_world(self.geography_scale)
+        terrain = island.terrain
         self.party = Party(self.cfg.party)
-        empty = PropField(np.empty((0,3),np.float32),np.empty(0,np.float32),np.empty(0,np.float32),np.empty(0,np.int8))
-        self.world = CampaignWorld(replace(self.cfg.world,seed=seed),terrain=terrain,props=empty,party=self.party)
+        # The world config seed names the island's visual identity; the
+        # simulation stream still follows the episode seed.
+        self.world = CampaignWorld(replace(self.cfg.world,seed=WORLD_SEED,terrain=terrain.cfg),
+                                   terrain=terrain,props=island.props,party=self.party)
+        self.world.rng = np.random.default_rng(seed*104729+7)
         self.campaign = Campaign(self.world,self.task,seed,self.geography_scale)
         self.world.campaign = self.campaign
-        _site_pads(self.world,self.campaign)
-        _scenery(self.world,self.campaign)
+        self.world.architecture = GateCollisions(island.architecture,self.campaign,island.closed_gates(self.task))
         self.world.combat = CampaignCombat(self.world,self.party)
         # Only the terminal receipt reaches the old quest engine. There is no
         # active intermediate objective, stage index, or global target vector.

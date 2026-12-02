@@ -1,4 +1,7 @@
-"""Gymnasium environment: a Genshin-like open world with a long questline.
+"""Gymnasium environment for the one Teyvat island (`campaign_world`).
+
+The base environment is free roam on the shared island with no task; the
+branching tasks (`campaign_env.TeyvatCampaignEnv`) add live fixtures and goals.
 
 Observation (Dict):
     rgb        (H, W, 3) uint8   third-person cel-shaded view
@@ -26,11 +29,10 @@ opens a fog-of-war map of the whole island in place of the view and pauses the
 simulation until the logo is clicked again (see owb.sim.world_map).
 
 Reward is sparse quest progress, with optional distance shaping toward the
-current objective. The episode ends when the whole questline is finished.
+current objective. Free roam has no completable quest; tasks end on success.
 """
 from __future__ import annotations
 
-from collections import OrderedDict
 from dataclasses import dataclass, field, replace
 import string
 
@@ -47,34 +49,13 @@ from .camera import CameraConfig, OrbitCamera
 from .character import CharacterConfig, CharacterController, Command, MoveState
 from .events import Event
 from .party import Party, PartyConfig
-from .quests import ObjKind, QuestEngine, build_questline
+from .quests import ObjKind, Objective, Quest, QuestEngine, QuestGraph, Stage
 from .render import RenderSettings, make_renderer
-from .scatter import scatter_props
-from .terrain import Terrain, TerrainConfig
 from .world import World, WorldConfig
 
 BUTTONS = ("jump", "sprint", "interact", "attack", "climb")
 PARTY_BUTTONS = BUTTONS + ("skill", "burst")
 _OBJ_KINDS = list(ObjKind)
-
-# Island construction dominates reset cost, so cache it per configuration.
-_TERRAIN_CACHE: "OrderedDict[tuple, tuple]" = OrderedDict()
-_CACHE_SIZE = 4
-
-
-def _get_island(tcfg: TerrainConfig, seed: int, density: float):
-    key = (seed, tcfg.size, tcfg.resolution, tcfg.max_height, tcfg.shore_falloff,
-           tcfg.terrace_step, tcfg.terrace_strength, round(float(density), 4))
-    if key in _TERRAIN_CACHE:
-        _TERRAIN_CACHE.move_to_end(key)
-        return _TERRAIN_CACHE[key]
-    terrain = Terrain(TerrainConfig(**{**tcfg.__dict__, "seed": seed}))
-    props = scatter_props(terrain, seed, density)
-    _TERRAIN_CACHE[key] = (terrain, props)
-    while len(_TERRAIN_CACHE) > _CACHE_SIZE:
-        _TERRAIN_CACHE.popitem(last=False)
-    return terrain, props
-
 
 @dataclass
 class RewardConfig:
@@ -101,8 +82,7 @@ class EnvConfig:
     dt: float = 1.0 / 30.0
     action_repeat: int = 2
     max_episode_steps: int = 12_000
-    randomize_world_per_episode: bool = False   # new island every reset
-    randomize_spawn: bool = False
+    geography_scale: float = 2.0                # shared island scale; 0.5 is the compact island
     text_obs: bool = False
     flat_actions: bool = False
     backend: str = "auto"
@@ -159,14 +139,23 @@ class OpenWorldEnv(gym.Env):
 
     # ------------------------------------------------------------------ setup
     def _build(self, seed: int) -> None:
+        """Free roam on the shared island: no task fixtures, every seal closed.
+
+        The island never depends on the seed; the seed drives the simulation RNG."""
+        from .campaign_env import GateCollisions
+        from .campaign_world import WORLD_SEED, shared_world
         c = self.cfg
-        wcfg = WorldConfig(**{**c.world.__dict__, "seed": seed})
-        terrain, props = _get_island(wcfg.terrain, seed, wcfg.prop_density)
+        self.island = island = shared_world(c.geography_scale)
+        wcfg = replace(c.world, seed=WORLD_SEED, terrain=island.terrain.cfg)
         self.party = Party(c.party) if c.party is not None else None
-        self.world = World(wcfg, terrain=terrain, props=props, party=self.party)
+        self.world = World(wcfg, terrain=island.terrain, props=island.props, party=self.party)
+        self.world.rng = np.random.default_rng(seed * 104729 + 7)
+        self.world.island_scale = island.scale
         self.rng = np.random.default_rng(seed)
-        self.graph, spawn = build_questline(self.world, self.rng)
+        roam = Objective("free_roam", ObjKind.ACTIVATE, "Explore the island.", targets=("free_roam",), reward=0)
+        self.graph = QuestGraph([Quest("free_roam", "Free roam", "Explore the island.", [Stage([roam])], reward=0)])
         self.quests = QuestEngine(self.graph)
+        spawn = self.world.ground_pos(*island.regions["summit"].spawn)
         char_cfg = replace(c.character)
         if self.party is not None:
             char_cfg.max_hp = self.party.max_hp
@@ -175,12 +164,8 @@ class OpenWorldEnv(gym.Env):
                 setattr(char_cfg, cost, getattr(char_cfg, cost) * self.party.stamina_multiplier)
         self.controller = CharacterController(self.world.terrain, self.world.props, char_cfg)
         self.camera_rig = OrbitCamera(self.world.terrain, self.world.props, c.camera)
-        if c.randomize_spawn:
-            p = self.world.terrain.sample_land(self.rng, 1, min_height=4.0, max_slope_deg=25.0)[0]
-            spawn = self.world.ground_pos(float(p[0]), float(p[1]))
-        from .architecture import populate_architecture
-        architecture = populate_architecture(self.world, spawn)
-        self.controller.architecture = self.camera_rig.architecture = architecture
+        self.world.architecture = GateCollisions(island.architecture, _NoTask(), island.closed_gates(None))
+        self.controller.architecture = self.camera_rig.architecture = self.world.architecture
         self.char = self.controller.spawn(float(spawn[0]), float(spawn[2]))
         self.cam = self.camera_rig.reset(self.char)
         self.steps = 0
@@ -194,8 +179,6 @@ class OpenWorldEnv(gym.Env):
     def reset(self, *, seed: int | None = None, options: dict | None = None):
         if seed is not None:
             self._episode_seed = int(seed)
-        elif self.cfg.randomize_world_per_episode:
-            self._episode_seed = int(np.random.SeedSequence().generate_state(1)[0] % (2 ** 31))
         super().reset(seed=self._episode_seed)
         self._build(self._episode_seed)
         self._init_world_map()
@@ -526,21 +509,7 @@ class OpenWorldEnv(gym.Env):
         return self.quests.focus_target()
 
 
-def make_env(**kwargs) -> OpenWorldEnv:
-    """Convenience constructor: `make_env(seed=3, text_obs=True)`."""
-    render_mode = kwargs.pop("render_mode", "rgb_array")
-    return OpenWorldEnv(EnvConfig(**kwargs) if kwargs else None, render_mode=render_mode)
-
-
-def _make_small(render_mode: str | None = "rgb_array", **kwargs):
-    """A cheaper variant: smaller island, 64x48 frames, shorter episodes."""
-    cfg = EnvConfig(
-        world=WorldConfig(terrain=TerrainConfig(size=512.0, resolution=257, max_height=150.0),
-                          prop_density=1.6),
-        render=RenderSettings(width=64, height=48, march_steps=56, shadow_steps=0,
-                              prop_draw_distance=140.0),
-        max_episode_steps=4000,
-    )
-    for k, v in kwargs.items():
-        setattr(cfg, k, v)
-    return OpenWorldEnv(cfg, render_mode=render_mode)
+class _NoTask:
+    """Free roam: no task gates or facts; every seal on the island stays closed."""
+    gates: list = []
+    facts: frozenset = frozenset()

@@ -29,6 +29,36 @@ no generated artwork or game assets are composited onto agent observations.
 | --- | --- |
 | ![The floating islands seen from the surface](../assets/screenshots/skylands-surface.png) | ![Crystal light and fungi in the enclosed depths](../assets/screenshots/skylands-depths.png) |
 
+## One world
+
+Skylands has **one world** (2026-11-30). The bridge trial (`skylands/bridge-v1`,
+`OpenWorldBench/Skylands-v0` and `-Small-v0`), and the full-scale Tasks A and B all run in the same 1,280 x 144 x 1,408 m Aster Reach. It is
+authored once per process from a fixed `WORLD_SEED`
+([`owb/env/skylands_campaign.py`](../owb/env/skylands_campaign.py)), in this order:
+
+- terrain, trails and pads for every site of both tasks;
+- Task A's course geometry, then Task B's (docks, canals, shafts, the vault, the
+  regional reserves, the refuge docks and the WM-SB10 yard);
+- the engine island, salvage canal and service buildings (world architecture
+  only; the engine stands stopped);
+- the bridge trial's islands, gap, beacon and arch, on the sky layer north of the
+  landing hub;
+- one pass of settlements, relief, lakes, caves, water settling and scenery
+  over all of the above.
+
+Every reset restores that world. A task only sets up its own mechanisms
+(targets, craft, platforms, cargo), and facilities it does not use stand idle. The
+WM-SB10 yard and its gate stand in every run. Where that keypad probe is off
+(`wm_probes_enabled = False`), recovering the coupling at B10 opens the gate. The
+seed places creatures, drives weather and draws task content such as codes and
+destinations; it never moves terrain or buildings. Task A now uses Task B's 2.0
+geography scale. A custom `world_cfg` is rejected. The compact testbed
+(`SkylandsReferenceEnv`) is a mechanics fixture, not a benchmark world, and keeps
+its own small map.
+
+The bridge trial's demonstration world from earlier versions (96 x 96 x 96 m, with
+its roof garden and crystal hollow) is retired; the screenshots above show it.
+
 ## Run and record
 
 ```bash

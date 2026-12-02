@@ -20,17 +20,16 @@ python3 "$ROOT/website/build_task_data.py" "$OUT/task-data.js" --media-output "$
 touch "$OUT/.nojekyll"
 
 # Animated previews (8 s, 480 px) cut from the MP4s below.
-cp "$ROOT"/assets/demos/readme/{teyvat,skylands,wildlands,minecraft-ender-dragon,lemon-tart}.gif "$OUT/media/gif/"
+cp "$ROOT"/assets/demos/readme/{skylands,wildlands,minecraft-ender-dragon,lemon-tart}.gif "$OUT/media/gif/"
 
 # Blender Cycles stills (seed 7).
-cp "$ROOT"/assets/screenshots/{teyvat-diverse-cycles,wildlands-blender}.png "$OUT/media/img/"
+cp "$ROOT"/assets/screenshots/wildlands-blender.png "$OUT/media/img/"
 
 # Environment covers: Cycles and native captures, WebP with PNG fallback.
 cp "$ROOT"/assets/covers/*-cover.{png,webp} "$OUT/media/img/"
 
 # Full clips. All are H.264 with fast-start metadata, so they stream in browsers.
-cp "$ROOT/videos/teyvat/teyvat-fullscale-24-milestones.mp4" \
-   "$ROOT/videos/clips/skylands-b-preview-clip.mp4" \
+cp "$ROOT/videos/clips/skylands-b-preview-clip.mp4" \
    "$ROOT/videos/clips/wildlands-a-preview-clip.mp4" \
    "$ROOT/videos/minecraft/ender-dragon-end-clip.mp4" \
    "$ROOT/videos/lemon-tart/lemon-tart-full.mp4" \

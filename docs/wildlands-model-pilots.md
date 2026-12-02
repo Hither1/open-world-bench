@@ -60,7 +60,7 @@ not advance during inference.
 after N milestones; the scope recorded in `config.json` says so. Runs from
 2026-11-21 onward retry up to three consecutive transient Codex failures (each
 counts against the decision budget, with no state or memory reset), matching the
-Teyvat pilots. The same runner drives the Skylands campaign; see
+Teyvat pilots. The same runner drives the Skylands full-scale tasks; see
 [Skylands model pilots](skylands-model-pilots.md).
 
 From `runs/sol-wildlands-20261121-first3-r2` onward, the observation also reports

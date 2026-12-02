@@ -174,41 +174,48 @@
     },
     "teyvat": {
       "scene": {
-        "scope": "Full 1024-metre procedural Teyvat island, seed-7 reset state",
+        "scope": "Blightroot Valley, cleansing task at its seed-7 reset state",
+        "task": "cleansing",
         "seed": 7,
-        "island_extent_metres": 1024.0,
+        "world": "teyvat-shared-world-v1",
+        "island_extent_metres": 3200.0,
+        "geography_scale": 2.0,
         "camera": {
           "eye": [
-            299.1870422363281,
-            41.91756057739258,
-            -293.3184509277344
+            -1119.0,
+            22.897369384765625,
+            -82.0
           ],
           "target": [
-            238.18704223632812,
-            34.91756057739258,
-            -213.31845092773438
+            -1140.0,
+            16.597370147705078,
+            -103.0
           ],
           "fov_y": 58.0
         },
-        "time_of_day": 0.32,
-        "state_sha256_before": "a9bcc17c9f6ce6e7832b2667f4a0053c4c5fb834500ece68cbc9515ac9681f4a",
-        "state_sha256_after": "a9bcc17c9f6ce6e7832b2667f4a0053c4c5fb834500ece68cbc9515ac9681f4a",
+        "time_of_day": 0.4,
+        "state_sha256_before": "81f102e29c573ed55e033bc5b4bbba846438fead16ce2d4b0577fb243628f103",
+        "state_sha256_after": "81f102e29c573ed55e033bc5b4bbba846438fead16ce2d4b0577fb243628f103",
         "simulation_rng_unchanged": true,
         "agent_position": [
-          272.1870422363281,
-          17.917560577392578,
-          -263.3184509277344
+          -840.0,
+          16.75156021118164,
+          340.0
         ],
         "actions_executed": 0,
-        "scene_sha256": "eeac909dc697115528a3d444529ceeebca3cb7cc3a363d5a22018523f6936596",
+        "scene_sha256": "fdd0718f97593c649e870b844eec3f40f0c70f7f1a00d5cbe4caa480a8eca2ff",
         "source_sha256": {
-          "assets/covers/export_teyvat.py": "0ee59f416b171deae64deda0946813893752829a0f8e1beca334f667fcb6de9b",
+          "assets/covers/export_teyvat.py": "ee38aeec4008ef6f1ed4b6efa58c5b5583f009e358454c1d644c7bcea7c2b5ab",
           "assets/covers/export.py": "5278c07c23e28cd706c9d93ab3ed44ba36b72f008e63cae15e70e4405ac11faa",
           "assets/covers/render.py": "ef0b4db4810ce4b3d636c0748caee57292025a110f99619d59f5c62611c74bb2",
-          "owb/render/scene_export.py": "cdfa39b46aafba3a22878c924d38ea164690f6e919dafda24c26523a10932749",
-          "owb/render/blender_scene.py": "ae3b16fa80e1dbc0148badcad620ddfb6b964745ad922d8f30df8333dea43990",
-          "open_world_bench/render/assets.py": "69dead226ba774c9e7fcc5e8908d6bf2796c848b393a085a7623e1153fd1534a",
-          "open_world_bench/render/soft_renderer.py": "b672361b6c76c19456754eb044e8cfa67326427bf894396c6de49dee2ba06668",
+          "owb/render/scene_export.py": "e045686261ca74bdebaf017d43b7683a5efe7c9d5e3b124124833a28814c88a2",
+          "owb/render/blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
+          "open_world_bench/campaign_world.py": "b031379b3063c9b00fe96e13f27e87bc68b9429f6eb7b27af164d96c4963870b",
+          "open_world_bench/campaign_env.py": "788b9478041d2d2fd1ff05c3ac7eb0ff69040ca47e60241044becdb2f29ccaca",
+          "open_world_bench/campaign_tasks.py": "ea830613fc3215af79c86c66a1f4831b1d6d87ded1d599e33a4df4d01ec42eda",
+          "open_world_bench/render/assets.py": "11400d9c9ddc0d123d1a471e04aacea1da37df38e76c9afde9dc7ddf5f38cfb9",
+          "open_world_bench/render/campaign_assets.py": "2d41bcea960c4573502fef06f1afe1abe45a852c8ee969f2ecdc4daa9423ce39",
+          "open_world_bench/render/soft_renderer.py": "f60023ed0a13d5967308178289441020569232d4be964ec024a7c3872df729be",
           "open_world_bench/world.py": "d4a095ea776d76bf3a8c155a8323a5a8b854f7ac03cf123b35e3697baa26d425"
         }
       },
@@ -218,7 +225,7 @@
         "device": "GPU",
         "compute_device": "OPTIX",
         "accelerators": [
-          "NVIDIA A40"
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
         ],
         "samples": 128,
         "denoising": true,
@@ -233,21 +240,15 @@
         "output_format": "PNG",
         "output_color_mode": "RGBA"
       },
-      "source_directory": ".cache/teyvat-cover-20261124-v1",
       "files": {
         "teyvat-cover.png": {
-          "bytes": 2948939,
-          "sha256": "673ea784486dc5a07c8634154966744ee0dc43bcfc9d452273eb049925014166"
+          "bytes": 2799333,
+          "sha256": "751f4552468504608d8f3026c140cebdf5b6a6796a3feb2cc596df9f99d14a65"
         },
         "teyvat-cover.webp": {
-          "bytes": 191014,
-          "sha256": "a8c6d3cf0b267c6a20d565325d2c4a3695694042a30050fba873de5cfb7c2777"
+          "bytes": 119636,
+          "sha256": "2a4143930084b054ffe6163fb885b32ce99e2b41d79938b4f812a1b08f6cb985"
         }
-      },
-      "webp": {
-        "quality": 92,
-        "method": 6,
-        "resized": false
       }
     },
     "minecraft": {
@@ -352,10 +353,10 @@
     "assets/covers/export.py": "5278c07c23e28cd706c9d93ab3ed44ba36b72f008e63cae15e70e4405ac11faa",
     "assets/covers/render.py": "ef0b4db4810ce4b3d636c0748caee57292025a110f99619d59f5c62611c74bb2",
     "assets/covers/render.slurm": "94fc762046097067414fb55a0a10d43de6883232e32feaf04f444edb52c8a439",
-    "assets/covers/export_teyvat.py": "0ee59f416b171deae64deda0946813893752829a0f8e1beca334f667fcb6de9b",
-    "assets/covers/render_teyvat.slurm": "40cfe1c1eb5ce08ffe3c1dcfa8c6324660e15eada9771caad927184659ea0bae",
+    "assets/covers/export_teyvat.py": "ee38aeec4008ef6f1ed4b6efa58c5b5583f009e358454c1d644c7bcea7c2b5ab",
+    "assets/covers/render_teyvat.slurm": "3501e1888e15140ca7c12bb196f4eb0c30954fcd5248e361c86fbcd90a322cc5",
     "assets/covers/extract_native.py": "e99dcba77861e2fb8a197b797abf6d8a5790fbc47599f986f8cc23218d55a555"
   },
-  "updated": "2026-11-24",
+  "updated": "2026-11-30",
   "post_render_processing": "Cycles renders unchanged; native RGB decoding/crop recorded per image; WebP format conversion only."
 }

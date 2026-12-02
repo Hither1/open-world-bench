@@ -126,8 +126,7 @@ Interpretation notes:
   cannot help, and rung 3 removes plain exploration.
 - Single-seed, single-route checkpoint results describe segments, not full
   episodes. The checkpoint-start caveats apply.
-- As of 2026-11-24, the committed Wildlands A seed-7 and Skylands A seed-7 banks
-  predate the working-memory change and no longer restore on current code
-  (`Bank was collected from a different initial state`). Re-collect banks before
-  running checkpoint starts (`owb.scripts.checkpoint_bank collect`; Skylands in
-  Slurm). Without a matching bank, `reference_path_m` is omitted.
+- The seed-7 Wildlands and Skylands banks were re-collected on 2026-11-30 in the
+  shared worlds and restore on current code. Re-collect a bank whenever
+  environment code changes its initial digest (`owb.scripts.checkpoint_bank
+  collect`; Skylands in Slurm). Without a matching bank, `reference_path_m` is omitted.

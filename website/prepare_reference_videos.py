@@ -76,7 +76,7 @@ def prepare(ffmpeg):
                     encoded_size=receipt["encoded_size"], source_render_size=receipt["source_render_size"],
                     poster=str(image.relative_to(ROOT)), parts=parts,
                     chapters=read(source / "chapters.json"),
-                    scope="Earlier rectangular-world campaign, before organic-world and working-memory-probe updates.")
+                    scope="Earlier rectangular-world task, before organic-world and working-memory-probe updates.")
         manifest.write_text(json.dumps(data, indent=2) + "\n")
         listing.unlink()
         print(f"Skylands {name}: {len(parts)} parts, {len(original_packets)} unchanged encoded frames", flush=True)
@@ -106,9 +106,6 @@ def prepare(ffmpeg):
 
     # Exact first frames of the other recordings; no poster rescaling.
     for filename, destination in [
-        ("assets/demos/teyvat-reference-cycles/task-a-seed-7/walkthrough.mp4", "videos/teyvat/reference-posters/task-a.png"),
-        ("assets/demos/teyvat-reference-cycles/task-b-seed-7/walkthrough.mp4", "videos/teyvat/reference-posters/task-b.png"),
-        ("videos/teyvat/teyvat-fullscale-24-milestones.mp4", "videos/teyvat/reference-posters/fullscale-b.png"),
         ("videos/clips/wildlands-a-preview-clip.mp4", "videos/wildlands/reference-legacy/task-a-excerpt-poster.png"),
         ("videos/clips/skylands-b-preview-clip.mp4", "videos/skylands/reference-legacy/task-b-excerpt-poster.png"),
         ("videos/minecraft/ender-dragon-end-clip.mp4", "videos/minecraft/ender-dragon-poster.png"),

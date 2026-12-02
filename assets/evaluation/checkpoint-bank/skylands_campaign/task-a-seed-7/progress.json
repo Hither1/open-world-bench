@@ -1,10 +1,10 @@
 {
-  "step": 17000,
-  "milestone": "A14",
+  "step": 21000,
+  "milestone": "A13",
   "position": [
-    678.1321411132812,
+    428.91107177734375,
     48.000999450683594,
-    779.7410888671875
+    1031.4735107421875
   ],
-  "explanation": "Walk the physical route"
+  "explanation": "Steer the loaded craft through the physical waterway"
 }

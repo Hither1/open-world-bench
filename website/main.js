@@ -2,6 +2,7 @@
 // Without JavaScript the preview is a plain link to the MP4.
 document.querySelectorAll(".player").forEach((player) => {
   const link = player.querySelector("a");
+  if (!link) return;  // a still cover with no video yet
   link.addEventListener("click", (event) => {
     event.preventDefault();
     const video = document.createElement("video");

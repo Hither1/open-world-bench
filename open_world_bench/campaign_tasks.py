@@ -13,7 +13,7 @@ from .elements import Element
 from .events import Event
 from .world import EntityKind
 
-SUITE_VERSION = 'teyvat-campaign-v1'
+SUITE_VERSION = 'teyvat-campaign-v2'  # v2: all tasks share one fixed island
 GOALS = {
     'summit': 'Restore the Frostfall Spire at the mountain summit.',
     'cleansing': 'End the valley blight by defeating the sealed Blightroot Heart.',
@@ -81,11 +81,14 @@ class Campaign:
         self._validate_graph()
 
     def point(self, x, z):
-        return np.array((x*self.scale, z*self.scale), float)
+        """Regional design coordinates to metres on the shared island."""
+        from .campaign_world import REGIONS
+        ox, oz = REGIONS[self.task]
+        return np.array(((ox+x)*self.scale, (oz+z)*self.scale), float)
 
     def center(self, x, z):
-        # Regions move between seeds; local mechanism distances stay readable.
-        return tuple(self.point(x, z)+self.rng.uniform(-9, 9, 2)*self.scale)
+        # Every task and seed shares one island: sites never move.
+        return tuple(self.point(x, z))
 
     def milestone(self, key, title, requires=()):
         if key in self.milestones:

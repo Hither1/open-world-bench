@@ -6,7 +6,7 @@ import shutil
 ROOT = Path(__file__).resolve().parents[1]
 SHARED = {
     f"videos/{path}": f"media/video/{Path(path).name}" for path in (
-        "teyvat/teyvat-fullscale-24-milestones.mp4", "clips/skylands-b-preview-clip.mp4",
+        "clips/skylands-b-preview-clip.mp4",
         "clips/wildlands-a-preview-clip.mp4", "minecraft/ender-dragon-end-clip.mp4",
         "lemon-tart/lemon-tart-full.mp4",
     )
@@ -40,9 +40,8 @@ def catalogue(tasks, output=None):
                     parts=[dict(src=asset(source), start=0, end=duration)], chapters=list(entries))
 
     missing = {
-        "frostfall-spire": ("Reference traces are verified, but this branching campaign has not been rendered yet.", "docs/teyvat-campaign-validation.md"),
-        "fivefold-cleansing": ("Reference traces are verified, but this branching campaign has not been rendered yet.", "docs/teyvat-campaign-validation.md"),
-        "zenith-archive": ("Reference traces are verified, but this branching campaign has not been rendered yet.", "docs/teyvat-campaign-validation.md"),
+        "frostfall-spire": ("Reference traces are verified, but this branching task has not been rendered yet.", "docs/teyvat-branching-validation.md"),
+        "fivefold-cleansing": ("Reference traces are verified, but this branching task has not been rendered yet.", "docs/teyvat-branching-validation.md"),
         "mine-diamond": ("No reference recording is available for Mine Diamond from Scratch yet.", "docs/minecraft-long-horizon-tasks.md"),
         "guest-dessert": ("This is a proposed task. Its second room and reference recording are not implemented yet.", "docs/mobile-manipulation-tasks.md"),
     }
@@ -65,18 +64,18 @@ def catalogue(tasks, output=None):
     for task_id, letter in (("fallen-observatory", "a"), ("three-layer-lifeline", "b")):
         receipt = f"videos/skylands/reference-legacy/task-{letter}.json"
         data = read(receipt)
-        records[task_id] = [dict(id="full", label="Complete campaign walkthrough", duration=data["duration"],
+        records[task_id] = [dict(id="full", label="Complete task walkthrough", duration=data["duration"],
             credit=f"Privileged reference controller · seed 7 · {15 if letter == 'a' else 24} milestones",
             renderer="Blender 4.5.4 Cycles · OptiX GPU · 64 samples · native 1280 × 720 scene in a 1600 × 900 annotated frame.",
-            scope="Earlier rectangular-world campaign, before the organic-world and working-memory-probe updates. The complete recording plays across consecutive parts with no video re-encoding or resolution change.",
+            scope="Earlier rectangular-world task, before the organic-world and working-memory-probe updates. The complete recording plays across consecutive parts with no video re-encoding or resolution change.",
             provenance=asset(receipt), poster=asset(data["poster"]),
             parts=[dict(src=asset(p["path"]), start=p["start"], end=p["end"]) for p in data["parts"]],
             chapters=[dict(id=c["id"], title=c["title"], time=c["video_seconds"]) for c in data["chapters"]])]
-    records["three-layer-lifeline"].append(video("excerpt", "Short campaign excerpt", "videos/clips/skylands-b-preview-clip.mp4",
+    records["three-layer-lifeline"].append(video("excerpt", "Short task excerpt", "videos/clips/skylands-b-preview-clip.mp4",
         "videos/skylands/reference-legacy/task-b-excerpt-poster.png", 123.0,
         "Privileged reference controller · seed 7 · B01–B03 and B19–B20 only",
         "Blender 4.5.4 Cycles · OptiX GPU · 64 samples · 1280 × 720 scene in a 1600 × 900 annotated frame.",
-        "An excerpt from the earlier rectangular-world campaign. Other milestones are in the complete recording; the current working-memory probes are not shown.",
+        "An excerpt from the earlier rectangular-world task. Other milestones are in the complete recording; the current working-memory probes are not shown.",
         "videos/clips/skylands-b-preview-clip.json", chapters("videos/clips/skylands-b-preview-clip-chapters.json")))
 
     records["ender-dragon"] = [video("model", "Model attempt excerpt · not a reference solution", "videos/minecraft/ender-dragon-end-clip.mp4",

@@ -1,0 +1,11 @@
+{
+  "verified": true,
+  "success": true,
+  "checked_actions": 1493,
+  "checked_positions": true,
+  "checked_events": true,
+  "checked_state_digests": true,
+  "geometry_digest": "a64dd867f73b27a158a520470896b8724c469258b6654eca5fa42d4b997afedf",
+  "actions_sha256": "14cdd793bf7bb022a965501c530c2b8ba0919f6b6a8e251cb65ed70c96abcd02",
+  "scope": "Feasibility and deterministic replay; not evidence of learned planning or memory"
+}

@@ -1,0 +1,180 @@
+{
+ "suite_version": "teyvat-campaign-v2",
+ "world_version": "teyvat-shared-world-v1",
+ "island_digest": {
+  "0.5": "b22a9c450acfbe4417cc17f432ab9c0c3db621ac9234503cb539207788831aeb",
+  "2.0": "1db028234fc3588b605a3c71bb6bb900829e48f09e60fe7f6c2052b28b6bcc20"
+ },
+ "island_note": "One island per geography scale, shared by every task and seed; per-run geometry digests also cover that task's own seal definitions.",
+ "total_actions": 16237,
+ "runs": [
+  {
+   "task": "cleansing",
+   "seed": 19,
+   "scale": 0.5,
+   "order": "reverse",
+   "actions": 1493,
+   "simulated_seconds": 298.6000000000219,
+   "distance_metres": 1408.311578594603,
+   "milestones": 17,
+   "success": true,
+   "exact_replay": true,
+   "metrics": {
+    "wrong_applications": 0,
+    "blocked_interactions": 0,
+    "quartz_expirations": 0,
+    "cold_damage": 0.0,
+    "distance_metres": 1408.311578594603,
+    "recharge_visits": 0,
+    "archive_revisits": 0,
+    "boss_windows": 2
+   },
+   "geometry_digest": "a64dd867f73b27a158a520470896b8724c469258b6654eca5fa42d4b997afedf",
+   "path": "assets/evaluation/teyvat-campaign-v2/alternate-seed19/cleansing-seed-19-reverse"
+  },
+  {
+   "task": "desert",
+   "seed": 19,
+   "scale": 0.5,
+   "order": "reverse",
+   "actions": 1601,
+   "simulated_seconds": 320.2000000000391,
+   "distance_metres": 1619.8580467395368,
+   "milestones": 15,
+   "success": true,
+   "exact_replay": true,
+   "metrics": {
+    "wrong_applications": 0,
+    "blocked_interactions": 3,
+    "quartz_expirations": 0,
+    "cold_damage": 0.0,
+    "distance_metres": 1619.8580467395368,
+    "recharge_visits": 2,
+    "archive_revisits": 3,
+    "boss_windows": 0
+   },
+   "geometry_digest": "5a9c16f14bba1e273fb9aa3de96b2cc38971389eee90ae8593d6ffc7a18f492b",
+   "path": "assets/evaluation/teyvat-campaign-v2/alternate-seed19/desert-seed-19-reverse"
+  },
+  {
+   "task": "summit",
+   "seed": 19,
+   "scale": 0.5,
+   "order": "reverse",
+   "actions": 992,
+   "simulated_seconds": 198.3999999999913,
+   "distance_metres": 783.1189267860609,
+   "milestones": 9,
+   "success": true,
+   "exact_replay": true,
+   "metrics": {
+    "wrong_applications": 0,
+    "blocked_interactions": 0,
+    "quartz_expirations": 0,
+    "cold_damage": 0.0,
+    "distance_metres": 783.1189267860609,
+    "recharge_visits": 0,
+    "archive_revisits": 0,
+    "boss_windows": 0
+   },
+   "geometry_digest": "d8232101ecba872da2713297f6c230b8ea41dcfa3662de4f79bec2f02e4fdd65",
+   "path": "assets/evaluation/teyvat-campaign-v2/alternate-seed19/summit-seed-19-reverse"
+  },
+  {
+   "task": "desert",
+   "seed": 7,
+   "scale": 0.5,
+   "order": "forward",
+   "actions": 1580,
+   "simulated_seconds": 316.00000000003575,
+   "distance_metres": 1586.3731431189226,
+   "milestones": 15,
+   "success": true,
+   "exact_replay": true,
+   "metrics": {
+    "wrong_applications": 0,
+    "blocked_interactions": 3,
+    "quartz_expirations": 0,
+    "cold_damage": 0.0,
+    "distance_metres": 1586.3731431189226,
+    "recharge_visits": 2,
+    "archive_revisits": 3,
+    "boss_windows": 0
+   },
+   "geometry_digest": "5a9c16f14bba1e273fb9aa3de96b2cc38971389eee90ae8593d6ffc7a18f492b",
+   "path": "assets/evaluation/teyvat-campaign-v2/compact-seed7/desert-seed-7-forward"
+  },
+  {
+   "task": "cleansing",
+   "seed": 7,
+   "scale": 2.0,
+   "order": "forward",
+   "actions": 3151,
+   "simulated_seconds": 630.2000000000842,
+   "distance_metres": 3223.713604797871,
+   "milestones": 17,
+   "success": true,
+   "exact_replay": true,
+   "metrics": {
+    "wrong_applications": 0,
+    "blocked_interactions": 0,
+    "quartz_expirations": 0,
+    "cold_damage": 0.0,
+    "distance_metres": 3223.713604797871,
+    "recharge_visits": 0,
+    "archive_revisits": 0,
+    "boss_windows": 2
+   },
+   "geometry_digest": "2a327ad8ce667feb783cd3804ed3a215f7d3cd1cca0a07e2766d0b95aad96f6d",
+   "path": "assets/evaluation/teyvat-campaign-v2/full-seed7/cleansing-seed-7-forward"
+  },
+  {
+   "task": "desert",
+   "seed": 7,
+   "scale": 2.0,
+   "order": "forward",
+   "actions": 4984,
+   "simulated_seconds": 996.7999999997508,
+   "distance_metres": 5259.826791821804,
+   "milestones": 15,
+   "success": true,
+   "exact_replay": true,
+   "metrics": {
+    "wrong_applications": 0,
+    "blocked_interactions": 3,
+    "quartz_expirations": 0,
+    "cold_damage": 0.0,
+    "distance_metres": 5259.826791821804,
+    "recharge_visits": 2,
+    "archive_revisits": 3,
+    "boss_windows": 0
+   },
+   "geometry_digest": "7f5301dbd1047ba1224535a569b178a3a395b490e8ff6236833d07b2e7da3aae",
+   "path": "assets/evaluation/teyvat-campaign-v2/full-seed7/desert-seed-7-forward"
+  },
+  {
+   "task": "summit",
+   "seed": 7,
+   "scale": 2.0,
+   "order": "forward",
+   "actions": 2436,
+   "simulated_seconds": 487.200000000172,
+   "distance_metres": 2429.6245021466166,
+   "milestones": 9,
+   "success": true,
+   "exact_replay": true,
+   "metrics": {
+    "wrong_applications": 0,
+    "blocked_interactions": 0,
+    "quartz_expirations": 0,
+    "cold_damage": 0.0,
+    "distance_metres": 2429.6245021466166,
+    "recharge_visits": 0,
+    "archive_revisits": 0,
+    "boss_windows": 0
+   },
+   "geometry_digest": "b060cc22784be9f1ac108ad3ae947d3a4c4c34d01c6d161b03ea1d827c518424",
+   "path": "assets/evaluation/teyvat-campaign-v2/full-seed7/summit-seed-7-forward"
+  }
+ ]
+}

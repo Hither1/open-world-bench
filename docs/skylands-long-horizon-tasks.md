@@ -2,7 +2,7 @@
 
 Status: research task specifications with **full-scale executable reference
 solutions**, not validated memory benchmarks. Task A has exactly **15 milestones**;
-Task B has exactly **24**. The [campaign demonstrations](skylands-campaign-demos.md)
+Task B has exactly **24**. The [full-scale demonstrations](skylands-full-scale-demos.md)
 complete 57.9- and 124.4-minute journeys and independently replay every action.
 Both have completed GPU Cycles videos with labeled travel timelapse and
 [clickable milestone chapters](../assets/demos/skylands-campaign/index.html).
@@ -67,7 +67,7 @@ trajectory; start with a **20 simulated second** buffer as a pilot parameter.
 Reversal moves that platform backward along the recorded poses while the rest
 of the world advances normally. It does not restore inventory, health, energy,
 station state, or milestone credit. It cannot replay a journey from earlier in
-the campaign. Record history continuously, even outside the camera view; preview
+the episode. Record history continuously, even outside the camera view; preview
 is local and available only for a visible, reachable target. Limit reversal to
 tagged single-body platforms, with no attachment edits during reversal. Agent
 riders follow contact; heavy quest cargo uses freight lifts and vehicles instead.
@@ -295,7 +295,7 @@ agent memory plus complete world state. Checkpoint/resume remains new work.
 A12, B10 and B17 carry the shared [working-memory probe contract](working-memory-probes.md).
 Milestone counts, IDs and order are unchanged; each probe adds a physical
 requirement and every earlier predicate still applies. The probes are on in the
-compact courses (`SkylandsReferenceEnv`) and the full-scale campaigns
+compact courses (`SkylandsReferenceEnv`) and the full-scale tasks
 (`SkylandsCampaignEnv`).
 
 | Probe | Milestone | Source, read with `inspect` | Use site, keyed with `use` + `option` 0–3 | Load | Kind | Requirement |
@@ -328,7 +328,7 @@ Implementation notes:
   the use site is inspected.
 - Source positions come from final world geometry, not the RNG: the
   roadside walkable cell whose walking distance to the use site is within a
-  set span (compact 40–55 m, campaign 60–100 m; A12: 6–12 m from the lift
+  set span (compact 40–55 m, full-scale 60–100 m; A12: 6–12 m from the lift
   deck), with no line of sight to the use site, nearest to the direction the
   agent arrives from.
 - Fixtures have distinct presentation meshes (posted placard with slips, fence
@@ -341,20 +341,21 @@ to the first complete entry, in decisions and simulated seconds):
 | Probe | World | Source position | Use-site position | Straight line | Walking path | Line of sight | Reference delay |
 | --- | --- | --- | --- | ---: | ---: | --- | ---: |
 | `WM-SA12` | compact | (65.5, 5.2, 52.5) | (82.0, 39.0, 42.0) | 39.1 m | 12 m + 34 m lift ride | none | 68 / 13.6 s |
-| `WM-SA12` | campaign | (637.5, 9.2, 603.5) | (656.5, 49.0, 597.5) | 44.5 m | 12 m + 40 m lift ride | none | 70 / 14.0 s |
+| `WM-SA12` | full-scale | (862.5, 9.2, 813.5) | (872.0, 49.0, 796.0) | 44.5 m | 12 m + 40 m lift ride | none | 79 / 15.8 s |
 | `WM-SB10` | compact | (62.5, 39.2, 82.5) | (21.0, 39.0, 100.0) | 45.0 m | 55 m | none | 85 / 17.0 s |
-| `WM-SB10` | campaign | (891.5, 49.2, 910.5) | (963.0, 49.0, 880.0) | 77.7 m | 99 m | none | 56 / 11.2 s |
+| `WM-SB10` | full-scale | (991.5, 49.2, 806.5) | (963.0, 49.0, 880.0) | 78.8 m | 98 m | none | 145 / 29.0 s |
 | `WM-SB17` | compact | (26.5, 39.2, 60.5) | (13.0, 39.0, 99.0) | 40.8 m | 48 m | none | 69 / 13.8 s |
-| `WM-SB17` | campaign | (951.5, 49.2, 776.5) | (955.0, 49.0, 719.0) | 57.6 m | 60 m | none | 85 / 17.0 s |
+| `WM-SB17` | full-scale | (915.5, 49.2, 781.5) | (955.0, 49.0, 719.0) | 73.9 m | 98 m | none | 136 / 27.2 s |
 
 Verified seed-7 reference traces with the probes (not rendered) are in
 [`assets/evaluation/working-memory/skylands/`](../assets/evaluation/working-memory/skylands/):
-compact A 1,770 actions / 354.0 s, compact B 3,250 / 650.0 s, campaign A
-17,118 / 3,423.6 s, campaign B 28,757 / 5,751.4 s. Every probe was solved on its
+compact A 1,770 actions / 354.0 s, compact B 3,250 / 650.0 s, full-scale A
+21,746 / 4,349.2 s, full-scale B 37,621 / 7,524.2 s (both collected in the
+[one Skylands world](skylands.md#one-world), 2026-11-30). Every probe was solved on its
 first attempt with one cue read. Each trace replays independently from reset,
 and verification also compares the working-memory summary with the manifest.
 
-The campaign reference rides its horse where it can, which is why the campaign
+The full-scale reference rides its horse where it can, which is why the full-scale
 `WM-SB10` delay is shorter than its path length suggests. A model agent's delay
 depends on its own route and must be measured, not assumed (contract item 9).
 The reference controller (`WorkingMemoryControl` in
@@ -377,7 +378,7 @@ privileged state only for routing and for the count of keys already entered.
    and final-state checks before collecting benchmark scores.
 
 A scene with static bridge blocks is still a construction prototype; it does
-not validate either proposed task. The separate full-scale campaign classes now implement executable reference
+not validate either proposed task. The separate full-scale task classes now implement executable reference
 journeys; they preserve the original introductory environment. Their validated
 traces establish executability, while the remaining benchmark requirements above
 need separate evaluation.

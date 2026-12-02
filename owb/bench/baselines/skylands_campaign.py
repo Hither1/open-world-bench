@@ -25,6 +25,43 @@ class SkylandsCampaignPolicy(SkylandsReferencePolicy):
     def walk(self,pos):
         self.walking=True
         e=self.env
+        y=int(round(float(pos[1]))); here=np.floor(e.agent.pos[[0,2]]).astype(int)
+        hop=getattr(self,'hop_target',None)
+        if hop is not None and not e.agent.on_ground and e.steps<self.hop_until:
+            # Still in the air from a hop across water: keep steering onto the bank.
+            a=self.steer(hop); self.explanation='Hop across the water strip onto the bank'; return a
+        self.hop_target=None
+        if (not (getattr(e,'riding',None) is not None and e.riding.mounted)
+                and -.6<y-float(e.agent.pos[1])<1.6 and not self.walkable(int(here[0]),int(here[1]),y)):
+            # In a natural hollow one block below the trail level (a glide or a
+            # slip can end there): hop up onto the nearest level cell from which
+            # the destination can be walked to.
+            labels=self.level_labels(y); g=np.floor(np.asarray(pos,float)[[0,2]]).astype(int)
+            want=labels[g[0],g[1]]
+            near=[(dx*dx+dz*dz,dx,dz) for dx in range(-6,7) for dz in range(-6,7)
+                  if dx*dx+dz*dz<=36 and self.walkable(int(here[0])+dx,int(here[1])+dz,y)
+                  and (not want or labels[int(here[0])+dx,int(here[1])+dz]==want)]
+            if near:
+                _,dx,dz=min(near)
+                a=self.steer((here[0]+dx+.5,y,here[1]+dz+.5)); a['buttons'][0]=int(e.agent.on_ground)
+                self.path=[]; self.key=None
+                self.explanation='Hop up out of the hollow onto level ground'; return a
+        if (not (getattr(e,'riding',None) is not None and e.riding.mounted) and e.agent.on_ground
+                and abs(y-float(e.agent.pos[1]))<.6 and self.walkable(int(here[0]),int(here[1]),y)):
+            # Standing on a craft deck (or another small patch) cut off from the
+            # destination by a strip of water: hop across onto the bank.
+            labels=self.level_labels(y); g=np.floor(np.asarray(pos,float)[[0,2]]).astype(int)
+            want,own=labels[g[0],g[1]],labels[here[0],here[1]]
+            if want and own and own!=want:
+                if int(np.count_nonzero(labels==own))<64:
+                    near=[(dx*dx+dz*dz,dx,dz) for dx in range(-4,5) for dz in range(-4,5)
+                          if dx*dx+dz*dz<=20 and labels[int(here[0])+dx,int(here[1])+dz]==want]
+                    if near:
+                        _,dx,dz=min(near)
+                        self.hop_target=(here[0]+dx+.5,y,here[1]+dz+.5); self.hop_until=e.steps+12
+                        a=self.steer(self.hop_target); a['buttons'][0]=1
+                        self.path=[]; self.key=None
+                        self.explanation='Hop across the water strip onto the bank'; return a
         if getattr(e,'riding',None) is not None and e.riding.mounted and self.path:
             y=int(round(pos[1]))
             if self.stuck>4:
@@ -58,6 +95,21 @@ class SkylandsCampaignPolicy(SkylandsReferencePolicy):
             self.explanation=f"Ride the trail ({'gallop' if gallop else g['gait']}, {g['distance']:.0f} m ridden)"
         return a
 
+    def level_labels(self,y):
+        """Connected walkable regions at standing height ``y`` (cached per world edit)."""
+        from scipy.ndimage import label as connected
+        e=self.env; w=e.world; key=(y,w.rev)
+        cache=self.__dict__.setdefault('_level_labels',{})
+        if key not in cache:
+            stand=B.SOLID[w.vox[:,y-1,:]]&~B.SOLID[w.vox[:,y,:]]&~B.SOLID[w.vox[:,y+1,:]]
+            cache.clear(); cache[key]=connected(stand)[0]
+        return cache[key]
+
+    def stalled(self):
+        """No net headway over the last 24 decisions (oscillating in place counts)."""
+        recent=getattr(self,'recent',[])
+        return len(recent)==24 and float(np.linalg.norm((recent[-1]-recent[0])[[0,2]]))<.3
+
     def clear_line(self,start,cell,y,half=.4):
         """True when a body of half-width ``half`` can move straight from
         ``start`` to the centre of ``cell`` over walkable cells at ``y``."""
@@ -88,11 +140,17 @@ class SkylandsCampaignPolicy(SkylandsReferencePolicy):
                 if not e.agent.on_ground: return action
                 self.path=[]; self.key=None
                 a=self.cmd('dismount'); self.explanation='Dismount and leave the horse on the trail'; return a
+            if self.walking and self.stalled() and e.agent.on_ground:
+                # The horse is wider than its rider: when it makes no headway
+                # (pressed against a trunk or a ledge), go on foot for a stretch.
+                self.path=[]; self.key=None; self.recent=[]; self.on_foot_until=e.agent.distance_travelled+25
+                a=self.cmd('dismount'); self.explanation='Dismount: the horse cannot get past here'; return a
             return action
         if self.__dict__.get('forage_plan'): return action      # finish gathering apples first
         horse=next((n for n in e.npcs.npcs if n.kind=='horse' and n.alive),None)
         if (horse is None or not self.walking or command!='none' or not surface or e.hauling or e.held_part
-                or not e.agent.on_ground or len(self.path)<20 or abs(horse.pos[1]-e.agent.pos[1])>.6):
+                or not e.agent.on_ground or len(self.path)<20 or abs(horse.pos[1]-e.agent.pos[1])>.6
+                or e.agent.distance_travelled<getattr(self,'on_foot_until',-1)):
             return action
         gap=float(np.linalg.norm((horse.pos-e.agent.pos)[[0,2]]))
         if horse.data.get('route') and getattr(self,'whistled_at',None) is not None:
@@ -197,6 +255,12 @@ class SkylandsCampaignPolicy(SkylandsReferencePolicy):
         if a_.on_ground and y<e.levels[1]+1.5:
             self.glide_plan=None; self.path=[]; self.key=None
             return None
+        if a_.on_ground and y<e.levels[2]-4:
+            # Came down on a roof, crown or ledge short of the landing: walk
+            # off its edge toward the site (hopping), sidestepping if blocked.
+            a=self.steer(plan['land']); a['move'][:]=(1.,0.); a['buttons'][0]=int(e.steps%8==0)
+            if self.stalled(): a['move'][:]=(.3,1. if (e.steps//40)%2 else -1.)
+            self.explanation='Walk off the structure the glide came down on'; return a
         land=plan['land']
         a=self.steer(land); a['move'][:]=(1.,0.)
         height=y-land[1]; gap=float(np.linalg.norm((land-a_.pos)[[0,2]]))
@@ -265,6 +329,11 @@ class SkylandsCampaignPolicy(SkylandsReferencePolicy):
         local=e.task=='a' and e.by_id['A14'].state['landed'] and np.linalg.norm(e.agent.pos[[0,2]]-(e.by_id['A14'].pos[[0,2]]+.5))<1.1
         if desired>y+8 and (at_tower or local):
             if e.agent.stamina<25: self.explanation='Recover stamina on the service landing'; return neutral()
+            centre=np.array((x+.5,y,z+.5))
+            if at_tower and not local and np.linalg.norm(e.agent.pos[[0,2]]-centre[[0,2]])>.3 and e.agent.on_ground:
+                # The decks' offset descent holes sit beside the centre: ascend
+                # only from under a ceiling.
+                a=self.steer(centre); self.explanation='Step to the middle of the tower deck'; return a
             a=neutral(); a['command']=COMMANDS.index('ascend'); self.explanation='Ascend through the next physical tower ceiling'; return a
         if abs(y-desired)>8 and not (current==desired and y<desired+8):
             if desired>y:
@@ -323,7 +392,16 @@ class SkylandsCampaignPolicy(SkylandsReferencePolicy):
                 a=self.transport_cargo(cid,r['origin_pos']+(-2.5,0,0),target)
                 if a is not None: return a
             return self.approach(target,'load',reach=4.8)
-        if not e.on_deck(r): return self.go(r['pos']+(.5,.01,.5))
+        if not e.on_deck(r):
+            deck=r['pos']+(.5,.01,.5)
+            try: return self.go(deck)
+            except RuntimeError:
+                # A narrow strip of water between the bank and the berth (no
+                # walking route): hop across onto the deck.
+                if np.linalg.norm((deck-e.agent.pos)[[0,2]])>4.5 or abs(deck[1]-e.agent.pos[1])>1.6: raise   # mid-hop included
+                self.path=[]; self.key=None
+                a=self.steer(deck); a['buttons'][0]=int(e.agent.on_ground)
+                self.explanation='Hop across onto the craft deck'; return a
         if stage:
             if r['travel']>=8 and np.linalg.norm(r['pos']-r['origin_pos'])<.1: return self.command('use',target)
             return self.drive(r,(-1,0,0) if r['pos'][0]>=r['origin']+4 or r['drive_vector'][0]<0 else (1,0,0))
@@ -425,6 +503,7 @@ class SkylandsCampaignPolicy(SkylandsReferencePolicy):
         self.count+=1
         self.stuck=getattr(self,'stuck',0)+1 if np.linalg.norm(e.agent.pos-getattr(self,'last_position',e.agent.pos))<1e-3 else 0
         self.last_position=e.agent.pos.copy()
+        self.recent=(getattr(self,'recent',[])+[e.agent.pos.copy()])[-24:]
         if self.stuck>500: raise RuntimeError(f'No physical progress at {m.id}: {e.agent.pos}, {self.explanation}')
         if self.count>24000: raise RuntimeError(f'Stalled at {m.id}: {e.agent.pos}, {m.state}')
         s=m.state; tid=s['control']

@@ -43,9 +43,8 @@ def action(*, skill=False, burst=False, attack=False, swap=0):
 @pytest.fixture
 def env():
     cfg = EnvConfig(
-        world=WorldConfig(terrain=TerrainConfig(size=512.0, resolution=65), prop_density=0.0),
         render=RenderSettings(width=32, height=24, march_steps=16, shadow_steps=0, draw_props=False),
-        backend="soft", text_obs=True,
+        backend="soft", text_obs=True, geography_scale=0.5,   # free roam on the compact shared island
     )
     instance = OpenWorldEnv(cfg)
     instance.reset(seed=7)

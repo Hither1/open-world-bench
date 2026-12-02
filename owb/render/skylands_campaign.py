@@ -243,7 +243,9 @@ def _landscape(scene,env):
     from . import dressing
     from .scene_export import _add_ridges
     w=env.world; half=max(w.size_x,w.size_z)/2; center=(w.size_x/2,w.size_z/2); ground=float(env.levels[1])
-    _add_ridges(scene,('skylands',type(env).__name__,int(env._seed),w.size_x,w.size_z),
+    # The shared Skylands world keeps one horizon for every task and run.
+    ridge_id=('skylands-world',int(env.world_seed)) if getattr(env,'shared_world',False) else (type(env).__name__,int(env._seed))
+    _add_ridges(scene,('skylands',)+ridge_id+(w.size_x,w.size_z),
         [dict(center=center,half_extent=half,inner_gap=4,depth=half*1.6,floor=ground-4,peak=ground+150,gaps=False),
          dict(center=center,half_extent=half,inner_gap=half*1.9,depth=half*2.6,floor=ground-10,peak=ground+380,gaps=False,snow=ground+300)])
     layout=dressing.skylands_campaign_layout(env)

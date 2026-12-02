@@ -1,0 +1,24 @@
+{
+  "id": "core-v1",
+  "status": "candidate",
+  "description": "Versioned candidate protocol. Full-horizon validation across these seeds is required before a scored release. Teyvat branching tasks, compact Wildlands courses, and full-scale Skylands tasks retain separate scores.",
+  "seeds": [7, 19, 23],
+  "seed_split": "Public evaluation seeds; not a hidden test set or a generalization claim.",
+  "information_condition": "native_observation",
+  "start": "reset",
+  "memory": "reset_each_episode",
+  "action_protocol": "One agent call produces one native action; no action repetition by the runner.",
+  "model_calls": "Not metered by this generic agent interface. Model cost comparisons require a separately specified model-call protocol.",
+  "recovery": "Unmodified native defaults, serialized in each episode config.json.",
+  "scoring": "Replay-verified task success rate and task progress per task. Failed/incomplete runs are listed separately. No pooled native reward. Checkpoint and oracle runs are excluded from this suite.",
+  "resources": "Skylands tasks require approximately 12 GB per environment; run on an appropriately provisioned compute node. Jobs and replay run sequentially.",
+  "tasks": [
+    {"task": "teyvat/summit-v1", "max_steps": 40000},
+    {"task": "teyvat/cleansing-v1", "max_steps": 40000},
+    {"task": "teyvat/desert-v1", "max_steps": 40000},
+    {"task": "wildlands/task-a-v1", "max_steps": 14000},
+    {"task": "wildlands/task-b-v1", "max_steps": 14000},
+    {"task": "skylands/task-a-v1", "max_steps": 80000},
+    {"task": "skylands/task-b-v1", "max_steps": 80000}
+  ]
+}

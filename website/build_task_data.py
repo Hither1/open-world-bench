@@ -74,7 +74,7 @@ def task(world, ident, title, doc, goal, status, phases, milestones=None,
                       route=route or "A reference itinerary. Connections show the task structure; valid exploration, retries and alternative routes remain possible."))
 
 
-# Current Teyvat campaigns: genuine prerequisite branches, with stable receipt IDs.
+# Current Teyvat tasks: genuine prerequisite branches, with stable receipt IDs.
 doc = "teyvat-long-horizon-tasks.md"
 ms = [item("charged_strike", "Discover a quartz-charged strike", "Crimson quartz grants one charged physical hit, expiring after 45 simulated seconds. Each shard needs two separately charged hits; quartz regenerates.")]
 for level in ("lower", "upper"):
@@ -93,7 +93,7 @@ ps += [phase(f"Foothill shard {i + 1}", f"lower_{i}", ["Quartz and cold", "Guard
 ps += [phase("Open the summit", "ascent", "All three lower shards converge here.", [2, 1])]
 ps += [phase(f"Summit shard {i + 1}", f"upper_{i}", "Reuse the quartz rule at a new location.", [3, i]) for i in range(3)]
 ps += [phase("Restore the spire", "final", "All three summit shards are required.", [4, 1])]
-task("teyvat", "frostfall-spire", "Frostfall Spire", doc, "Restore the Frostfall Spire at the mountain summit.", "Playable branching campaign", ps, ms, count=9,
+task("teyvat", "frostfall-spire", "Frostfall Spire", doc, "Restore the Frostfall Spire at the mountain summit.", "Playable branching task", ps, ms, count=9,
      edges=[[0, i] for i in (1, 2, 3)] + [[i, 4] for i in (1, 2, 3)] + [[4, i] for i in (5, 6, 7)] + [[i, 8] for i in (5, 6, 7)],
      memory=[[0, 6, "Reuse the quartz rule after the foothill expedition; each hit still needs a fresh charge."]],
      route="Solid lines are prerequisites. The three foothill shards can be completed in any order, as can the three summit shards after the seal opens.")
@@ -107,27 +107,10 @@ for i in range(5):
     ps.append(phase(f"Cleanse shrine {i + 1}", f"shrine_{i}_ward shrine_{i}_puzzle shrine_{i}", "Ward · pattern · guardian", [1, i]))
 ms += [item("final", "Defeat the Blightroot Heart", "All five cleansings unlock the Heart. Each of its two 80-HP phases needs a puzzle solution and combat within a 20-second exposure window. Phase two rotates the tablet order; both phases are subconditions of this one final receipt.")]
 ps += [phase("Defeat the Heart", "final", "Two puzzle-and-combat phases, one final receipt.", [2, 2])]
-task("teyvat", "fivefold-cleansing", "Fivefold Cleansing", doc, "End the valley blight by defeating the sealed Blightroot Heart.", "Playable branching campaign", ps, ms, count=17,
+task("teyvat", "fivefold-cleansing", "Fivefold Cleansing", doc, "End the valley blight by defeating the sealed Blightroot Heart.", "Playable branching task", ps, ms, count=17,
      edges=[[0, i] for i in range(1, 6)] + [[i, 6] for i in range(1, 6)],
      memory=[[1, 5, "Transfer the role-based puzzle procedure across shrines; each local tablet has its own order."], [5, 6, "Adapt the procedure again when the Heart rotates its pattern."]],
      route="Solid lines are prerequisites. All five shrines are available after the lens, in any order. All five must be cleansed to unlock the Heart.")
-
-ms = [item("slate", "Recover the rank-one slate", "Start with rank-one clearance and six charge units. Attuning and reading each cost one unit; opening an archive costs two. Obelisks recharge the slate.")]
-ps = [phase("Recover the slate", "slate", "Track both clearance and renewable charge.", [0, 1])]
-for i in range(3):
-    ms += [item(f"temple_{i}_puzzle", f"Solve temple {i + 1}'s circuit", "Read and solve the local circuit, accounting for slate charge."), item(f"temple_{i}", "Obtain the permission mark", "Defeat the temple guardian after its puzzle and obtain this temple's persistent permission mark.")]
-    ps.append(phase(f"Temple {i + 1}", f"temple_{i}_puzzle temple_{i}", "Circuit · guardian · permission", [1, i]))
-ms += [item("rank_two", "Upgrade at the central calibrator", "Return with all three permission marks to unlock rank-two clearance. Rank-one clearance cannot open the temple archives.")]
-ps += [phase("Upgrade clearance", "rank_two", "Return to the central calibrator.", [2, 1])]
-for i in range(3):
-    ms += [item(f"temple_{i}_record", f"Revisit archive {i + 1}", "Return with rank-two clearance, spend two charge units, and collect this archive's unique chart.")]
-    ps.append(phase(f"Revisit archive {i + 1}", f"temple_{i}_record", "New clearance makes an old location useful.", [3, i]))
-ms += [item("atlas_key", "Assemble the cipher at camp", "The expedition camp's cipher desk requires all three unique charts."), item("zenith_puzzle", "Solve the Zenith circuit", "Use the assembled cipher to reach and solve the final circuit."), item("zenith", "Defeat the custodian", "Overcome the Zenith custodian after the circuit is solved."), item("final", "Recover the star atlas", "Recover the lost atlas with all persistent credentials and final prerequisites satisfied.")]
-ps += [phase("Recover the atlas", "atlas_key zenith_puzzle zenith final", "Camp cipher · Zenith circuit · custodian", [4, 1])]
-task("teyvat", "zenith-archive", "Zenith Archive", doc, "Recover the lost star atlas from the sealed Zenith Archive.", "Playable branching campaign", ps, ms, count=15,
-     edges=[[0, i] for i in (1, 2, 3)] + [[i, 4] for i in (1, 2, 3)] + [[4, i] for i in (5, 6, 7)] + [[i, 8] for i in (5, 6, 7)],
-     memory=[[1, 5, "Remember an archive encountered while locked and return after the clearance upgrade."], [3, 7, "Retain temple locations while managing recharge trips."]],
-     route="Solid lines are prerequisites. Temple branches can be reordered. All permissions are needed for rank two, and all charts for the camp cipher.")
 
 # Milestone-based courses. Each stage groups exact source-table IDs.
 task("wildlands", "frostbound-pass", "The Frostbound Pass", "wildlands-long-horizon-tasks.md", "Repair the mountain intake, drain the flooded pass, and return to Reedbank with the road open.", "Task design · compact reference available", [

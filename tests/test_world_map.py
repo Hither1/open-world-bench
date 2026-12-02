@@ -121,10 +121,17 @@ def test_skylands_keeps_separate_layer_maps():
     assert env.map_ui.view_layer == 0
 
 
-def test_teyvat_map_click_pauses_and_supports_flat_actions():
-    from open_world_bench.env import _make_small
+def _teyvat_free_roam(**overrides):
+    """Free roam on the compact shared island with small frames."""
+    from open_world_bench import EnvConfig, OpenWorldEnv, RenderSettings
+    cfg = EnvConfig(geography_scale=0.5, max_episode_steps=4000,
+                    render=RenderSettings(width=64, height=48, march_steps=56, shadow_steps=0,
+                                          prop_draw_distance=140.0))
+    return OpenWorldEnv(cfg, **overrides)
 
-    env = _make_small(max_episode_steps=50)
+
+def test_teyvat_map_click_pauses_and_supports_flat_actions():
+    env = _teyvat_free_roam(max_episode_steps=50)
     obs, info = env.reset(seed=3)
     h, w = obs["rgb"].shape[:2]
     assert not info["map_open"] and info["explored_fraction"] > 0
@@ -138,7 +145,7 @@ def test_teyvat_map_click_pauses_and_supports_flat_actions():
     obs, *_, info = env.step(logo_click(env, w, h, **move))
     assert not info["map_open"] and env.world.elapsed > elapsed
 
-    flat = _make_small(flat_actions=True)
+    flat = _teyvat_free_roam(flat_actions=True)
     flat.reset(seed=3)
     assert flat.action_space.shape == (18,)
     action = np.zeros(18, np.float32)
@@ -155,7 +162,7 @@ def test_common_schema_click_reaches_native_map(name):
 
     env = owb.make_env(name, seed=0, image_size=(64, 48))
     _, info = env.reset()
-    assert SCHEMA_VERSION == 3 and info["map_open"] is False and info["explored_fraction"] > 0
+    assert SCHEMA_VERSION == 4 and info["map_open"] is False and info["explored_fraction"] > 0
     action = neutral_action()
     action.update(click=1, pointer=np.array(WM.logo_center(64, 48), np.float32))
     obs, _, _, _, info = env.step(action)

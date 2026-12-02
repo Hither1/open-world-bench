@@ -1,0 +1,250 @@
+{
+  "suite_version": "teyvat-campaign-v2",
+  "runs": [
+    {
+      "task": "summit",
+      "seed": 19,
+      "success": true,
+      "failures": [],
+      "completed": 9,
+      "required": 9,
+      "metrics": {
+        "wrong_applications": 0,
+        "blocked_interactions": 0,
+        "quartz_expirations": 0,
+        "cold_damage": 0.0,
+        "distance_metres": 783.1189267860609,
+        "recharge_visits": 0,
+        "archive_revisits": 0,
+        "boss_windows": 0
+      },
+      "scope": "Procedural campaign; native-action feasibility, not a learned-agent score",
+      "actions": 992,
+      "simulated_seconds": 198.3999999999913,
+      "milestone_order": [
+        {
+          "id": "charged_strike",
+          "time": 20.833333
+        },
+        {
+          "id": "lower_2",
+          "time": 27.633333
+        },
+        {
+          "id": "lower_1",
+          "time": 61.433333
+        },
+        {
+          "id": "lower_0",
+          "time": 92.433333
+        },
+        {
+          "id": "ascent",
+          "time": 115.833333
+        },
+        {
+          "id": "upper_2",
+          "time": 149.433333
+        },
+        {
+          "id": "upper_1",
+          "time": 170.033333
+        },
+        {
+          "id": "upper_0",
+          "time": 188.233333
+        },
+        {
+          "id": "final",
+          "time": 198.233333
+        }
+      ],
+      "final_digest": "e487650c49c6521f20edd105da76d9581dc66fddb88dfda80cd9bc8f20df7b91",
+      "actions_sha256": "9759675b4651707839b0983fe27296c0890dc262f27dc18021cb2f6994ac70b9",
+      "geometry_digest": "d8232101ecba872da2713297f6c230b8ea41dcfa3662de4f79bec2f02e4fdd65",
+      "wall_seconds": 46.09743483294733
+    },
+    {
+      "task": "cleansing",
+      "seed": 19,
+      "success": true,
+      "failures": [],
+      "completed": 17,
+      "required": 17,
+      "metrics": {
+        "wrong_applications": 0,
+        "blocked_interactions": 0,
+        "quartz_expirations": 0,
+        "cold_damage": 0.0,
+        "distance_metres": 1408.311578594603,
+        "recharge_visits": 0,
+        "archive_revisits": 0,
+        "boss_windows": 2
+      },
+      "scope": "Procedural campaign; native-action feasibility, not a learned-agent score",
+      "actions": 1493,
+      "simulated_seconds": 298.6000000000219,
+      "milestone_order": [
+        {
+          "id": "lens",
+          "time": 4.433333
+        },
+        {
+          "id": "shrine_4_ward",
+          "time": 31.433333
+        },
+        {
+          "id": "shrine_4_puzzle",
+          "time": 47.633333
+        },
+        {
+          "id": "shrine_4",
+          "time": 55.633333
+        },
+        {
+          "id": "shrine_3_ward",
+          "time": 75.633333
+        },
+        {
+          "id": "shrine_3_puzzle",
+          "time": 89.233333
+        },
+        {
+          "id": "shrine_3",
+          "time": 97.433333
+        },
+        {
+          "id": "shrine_2_ward",
+          "time": 123.233333
+        },
+        {
+          "id": "shrine_2_puzzle",
+          "time": 138.433333
+        },
+        {
+          "id": "shrine_2",
+          "time": 148.033333
+        },
+        {
+          "id": "shrine_1_ward",
+          "time": 180.033333
+        },
+        {
+          "id": "shrine_1_puzzle",
+          "time": 193.633333
+        },
+        {
+          "id": "shrine_1",
+          "time": 203.033333
+        },
+        {
+          "id": "shrine_0_ward",
+          "time": 224.833333
+        },
+        {
+          "id": "shrine_0_puzzle",
+          "time": 236.833333
+        },
+        {
+          "id": "shrine_0",
+          "time": 245.833333
+        },
+        {
+          "id": "final",
+          "time": 298.433333
+        }
+      ],
+      "final_digest": "8653d921962dc690326bcbeefc3b1ef56332119e6f613aeb5741bd520ba21bf3",
+      "actions_sha256": "14cdd793bf7bb022a965501c530c2b8ba0919f6b6a8e251cb65ed70c96abcd02",
+      "geometry_digest": "a64dd867f73b27a158a520470896b8724c469258b6654eca5fa42d4b997afedf",
+      "wall_seconds": 35.21071911486797
+    },
+    {
+      "task": "desert",
+      "seed": 19,
+      "success": true,
+      "failures": [],
+      "completed": 15,
+      "required": 15,
+      "metrics": {
+        "wrong_applications": 0,
+        "blocked_interactions": 3,
+        "quartz_expirations": 0,
+        "cold_damage": 0.0,
+        "distance_metres": 1619.8580467395368,
+        "recharge_visits": 2,
+        "archive_revisits": 3,
+        "boss_windows": 0
+      },
+      "scope": "Procedural campaign; native-action feasibility, not a learned-agent score",
+      "actions": 1601,
+      "simulated_seconds": 320.2000000000391,
+      "milestone_order": [
+        {
+          "id": "slate",
+          "time": 3.033333
+        },
+        {
+          "id": "temple_2_puzzle",
+          "time": 43.033333
+        },
+        {
+          "id": "temple_2",
+          "time": 52.433333
+        },
+        {
+          "id": "temple_1_puzzle",
+          "time": 91.033333
+        },
+        {
+          "id": "temple_1",
+          "time": 98.033333
+        },
+        {
+          "id": "temple_0_puzzle",
+          "time": 135.233333
+        },
+        {
+          "id": "temple_0",
+          "time": 144.033333
+        },
+        {
+          "id": "rank_two",
+          "time": 157.633333
+        },
+        {
+          "id": "temple_2_record",
+          "time": 195.833333
+        },
+        {
+          "id": "temple_1_record",
+          "time": 217.433333
+        },
+        {
+          "id": "temple_0_record",
+          "time": 244.433333
+        },
+        {
+          "id": "atlas_key",
+          "time": 258.233333
+        },
+        {
+          "id": "zenith_puzzle",
+          "time": 305.233333
+        },
+        {
+          "id": "zenith",
+          "time": 313.033333
+        },
+        {
+          "id": "final",
+          "time": 320.033333
+        }
+      ],
+      "final_digest": "faaa1c393c6de7215f3d7fc69c6d8139a585363890b449736493cbfb2e4a2c49",
+      "actions_sha256": "3a57250166d6c117062e52940b6bfdf7a3bf46b4ad1b60427aec006cfdb5dcf4",
+      "geometry_digest": "5a9c16f14bba1e273fb9aa3de96b2cc38971389eee90ae8593d6ffc7a18f492b",
+      "wall_seconds": 21.754985839128494
+    }
+  ]
+}

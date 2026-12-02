@@ -1,7 +1,8 @@
 # Checkpoint starts and the perception-oracle condition
 
 Observation-only model pilots score at the floor. Through 2026-11-23, GPT-6.1 Sol
-completed 0 of 12 or 24 Teyvat milestones, 1–3 Wildlands milestones and one
+completed 0 of 12 or 24 milestones on the since-removed Teyvat reference courses,
+1–3 Wildlands milestones and one
 Skylands milestone. The model fails before most of the task has been reached, so
 these scores say almost nothing about the later milestones, which are the ones
 that depend on memory. Two tools in the shared Wildlands/Skylands runner fix this
@@ -54,10 +55,10 @@ agent still has to remember where things are.
 
 A perfect detector at 48 m exceeds what the 320 × 180 frame resolves: distant
 posts are only a pixel or two wide. That is intended. The condition is an
-oracle, not a model of a real detector. The Skylands policy frame does not yet
-draw impostors for parts, rafts or controls, the gap that Wildlands closed on
-2026-11-22. In Skylands, then, this condition also adds objects that the native
-image does not show.
+oracle, not a model of a real detector. The Skylands policy frame has drawn
+impostors for parts, rafts, cargo and controls since 2026-12-01 (Wildlands since
+2026-11-22); Skylands runs before then saw none of these objects in the native
+image, so for them this condition also added objects the frame did not show.
 
 ## Checkpoint banks
 
@@ -67,7 +68,7 @@ each milestone:
 
 ```bash
 python -B -m owb.scripts.checkpoint_bank collect --world wildlands --task a --seed 7
-sbatch --export=ALL,TASK=a owb/scripts/checkpoint_bank.slurm   # Skylands campaign, ~10 GB
+sbatch --export=ALL,TASK=a owb/scripts/checkpoint_bank.slurm   # Skylands full-scale task, ~10 GB
 ```
 
 Banks live in `assets/evaluation/checkpoint-bank/WORLD/task-T-seed-S/`. Each
@@ -86,8 +87,16 @@ whenever environment code changes the digest.
 
 | Bank | Milestones | Reference actions | Reference actions per segment |
 | --- | ---: | ---: | --- |
-| Wildlands A, seed 7 | 12 | 999 | 1, 102, 76, 125, 67, 72, 41, 43, 166, 64, 27, 215 |
-| Wildlands B, seed 7 | 24 | 2,535 | 1, then 25–250 (median 100) |
+| Wildlands A, seed 7 | 12 | 1,237 | 1, 100, 110, 111, 88, 70, 126, 167, 164, 64, 27, 209 |
+| Wildlands B, seed 7 | 24 | 2,672 | 1, then 21–253 (median 109) |
+| Skylands full-scale A, seed 7 | 15 | 21,746 | 1, then 28–8,166 (median 890) |
+| Skylands full-scale B, seed 7 | 24 | 37,621 | 1, then 184–8,833 (median 993) |
+
+All banks were collected on 2026-11-30 in each environment's one
+shared world ([Wildlands](wildlands.md), [Skylands](skylands.md#one-world)), so a bank's geography is the same for every task
+and seed; only creatures and seeded task content differ between seeds. Held-out
+Wildlands banks are also committed for A seeds 1 and 11 (1,087 and 1,279 actions)
+and B seeds 4 and 8 (1,972 and 2,700 actions).
 
 ## Running checkpoint starts
 
@@ -149,5 +158,5 @@ Interpretation notes:
   difficulty depends on where the reference left the character.
 - Each bank is a single seed and covers a single reference route. Held-out
   seeds need their own banks.
-- Teyvat has a separate runner (`owb.scripts.teyvat_model`) and is not wired
-  in yet. The lemon tart has no model runner.
+- Teyvat is not wired in yet; its branching tasks run through the generic
+  `owb.scripts.benchmark` runner without checkpoint starts. The lemon tart has no model runner.

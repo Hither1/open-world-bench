@@ -455,6 +455,7 @@ class Layout:
     relief: float = .35          # allowed ground relief, as a fraction of the radius
     pieces: list = field(default_factory=list)
     mask: dict | None = None
+    landmark: object | None = None               # optional presentation-only landmark
 
 
 def _segment_distance(points, segments):
@@ -892,64 +893,6 @@ def _cached(key, build):
     return _CACHE[key]
 
 
-def teyvat_course_layout(world):
-    """Layout for the compact Teyvat reference course (authored plateau)."""
-    course = world.course
-    terrain = world.terrain
-    entities = list(world.entities.values())
-    routes = getattr(world.architecture, "protected_routes", None)
-    if routes is None:
-        routes = np.empty((0, 2, 2))
-    points = np.array([e.home[[0, 2]] for e in entities], float).reshape(-1, 2)
-    obstacles = []
-    if world.architecture is not None:
-        from open_world_bench.architecture import RADII
-        obstacles = [(np.asarray(b.pos)[[0, 2]], RADII[b.kind]) for b in world.architecture.buildings]
-    sites, path, courts = [], [], []
-    seen = set()
-    for milestone in course.milestones:
-        for op in milestone.operations:
-            site = np.asarray(op.state["site"], float)
-            if not path or np.linalg.norm(path[-1] - site) > 1e-6:
-                path.append(site)
-            key = tuple(np.round(site, 2))
-            if key in seen:
-                continue
-            seen.add(key)
-            sites.append((op.id, site, op.kind))
-            if op.kind == "relay":
-                courts.append((site + (0, .5), 7.0, 0.0, "square"))
-            elif op.kind in ("lesson", "exchange", "survey", "collect"):
-                courts.append((site, 3.6, 0.0, "round"))
-            elif op.kind in ("sentinel", "fight"):
-                courts.append((site, 6.0, 0.0, "round"))
-            elif op.kind == "lift":
-                courts.append((site, 4.0, .3, "square"))
-    half = terrain.cfg.size / 2
-
-    def allowed(xz):
-        # Only the authored plateau; never the cliffs or the shore.
-        h = terrain.height_at(xz[:, 0], xz[:, 1])
-        return h > terrain.cfg.sea_level + 6
-
-    seed = int(world.cfg.seed)
-    layout = Layout(identity=("teyvat-course", seed, course.task, LAYOUT_VERSION), kit=TEYVAT_KIT,
-                    ground=terrain.height_at, region=(-half + 70, half - 70, -half + 70, half - 70),
-                    routes=np.asarray(routes, float).reshape(-1, 2, 2), points=points, obstacles=obstacles,
-                    sites=sites, paths=[np.asarray(path)], courts=courts, allowed=allowed,
-                    # The reference controller strays up to ~5 m from straight
-                    # routes (combat pursuit, turning); keep a wider berth.
-                    route_margin=6.5, point_margin=6.0)
-    plan_pieces(layout, ambient_spacing=27.0, ambient_density=.5)
-    return layout
-
-
-def course_layout(world):
-    key = ("teyvat-course", int(world.cfg.seed), world.course.task, len(world.entities),
-           None if world.architecture is None else len(world.architecture.buildings))
-    return _cached(key, lambda: _with_mask(teyvat_course_layout(world)))
-
-
 def _with_mask(layout):
     layout.mask_image = paint_ground(layout)
     return layout
@@ -976,17 +919,23 @@ def layout_summary(layout):
     counts = {}
     for piece in layout.pieces:
         counts[piece.kind] = counts.get(piece.kind, 0) + 1
-    return dict(version=LAYOUT_VERSION, kit=layout.kit.name, pieces=len(layout.pieces), kinds=counts,
-                route_margin=layout.route_margin, point_margin=layout.point_margin,
-                collision=False, observation=False)
+    summary = dict(version=LAYOUT_VERSION, kit=layout.kit.name, pieces=len(layout.pieces), kinds=counts,
+                   route_margin=layout.route_margin, point_margin=layout.point_margin,
+                   collision=False, observation=False)
+    if layout.landmark is not None:
+        summary["landmark"] = layout.landmark.summary()
+    return summary
 
 
 def min_clearance(layout, positions):
     """Smallest XZ distance from any trajectory position to any set-piece footprint."""
     positions = np.asarray(positions, float).reshape(-1, 2)
     best = np.inf
-    for piece in layout.pieces:
-        d = np.linalg.norm(positions - piece.xz, axis=1) - piece.radius
+    footprints = [(piece.xz, piece.radius) for piece in layout.pieces]
+    if layout.landmark is not None:
+        footprints += [(d[:2], d[2]) for d in layout.landmark.discs()]
+    for xz, radius in footprints:
+        d = np.linalg.norm(positions - xz, axis=1) - radius
         best = min(best, float(d.min()))
     return best
 
@@ -1017,8 +966,8 @@ def wildlands_reference_layout(native):
     from scipy import ndimage
     from ..env import wildlands_reference as W
     world = native.world
-    coords = [p for _, _, p in (W.A if native.task == "a" else W.B_TASK)]
-    surface, _, _ = W.course_ground(world.vox.shape[::2], set(coords), int(native._seed))
+    # One world for every task and run: keyed to the facility map and WORLD_SEED.
+    surface, _, _ = W.course_ground(world.vox.shape[::2], set(W.FACILITIES), W.WORLD_SEED)
     river = W.RIVER.mask(world.vox.shape[::2])
     # Keep pieces off the course, its banks and the river valley.
     forbid = ndimage.binary_dilation(surface, iterations=5) | ndimage.binary_dilation(river, iterations=4)
@@ -1027,15 +976,10 @@ def wildlands_reference_layout(native):
     segments = np.concatenate(segments) if segments else np.zeros((0, 2, 2))
     # Worn wheel tracks and verges painted along each curved road.
     paths = [dict(points=r["points"], halfwidth=r["halfwidth"]) for r in roads]
-    roles = {"clue": "survey", "balance": "lift", "thermal": "crossing", "exchange": "exchange",
-             "flow": "workshop", "cook": "lesson", "calibrate": "relay", "report": "survey"}
-    sites, seen = [], set()
-    for m in native.milestones:
-        if tuple(m.site) in seen:
-            continue
-        seen.add(tuple(m.site))
-        sites.append((m.id, (m.site[0] + 1.5, m.site[1]), roles.get(m.kind, "workshop")))
-    layout = voxel_layout(native, identity=("wildlands-reference", int(native._seed), native.task, LAYOUT_VERSION),
+    roles = {"court": "survey", "balance": "lift", "thermal": "crossing", "depot": "exchange",
+             "flow": "workshop", "kitchen": "lesson", "deck": "relay"}
+    sites = [(f"{x},{z}", (x + 1.5, z), roles[kinds[0]]) for (x, z), kinds in sorted(W.FACILITIES.items())]
+    layout = voxel_layout(native, identity=("wildlands-reference", W.WORLD_SEED, LAYOUT_VERSION),
                           sites=sites, routes=np.asarray(segments, float), paths=paths,
                           region=(4, world.size_x - 4, 4, world.size_z - 4),
                           allowed=voxel_allowed(world, forbid, sea_level=world.sea_level))
@@ -1053,12 +997,9 @@ def wildlands_course_trim(native, batch):
     are; this trim only wraps them so the gate reads as built architecture.
     """
     from ..env import wildlands_reference as W
-    coords = {p for _, _, p in (W.A if native.task == "a" else W.B_TASK)}
     batch.current_material = STONE
-    for x, z in sorted(coords):
-        if (x, z) == (90, 96):
-            continue
-        rng = _rng("wildlands-gate", int(native._seed), x, z)
+    for x, z in W.PADS:
+        rng = _rng("wildlands-gate", W.WORLD_SEED, x, z)
         base = (.56, .54, .48)
         for dx in (-5, 5):
             cx, cz = x + dx + 1.0, z + 7.0
@@ -1096,17 +1037,19 @@ def skylands_campaign_layout(env):
                 grown |= np.roll(road, shift, axis=axis)
         forbid |= grown
     sites = []
-    for m in env.milestones:
-        x, z = int(m.x), int(m.z)
+    # Every site in the world (all tasks' in the shared world), so the dressing
+    # does not move between tasks.
+    for sid, _, x, z, elevation in env.world_sites():
         forbid[max(0, x - 14):x + 15, max(0, z - 14):z + 15] = True
-        if abs(m.elevation - surface) < 2:
-            sites.append((m.id, (x + .5, z + .5), "workshop"))
+        if abs(elevation - surface) < 2:
+            sites.append((sid, (x + .5, z + .5), "workshop"))
     for x, z in (env.vertical_xy, env.descent_xy):
         forbid[max(0, x - 16):x + 17, max(0, z - 16):z + 17] = True
     forbid |= world.height > surface + 8   # sky islands overhead; keep the surface only
     roles = ("relay", "survey", "lift", "workshop", "sentinel", "crossing")
     sites = [(sid, xz, roles[k % len(roles)]) for k, (sid, xz, _) in enumerate(sites)]
-    layout = voxel_layout(env, identity=("skylands-campaign", int(env._seed), env.task, LAYOUT_VERSION),
+    world_id = ((int(env.world_seed),) if getattr(env, "shared_world", False) else (int(env._seed), env.task))
+    layout = voxel_layout(env, identity=("skylands-campaign", *world_id, LAYOUT_VERSION),
                           sites=sites, routes=np.empty((0, 2, 2)),
                           region=(12, world.size_x - 12, 12, world.size_z - 12),
                           allowed=voxel_allowed(world, forbid, sea_level=surface - 6))

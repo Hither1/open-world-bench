@@ -341,6 +341,9 @@ class SkylandsReferenceEnv(SkylandsEnv):
         c=np.rint(self.cargo['marsh_coupling']['pos']).astype(int); x,y,z=c
         lo,hi=(x-4,y,z-2),(x+4,y+2,z+4)
         w=self.world
+        self.wm_gate=((x-1,y,z-2),(x+1,y+2,z-2)); self.wm_yard=(lo,hi)
+        # A shared world already holds the yard (built when the world was authored).
+        if not getattr(self,'_author_geometry',True): return
         for xx in range(lo[0],hi[0]+1):
             for zz in range(lo[2],hi[2]+1):
                 ring=xx in (lo[0],hi[0]) or zz in (lo[2],hi[2])
@@ -734,7 +737,13 @@ class SkylandsReferenceEnv(SkylandsEnv):
             return [dict(type='core_installed',calibration=option)]
         if m.kind=='take':
             if mid=='B10' and not self.wm_solved('WM-SB10'): return self._fail('yard gate locked')
-            if mid=='B10': self.cargo['marsh_coupling']['anchored']=False
+            if mid=='B10':
+                c=self.cargo['marsh_coupling']; c['anchored']=False
+                if getattr(self,'shared_world',False) and 'WM-SB10' not in self.wm:
+                    # The shared world always holds the yard; without the keypad
+                    # probe, recovering the coupling opens its gate.
+                    x,y,z=np.rint(c['pos']).astype(int)
+                    self.world.fill_box((x-1,y,z-2),(x+1,y+2,z-2),B.AIR)
             else: self.satchel['sky_cell']=1
             s['done']=True; return [dict(type='service_part_recovered',site=mid)]
         if m.kind=='outpost':
@@ -956,6 +965,44 @@ class SkylandsReferenceEnv(SkylandsEnv):
             focus=.55*focus+.45*relevant
         rise=7 if focus[1]<30 else 10
         return focus+(-12,rise,-15),focus
+
+    def _extra_entities(self):
+        """Policy-view impostors for task objects that have no voxels: control posts,
+        loose parts, craft with their mounted parts, cargo and lift/platform decks.
+        Observation only; no collision, events or digest (the Skylands analogue of
+        WildlandsReferenceEnv._extra_entities)."""
+        out=super()._extra_entities()
+        def box(pos,r,h,color): out.append(dict(pos=tuple(float(v) for v in pos),radius=r,height=h,shape='box',
+                                                color=color,semantic=B.SEM_INTERACTIVE))
+        for m in self.milestones:
+            q=self.targets[m.state['control']]['pos']
+            box(q+(0,-.47,0),.13,1.05,(52,135,122) if m.state['done'] else (148,105,41))
+        for obj in self.targets.values():
+            if obj.get('wm'): box(obj['pos']+(0,-.6,0),.2,.8,(120,118,100))
+        for rid,r in self.rafts.items():
+            q=r['pos']; box(q+(0,-.25,0),1.5,.2,(140,104,62))   # the bare deck frame
+            for k,pid in enumerate(r['parts']):
+                if pid is not None: self._part_entity(box,self.parts[pid]['kind'],q,k)
+        for pid,p in self.parts.items():
+            if p['mounted']: continue
+            q=self.agent.pos+(0,1.5,0) if self.held_part==pid else p['pos']
+            self._part_entity(box,p['kind'],q,None)
+        for cid,c in self.cargo.items():
+            box(c['pos']+(0,.55,0),.62,1.1,(31,178,186) if cid=='core' else (107,69,33))
+        for mv in self.movers.values():
+            box(mv['pos']+(0,-.15,0),1.5,.3,(97,89,69))
+        return out
+
+    @staticmethod
+    def _part_entity(box,kind,q,slot):
+        """One part's impostor; slot is its mount (0..3) on a craft at q, else None (loose)."""
+        if kind=='pontoon':
+            off=(0,-.35,-1 if slot==0 else 1) if slot is not None else (0,.3,0)
+            box(q+off,.45 if slot is None else .7,.6,(135,87,36))
+        elif kind=='fan':
+            box(q+((-1.1,.6,0) if slot is not None else (0,.45,0)),.3,.9,(59,122,117))
+        else:
+            box(q+((0,.25,-.7) if slot is not None else (0,.3,0)),.3,.6,(31,166,148))
 
     def presentation_meshes(self,batch):
         for rid,r in self.rafts.items():

@@ -8,7 +8,7 @@
   <meta property="og:title" content="Open-World Bench">
   <meta property="og:description" content="Benchmarking memory in long-horizon embodied agents.">
   <meta property="og:type" content="website">
-  <meta property="og:image" content="https://hither1.github.io/open-world-bench/media/img/teyvat-diverse-cycles.png">
+  <meta property="og:image" content="https://hither1.github.io/open-world-bench/media/img/teyvat-cover.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23b5562b'/%3E%3Cpath d='M6 19c4-5 7-5 10-2s6 3 10-2' stroke='%23f6f1e7' stroke-width='2.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -65,7 +65,7 @@
         <div class="env-grid">
         <a class="env-card" href="https://github.com/Hither1/open-world-bench/blob/main/docs/teyvat-long-horizon-tasks.md" data-environment="teyvat">
           <picture><source srcset="media/img/teyvat-cover.webp" type="image/webp"><img src="media/img/teyvat-cover.png" alt="Island landscape with grassy slopes, flowering trees and distant mountains." width="1920" height="1080"></picture>
-          <div class="env-card-body"><span class="env-count">5 task designs</span><h3>Teyvat</h3><p>Elemental puzzles, quests and branching expeditions.</p><span class="env-open">Explore tasks</span></div>
+          <div class="env-card-body"><span class="env-count">2 task designs</span><h3>Teyvat</h3><p>Elemental puzzles, quests and branching expeditions.</p><span class="env-open">Explore tasks</span></div>
         </a>
         <a class="env-card" href="https://github.com/Hither1/open-world-bench/blob/main/docs/wildlands-long-horizon-tasks.md" data-environment="wildlands">
           <picture><source srcset="media/img/wildlands-cover.webp" type="image/webp"><img src="media/img/wildlands-cover.png" alt="Forested cliffs, mountain landmarks and turquoise water." width="1920" height="1080"></picture>
@@ -73,7 +73,7 @@
         </a>
         <a class="env-card" href="https://github.com/Hither1/open-world-bench/blob/main/docs/skylands-long-horizon-tasks.md" data-environment="skylands">
           <picture><source srcset="media/img/skylands-cover.webp" type="image/webp"><img src="media/img/skylands-cover.png" alt="Golden trees and a ruined arch around a floating-island construction gap." width="1920" height="1080"></picture>
-          <div class="env-card-body"><span class="env-count">4 task designs</span><h3>Skylands</h3><p>Carry cargo and knowledge across sky, surface and depths.</p><span class="env-open">Explore tasks</span></div>
+          <div class="env-card-body"><span class="env-count">2 task designs</span><h3>Skylands</h3><p>Carry cargo and knowledge across sky, surface and depths.</p><span class="env-open">Explore tasks</span></div>
         </a>
         <a class="env-card" href="https://github.com/Hither1/open-world-bench/blob/main/docs/minecraft-long-horizon-tasks.md" data-environment="minecraft">
           <picture><source srcset="media/img/minecraft-cover.webp" type="image/webp"><img src="media/img/minecraft-cover.png" alt="Native first-person view of a Minecraft forest and survival inventory." width="640" height="360"></picture>
@@ -250,14 +250,14 @@
 
       <div class="worlds">
         <article class="world">
-          <div class="player" data-src="media/video/teyvat-fullscale-24-milestones.mp4">
-            <a href="media/video/teyvat-fullscale-24-milestones.mp4" aria-label="Watch the Teyvat Task B video"><picture><source srcset="media/img/teyvat-cover.webp" type="image/webp"><img src="media/img/teyvat-cover.png" loading="lazy" alt="Teyvat: an island landscape with grassy slopes, flowering trees, and distant mountain landmarks." width="1920" height="1080"></picture><span class="play" aria-hidden="true"></span></a>
+          <div class="player">
+            <picture><source srcset="media/img/teyvat-cover.webp" type="image/webp"><img src="media/img/teyvat-cover.png" loading="lazy" alt="Teyvat: an island landscape with grassy slopes, flowering trees, and distant mountain landmarks." width="1920" height="1080"></picture>
           </div>
           <div class="world-body">
             <header><h3>Teyvat</h3><span class="tag">inspired by Genshin Impact</span></header>
             <p>Explore an island world of quests, elemental puzzles, and combat. Remember clues, landmarks, and earlier discoveries to unlock new paths and complete distant objectives.</p>
-            <p class="meta">Cover: 1,024 m procedural island, seed 7. Blender Cycles, OptiX, 1920×1080, 128 spp.</p>
-            <p class="meta">Video: 24 milestones, 1,760 m island, seed 7, 4 min 50 s at 4×. Privileged reference controller. Blender Cycles, OptiX, 64 spp.</p>
+            <p class="meta">Cover: a Blightroot Valley shrine on the shared island, seed 7. Blender Cycles, OptiX, 1920×1080, 128 spp.</p>
+            <p class="meta">Video: pending. Cycles stills of the shared island are in the demo gallery.</p>
             <a class="more" href="https://github.com/Hither1/open-world-bench/blob/main/docs/teyvat-long-horizon-tasks.md">Task design →</a>
           </div>
         </article>
@@ -318,7 +318,6 @@
       <h3 class="kicker" id="renders">Rendered with Blender Cycles</h3>
       <p class="section-lede">Presentation renders use the live simulator state and are kept separate from the agent's observations, which use their own configured sensor renderer.</p>
       <div class="gallery">
-        <figure><img src="media/img/teyvat-diverse-cycles.png" loading="lazy" alt="Teyvat landscape with varied trees, rocks and relay structures"><figcaption>Teyvat, seed 7: varied botanical meshes, irregular rocks, relay structures. Blender Cycles, 960×540.</figcaption></figure>
         <figure><img src="media/img/wildlands-blender.png" loading="lazy" alt="Wildlands terrain rendered in Blender"><figcaption>Wildlands, seed 7: indirect light, cast shadows, reflective water. Blender Cycles, 960×540.</figcaption></figure>
       </div>
     </div>
@@ -333,9 +332,8 @@
         <table class="tasks">
           <thead><tr><th>World</th><th>Task</th><th class="num">Milestones</th><th>What it asks for</th></tr></thead>
           <tbody>
-            <tr class="group"><td class="wcell" rowspan="3">Teyvat</td><td class="task"><a href="#explore/teyvat/frostfall-spire">Frostfall Spire</a></td><td class="num">9</td><td class="desc">Discover a charged-strike rule, thaw three foothill shards in any order, then reuse it at the summit.</td></tr>
+            <tr class="group"><td class="wcell" rowspan="2">Teyvat</td><td class="task"><a href="#explore/teyvat/frostfall-spire">Frostfall Spire</a></td><td class="num">9</td><td class="desc">Discover a charged-strike rule, thaw three foothill shards in any order, then reuse it at the summit.</td></tr>
             <tr><td class="task"><a href="#explore/teyvat/fivefold-cleansing">Fivefold Cleansing</a></td><td class="num">17</td><td class="desc">Five independent shrines share one puzzle procedure; each local order differs before a two-phase boss.</td></tr>
-            <tr><td class="task"><a href="#explore/teyvat/zenith-archive">Zenith Archive</a></td><td class="num">15</td><td class="desc">Earn permission upgrades, budget slate charge, and return to archives that were locked on the first visit.</td></tr>
             <tr class="group"><td class="wcell" rowspan="2">Wildlands</td><td class="task"><a href="#explore/wildlands/frostbound-pass">The Frostbound Pass</a></td><td class="num">12</td><td class="desc">Experience, then unassisted practice, then retrieval and transfer of a learned skill.</td></tr>
             <tr><td class="task"><a href="#explore/wildlands/valley-before-storm">The Valley Before the Storm</a></td><td class="num">24</td><td class="desc">Build a skill repertoire, leave it unused, then recognize its uses across three regions, where similar-looking mechanisms can differ.</td></tr>
             <tr class="group"><td class="wcell" rowspan="2">Skylands</td><td class="task"><a href="#explore/skylands/fallen-observatory">The Fallen Observatory</a></td><td class="num">15</td><td class="desc">A 57.9-minute reference journey across sky, surface and depths.</td></tr>

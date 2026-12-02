@@ -9,7 +9,7 @@ from owb.bench.baselines import privileged_view,perception_view
 from owb.bench.baselines.skylands_model import SkylandsModelPolicy,SkylandsPrivilegedPolicy,SkylandsPerceptionPolicy,local_view
 from owb.scripts.skylands_campaign import SOURCES
 from owb.scripts.skylands_reference import checked_step
-from owb.scripts.wildlands_model import Course,main
+from owb.bench.campaign_runner import Course,main
 
 MISSIONS={
  'a':'Recover the navigation core from the depths vault and restore the observatory navigation service.',
@@ -20,6 +20,7 @@ SKYLANDS=Course('skylands_campaign',lambda task,seed: SkylandsCampaignEnv(task,s
                 SkylandsModelPolicy,MISSIONS,checked_step,
                 SOURCES+('owb/bench/baselines/skylands_model.py','owb/scripts/skylands_model.py',
                          'owb/bench/baselines/wildlands_model.py','owb/scripts/wildlands_model.py',
+                         'owb/bench/campaign_runner.py',
                          'owb/bench/baselines/codex_policy.py','owb/bench/baselines/claude_policy.py','owb/sim/construction.py',
                          'owb/render/landscape.py','owb/render/models.py','owb/render/raycast.py'),
                 observe=lambda env,obs,events: dict(obs,local_targets=local_view(env)),

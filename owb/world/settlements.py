@@ -157,7 +157,7 @@ def reserved_mask(env, *, site_radius=15):
     dx, dz = env.descent_xy
     disc(env.vertical_xy, 22); disc((dx, dz), 15); disc((dx+19, dz), 15)
     disc(env.point(60, 180), 10); disc(env.point(90, 90), 12)
-    if env.task == "a":
+    if env.task == "a" or getattr(env, "shared_world", False):   # the sky hoist shaft
         disc(env.point(460, 520), 14)
     for lo, hi in getattr(env, "_protect_boxes", []):
         m[max(0, lo[0]-6):hi[0]+7, max(0, lo[2]-6):hi[2]+7] = True
@@ -225,7 +225,7 @@ class Planner:
 
     def place(self, name, kind, anchor, layer, radii, phase):
         env = self.env
-        record = dict(id=name, kind=kind, layer=layer, appearance=appearance(env._seed, env.task, name), rotation=0)
+        record = dict(id=name, kind=kind, layer=layer, appearance=appearance(getattr(env, "world_seed", env._seed), env.task, name), rotation=0)
         angles = (np.arange(16)+phase)*np.pi/8
         for radius in radii:
             for angle in angles:

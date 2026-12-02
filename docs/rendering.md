@@ -34,23 +34,19 @@ geometry collides or appears in policy RGB observations.
 
 | Layer | What it adds | Where |
 | --- | --- | --- |
-| Horizon ridges | Two rings of ridged terrain beyond the walkable world. The near ring has gaps and a beach line; the far ring is taller with snow. | Teyvat (course and island), Wildlands, Skylands |
+| Horizon ridges | Two rings of ridged terrain beyond the walkable world. The near ring has gaps and a beach line; the far ring is taller with snow. | Teyvat island, Wildlands, Skylands |
 | Distance haze | Camera-distance blend toward the horizon colour, so far ridges read as layered silhouettes. Subjects within about 45–90 m are unaffected. | All Cycles scenes |
-| Set pieces | Locations rather than a scatter. Each task site gets a role-specific vignette (ruined walls framing a relay court, a standing-stone cairn at a survey point, a stair-and-terrace ruin by a lift, a broken colonnade by a sentinel). Ambient clusters group trees, bushes, and grass around rock outcrops, with regional tree species. | Teyvat course, Wildlands course, Skylands full-scale surface |
+| Set pieces | Locations rather than a scatter. Each task site gets a role-specific vignette (ruined walls framing a relay court, a standing-stone cairn at a survey point, a stair-and-terrace ruin by a lift, a broken colonnade by a sentinel). Ambient clusters group trees, bushes, and grass around rock outcrops, with regional tree species. | Wildlands course, Skylands full-scale surface |
 | Ground detail | A world-space texture (path wear, soil, paving, exposed rock) applied to upward-facing terrain, with noise-broken edges. Relay courts get irregular flagstones; the route between sites is a worn path. | Same as set pieces |
-| Meadow carpet | Short grass instanced by geometry nodes within 40 m of the camera, clumped by a world-space noise shared with the ground tone, and kept off paths, paving, and rock. | Teyvat course |
 | Gate trim | Bases, banded shafts, capitals, and a cornice wrapped around the Wildlands courtyard gate voxels; the voxels remain the collision geometry. | Wildlands course |
 | Occluder fading | Tall objects between the presentation camera and the character are faded for camera rays only; their shadows and bounce light are unchanged. | Teyvat presentation view, Wildlands |
 
 Set pieces stay outside protected corridors: every straight route between task
 entities (the same corridors architecture placement keeps clear), entity
-positions, buildings, courtyards, and roads. The Teyvat corridor margin is
-6.5 m because the reference controller strays up to about 5 m from straight
-routes during combat and turns.
+positions, buildings, courtyards, and roads.
 [`tests/test_presentation_landscape.py`](../tests/test_presentation_landscape.py)
-checks that every position in the committed Teyvat and Wildlands reference
-traces is more than 1 m from every set-piece footprint. The measured minimum
-is 2.5 m.
+checks that committed reference traces stay more than 1 m from every set-piece
+footprint.
 
 Layouts are pure functions of the world identity and a layout version. They
 use local hash noise and identity-seeded generators, never the simulation RNG,
@@ -90,9 +86,6 @@ the persistent full-scale renderer apply it through `blender_scene.apply_weather
 
 Matched before/after Cycles renders of the committed traces, with their
 settings, are in [`assets/design/landscape-refresh`](../assets/design/landscape-refresh/):
-[Teyvat A03 before](../assets/design/landscape-refresh/teyvat-a03-before.png) /
-[after](../assets/design/landscape-refresh/teyvat-a03-after.png),
-[Teyvat A10](../assets/design/landscape-refresh/teyvat-a10-compare.png),
 [Wildlands A04](../assets/design/landscape-refresh/wildlands-a04-compare.png), and
 [Skylands](../assets/design/landscape-refresh/skylands-a-step1500-compare.png).
 The Skylands full-scale camera looks steeply down at the traveler, so most of its
@@ -102,6 +95,17 @@ Not changed: the compact courses remain compact prototypes on the same
 terrain. A shaped valley, occluding terrain, or colliding landmarks inside the
 walkable area would change the task and need new ground-truth traces. Videos
 and previews committed before this change are not re-rendered automatically.
+
+### Glow, spot lights, and night views
+
+Snapshot meshes flagged `glow` store an absolute emission strength per triangle
+(candle flames, pools, windows), and `point_lights` entries may be `type: "SPOT"`
+with a direction and cone. Existing snapshots render as before.
+
+Night views set `presentation_night` on the env. This is a presentation-only
+time of day: moonlight direction, a night grade, and a procedural star field
+(`metadata["night_sky"]`). The simulated clock, the policy's observations, and
+`metadata["time_of_day"]` keep the world's own time.
 
 ## Render both environments
 
@@ -207,23 +211,14 @@ The selected device is recorded in presentation metadata. An unavailable GPU
 raises an error instead of switching devices. The standalone Blender script
 accepts the equivalent `--device CPU|CUDA|OPTIX|METAL` option.
 
-The reference task recorder (`owb.scripts.teyvat_reference`), screenshot script,
-and native Teyvat `render_hd()` also default to Cycles. Reference frames are
-rendered at 864×486 inside a 1280×720 annotated layout, without upscaling a
-low-resolution observation. Reference summaries and render caches record the
-backend and settings, and assembly rejects a mixture of render settings. Legacy
-CPU caches cannot be assembled as Cycles recordings.
+The screenshot script and native Teyvat `render_hd()` also default to Cycles.
 
 For an explicitly requested CPU diagnostic, use `--video-renderer cpu` on the
-benchmark runner, `--renderer cpu` on the reference or screenshot scripts, or
+benchmark runner, `--renderer cpu` on the screenshot script, or
 `render_hd(renderer="cpu")`. The Wildlands terminal script defaults to Cycles;
 its existing `--renderer landscape` and `--renderer voxel` select CPU output.
 Other environments retain their native recording path because their scenes do
 not yet have a Cycles exporter.
-
-The compact reference task geometry remains compact. A renderer change does
-not replace that course with the full island, and older videos are not
-automatically re-rendered. See the [reference demo scope](teyvat-reference-demos.md).
 
 ## Use the assets in Godot
 

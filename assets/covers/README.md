@@ -28,15 +28,15 @@ delivery copies retain their native pixel dimensions; none is upscaled.
 
 | Cover | Actual scene | Renderer and output |
 | --- | --- | --- |
-| Teyvat | Seed-7 reset of the full 1,024 m procedural island; independent presentation camera. | Blender Cycles / OptiX, 1920 × 1080, 128 samples. |
+| Teyvat | A Blightroot Valley shrine on the one shared Teyvat island, cleansing task at its seed-7 reset; independent presentation camera. | Blender Cycles / OptiX, 1920 × 1080, 128 samples. |
 | Wildlands | Seed-7 reset of the full-size procedural sandbox. | Blender Cycles / OptiX, 1920 × 1080, 128 samples. |
 | Skylands | Seed-7 reset of the introductory Aster Reach construction course, full-size variant. | Blender Cycles / OptiX, 1920 × 1080, 128 samples. |
 | Minecraft | Step 1 of a Mine Diamond from Scratch run, in the Overworld. | Native Minecraft client via MineStudio/MCU, 640 × 360; HUD retained. |
 | Mobile manipulation | PandaOmron lemon-tart run at video timestamp 05:20. | Native MuJoCo recording, 1152 × 648 pixel crop from 1280 × 720. |
 
 The descriptions introduce the environments as a whole. The Skylands cover does
-not depict its larger cargo/restoration campaigns, and the Teyvat cover does not
-depict the separate 1,760 m Task B island. The robot recording reaches 20/21
+not depict its larger cargo/restoration campaigns, and the Teyvat cover shows one
+region of the island (see [the gallery](../../docs/demos.md) for the others). The robot recording reaches 20/21
 milestones and does not complete the task. Covers do not claim task performance.
 
 Minecraft and RoboCasa do not have a Cycles exporter in this repository. Their
@@ -76,12 +76,12 @@ decorative. Exporters retain their usual visibility/detail rules.
 From the repository root, choose new output directories:
 
 ```bash
-sbatch assets/covers/render_teyvat.slurm .cache/teyvat-cover-new
+sbatch assets/covers/render_teyvat.slurm .cache/teyvat-island-new   # cover + region stills
 sbatch assets/covers/render.slurm .cache/wildlands-skylands-covers-new
 python -B assets/covers/extract_native.py .cache/native-covers-new
 ```
 
-The Slurm scripts each request one GPU for up to 30 minutes, preserve numeric
+The Slurm scripts each request one GPU (30 minutes; two hours for the four Teyvat views), preserve numeric
 snapshots and editable `.blend` files, and refuse CPU fallback. Native extraction
 uses FFmpeg and the original files already in the repository. Large Cycles scene
 files stay in the local render cache. No simulator or observation code is changed.

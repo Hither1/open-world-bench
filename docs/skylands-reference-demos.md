@@ -2,7 +2,7 @@
 
 These are executable **compact reference courses** corresponding to the
 [15- and 24-milestone designs](skylands-long-horizon-tasks.md), driven by a
-privileged scripted controller. They are not the full long-duration campaigns
+privileged scripted controller. They are not the full long-duration tasks
 or results from a learned agent.
 
 Status (2026-11-24): the traces linked below predate the
@@ -12,7 +12,7 @@ probes are in
 [`assets/evaluation/working-memory/skylands/reference/`](../assets/evaluation/working-memory/skylands/reference/).
 
 These compact traces are retained as mechanics tests. Their video rendering was
-stopped when the requested scope changed to full-scale campaigns. There is no
+stopped when the requested scope changed to full-scale tasks. There is no
 completed compact walkthrough MP4 or chapter player in this package.
 
 - [Task A action trace](../assets/demos/skylands-reference/task-a-seed-7/actions.jsonl)
@@ -43,7 +43,7 @@ for these seeds, not a general solvability claim for arbitrary future worlds.
 ## Differences from the full designs
 
 - Geography and travel are compact. A and B run for about 6.7 and 10.4 simulated
-  minutes, not the proposed 30–60 and 60–120 minute campaign budgets.
+  minutes, not the proposed 30–60 and 60–120 minute task budgets.
 - Craft use four discrete mounts, load-rated flotation, energy, and straight
   authored channels. They are not general welded rigid-body vehicles or a fluid
   solver. Cargo is tracked by physical position and parent identity, with grounded

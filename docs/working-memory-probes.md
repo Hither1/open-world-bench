@@ -14,13 +14,14 @@ that previously had no memory role (intervening work or plain execution), so
 the existing predicate still holds and the WM mechanism becomes an additional
 physical requirement of that milestone.
 
+These probes live inside the integrated tasks (tier 1). The tier-2 `working`
+probe family applies the same contract in short standalone episodes with a
+load knob; see [memory-dimensions.md](memory-dimensions.md).
+
 ## Probes
 
 | Probe | Task | Milestone | Source (cue) | Use site | Load | Kind |
 | --- | --- | --- | --- | --- | ---: | --- |
-| `WM-TA06` | Teyvat A | A06 ferry lift | Mechanic's spoken start sequence | Lever bank at the lift's upper/remote station | 3 | hold |
-| `WM-TB09` | Teyvat B | B09 ferry coupling | Boatman names the chest's glyph mark | Six marked chests underwater | 3 | hold (select) |
-| `WM-TB10` | Teyvat B | B10 causeway | Mechanic's gate pattern | Winch at the far end, set in **reverse** | 4 | reverse |
 | `WM-WA07` | Wildlands A | A07 regulator | Dispatch board at the depot entrance | Locker keypad inside the stores room | 4 | hold |
 | `WM-WB11` | Wildlands B | B11 couplings | Yard manifest: bay for each coupling | Six bays out of sight of the manifest | 2 bindings | hold (select) |
 | `WM-WB15` | Wildlands B | B15 wind station | Weather board at the base: pitch per blade colour | Deck dial lists blades by number; colour tags are on the blades | 3 | remap |
@@ -30,8 +31,9 @@ physical requirement of that milestone.
 | `WM-LT1` | Lemon tart | `knobs_zeroed` | Knob order used for the first bake | Knobs turned down in **reverse** order | 3 | reverse |
 | `WM-LT2` | Lemon tart | `knobs_zeroed_again` | Same order, used again for the second bake | Knobs turned down in **reverse** order | 3 | reverse |
 
-Teyvat full-scale Task A has no milestone mechanics yet, so `WM-TA06` is
-implemented only in the compact course. Teyvat campaign-v1 has no WM probe.
+Teyvat has no WM probe. Its probes (`WM-TA06`, `WM-TB09`, `WM-TB10`) lived only in
+the legacy reference courses and full-scale Task B, which were removed so that
+Teyvat has one world; the branching tasks have none yet.
 `WM-LT2` belongs to the 21-milestone lemon-tart procedure; the code still scores
 the previous nine milestones, so only `WM-LT1` is implemented. The lemon-tart
 knobs give physical feedback per knob (a knob out of turn is held), so its
@@ -85,7 +87,7 @@ judged complete entry.
 
 ## Effect on other measurements
 
-`WM-TB09`, `WM-TB10`, `WM-WB11`, and `WM-SB10` sit in the intervening interval
+`WM-WB11` and `WM-SB10` sit in the intervening interval
 between skill training and the delayed skill probes. They add memory load
 during retention, so procedural retention results must be reported with that
 interval's content. Reference traces, replay verifications, checkpoint banks,

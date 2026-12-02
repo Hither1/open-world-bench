@@ -9,7 +9,7 @@ import pytest
 
 import owb
 from owb.bench import (
-    BenchmarkConfig, BUTTONS, COMMANDS, MODALITIES, PROPRIO_NAMES,
+    BenchmarkConfig, BUTTONS, COMMANDS, CONTROLS, MODALITIES, PROPRIO_NAMES,
     available_environments, environment_specs, make_env, neutral_action,
 )
 from owb.bench.rollout import DemoPolicy, RandomPolicy, run_episode
@@ -17,11 +17,10 @@ from owb.bench.rollout import DemoPolicy, RandomPolicy, run_episode
 
 def native_config(name):
     if name == "teyvat":
-        from open_world_bench import EnvConfig, RenderSettings, TerrainConfig, WorldConfig
-        return EnvConfig(world=WorldConfig(terrain=TerrainConfig(size=512, resolution=65), prop_density=0),
-                         render=RenderSettings(march_steps=16, shadow_steps=0, draw_props=False))
+        return None  # Every Teyvat task runs on the one shared island; nothing to configure.
+    # Wildlands and Skylands each have one fixed world; only simulation and
+    # rendering are configurable.
     return owb.EnvConfig(
-        world_cfg=owb.WorldConfig(preset="arena", size_x=32, size_z=32, size_y=40, animal_density=0),
         sim_cfg=owb.SimConfig(weather_enabled=False, wind_enabled=False),
         render_cfg=owb.RenderConfig(max_dist=40, shadows=False, max_steps=64, quality="fast"),
     )
@@ -29,6 +28,11 @@ def native_config(name):
 
 def build(name, **kwargs):
     return make_env(name, native_config=native_config(name), image_size=(32, 24), **kwargs)
+
+
+def task_env(name, **kwargs):
+    """Authored tasks fix their own world and settings: no native config."""
+    return make_env(name, image_size=(32, 24), **kwargs)
 
 
 @pytest.fixture(params=available_environments())
@@ -47,6 +51,9 @@ def flatten(env):
         terrain.normals[:] = (0, 1, 0)
         native.world.terrain = native.controller.terrain = native.camera_rig.terrain = terrain
         native.world.entities.clear()
+        # The task's mechanisms refer to the cleared fixtures; drop them too.
+        native.campaign.roles.clear()
+        native.campaign.sites.clear()
         native.char = native.controller.spawn(0, 0)
         native.cam = native.camera_rig.reset(native.char)
     else:
@@ -62,12 +69,20 @@ def flatten(env):
         native.elements.fires.clear()
 
 
+def test_teyvat_rejects_native_config_and_defaults_to_summit():
+    with pytest.raises(ValueError, match="native_config"):
+        make_env("teyvat", native_config=object())
+    with build("teyvat", max_steps=2) as env:
+        assert env.native.task == "summit"
+
+
 def test_registration_lists_only_runnable_backends():
     assert available_environments() == ("teyvat", "wildlands", "skylands")
     assert next(s for s in environment_specs() if s.name == "skylands").implemented
     with pytest.raises(ValueError, match="unknown"):
         make_env("not-an-environment")
-    assert "OpenWorldBench/Genshin-v0" in gym.envs.registry
+    assert "OpenWorldBench/Teyvat-Summit-v1" in gym.envs.registry
+    assert "OpenWorldBench/Genshin-v0" not in gym.envs.registry  # the procedural island was removed
     assert "OpenWorldBench/Wildlands-v0" in gym.envs.registry
     assert "OpenWorldBench/Skylands-v0" in gym.envs.registry
 
@@ -98,6 +113,61 @@ def test_gym_contract_and_seeded_replay(env):
         assert data_equivalence(actual, expected, exact=True)
         assert env.observation_space.contains(actual[0])
         json.dumps(actual[-1], allow_nan=False)
+
+
+def test_tasks_resolve_by_name_or_id_with_their_own_budget():
+    with task_env("wildlands", task="task-a") as task, task_env("wildlands/task-a-v1") as by_id, build("teyvat") as teyvat:
+        assert task.action_space == by_id.action_space == teyvat.action_space
+        assert task.observation_space == by_id.observation_space == teyvat.observation_space
+        assert task.config.task == by_id.config.task == "task-a"
+        assert task.config.max_steps == owb.bench.tasks.get_task("wildlands/task-a-v1").max_steps
+        assert teyvat.config.task == "summit" and teyvat.config.max_steps == 40000
+    with build("wildlands", max_steps=3) as survival:
+        assert survival.config.task == "survival" and survival.config.max_steps == 3
+    with pytest.raises(ValueError, match="unknown wildlands task"):
+        build("wildlands", task="desert")
+    with pytest.raises(ValueError, match="already names"):
+        task_env("wildlands/task-a-v1", task="task-b")
+    with pytest.raises(ValueError, match="native_config"):
+        make_env("wildlands", task="task-a", native_config=owb.EnvConfig())
+    with pytest.raises(NotImplementedError, match="MFM"):
+        make_env("minecraft")
+    with owb.make_task("wildlands/task-a-v1") as made:
+        assert made.name == "wildlands" and made.config.image_size == (320, 180)
+
+
+def test_authored_task_target_control_reaches_the_simulator():
+    with task_env("wildlands", task="task-a", max_steps=4) as env:
+        obs, info = env.reset(seed=7)
+        assert dict(zip(CONTROLS, obs["control_mask"])) == dict(target=1, option=0, vector=1)
+        assert info["task"] == "task-a" and info["success_defined"] and info["task_progress"] == 0
+        assert "Nearby controls 1:" in obs["instruction"]
+        action = neutral_action()
+        action.update(command=COMMANDS.index("inspect"), target=1)
+        _, _, _, _, info = env.step(action)
+        assert info["metrics"]["milestones"] == ["A01"] and info["task_progress"] > 0
+        action = neutral_action()
+        action.update(target=300, option=2)
+        _, _, _, _, info = env.step(action)
+        unavailable = [e for e in info["events"] if e["type"] == "action_unavailable"]
+        assert dict(type="action_unavailable", control="option") in unavailable
+        assert dict(type="action_unavailable", target=300) in unavailable
+    with build("wildlands", max_steps=2) as world:
+        obs, _ = world.reset(seed=7)
+        assert not obs["control_mask"].any()
+        action = neutral_action()
+        action["target"] = 1
+        _, _, _, _, info = world.step(action)
+        assert dict(type="action_unavailable", control="target") in info["events"]
+
+
+def test_schema_3_actions_are_accepted(env):
+    env.reset(seed=7)
+    action = neutral_action()
+    for key in CONTROLS:
+        del action[key]
+    _, _, _, _, info = env.step(action)
+    assert info["steps"] == 1 and not any(e["type"] == "action_unavailable" for e in info["events"])
 
 
 def test_mixed_environment_vector_batch():
@@ -234,12 +304,15 @@ def test_disabled_modalities_are_zero_and_goal_guidance_is_opt_in(env):
     with build("teyvat", include_goal_hint=True) as guided:
         obs, _ = guided.reset(seed=7)
         assert obs["modality_mask"][MODALITIES.index("goal")] == 1
-        assert obs["goal"].any()
+        # The branching tasks expose no waypoint oracle even when the hint is requested.
+        assert not obs["goal"].any()
 
 
 @pytest.mark.parametrize("name", available_environments())
 def test_shared_config_does_not_mutate_native_config(name):
     cfg = native_config(name)
+    if cfg is None:
+        pytest.skip(f"{name} takes no native config")
     original = asdict(cfg)
     with make_env(name, native_config=cfg, image_size=(32, 24), max_steps=2) as env:
         env.reset(seed=17)

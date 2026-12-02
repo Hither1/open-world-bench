@@ -795,6 +795,22 @@ def _clear_water(mat, shader, colors):
 MATERIAL_KINDS = ("terrain", "stone", "bark", "foliage", "metal", "cloth", "skin")
 
 
+def glow_material():
+    """Lamps, flames and glowing water whose strength is a per-face "Glow"
+    attribute (snapshot meshes flagged ``glow``). These are real light sources."""
+    mat = bpy.data.materials.new("Lantern glow")
+    mat.use_nodes = True
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    nodes.remove(nodes.get("Principled BSDF"))
+    colors = nodes.new("ShaderNodeVertexColor"); colors.layer_name = "Color"
+    strength = nodes.new("ShaderNodeAttribute"); strength.attribute_type = "GEOMETRY"; strength.attribute_name = "Glow"
+    emit = nodes.new("ShaderNodeEmission")
+    links.new(colors.outputs["Color"], emit.inputs["Color"])
+    links.new(strength.outputs["Fac"], emit.inputs["Strength"])
+    links.new(emit.outputs[0], nodes.get("Material Output").inputs["Surface"])
+    return add_haze(mat)
+
+
 def build_materials(metadata, data=None):
     """All shared materials; a snapshot's ground-detail texture goes on terrain."""
     ground = None
@@ -802,7 +818,7 @@ def build_materials(metadata, data=None):
     if spec is not None and data is not None:
         ground = ground_detail_image("Ground detail", data["texture_ground_detail"], spec)
     materials = dict(surface=material("Painted surfaces"),
-                     emission=material("Elemental glow", emission=True),
+                     emission=material("Elemental glow", emission=True), glow=glow_material(),
                      water=material("Water", water=True, volume=bool(metadata.get("water_volume"))))
     for kind in MATERIAL_KINDS:
         materials[kind] = material(kind.title(), kind=kind, ground=ground if kind == "terrain" else None)
@@ -908,7 +924,12 @@ def add_mesh(data, index, spec, materials):
         mesh.color_attributes.active_color = attr
     adapt = face_color_material if per_face else (lambda m: m)
     mesh.materials.append(adapt(mesh_material(materials, spec)))
-    if not spec["water"]:
+    if spec.get("glow"):
+        attr = mesh.attributes.new(name="Glow", type="FLOAT", domain="FACE")
+        attr.data.foreach_set("value", np.asarray(data[prefix + "emission"], np.float32))
+        mesh.materials.append(materials["glow"])
+        mesh.polygons.foreach_set("material_index", (data[prefix + "emission"] > 0.1).astype(np.int32))
+    elif not spec["water"]:
         mesh.materials.append(adapt(materials["emission:occluder" if spec.get("occluder") else "emission"]))
         mesh.polygons.foreach_set("material_index", (data[prefix + "emission"] > 0.1).astype(np.int32))
     mesh.polygons.foreach_set("use_smooth", np.full(len(mesh.polygons), spec["smooth"], dtype=bool))
@@ -1105,20 +1126,61 @@ def setup_scene(metadata, samples, threads, device="CPU"):
     if STYLE is not None:
         background.inputs["Strength"].default_value = STYLE["sky_strength"]
         _anime_sky(nodes, links, background, STYLE, -z_up(np.asarray(lighting["direction"], float)))
+    if metadata.get("night_sky"):
+        _star_field(nodes, links, background, metadata["night_sky"])
     for index, spec in enumerate(metadata.get("point_lights", [])):
-        light = bpy.data.lights.new(f"Task lamp {index}", "POINT")
+        kind = spec.get("type", "POINT")
+        light = bpy.data.lights.new(f"Task lamp {index}", kind)
         light.energy = spec["power"]
         light.color = spec["color"]
         light.shadow_soft_size = spec["radius"]
         lamp_obj = bpy.data.objects.new(f"Task lamp {index}", light)
         bpy.context.collection.objects.link(lamp_obj)
         lamp_obj.location = z_up(spec["pos"])
+        if kind == "SPOT":
+            light.spot_size = np.radians(spec["spot_size"])
+            light.spot_blend = spec.get("blend", 0.5)
+            lamp_obj.rotation_euler = Vector(z_up(spec["direction"])).to_track_quat("-Z", "Y").to_euler()
     if STYLE is not None:
         haze_group(dict(metadata.get("haze") or {}, **STYLE["haze"]), STYLE["haze_color"], STYLE["sky_strength"])
     else:
         haze_group(metadata.get("haze"), lighting["horizon"], SKY_STRENGTH)
     scene["owb_snapshot"] = json.dumps(metadata)
     return scene
+
+
+def _star_field(nodes, links, background, spec):
+    """Point stars above the horizon, partly hidden by soft cloud banks.
+
+    A second background shader so star brightness is independent of the
+    graded sky strength. Fixed procedural coordinates: stars do not move
+    with the camera."""
+    output = next(n for n in nodes if n.type == "OUTPUT_WORLD")
+    tex = nodes.new("ShaderNodeTexCoord")
+    seed = float(spec.get("seed", 0) % 997)
+    offset = nodes.new("ShaderNodeVectorMath"); offset.operation = "ADD"; offset.inputs[1].default_value = (seed, seed * .7, 0)
+    scale = nodes.new("ShaderNodeVectorMath"); scale.operation = "SCALE"; scale.inputs["Scale"].default_value = 1.0
+    links.new(tex.outputs["Generated"], scale.inputs[0]); links.new(scale.outputs[0], offset.inputs[0])
+    cells = nodes.new("ShaderNodeTexVoronoi"); cells.voronoi_dimensions = "3D"
+    cells.inputs["Scale"].default_value = 260.0
+    links.new(offset.outputs[0], cells.inputs["Vector"])
+    dot = _range(nodes, links, cells.outputs["Distance"], .16, .02)
+    pick = nodes.new("ShaderNodeSeparateColor"); links.new(cells.outputs["Color"], pick.inputs[0])
+    bright = _range(nodes, links, pick.outputs[0], 1.0 - .07 * float(spec.get("stars", 1.0)), 1.0)
+    separate = nodes.new("ShaderNodeSeparateXYZ"); links.new(tex.outputs["Generated"], separate.inputs[0])
+    above = _range(nodes, links, separate.outputs["Z"], .03, .3)
+    clouds = _range(nodes, links, _noise(nodes, links, offset.outputs[0], 2.2, 5), .62, .44)
+    value = dot
+    for factor in (bright, above, clouds):
+        product = nodes.new("ShaderNodeMath"); product.operation = "MULTIPLY"
+        links.new(value, product.inputs[0]); links.new(factor, product.inputs[1]); value = product.outputs[0]
+    stars = nodes.new("ShaderNodeBackground"); stars.name = "Stars"
+    stars.inputs["Color"].default_value = (.85, .9, 1.0, 1.0)
+    strength = nodes.new("ShaderNodeMath"); strength.operation = "MULTIPLY"; strength.inputs[1].default_value = 6.0
+    links.new(value, strength.inputs[0]); links.new(strength.outputs[0], stars.inputs["Strength"])
+    add = nodes.new("ShaderNodeAddShader")
+    links.new(background.outputs[0], add.inputs[0]); links.new(stars.outputs[0], add.inputs[1])
+    links.new(add.outputs[0], output.inputs["Surface"])
 
 
 def main():

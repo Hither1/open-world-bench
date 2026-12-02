@@ -33,7 +33,7 @@ python website/preview.py --port 8000   # open http://127.0.0.1:8000
 Example task link: `http://localhost:8000/#explore/skylands/three-layer-lifeline`.
 The preview server supports byte-range requests so browsers can seek in videos.
 The explorer is a presentation of task designs, not simulated progress. Its
-labels distinguish playable campaigns, compact courses and unimplemented designs.
+labels distinguish playable tasks, compact courses and unimplemented designs.
 Solid edges show the documented structure (or a reference itinerary); dashed
 edges show information and procedures carried between stages. The task-specific
 note explains branch order and optional routes. Existing demonstration videos,
@@ -47,12 +47,11 @@ switching tasks stops playback. Where the original chapter timestamps are
 available, the chapter selector and **Watch this milestone** button seek to the
 matching part of the video. Video playback is separate from task completion.
 
-The catalogue includes compact Teyvat courses, the full-scale Teyvat B draft,
-both archived Wildlands checkpoint walkthroughs, both full Skylands campaigns,
-short excerpts, the incomplete lemon-tart procedure, and the Minecraft model
-attempt. Captions distinguish earlier task versions, checkpoint videos,
+The catalogue includes both archived Wildlands checkpoint walkthroughs, both
+full Skylands tasks, short excerpts, the incomplete lemon-tart procedure, and
+the Minecraft model attempt. The Teyvat branching tasks have not been rendered yet. Captions distinguish earlier task versions, checkpoint videos,
 incomplete attempts and missing recordings. Never substitute a different task's
-video for an unrecorded campaign.
+video for an unrecorded task.
 
 Skylands' full recordings exceed GitHub's single-file limit. The files in
 `videos/skylands/reference-legacy/` contain every original encoded frame, remuxed

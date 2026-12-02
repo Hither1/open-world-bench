@@ -24,6 +24,33 @@ def operate(e, mid, role, command='operate'):
     return e._dispatch(command,[],a)
 
 
+def test_every_task_and_run_is_in_the_same_world():
+    """Landscape and architecture never move between tasks or runs: the voxels,
+    climate maps, roads and river match at reset for every task, the survival
+    sandbox and any seed. Only creatures, mechanism state, control posts and
+    movable props differ."""
+    from owb.bench import make_env
+    worlds, creatures = {}, {}
+    for name, make, seed in (('a', lambda s: WildlandsReferenceEnv('a', seed=s), 7),
+                             ('b', lambda s: WildlandsReferenceEnv('b', seed=s), 7),
+                             ('a8', lambda s: WildlandsReferenceEnv('a', seed=s), 8),
+                             ('survival', lambda s: make_env('wildlands', seed=s, max_steps=4).unwrapped, 23)):
+        e = make(seed)
+        e.reset(seed=seed)
+        e = getattr(e, 'native', e)
+        worlds[name] = (e.world.vox.copy(), e.world.biome.copy(), e.world.temperature.copy(),
+                        e.world.meta['course_roads'], e.world.meta['river'], e.relief_summary,
+                        e.lantern_positions())
+        creatures[name] = sorted(tuple(np.round(n.pos, 1)) for n in e.npcs.npcs if n.kind != 'horse')
+        e.close()
+    ref = worlds['a']
+    for name, w in worlds.items():
+        for x, y in zip(ref[:3], w[:3]):
+            assert np.array_equal(x, y), name
+        assert ref[3:] == w[3:], name
+    assert creatures['a'] != creatures['a8']   # creatures are placed per run
+
+
 def test_remote_control_cannot_change_mechanism(env):
     m=env.by_id['B02']; before=deepcopy(m.state)
     a=neutral(); a.update(command=COMMANDS.index('operate'),target=m.targets['brake'])

@@ -12,25 +12,6 @@
     }
   },
   "renders": {
-    "teyvat-a03-before.png / teyvat-a03-after.png": {
-      "trace": "assets/demos/teyvat-reference-cycles/task-a-seed-7/actions.jsonl",
-      "step": 138,
-      "layout": "1280x720 annotated reference frame, 864x486 Cycles viewport",
-      "samples": 48,
-      "device": "CPU"
-    },
-    "teyvat-a04-compare.png": {
-      "step": 330,
-      "samples": 48,
-      "device": "CPU",
-      "note": "viewport crop, scaled 0.75"
-    },
-    "teyvat-a10-compare.png": {
-      "step": 940,
-      "samples": 48,
-      "device": "CPU",
-      "note": "viewport crop, scaled 0.75"
-    },
     "wildlands-a02-compare.png": {
       "trace": "assets/demos/wildlands-reference/task-a-seed-7/actions.jsonl",
       "step": 40,

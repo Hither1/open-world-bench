@@ -134,3 +134,69 @@ def generate(cfg):
         Landmark("surface", "Roof garden", (6.5, surface + 1, z - 2.5), radius=3),
         Landmark("depths", "Crystal hollow", (6.5, 4, z + 8.5), radius=4),
     ])
+
+
+#: Where the bridge trial stands in the one Skylands world (metres): the lane's
+#: west end and its row, on the sky layer north of the landing hub, clear of the
+#: campaign's sky trails. LANE is the trial's original 96 m span.
+BRIDGE_ORIGIN, BRIDGE_LANE = (300, 80), 96
+
+
+def author_bridge_trial(w, sky, seed):
+    """The Aster bridge trial (the sky-layer part of :func:`generate`) inside a
+    larger world whose sky meadow tops are at ``sky``. Returns the world meta
+    entries (bridge, beacon, parts, scenery), the spawn, the protected box and
+    the landmarks. Placement is fixed; only flower dressing uses ``seed``."""
+    rng = np.random.default_rng(seed)
+    x0, z = BRIDGE_ORIGIN
+    sx = BRIDGE_LANE
+    edge = x0 + sx // 2 - 3
+    # Irregular floating meadows, with a guaranteed clear construction lane.
+    for lo, hi in ((x0 + 4, edge - 1), (edge + 6, x0 + sx - 5)):
+        _island(w, (lo + hi + 1) / 2, z + 0.5, (hi - lo + 1) / 2, 9,
+                sky, 10, float(rng.uniform(0, 6)), (lo, hi))
+    for lo, hi in ((edge - 6, edge - 1), (edge + 6, edge + 11)):
+        w.fill_box((lo, sky - 2, z - 4), (hi, sky, z + 4), B.MOSS_STONE)
+        w.fill_box((lo, sky, z - 4), (hi, sky, z + 4), B.GRASS)
+    # The gap itself stays open sky.
+    w.fill_box((edge, sky - 12, z - 6), (edge + 5, sky + 8, z + 6), B.AIR)
+    satellites = [(x0 + sx * 0.30, z - 16, 5, 4, sky - 5),
+                  (x0 + sx * 0.70, z - 19, 7, 5, sky + 1),
+                  (x0 + sx * 0.87, z + 16, 5, 4, sky - 9),
+                  (x0 + sx * 0.18, z + 16, 4, 4, sky - 3)]
+    for cx, cz, rx, rz, top in satellites:
+        _island(w, cx, cz, rx, rz, top, 9, float(rng.uniform(0, 6)))
+        _tree(w, int(cx), top + 1, int(cz), 3)
+    for x, zz in ((edge - 7, z - 4), (edge - 8, z + 4), (edge + 10, z - 4), (x0 + sx - 9, z + 5)):
+        if w.get(x, sky, zz) == B.GRASS:
+            _tree(w, x, sky + 1, zz)
+    for x in range(x0 + 5, x0 + sx - 4):
+        if w.get(x, sky, z) == B.GRASS and x % 3 != 0:
+            w.set_block(x, sky, z, B.BRICK)
+    for x, zz in ((edge - 1, z - 4), (edge + 6, z + 4)):
+        for yy in range(sky - 7, sky):
+            w.set_block(x, yy, zz, B.VINE)
+    for _ in range(45):
+        x, zz = int(rng.integers(x0 + 3, x0 + sx - 3)), int(rng.integers(z - 8, z + 9))
+        if abs(zz - z) > 1 and w.get(x, sky, zz) == B.GRASS and w.get(x, sky + 1, zz) == B.AIR:
+            w.set_block(x, sky + 1, zz, B.FLOWER if rng.random() < 0.3 else B.TALL_GRASS)
+    arch_x = edge + 10
+    for zz in (z - 3, z + 3):
+        w.fill_box((arch_x, sky + 1, zz), (arch_x + 1, sky + 5, zz), B.BRICK)
+        w.fill_box((arch_x - 1, sky + 1, zz - 1), (arch_x + 1, sky + 1, zz + 1), B.MOSS_STONE)
+    w.fill_box((arch_x, sky + 6, z - 2), (arch_x + 1, sky + 6, z + 2), B.BRICK)
+    w.set_block(arch_x, sky + 5, z - 2, B.BRICK)
+    w.set_block(arch_x, sky + 5, z + 2, B.BRICK)
+    beacon = (edge + 8, sky + 1, z)
+    w.set_block(*beacon, B.BEACON)
+    parts = [dict(anchor=(edge - 4, sky + 1, z - 3)), dict(anchor=(edge - 4, sky + 1, z + 3))]
+    for part in parts:   # keep the two construction parts' footprints empty
+        x, y, zz = part["anchor"]
+        w.fill_box((x, y, zz), (x + 2, y + 2, zz), B.AIR)
+    meta = dict(bridge=(edge, sky, z, 6), beacon=beacon, parts=parts,
+                scenery=[dict(kind="sky_ring", pos=(arch_x + 0.4, sky + 4.3, z + 0.5),
+                              radius=2.2, height=5, semantic=B.SEM_INTERACTIVE, color=(102, 215, 190))])
+    spawn = (edge - 3.5, sky + 1.01, z + 0.5)
+    protect = ((x0, sky - 22, z - 26), (x0 + sx, sky + 10, z + 26))
+    landmarks = [Landmark("sky", "Aster workshop", spawn, radius=3)]
+    return meta, spawn, protect, landmarks

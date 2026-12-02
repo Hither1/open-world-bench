@@ -1,0 +1,272 @@
+"""Task runs, versioned suite manifests, deterministic replay and grouped reports.
+
+Agents receive detached observations and their own action space, never evaluator
+info or an environment handle. Native action schemas are preserved.
+"""
+from collections import defaultdict
+from copy import deepcopy
+import hashlib
+import importlib
+from importlib import metadata, resources
+import json
+from pathlib import Path
+import platform
+
+import numpy as np
+from gymnasium import spaces
+
+from .tasks import get_task
+
+FORMAT_VERSION = 1
+
+
+def plain(value):
+    if isinstance(value, np.ndarray):
+        return value.tolist()
+    if isinstance(value, np.generic):
+        return value.item()
+    if isinstance(value, dict):
+        return {str(k): plain(v) for k, v in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [plain(v) for v in value]
+    if isinstance(value, set):
+        return sorted(plain(v) for v in value)
+    return value
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(plain(value), sort_keys=True, allow_nan=False).encode()).hexdigest()
+
+
+def file_hash(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def write_json(path, value):
+    path = Path(path)
+    temporary = path.with_suffix(path.suffix + ".partial")
+    temporary.write_text(json.dumps(plain(value), indent=2, allow_nan=False) + "\n")
+    temporary.replace(path)
+
+
+def provenance():
+    """Hash both installed simulators; no Git checkout is needed."""
+    source = hashlib.sha256()
+    for name in ("owb", "open_world_bench"):
+        root = Path(importlib.import_module(name).__file__).parent
+        for path in sorted(root.rglob("*.py")):
+            source.update(f"{name}/{path.relative_to(root)}\0".encode())
+            source.update(path.read_bytes())
+    versions = {}
+    for name in ("open-world-bench", "numpy", "gymnasium", "scipy"):
+        try:
+            versions[name] = metadata.version(name)
+        except metadata.PackageNotFoundError:
+            versions[name] = "source checkout"
+    return dict(source_sha256=source.hexdigest(), packages=versions, python=platform.python_version())
+
+
+def load_suite(name):
+    if name not in ("smoke-v1", "core-v1", "memory-v1"):
+        raise ValueError("Unknown suite; choose smoke-v1, core-v1 or memory-v1")
+    return json.loads(resources.files("owb").joinpath(f"bench/suites/{name}.json").read_text())
+
+
+class SampleAgent:
+    def __init__(self, action_space):
+        self.action_space = action_space
+
+    def reset(self, seed):
+        self.action_space.seed(seed)
+
+    def __call__(self, observation):
+        return self.action_space.sample()
+
+
+def agent_factory(name):
+    if name == "random":
+        return SampleAgent
+    if name == "demo":
+        from .rollout import DemoPolicy
+        return lambda action_space: DemoPolicy()
+    module, separator, attribute = name.partition(":")
+    if not separator or not module or not attribute:
+        raise ValueError("Agent must be random, demo, or an importable module:Class")
+    factory = getattr(importlib.import_module(module), attribute)
+    if not callable(factory):
+        raise ValueError("Agent factory must be callable")
+    return factory
+
+
+def restore_action(space, value):
+    if isinstance(space, spaces.Dict):
+        if not isinstance(value, dict) or set(value) != set(space.spaces):
+            raise ValueError("Action fields do not match the task's action space")
+        return {key: restore_action(subspace, value[key]) for key, subspace in space.spaces.items()}
+    if isinstance(space, spaces.Discrete):
+        return value
+    return np.asarray(value, dtype=space.dtype)
+
+
+def outcome(spec, env, info):
+    return (bool(info.get("success", False)) if spec.success_defined else None,
+            info.get("task_progress"))
+
+
+def state_digest(env, observation, info):
+    native = getattr(env, "native", env)
+    method = getattr(native, "state_digest", None)
+    return digest(dict(state=method() if method else None, observation=observation, info=info))
+
+
+def run_task(task_id, output, *, agent="random", seed=7, max_steps=None, suite=None):
+    spec = get_task(task_id)
+    limit = spec.max_steps if max_steps is None else max_steps
+    if type(limit) is not int or not 0 < limit <= spec.max_steps:
+        raise ValueError(f"max_steps must be between 1 and {spec.max_steps}")
+    if agent == "demo" and not spec.demo_supported:
+        raise ValueError("demo supports shared-interface tasks only; use random or a custom agent")
+    factory = agent_factory(agent)
+    output = Path(output)
+    output.mkdir(parents=True, exist_ok=False)
+    config = dict(format_version=FORMAT_VERSION, task=spec.metadata(), seed=seed,
+                  agent=agent, max_steps=limit, information_condition="native_observation",
+                  start="reset", memory="reset_each_episode", suite=suite,
+                  observation_renderer="native sensor renderer", presentation_renderer=None,
+                  provenance=provenance())
+    module = importlib.import_module(factory.__module__)
+    source_file = getattr(module, "__file__", None)
+    config["agent_source"] = dict(module=module.__name__,
+                                 sha256=file_hash(source_file) if source_file else None)
+    write_json(output / "config.json", config)
+    steps = 0
+    try:
+        with spec.make(seed) as env:
+            # The agent owns this copy; seeding or editing it cannot mutate the simulator.
+            policy = factory(deepcopy(env.action_space))
+            if not callable(policy) or not callable(getattr(policy, "reset", None)):
+                raise ValueError("Agent must implement reset(seed) and __call__(observation)")
+            obs, info = env.reset(seed=seed)
+            policy.reset(seed)
+            config["initial_digest"] = state_digest(env, obs, info)
+            from dataclasses import asdict
+            native = getattr(env, "native", env)
+            config["native_config"] = asdict(native.cfg)
+            write_json(output / "config.json", config)
+            episode_return = 0.0
+            terminated = truncated = False
+            with (output / "actions.jsonl").open("w") as stream:
+                for steps in range(1, limit + 1):
+                    action = policy(deepcopy(obs))
+                    if not env.action_space.contains(action):
+                        raise ValueError("Agent returned an action outside the task's action space")
+                    obs, reward, terminated, truncated, info = env.step(action)
+                    episode_return += float(reward)
+                    row = dict(step=steps, action=plain(action), reward=float(reward),
+                               terminated=bool(terminated), truncated=bool(truncated))
+                    stream.write(json.dumps(row, allow_nan=False) + "\n")
+                    stream.flush()
+                    if terminated or truncated:
+                        break
+            success, progress = outcome(spec, env, info)
+            summary = dict(task_id=task_id, seed=seed, steps=steps, success=success,
+                           success_defined=spec.success_defined, task_progress=progress,
+                           episode_return=episode_return,
+                           stop_reason="terminated" if terminated else "time_limit" if truncated else "action_limit",
+                           final_digest=state_digest(env, obs, info),
+                           actions_sha256=file_hash(output / "actions.jsonl"), status="finished")
+            write_json(output / "summary.json", summary)
+        verify_task(output)
+        return summary
+    except Exception as exc:
+        write_json(output / "error.json", dict(status="error", error_type=type(exc).__name__, steps=steps))
+        raise
+
+
+def verify_task(directory):
+    directory = Path(directory)
+    # A previous success must not survive a failed re-verification.
+    verification = directory / "verification.json"
+    verification.unlink(missing_ok=True)
+    config = json.loads((directory / "config.json").read_text())
+    summary = json.loads((directory / "summary.json").read_text())
+    if config.get("format_version") != FORMAT_VERSION:
+        raise ValueError("Unsupported recording format")
+    if config["provenance"] != provenance():
+        raise ValueError("Replay requires the recorded simulator sources and dependency versions")
+    if file_hash(directory / "actions.jsonl") != summary["actions_sha256"]:
+        raise ValueError("Action log checksum differs")
+    spec = get_task(config["task"]["id"])
+    if spec.metadata() != config["task"]:
+        raise ValueError("Task specification changed")
+    with spec.make(config["seed"]) as env:
+        obs, info = env.reset(seed=config["seed"])
+        if state_digest(env, obs, info) != config["initial_digest"]:
+            raise ValueError("Initial state differs")
+        count = 0
+        episode_return = 0.0
+        terminated = truncated = False
+        with (directory / "actions.jsonl").open() as stream:
+            for count, line in enumerate(stream, 1):
+                if terminated or truncated or count > config["max_steps"]:
+                    raise ValueError("Action log exceeds episode limits")
+                row = json.loads(line)
+                action = restore_action(env.action_space, row["action"])
+                obs, reward, terminated, truncated, info = env.step(action)
+                if (row["step"], row["reward"], row["terminated"], row["truncated"]) != (
+                        count, float(reward), bool(terminated), bool(truncated)):
+                    raise ValueError(f"Replay diverged at step {count}")
+                episode_return += float(reward)
+        success, progress = outcome(spec, env, info)
+        if (count != summary["steps"] or count == 0 or
+                state_digest(env, obs, info) != summary["final_digest"] or
+                (success, progress, episode_return) !=
+                (summary["success"], summary["task_progress"], summary["episode_return"])):
+            raise ValueError("Final state or score differs")
+    result = dict(replay_verified=True, checked_actions=count,
+                  config_sha256=file_hash(directory / "config.json"),
+                  summary_sha256=file_hash(directory / "summary.json"),
+                  actions_sha256=summary["actions_sha256"])
+    write_json(verification, result)
+    return result
+
+
+def report_runs(roots):
+    """Keep different tasks, budgets, agents, conditions and code versions apart."""
+    groups, excluded, seen = defaultdict(list), [], set()
+    for root in roots:
+        for path in sorted(Path(root).rglob("config.json")):
+            folder = path.parent.resolve()
+            if folder in seen:
+                continue
+            seen.add(folder)
+            config = json.loads(path.read_text())
+            if config.get("format_version") != FORMAT_VERSION:
+                excluded.append(dict(directory=str(folder), reason="legacy format; use checkpoint_report"))
+                continue
+            try:
+                summary = json.loads((folder / "summary.json").read_text())
+                verified = json.loads((folder / "verification.json").read_text())
+                if (folder / "error.json").exists() or not verified.get("replay_verified"):
+                    raise ValueError("failed run")
+                for file, field in (("config.json", "config_sha256"), ("summary.json", "summary_sha256"),
+                                    ("actions.jsonl", "actions_sha256")):
+                    if file_hash(folder / file) != verified[field]:
+                        raise ValueError("changed recording")
+            except (OSError, ValueError, KeyError):
+                excluded.append(dict(directory=str(folder), reason="incomplete, failed or unverified recording"))
+                continue
+            group = {key: config[key] for key in ("task", "agent", "max_steps", "information_condition",
+                                                 "start", "memory", "suite", "provenance", "agent_source")}
+            groups[json.dumps(group, sort_keys=True)].append(summary)
+    result = []
+    for key, episodes in sorted(groups.items()):
+        group = json.loads(key)
+        scored = [e for e in episodes if e["success_defined"]]
+        group.update(episodes=len(episodes), seeds=[e["seed"] for e in episodes],
+                     success_rate=sum(e["success"] for e in scored) / len(scored) if scored else None,
+                     mean_task_progress=float(np.mean([e["task_progress"] for e in episodes
+                                                       if e["task_progress"] is not None]))
+                     if any(e["task_progress"] is not None for e in episodes) else None)
+        result.append(group)
+    return dict(groups=result, excluded=excluded)

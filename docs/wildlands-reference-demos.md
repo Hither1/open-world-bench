@@ -1,12 +1,11 @@
 # Wildlands reference demonstrations
 
-**Working-memory update (2026-11-24):** the videos, traces and preview images on
-this page predate the working-memory probes `WM-WA07`, `WM-WB11` and `WM-WB15`
-and do not replay on the current code. New replay-verified traces that include
-the probes are in [`assets/evaluation/working-memory/wildlands/`](../assets/evaluation/working-memory/wildlands/).
-They have not been rendered. The Wildlands checkpoint bank was also collected
-before the probes and must be re-collected before checkpoint starts can restore
-from it. See [Working-memory probes](#working-memory-probes).
+**Shared-world update (2026-11-30):** tasks A and B now run in one Wildlands
+world, the same for every task and seed ([details](#world-creatures-and-skills)).
+The traces, checkpoint bank, walkthrough videos and previews on this page were
+re-collected, replay-verified and re-rendered in Cycles in that world. The traces
+include the working-memory probes `WM-WA07`, `WM-WB11` and `WM-WB15`, and are the
+same files as [`assets/evaluation/working-memory/wildlands/`](../assets/evaluation/working-memory/wildlands/).
 
 **Current status:** both complete action traces are independently replay-verified,
 and both walkthroughs are rendered in Blender Cycles (OptiX, 48 samples) with the
@@ -33,8 +32,8 @@ gameplay recordings. Every intervening primitive action is preserved in the logs
 
 | Course | Milestones | Primitive actions | Simulated time | Video |
 | --- | --- | --- | --- | --- |
-| A: The Frostbound Pass | 12/12 | 1,018 | 203.6 seconds | [MP4](../assets/demos/wildlands-reference/task-a-seed-7/walkthrough.mp4) |
-| B: The Valley Before the Storm | 24/24 | 1,791 | 358.2 seconds | [MP4](../assets/demos/wildlands-reference/task-b-seed-7/walkthrough.mp4) |
+| A: The Frostbound Pass | 12/12 | 1,237 | 247.4 seconds | [MP4](../assets/demos/wildlands-reference/task-a-seed-7/walkthrough.mp4) |
+| B: The Valley Before the Storm | 24/24 | 2,672 | 534.4 seconds | [MP4](../assets/demos/wildlands-reference/task-b-seed-7/walkthrough.mp4) |
 
 Both runs use seed 7 and complete without a death. These are valid reference
 solutions, not optimality certificates or estimates of benchmark difficulty.
@@ -117,10 +116,11 @@ from policy observations (including the model runner's observation view) once th
 agent leaves reach of the source.
 
 The probes changed collision geometry and the A07, B11 and B15 mechanisms, so
-the traces were re-collected. They match the current-code checkpoint-bank traces
-exactly through A06 and B10. Course A now takes 1,205 actions (241.0 simulated
-seconds) and course B 2,651 actions (530.2 seconds), both complete without a
-death. The controller is `WorkingMemoryReferencePolicy` in
+the traces were re-collected. They were collected again on 2026-11-30 when both
+courses moved into [one shared world](#world-creatures-and-skills). Course A
+now takes 1,237 actions (247.4 simulated seconds) and course B 2,672 actions
+(534.4 seconds), both complete without a death; the probe delays in the table
+above are unchanged. The controller is `WorkingMemoryReferencePolicy` in
 [`owb/scripts/wildlands_reference.py`](../owb/scripts/wildlands_reference.py).
 It extends the unchanged base policy, parses each cue from the observation text
 right after inspecting its source, and keeps the cue in its own memory. It also
@@ -139,6 +139,24 @@ and `working_memory_layout` (positions, drawn content and cue text, evaluator-on
 
 The course is collision geometry, not presentation:
 
+- **One world for every task and run.** Tasks A and B, the survival sandbox and
+  both gym ids run in the same Wildlands world: terrain, relief, river, roads,
+  courtyards and every structure are built from one facility map (`FACILITIES`
+  in [`owb/env/wildlands_reference.py`](../owb/env/wildlands_reference.py)) and
+  a fixed `WORLD_SEED`, never the run seed or the task. The run seed places
+  creatures and draws task content (clue values, probe codes). Each site holds one fixed facility
+  (counterweight gate, thermal tower, flow manifold, kitchen, stores warehouse,
+  coupling-bay store, wind deck, or courtyard), and a task only chooses which
+  facilities its milestones use. A facility a task does not use stands idle (a
+  closed gate, an unlit hearth, a dry manifold). Tasks still differ in mechanism
+  state, control posts, cue boards, movable props (counterweight slabs,
+  ingredients), start time, weather events and B's yard guard. A test checks
+  that both tasks, the sandbox and different seeds reset to identical voxels,
+  climate maps, roads and river.
+  To share sites, A03 (thermal) and A04 (counterweight) swapped places to match
+  B04 and B03, and B07's flow circuit moved from (108, 60) to (96, 60) beside
+  the stores warehouse. These changes replace the earlier per-task worlds, so
+  traces collected before 2026-11-30 do not replay.
 - **Organic ground.** Roads meander between the same junctions with varying
   width; pads are irregular; earth banks slope into the natural terrain instead
   of vertical walls ([`owb/world/organic.py`](../owb/world/organic.py)). Two

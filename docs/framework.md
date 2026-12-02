@@ -1,18 +1,41 @@
 # Shared environment and rollout framework
 
-Use `owb.make_env("teyvat")` for the Genshin-inspired environment and
-`owb.make_env("wildlands")` or `owb.make_env("skylands")` for the Zelda-inspired
-environments. All expose the
-same Gymnasium spaces, control conventions, capability masks, and episode
-summaries. Adapters preserve the separate simulators and their native APIs.
+Every runnable task is built the same way and returns the same Gymnasium
+interface: identical spaces, control conventions, capability masks, `info`
+fields, and episode summaries. Adapters translate to and from the separate
+simulators; native simulation code, rewards, and task definitions are unchanged.
 
-`owb.make_env("skylands")` runs the three-layer construction course; see the
-[Skylands guide](skylands.md). `owb.available_environments()` lists all three.
-The common interface is now **schema version 3**, which adds `pointer` and
-`click` for the on-screen world map (see [World map](#world-map)). Version 2
-added construction commands, `part`, `build_move`, `construction`, and
-`build_state`. Use `neutral_action()` to initialize every field. Version 2
-actions without `pointer`/`click` are accepted as "no click"; version 1 action
+```python
+import owb
+
+env = owb.make_env("wildlands", task="task-a")   # environment + task name
+env = owb.make_env("wildlands/task-a-v1")        # the same env, by task id
+env = owb.make_task("wildlands/task-a-v1")       # the same env, at the task's recorded resolution
+```
+
+| Environment | Tasks (`task=`; first is the default) |
+| --- | --- |
+| `teyvat` | `summit`, `cleansing`, `desert` |
+| `wildlands` | `survival` (open world), `task-a`, `task-b`, `probe-working`, `probe-episodic`, `probe-spatial`, `probe-semantic`, `probe-procedural` |
+| `skylands` | `bridge` (construction trial), `task-a`, `task-b` |
+
+`owb list` prints the full ids, step budgets and scopes. Without `max_steps`, an
+env runs for its task's budget (for example 14,000 decisions for Wildlands
+Task A). `info["task"]` and `info["episode"]["task"]` name the task.
+
+Minecraft and mobile manipulation are listed by `owb.bench.environment_specs()`
+but are not wired in: `make_env("minecraft")` raises with a pointer to their
+docs. Minecraft runs through MFM's harness on the real game; the lemon tart is a
+native robosuite env whose 12-dimensional arm action does not fit this schema.
+
+The common interface is **schema version 4**. It adds `target`, `option`, and
+`vector` for the Wildlands and Skylands authored tasks, their interaction
+commands, and `control_mask` (see [Task controls](#task-controls)). Version 3
+added `pointer` and `click` for the on-screen world map (see
+[World map](#world-map)). Version 2 added construction commands, `part`,
+`build_move`, `construction`, and `build_state`. Use `neutral_action()` to
+initialize every field. Version 2 and 3 actions without the later fields are
+accepted with those fields at their neutral values; version 1 action
 dictionaries and recordings need the version 2 fields filled with zero.
 
 ## One pipeline
@@ -22,13 +45,13 @@ import owb
 from owb.bench import BenchmarkConfig, RandomPolicy, run_episode
 
 config = BenchmarkConfig(seed=7, max_steps=100, image_size=(96, 72))
-for name in owb.available_environments():
+for name in owb.available_environments():  # each environment's default task
     with owb.make_env(name, config=config) as env:
         print(run_episode(env, RandomPolicy(), seed=7))
 ```
 
-The common configuration sets seed, `small`/`full` variant, image size `(width,
-height)`, decision limit, decision duration, and optional goal hints. Keyword
+The common configuration sets task, seed, `small`/`full` variant, image size
+`(width, height)`, decision limit, decision duration, and optional goal hints. Keyword
 overrides work too: `owb.make_env("teyvat", max_steps=100)`.
 
 Decisions advance 0.2 simulated seconds by default: six Teyvat physics ticks or
@@ -36,8 +59,11 @@ two Wildlands ticks. `decision_seconds` must be a positive integer multiple of
 the native physics timestep. Death can end a decision early. Native movement
 speeds, camera rates, and gameplay remain different.
 
-Advanced settings use `native_config=open_world_bench.EnvConfig(...)` for Teyvat
-or `native_config=owb.EnvConfig(...)` for Wildlands/Skylands. The factory copies it; common
+Advanced settings use `native_config=owb.EnvConfig(...)` for the Wildlands and
+Skylands open worlds. Teyvat and the authored Wildlands/Skylands tasks do not
+accept a native configuration, because their worlds and settings are fixed; for
+the authored tasks only image size, render quality, horizon, and decision
+duration are applied, and the variant has no effect. The factory copies it; common
 seed, resolution, horizon, timing, and required interface modes take precedence.
 The variant selects defaults only without a native configuration. `env.native`
 exposes the simulator for debugging.
@@ -60,20 +86,43 @@ these sensor settings; see the [rendering guide](rendering.md).
 | `move` | float32 `[forward, right]` in `[-1, 1]`, relative to horizontal view direction. |
 | `look` | float32 `[turn right, look up]` in `[-1, 1]`. |
 | `buttons` | Six bits: jump, sprint, climb, glide, dive, crouch. |
-| `command` | Index in `COMMANDS`: none, interact, attack, skill, burst, eat, cook, equip, stow, grab, place, rotate, ascend. |
+| `command` | Index in `COMMANDS`: none, interact, attack, skill, burst, eat, cook, equip, stow, grab, place, rotate, ascend, then the authored-task commands (`TASK_COMMANDS`): inspect, operate, grip, drag, drop, install, pick, mount, turn_part, load, unload, drive, use, take, cache, retrieve, reverse, cancel, haul, release, feed, ride, dismount, whistle. |
 | `swap` | 0 keeps the character; 1–4 selects a party slot. |
 | `slot` | Inventory slot 0–31. |
 | `ingredients` | Five entries: 0 unused, 1–32 selects inventory slot 0–31. |
 | `part`, `build_move` | Part ID 0–8 and three floats for grid manipulation in Skylands; see its guide. |
 | `pointer`, `click` | Normalised screen point `[u, v]` in `[0, 1]` (u right, v down) and 0/1. A click on the map logo opens or closes the world map. |
+| `target`, `option`, `vector` | Authored tasks only; see [Task controls](#task-controls). |
 
-`command_mask`, `button_mask`, and `swap_mask` describe backend support, not
+`command_mask`, `button_mask`, `swap_mask`, and `control_mask` (over `target`,
+`option`, `vector`) describe backend support, not
 current cooldown/proximity readiness. Unsupported but well-formed requests consume
 a decision and emit `action_unavailable`; supported movement still executes.
 Malformed actions fail before advancing. One command executes per decision.
 Teyvat swaps before skill logic, and translates glide/dive requests to its jump
 control only in the relevant movement states. Native APIs retain richer native
 simultaneous-button combinations.
+
+## Task controls
+
+The Wildlands and Skylands authored tasks (`task-a`, `task-b`, and the Wildlands
+probes) name the object an interaction acts on instead of resolving it from the
+view. The instruction lists the controls in reach as `id:symbol`, for example
+`Nearby controls 1:wave, 39:wave`. Send that id as `target` with an interaction
+command such as `inspect`, `operate`, or `install`; the simulator still checks
+reach and line of sight, so a target cannot be used from afar. `target=0` means
+no target. Skylands adds `option` (0–3, for example a keypad digit or cargo
+choice), and Wildlands adds `vector` (a displacement in `[-1, 1]^3` for `drag`).
+
+Teyvat has no such control: its interactions act on what is in front of the
+character. This is a real difference between the tasks, and `control_mask`
+reports it. A nonzero control the backend does not accept, or a `target` above
+the task's range (255 in Wildlands, 511 in Skylands), emits `action_unavailable`
+and is ignored for that decision.
+
+A native reference trace replays to the same final state digest through
+`make_env` as through the native env (checked on Wildlands Task A; translate the
+native command index by name and put the native fifth button in `dive`).
 
 ## World map
 
@@ -105,7 +154,7 @@ the native `world_map=False` option.
 | `rgb` | uint8 `(height, width, 3)`. |
 | `proprio` | `(12,)`: forward/right/up velocity in m/s, health/stamina fractions, grounded/airborne/swimming/climbing/gliding flags, time-of-day sine/cosine. |
 | `instruction` | Up to 1024 printable characters: quest or local survival description. |
-| `party` | `(30,)` Teyvat party state; see README for layout. |
+| `party` | `(30,)` Teyvat party state; see the [party layout](teyvat-combat.md). |
 | `inventory` | `(32, 16)` Wildlands stacks; `owb.env.INVENTORY_COLUMNS` and `ITEM_IDS` define the vocabulary. |
 | `survival` | `(8,)` Wildlands weather/time state; names in `owb.env.SURVIVAL_NAMES`. |
 | `minimap` | `(32, 32)` Wildlands visited-cell map. |
@@ -145,13 +194,13 @@ Reset before stepping and after termination or truncation. Reusing a seed
 reproduces trajectories and action-space samples; reset without a seed reuses the
 last seed. Nonempty reset options are rejected.
 
-Common info reports schema version, environment, seed, steps, simulated seconds,
+Common info reports schema version, environment, task, seed, steps, simulated seconds,
 decision duration, return, health, stamina, success, task progress, terminal flags,
 termination reason, structured events, backend metrics, and native diagnostics.
 Ended episodes include an `episode` summary. Success/death takes precedence over
 a coincident time limit, so terminal flags are not both true.
 
-Teyvat success means questline completion, and its default respawn is preserved.
+Teyvat success means completing the task's final goal; respawn on death is disabled.
 Wildlands has no victory predicate, so success and task progress are `None`.
 Skylands succeeds after building the crossing, reaching the far island, and
 interacting with the beacon; its progress is 0, 0.5 (bridge), or 1 (success).
@@ -183,8 +232,7 @@ Code login; select `--policy claude --model claude-opus-5-5` and pass
 
 ## Recorded demos
 
-Example artifacts: [shared pipeline recording](../assets/demos/shared-framework.gif)
-and [Teyvat renderer update](../assets/demos/teyvat-style.png).
+Example artifact: [shared pipeline recording](../assets/demos/shared-framework.gif).
 
 ```bash
 pip install -e ".[dev,video]"

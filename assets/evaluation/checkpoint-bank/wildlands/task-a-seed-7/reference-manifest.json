@@ -2,10 +2,10 @@
   "task": "a",
   "seed": 7,
   "controller": "privileged native-action reference policy",
-  "initial_digest": "518d459c004fa2acd9a6353cf9aea7ee0fb4fa15ffc333760fd2d2bf9d03020c",
-  "final_digest": "ccd429d895a1bc2131d31154b84fb01101944da0faf1a4ff6a5cf5451eee02d7",
-  "decisions": 999,
-  "simulated_seconds": 199.79999999999293,
+  "initial_digest": "58ff7108186a4a1b28a2617212e1a13df682a0b91f9c542acb0dff93a09e9cb8",
+  "final_digest": "6553bd1b5df8b78ee102b7c05cb59344d9555398429b4069bb5f4d76acdc3b32",
+  "decisions": 1237,
+  "simulated_seconds": 247.39999999999023,
   "milestones": [
     {
       "id": "A01",
@@ -14,66 +14,66 @@
     },
     {
       "id": "A02",
-      "step": 103,
-      "seconds": 20.6
+      "step": 101,
+      "seconds": 20.2
     },
     {
       "id": "A03",
-      "step": 179,
-      "seconds": 35.8
+      "step": 211,
+      "seconds": 42.2
     },
     {
       "id": "A04",
-      "step": 304,
-      "seconds": 60.8
+      "step": 322,
+      "seconds": 64.4
     },
     {
       "id": "A05",
-      "step": 371,
-      "seconds": 74.2
+      "step": 410,
+      "seconds": 82.0
     },
     {
       "id": "A06",
-      "step": 443,
-      "seconds": 88.6
+      "step": 480,
+      "seconds": 96.0
     },
     {
       "id": "A07",
-      "step": 484,
-      "seconds": 96.8
+      "step": 606,
+      "seconds": 121.2
     },
     {
       "id": "A08",
-      "step": 527,
-      "seconds": 105.4
+      "step": 773,
+      "seconds": 154.6
     },
     {
       "id": "A09",
-      "step": 693,
-      "seconds": 138.6
+      "step": 937,
+      "seconds": 187.4
     },
     {
       "id": "A10",
-      "step": 757,
-      "seconds": 151.4
+      "step": 1001,
+      "seconds": 200.2
     },
     {
       "id": "A11",
-      "step": 784,
-      "seconds": 156.8
+      "step": 1028,
+      "seconds": 205.6
     },
     {
       "id": "A12",
-      "step": 999,
-      "seconds": 199.8
+      "step": 1237,
+      "seconds": 247.4
     }
   ],
   "required": 12,
   "success": true,
   "events": {
     "clue_exposed": 4,
-    "milestone_complete": 12,
     "npc_denned": 8,
+    "milestone_complete": 12,
     "horse_calmed": 1,
     "mounted": 4,
     "dismounted": 4,
@@ -83,13 +83,16 @@
     "magnetic_move": 97,
     "magnetic_drop": 5,
     "counterweight_open": 3,
-    "land": 8,
+    "land": 10,
+    "riding_improved": 1,
     "thermal_control": 6,
     "jump": 3,
     "updraft": 6,
     "thermal_landed": 3,
-    "riding_improved": 1,
-    "apple_fell": 7,
+    "apple_fell": 5,
+    "wm_cue_read": 1,
+    "wm_entry": 4,
+    "wm_attempt": 1,
     "item_exchange": 2,
     "npc_emerged": 8,
     "equip": 1,
@@ -109,19 +112,73 @@
     "Training procedures are readable local instructions plus observable practice, not a separately animated teacher.",
     "Role mappings, material/shape transfer variants, regional temperature exposure, and learning-from-memory ablations remain incomplete.",
     "Repair parts use a separate persistent satchel; ordinary food uses native inventory and cooking.",
-    "The road and bridge really change voxel collision; no controller teleportation or direct completion edits."
+    "The road and bridge really change voxel collision; no controller teleportation or direct completion edits.",
+    "Working-memory probes WM-WA07, WM-WB11 and WM-WB15 are physical requirements of A07, B11 and B15; the controller reads each cue from the observation text at its source and keeps it in its own memory."
   ],
+  "working_memory": {
+    "WM-WA07": {
+      "milestone": "A07",
+      "kind": "hold",
+      "load": 4,
+      "control": false,
+      "solved": true,
+      "attempts": 1,
+      "first_attempt_correct": true,
+      "cue_reads": 1,
+      "first_attempt_delay": {
+        "decisions": 119,
+        "seconds": 23.8
+      },
+      "solve_delay": {
+        "decisions": 119,
+        "seconds": 23.8
+      }
+    }
+  },
+  "working_memory_layout": {
+    "WM-WA07": {
+      "milestone": "A07",
+      "kind": "hold",
+      "load": 4,
+      "source": [
+        130.5,
+        30.0,
+        58.5
+      ],
+      "use_site": [
+        119.05,
+        33.175,
+        63.5
+      ],
+      "straight_line_m": 12.89,
+      "items": [
+        "6",
+        "4",
+        "5",
+        "8"
+      ],
+      "expected": [
+        "6",
+        "4",
+        "5",
+        "8"
+      ],
+      "cue": "Depot dispatch board: the stores locker code is 6 4 5 8. Key it in on the locker keypad inside the stores room.",
+      "control": false
+    }
+  },
   "sources": {
-    "owb/env/wildlands_reference.py": "6ae57f0aa7391fd769971d7133bea44dd1c78be90c4205513d9a861a0733eb7d",
+    "owb/env/wildlands_reference.py": "94f3bc8cd65a43a9bcc51031c314380989b7a9b8d105128192fa8c5532838443",
     "owb/bench/baselines/wildlands_reference.py": "385a3c7fde8cee46295728931a5ce2ed99037c51c018feda4055b8ac1e7a0e9e",
-    "owb/scripts/wildlands_reference.py": "230205fb70217505c5a293dbbdb34f14f73e0f39d1ca08357fcd4fb366c3a596",
+    "owb/core/working_memory.py": "714f2138021effed0a8c8e38b77de3fc1d81f6e1dc65f5093760d92766b5ff96",
+    "owb/scripts/wildlands_reference.py": "5f28ade94f54cea64d55529992ee2a64e770b7af0d20a2cf34b41edf3f7d7f58",
     "owb/env/wildlands.py": "6dc38f0300d77cc7f732d0552cde84db2c15262736dc58d27a588c4063517997",
     "owb/physics/character.py": "d50248592907b56e762033542196ea223d66477275edc6cc4115eb3f48ed1446",
     "owb/physics/bodies.py": "a4be41f31c7ebbde580fc03729cad4527023b6a8faa66ac20a8b752e51ece214",
-    "owb/physics/elements.py": "7da9a13c25d896a161a542bdb57a34ca701187246e23ab9f0ee4dc37d198116f",
-    "owb/render/scene_export.py": "cdfa39b46aafba3a22878c924d38ea164690f6e919dafda24c26523a10932749",
-    "owb/render/blender_scene.py": "ae3b16fa80e1dbc0148badcad620ddfb6b964745ad922d8f30df8333dea43990",
-    "owb/render/dressing.py": "0108db6882a9a68f7bb5f47a1ff5ecd0336c56e9f3eeecba1ef8726226f4d3cb",
+    "owb/physics/elements.py": "09b063f534d3bbbb78b0272556812c117422447f68d40f619f26c491d069c356",
+    "owb/render/scene_export.py": "c2417b795947e527e548d43fb87187706476996820bc5a12b85e21b49e2ebbdb",
+    "owb/render/blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
+    "owb/render/dressing.py": "4fa856288a57e64569de4488429aa8ea14968e2e38f97324295fa0c55e7759af",
     "owb/render/presentation.py": "98b8c200be5953d9ef884c32de507b71b9639165c769d25e80ee056b6e1433d7",
     "owb/render/video.py": "f908ca8ff1f34acf473cbc16e64d28a013521fd659386687190d7505e10939c0",
     "owb/render/cycles_batch.py": "cbad2360348f5b7092cf25398a8cb7936a6827c1b36a29f37264eaf135f02791",
@@ -136,5 +193,5 @@
     "owb/sim/survival.py": "a7540f25dc3203ed1b9b5ef69339d2bc8b3f356df8b7b95469e8036e6070d454",
     "owb/world/relief.py": "c42af37728dc72d8ce951e7501cb7f7524749a957e0996fd3308005421040dc1"
   },
-  "actions_sha256": "f42dfa130f099e2ea9f832d5ba80aa2403085f071e820568d499c0cb21b46c9a"
+  "actions_sha256": "18ca2a33860586a49a6916bf26653cb91ed8a7203dd370dbe8a0b712c68fe4f2"
 }

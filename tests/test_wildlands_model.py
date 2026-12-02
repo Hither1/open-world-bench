@@ -98,6 +98,7 @@ def test_transport_resume_preserves_world_memory_and_budget(tmp_path,monkeypatch
 def _prompt(client,k=0): return json.loads(client.requests[k]['input'][0]['content'][0]['text'])
 
 
+@pytest.mark.checkpoint_bank
 def test_checkpoint_start_restores_verified_state_and_budgets_only_model_actions(tmp_path,monkeypatch):
     from owb.bench import checkpoints
     monkeypatch.setattr(WildlandsReferenceEnv,'render',lambda _:np.zeros((180,320,3),np.uint8))
@@ -117,6 +118,7 @@ def test_checkpoint_start_restores_verified_state_and_budgets_only_model_actions
     assert 'explanation' not in json.dumps(client.requests) and 'digest' not in json.dumps(client.requests)
 
 
+@pytest.mark.checkpoint_bank
 def test_checkpoint_clue_memory_and_stop_after_count_from_the_checkpoint(tmp_path,monkeypatch):
     from owb.bench import checkpoints
     monkeypatch.setattr(WildlandsReferenceEnv,'render',lambda _:np.zeros((180,320,3),np.uint8))

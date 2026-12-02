@@ -24,9 +24,10 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+from .data import checkpoint_root
 
 ROOT = Path(__file__).resolve().parents[2]
-BANK_ROOT = ROOT / 'assets' / 'evaluation' / 'checkpoint-bank'
+BANK_ROOT = checkpoint_root()  # compatibility constant; bank_dir honours current overrides
 
 
 def sha(path):
@@ -34,7 +35,18 @@ def sha(path):
 
 
 def bank_dir(world, task, seed):
-    return BANK_ROOT / world / f'task-{task}-seed-{seed}'
+    return checkpoint_root() / world / f'task-{task}-seed-{seed}'
+
+
+def resolve_bank(recorded_path):
+    """Resolve portable roots while retaining older repository-relative manifests."""
+    path = Path(recorded_path)
+    if path.is_absolute():
+        return path
+    legacy = Path('assets/evaluation/checkpoint-bank')
+    if path.is_relative_to(legacy):
+        return checkpoint_root() / path.relative_to(legacy)
+    return ROOT / path
 
 
 def read_rows(directory):
@@ -81,6 +93,11 @@ def build_index(directory):
 
 def load(directory):
     directory = Path(directory)
+    if not (directory / 'checkpoints.json').is_file():
+        raise FileNotFoundError(
+            f'No checkpoint bank at {directory}. Collect a bank with '
+            'python -m owb.scripts.checkpoint_bank collect --world WORLD --task TASK --seed SEED, '
+            'or set OWB_CHECKPOINT_ROOT / pass --bank to an existing verified bank.')
     index = json.loads((directory / 'checkpoints.json').read_text())
     if sha(directory / 'actions.jsonl') != index['actions_sha256']:
         raise RuntimeError('Bank action log hash differs from its index')

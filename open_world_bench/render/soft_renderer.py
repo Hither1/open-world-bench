@@ -128,9 +128,13 @@ class SoftRenderer(Renderer):
         sand_w = (mth.smoothstep(4.2, 0.6, y) * np.clip(1.0 - slope / np.radians(34.0), 0.0, 1.0))[:, None]
         albedo = albedo * (1.0 - sand_w) + BIOME_ALBEDO[BEACH][None, :] * sand_w
 
-        if getattr(getattr(world, "campaign", None), "task", None) == "desert":
-            albedo = np.broadcast_to((.66, .49, .29), albedo.shape).copy()
-            albedo = albedo * (1-rock_w) + np.array((.49,.36,.24))*rock_w
+        campaign = getattr(world, "campaign", None)
+        if campaign is not None:
+            # The shared island's desert region, wherever the active task is.
+            from ..campaign_world import sand_weight
+            dry = sand_weight(x, z, campaign.scale)[:, None]
+            sand = np.array((.66, .49, .29)) * (1 - rock_w) + np.array((.49, .36, .24)) * rock_w
+            albedo = albedo * (1 - dry) + sand * dry
 
         # Gentle macro variation only -- enough to break up flat fields.
         var = nz.fbm(x / 34.0, z / 34.0, world.cfg.seed + 601, octaves=3)
