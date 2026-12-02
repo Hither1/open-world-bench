@@ -111,13 +111,13 @@
           </div>
         </details>
         <div class="task-map-card">
-          <div class="task-map-toolbar"><p><strong>Explore the task</strong><span> Select a stage to inspect its milestones.</span></p><label class="memory-toggle"><input type="checkbox" id="memory-links" checked> Memory connections</label></div>
+          <div class="task-map-toolbar"><p><strong>Explore the task</strong><span> Select a milestone to inspect it.</span></p><label class="memory-toggle"><input type="checkbox" id="memory-links" checked> Memory connections</label></div>
           <div class="map-legend"><span><i class="legend-line"></i>Task structure</span><span id="memory-legend"><i class="legend-line memory"></i>Remember &amp; reuse</span><span class="map-scroll-hint">Scroll sideways to explore the diagram.</span></div>
           <div class="task-map-scroll" id="task-map-scroll" role="region" aria-label="Interactive task diagram" tabindex="0"><div class="task-map" id="task-map"><svg id="task-connections" aria-hidden="true"></svg><div id="task-nodes" role="group" aria-label="Task stages"></div></div></div>
           <p class="task-route-note" id="task-route-note"></p>
         </div>
         <section class="stage-inspector" aria-labelledby="stage-title">
-          <div class="stage-heading"><div><p class="eyebrow" id="stage-position"></p><h3 id="stage-title"></h3><p id="stage-note"></p></div><div class="stage-pagination"><button type="button" id="stage-previous" aria-label="Previous stage">Previous</button><button type="button" id="stage-next" aria-label="Next stage">Next</button></div></div>
+          <div class="stage-heading"><div><p class="eyebrow" id="stage-position"></p><h3 id="stage-title"></h3><p id="stage-note"></p></div><div class="stage-pagination"><button type="button" id="stage-previous" aria-label="Previous milestone">Previous</button><button type="button" id="stage-next" aria-label="Next milestone">Next</button></div></div>
           <div class="stage-detail-grid"><div id="stage-milestones" role="group" aria-label="Milestones in this stage"></div><div class="milestone-detail" aria-live="polite" aria-atomic="true"><span class="milestone-id" id="milestone-id"></span><h4 id="milestone-title"></h4><p id="milestone-description"></p><figure class="milestone-figure" id="milestone-figure" hidden><a id="milestone-figure-link" target="_blank" rel="noopener"><img id="milestone-figure-image" alt="" decoding="async"></a><figcaption><span id="milestone-figure-caption"></span> <span class="milestone-figure-renderer" id="milestone-figure-renderer"></span></figcaption></figure><p class="milestone-figure-missing" id="milestone-figure-missing" hidden></p><button type="button" id="watch-milestone" class="reference-link" hidden>Watch this milestone</button></div></div>
           <div id="stage-memory" class="stage-memory"></div>
         </section>

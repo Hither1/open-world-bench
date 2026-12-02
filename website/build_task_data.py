@@ -1,6 +1,7 @@
 """Build the public task explorer from the repository's task specifications.
 
-The diagrams are editorial groupings, never simulator input. Milestone tables
+Each diagram draws one box per milestone. Stage names are editorial labels for
+consecutive milestones, never simulator input. Milestone tables
 are read verbatim (with Markdown formatting removed); missing/duplicate IDs fail
 the build instead of silently publishing an incomplete diagram.
 """
@@ -35,8 +36,9 @@ def rows(doc, prefix):
     return found
 
 
-def phase(title, ids, note, position=None):
-    return dict(title=title, ids=ids.split(), note=note, position=position)
+def phase(title, ids, note):
+    """An editorial stage: a label shared by consecutive milestones."""
+    return dict(title=title, ids=ids.split(), note=note)
 
 
 def span(prefix, start, end):
@@ -50,8 +52,38 @@ def item(ident, title, detail):
 TASKS = []
 
 
+def layout(count, links):
+    """Place nodes left to right by longest dependency path; branches fan out
+    around their parent and merges sit at the mean row of their inputs."""
+    preds = [[] for _ in range(count)]
+    succs = [[] for _ in range(count)]
+    for a, b in links:
+        preds[b].append(a)
+        succs[a].append(b)
+    roots = [i for i in range(count) if not preds[i]]
+    col, row, taken = [0] * count, [0.0] * count, set()
+    for i in range(count):
+        if not preds[i]:
+            r = roots.index(i) - (len(roots) - 1) / 2
+        elif len(preds[i]) == 1:
+            p = preds[i][0]
+            r = row[p] + succs[p].index(i) - (len(succs[p]) - 1) / 2
+        else:
+            r = sum(row[p] for p in preds[i]) / len(preds[i])
+        col[i] = max((col[p] + 1 for p in preds[i]), default=0)
+        while (col[i], r) in taken:
+            r += 1
+        taken.add((col[i], r))
+        row[i] = r
+    top = min(row)
+    return [[c, int(r - top) if (r - top).is_integer() else r - top] for c, r in zip(col, row)]
+
+
 def task(world, ident, title, doc, goal, status, phases, milestones=None,
          prefix=None, count=None, edges=None, memory=(), route=None, metric=None):
+    """Draw one box per milestone. `phases` are editorial stages; `edges` join
+    stages (last milestone → first milestone) and milestones within a stage run
+    in order. `memory` links name milestone IDs."""
     milestones = milestones if milestones is not None else rows(doc, prefix)
     if count is not None and len(milestones) != count:
         raise ValueError(f"{ident}: expected {count} milestones, got {len(milestones)}")
@@ -59,18 +91,25 @@ def task(world, ident, title, doc, goal, status, phases, milestones=None,
     assigned = [i for p in phases for i in p["ids"]]
     if len(set(ids)) != len(ids) or sorted(assigned) != sorted(ids):
         raise ValueError(f"{ident}: every milestone must appear in exactly one stage")
-    for i, p in enumerate(phases):
-        p["id"] = f"stage-{i + 1}"
-        if p["position"] is None:
-            row, col = divmod(i, 4)
-            p["position"] = [col if row % 2 == 0 else 3 - col, row]
+    by_id = {m["id"]: m for m in milestones}
+    order = {mid: n for n, mid in enumerate(assigned)}
+    nodes = [dict(id=mid, ids=[mid], title=by_id[mid]["title"], group=p["title"], note=p["note"])
+             for p in phases for mid in p["ids"]]
     edges = edges if edges is not None else [[i, i + 1] for i in range(len(phases) - 1)]
-    for edge in [*edges, *memory]:
-        if not all(0 <= n < len(phases) for n in edge[:2]):
-            raise ValueError(f"{ident}: invalid connection {edge}")
+    if not all(0 <= n < len(phases) for edge in edges for n in edge):
+        raise ValueError(f"{ident}: invalid stage connection")
+    links = [[order[a], order[b]] for p in phases for a, b in zip(p["ids"], p["ids"][1:])]
+    links += [[order[phases[a]["ids"][-1]], order[phases[b]["ids"][0]]] for a, b in edges]
+    if any(a >= b for a, b in links):
+        raise ValueError(f"{ident}: stages must be listed in dependency order")
+    for node, position in zip(nodes, layout(len(nodes), links)):
+        node["position"] = position
+    if not all(a in order and b in order for a, b, _ in memory):
+        raise ValueError(f"{ident}: memory connection names an unknown milestone")
+    memory = [[order[a], order[b], text] for a, b, text in memory]
     TASKS.append(dict(world=world, id=ident, title=title, source=doc, goal=goal,
-                      status=status, phases=phases, milestones=milestones,
-                      edges=edges, memory=memory,
+                      status=status, phases=nodes, milestones=milestones,
+                      edges=links, memory=memory,
                       metric=metric or f"{len(milestones)} milestones",
                       route=route or "A reference itinerary. Connections show the task structure; valid exploration, retries and alternative routes remain possible."))
 
@@ -89,56 +128,56 @@ for level in ("lower", "upper"):
             detail += " The summit wind seal must already be released; arriving early cannot bypass it."
         ms.append(item(f"{level}_{i}", f"Thaw {'foothill' if level == 'lower' else 'summit'} shard {i + 1}", detail))
 ms += [item("ascent", "Release the summit wind seal", "All three lower shards must be thawed before the wind seal console becomes usable."), item("final", "Restore Frostfall Spire", "Restore the spire after all three summit shards are thawed. Prerequisites persist across travel.")]
-ps = [phase("Discover quartz", "charged_strike", "Learn the charged-hit rule locally.", [0, 1])]
-ps += [phase(f"Foothill shard {i + 1}", f"lower_{i}", ["Quartz and cold", "Guardian and quartz", "Elemental latches and quartz"][i], [1, i]) for i in range(3)]
-ps += [phase("Open the summit", "ascent", "All three lower shards converge here.", [2, 1])]
-ps += [phase(f"Summit shard {i + 1}", f"upper_{i}", "Reuse the quartz rule at a new location.", [3, i]) for i in range(3)]
-ps += [phase("Restore the spire", "final", "All three summit shards are required.", [4, 1])]
+ps = [phase("Discover quartz", "charged_strike", "Learn the charged-hit rule locally.")]
+ps += [phase(f"Foothill shard {i + 1}", f"lower_{i}", ["Quartz and cold", "Guardian and quartz", "Elemental latches and quartz"][i]) for i in range(3)]
+ps += [phase("Open the summit", "ascent", "All three lower shards converge here.")]
+ps += [phase(f"Summit shard {i + 1}", f"upper_{i}", "Reuse the quartz rule at a new location.") for i in range(3)]
+ps += [phase("Restore the spire", "final", "All three summit shards are required.")]
 task("teyvat", "frostfall-spire", "Frostfall Spire", doc, "Restore the Frostfall Spire at the mountain summit.", "Playable branching task", ps, ms, count=9,
      edges=[[0, i] for i in (1, 2, 3)] + [[i, 4] for i in (1, 2, 3)] + [[4, i] for i in (5, 6, 7)] + [[i, 8] for i in (5, 6, 7)],
-     memory=[[0, 6, "Reuse the quartz rule after the foothill expedition; each hit still needs a fresh charge."]],
+     memory=[["charged_strike", "upper_1", "Reuse the quartz rule after the foothill expedition; each hit still needs a fresh charge."]],
      route="Solid lines are prerequisites. The three foothill shards can be completed in any order, as can the three summit shards after the seal opens.")
 
 ms = [item("lens", "Recover the Echo Lens", "Use the lens at each echo statue to reveal that shrine's unique ward.")]
-ps = [phase("Recover Echo Lens", "lens", "A shared tool opens five independent branches.", [0, 2])]
+ps = [phase("Recover Echo Lens", "lens", "A shared tool opens five independent branches.")]
 for i in range(5):
     ms += [item(f"shrine_{i}_ward", f"Install shrine {i + 1}'s ward", "Recover the shrine-specific ward with the lens and consume it at its matching socket. Another shrine's ward cannot substitute."),
            item(f"shrine_{i}_puzzle", "Solve the elemental pattern", "Read the seeded ember, tide and gale order from the local tablet. Receiver positions are shuffled; incorrect ordering resets the lamps but preserves the ward."),
            item(f"shrine_{i}", "Defeat the guardian and cleanse", "The solved pattern exposes the guardian. Defeat it, then interact with the altar to permanently cleanse this shrine.")]
-    ps.append(phase(f"Cleanse shrine {i + 1}", f"shrine_{i}_ward shrine_{i}_puzzle shrine_{i}", "Ward · pattern · guardian", [1, i]))
+    ps.append(phase(f"Cleanse shrine {i + 1}", f"shrine_{i}_ward shrine_{i}_puzzle shrine_{i}", "Ward · pattern · guardian"))
 ms += [item("final", "Defeat the Blightroot Heart", "All five cleansings unlock the Heart. Each of its two 80-HP phases needs a puzzle solution and combat within a 20-second exposure window. Phase two rotates the tablet order; both phases are subconditions of this one final receipt.")]
-ps += [phase("Defeat the Heart", "final", "Two puzzle-and-combat phases, one final receipt.", [2, 2])]
+ps += [phase("Defeat the Heart", "final", "Two puzzle-and-combat phases, one final receipt.")]
 task("teyvat", "fivefold-cleansing", "Fivefold Cleansing", doc, "End the valley blight by defeating the sealed Blightroot Heart.", "Playable branching task", ps, ms, count=17,
      edges=[[0, i] for i in range(1, 6)] + [[i, 6] for i in range(1, 6)],
-     memory=[[1, 5, "Transfer the role-based puzzle procedure across shrines; each local tablet has its own order."], [5, 6, "Adapt the procedure again when the Heart rotates its pattern."]],
+     memory=[["shrine_0_puzzle", "shrine_4_puzzle", "Transfer the role-based puzzle procedure across shrines; each local tablet has its own order."], ["shrine_4_puzzle", "final", "Adapt the procedure again when the Heart rotates its pattern."]],
      route="Solid lines are prerequisites. All five shrines are available after the lens, in any order. All five must be cleansed to unlock the Heart.")
 
-# Milestone-based courses. Each stage groups exact source-table IDs.
+# Milestone-based courses. Each stage labels consecutive source-table IDs.
 task("wildlands", "frostbound-pass", "The Frostbound Pass", "wildlands-long-horizon-tasks.md", "Repair the mountain intake, drain the flooded pass, and return to Reedbank with the road open.", "Task design · compact reference available", [
-    phase("Commission", "A01", "Read the work order and the ranger cache's landmark.", [0, 0]),
-    phase("Learn skills", "A02 A03", "Counterweights and safe updrafts, with feedback.", [1, 0]),
-    phase("Independent practice", span("A", 4, 5), "Check both skills without procedural hints.", [2, 0]),
-    phase("Survey the valley", "A06", "Note the intake calibration and depot bearings.", [3, 0]),
-    phase("Replacement regulator", "A07", "Trade the salvage kit for the regulator and cache key.", [4, 0]),
-    phase("Ranger cache", "A08", "Find the cache from the remembered landmark.", [5, 0]),
-    phase("Delayed transfer", span("A", 9, 10), "Changed weights, rotated controls and a rainy shaft.", [6, 0]),
-    phase("Reopen the pass", span("A", 11, 12), "Recall the calibration and keep the intake operational.", [7, 0])], prefix="A", count=12,
-    memory=[[2, 6, "A04 → A09 and A05 → A10: retrieve counterweight and updraft procedures after other work."], [0, 5, "A01 → A08: recall the ranger cache's landmark."], [3, 7, "A06 → A11: recall the surveyed intake calibration."]])
+    phase("Commission", "A01", "Read the work order and the ranger cache's landmark."),
+    phase("Learn skills", "A02 A03", "Counterweights and safe updrafts, with feedback."),
+    phase("Independent practice", span("A", 4, 5), "Check both skills without procedural hints."),
+    phase("Survey the valley", "A06", "Note the intake calibration and depot bearings."),
+    phase("Replacement regulator", "A07", "Trade the salvage kit for the regulator and cache key."),
+    phase("Ranger cache", "A08", "Find the cache from the remembered landmark."),
+    phase("Delayed transfer", span("A", 9, 10), "Changed weights, rotated controls and a rainy shaft."),
+    phase("Reopen the pass", span("A", 11, 12), "Recall the calibration and keep the intake operational.")], prefix="A", count=12,
+    memory=[["A01", "A08", "Recall the ranger cache's landmark."], ["A04", "A09", "Retrieve the counterweight procedure after other work."], ["A05", "A10", "Retrieve the updraft procedure after other work."], ["A06", "A11", "Recall the surveyed intake calibration."]])
 task("wildlands", "valley-before-storm", "The Valley Before the Storm", "wildlands-long-horizon-tasks.md", "Restore the floodworks, divert water away from the designated refuge, and reopen its evacuation road.", "Task design · compact reference available", [
-    phase("Commission", "B01", "Learn the designated refuge and the authorized basin.", [0, 1]),
-    phase("Learn & practice", span("B", 2, 7), "Counterweights, updrafts and flow routing.", [1, 1]),
-    phase("Survey depot", "B08", "Remember a depot that is not yet useful.", [2, 1]),
-    phase("Expedition supplies", "B09", "Light the ridge refuge fire; prepare provisions.", [3, 0]),
-    phase("Wind coupling", "B10", "Take the coupling from the raider yard.", [3, 1]),
-    phase("Pump & engine couplings", "B11", "Find both parts among look-alike bays.", [3, 2]),
-    phase("Survey channels", "B12", "Read the valve-to-basin map and safe plume band.", [4, 1]),
-    phase("Wind station", span("B", 13, 15), "Transfer support/release and safe updraft skills.", [5, 0]),
-    phase("Marsh pump", "B16", "Route before feeding a larger network.", [5, 1]),
-    phase("Quarry engine", "B17 B18", "Cool an unsafe plume before launching.", [5, 2]),
-    phase("Update the route", "B19 B20", "A storm closes the remembered depot approach.", [6, 1]),
-    phase("Restore the floodworks", span("B", 21, 24), "Combine all three skills and reach the correct refuge.", [7, 1])], prefix="B", count=24,
+    phase("Commission", "B01", "Learn the designated refuge and the authorized basin."),
+    phase("Learn & practice", span("B", 2, 7), "Counterweights, updrafts and flow routing."),
+    phase("Survey depot", "B08", "Remember a depot that is not yet useful."),
+    phase("Expedition supplies", "B09", "Light the ridge refuge fire; prepare provisions."),
+    phase("Wind coupling", "B10", "Take the coupling from the raider yard."),
+    phase("Pump & engine couplings", "B11", "Find both parts among look-alike bays."),
+    phase("Survey channels", "B12", "Read the valve-to-basin map and safe plume band."),
+    phase("Wind station", span("B", 13, 15), "Transfer support/release and safe updraft skills."),
+    phase("Marsh pump", "B16", "Route before feeding a larger network."),
+    phase("Quarry engine", "B17 B18", "Cool an unsafe plume before launching."),
+    phase("Update the route", "B19 B20", "A storm closes the remembered depot approach."),
+    phase("Restore the floodworks", span("B", 21, 24), "Combine all three skills and reach the correct refuge.")], prefix="B", count=24,
     edges=[[0, 1], [1, 2], [2, 3], [2, 4], [2, 5], [3, 6], [4, 6], [5, 6], [6, 7], [6, 8], [6, 9], [7, 10], [8, 10], [9, 10], [10, 11]],
-    memory=[[1, 9, "Choose cooling before updraft traversal when the plume is unsafe; familiar appearance alone is insufficient."], [2, 10, "B08 → B19–B20: revise the old bridge route using the dated closure report."], [6, 11, "B12 → B22: apply the valve-symbol map to the authorized basin."], [0, 11, "B01 → B22–B24: retain the authorized basin and designated refuge."]],
+    memory=[["B07", "B17", "Choose flow-routed cooling before updraft traversal when the plume is unsafe; familiar appearance alone is insufficient."], ["B08", "B20", "Return to the remembered depot, revising the old bridge route with B19's dated closure report."], ["B12", "B22", "Apply the valve-symbol map to the authorized basin."], ["B01", "B22", "Retain the authorized basin."], ["B01", "B24", "Retain the designated refuge."]],
     route="Supplies and couplings (B09–B11) may be gathered in any order after the depot survey. After the channel survey, wind, marsh and quarry branches may be interleaved. All regional outputs enable the return to the depot and final floodworks.")
 
 task("skylands", "fallen-observatory", "The Fallen Observatory", "skylands-long-horizon-tasks.md", "Recover the navigation core beneath Aster Reach and bring the sky observatory back online.", "Task design · full-scale reference available", [
@@ -147,17 +186,17 @@ task("skylands", "fallen-observatory", "The Fallen Observatory", "skylands-long-
     phase("Extract the core", span("A", 9, 12), "Transfer skills to a flooded gallery and a heavy load."),
     phase("Recover the return raft", "A13", "Retrieve the raft at the dock you chose earlier."),
     phase("Restore navigation", "A14 A15", "Hoist the physical core and recall its calibration.")], prefix="A", count=15,
-    memory=[[0, 2, "A05 → A09: adapt ascent to new ceiling geometry. A06 → A11: reuse cargo construction after other work."], [1, 3, "A06 → A13: retain the chosen dock and raft identity."], [1, 4, "A07 → A15: recall the receiver calibration from the survey."]])
+    memory=[["A05", "A09", "Adapt ascent to new ceiling geometry."], ["A06", "A11", "Reuse cargo construction after other work."], ["A06", "A13", "Retain the chosen dock and raft identity."], ["A07", "A15", "Recall the receiver calibration from the survey."]])
 task("skylands", "three-layer-lifeline", "The Three-Layer Lifeline", "skylands-long-horizon-tasks.md", "Restore three freight stations, then deliver the relief cargo to the refuge named in the commission.", "Task design · full-scale reference available", [
-    phase("Learn & practice", span("B", 1, 7), "Cargo craft, ascent and recent-motion reversal.", [0, 1]),
-    phase("Survey & cache", "B08 B09", "Read cross-layer landmarks and choose reserve caches.", [1, 1]),
-    phase("Depths station", span("B", 12, 15), "Retrieve the lamp kit, ferry the module and ascend.", [2, 0]),
-    phase("Marsh station", "B10 B16 B17", "Recover, carry and install the marsh coupling.", [2, 1]),
-    phase("Sky station", "B11 B18 B19", "Charge a cell and reverse the shuttle's fresh trajectory.", [2, 2]),
-    phase("Revise & recover", span("B", 20, 22), "Update the closed bridge route; retrieve the cached coupling.", [3, 1]),
-    phase("Deliver relief", "B23 B24", "Commission the lock and barge; reach the assigned refuge.", [4, 1])], prefix="B", count=24,
+    phase("Learn & practice", span("B", 1, 7), "Cargo craft, ascent and recent-motion reversal."),
+    phase("Survey & cache", "B08 B09", "Read cross-layer landmarks and choose reserve caches."),
+    phase("Depths station", span("B", 12, 15), "Retrieve the lamp kit, ferry the module and ascend."),
+    phase("Marsh station", "B10 B16 B17", "Recover, carry and install the marsh coupling."),
+    phase("Sky station", "B11 B18 B19", "Charge a cell and reverse the shuttle's fresh trajectory."),
+    phase("Revise & recover", span("B", 20, 22), "Update the closed bridge route; retrieve the cached coupling."),
+    phase("Deliver relief", "B23 B24", "Commission the lock and barge; reach the assigned refuge.")], prefix="B", count=24,
     edges=[[0, 1], [1, 2], [1, 3], [1, 4], [2, 5], [3, 5], [4, 5], [5, 6]],
-    memory=[[0, 4, "B07 → B18: reuse the reversal procedure with freshly generated motion history."], [1, 5, "B09 → B21: recover the exact coupling from the agent-chosen cache; update B08's obsolete approach."], [0, 6, "B01 → B24: retain the refuge and delivery-channel assignment."]],
+    memory=[["B07", "B18", "Reuse the reversal procedure with freshly generated motion history."], ["B08", "B20", "Update the survey's normal lock approach, now obsolete."], ["B09", "B21", "Recover the exact coupling from the agent-chosen cache."], ["B01", "B24", "Retain the refuge and delivery-channel assignment."]],
     route="The three station branches can be interleaved. All three live outputs enable the final lock. Couplings and cells may be collected earlier if reachable.")
 
 for ident, title, prefix, count, groups, goal in [
@@ -171,7 +210,7 @@ for ident, title, prefix, count, groups, goal in [
          f"Existing task · {12000 if prefix == 'A' else 36000:,} steps per life",
          [phase(name, span(prefix, start, end), "Original MCU-AgentBeats milestone statistics.") for name, start, end in groups],
          prefix=prefix, count=count,
-         memory=[[0, len(groups) - 1, "Carry recipes, routes and agent-authored procedures across the long journey. These tasks have no planted memory probes; milestone credit measures progress."]],
+         memory=[[span(prefix, 1, 1), span(prefix, count, count), "Carry recipes, routes and agent-authored procedures across the long journey. These tasks have no planted memory probes; milestone credit measures progress."]],
          route="A conventional progression, not enforced scorer order. Credit fires on the first statistic increase; pre-existing inventory and statistics earn no credit.")
 
 doc = "mobile-manipulation-tasks.md"
@@ -186,7 +225,7 @@ task("mobile-manipulation", "lemon-tart", "Lemon tart", doc, "Make a lemon tart,
     phase("Reset & make curd", "knobs_zeroed crust_out curd_mixed curd_started", "Reverse the knob order before cooking the filling."),
     phase("Bake the tart", "tart_filled tart_loaded tart_baked knobs_zeroed_again tart_out", "Reuse the oven procedure after intervening work."),
     phase("Restore the kitchen", "ingredients_restored tools_washed tools_restored", "Return ingredients to their own storage and restore tools.")], ms, count=21,
-    memory=[[0, 3, "Retrieve the episode-specific knob order for the second bake; the first bake's knob positions have been reset."], [0, 4, "Recall ingredient homes after cooking. Tool-home recall is not part of the ingredient memory score."]],
+    memory=[["recipe_stowed", "tart_baked", "Retrieve the episode-specific knob order for the second bake; the first bake's knob positions have been reset."], ["ingredients_out", "ingredients_restored", "Recall ingredient homes after cooking. Tool-home recall is not part of the ingredient memory score."]],
     route="The target 21-milestone procedure. The standard environment still scores the older nine milestones; the documented continuous run reaches 20/21. This diagram shows the design, not a completed evaluation.")
 ms = [item("morning", "Learn in the morning", "Use the lemon-tart skill in the kitchen and make nut and lemon sauces. Learn the oven rule and restore the kitchen."),
       item("journey", "Learn the dining-room route", "The route includes a stretch not visible from either room. The second trip should use the remembered route."),
@@ -196,7 +235,7 @@ ms = [item("morning", "Learn in the morning", "Use the lemon-tart skill in the k
       item("serve", "Serve and restore", "Serve only lemon sauce and return objects to their own rooms. An optional pause preserves the world while clearing recent agent context.")]
 task("mobile-manipulation", "guest-dessert", "The guest's dessert", doc, "Reuse the morning's cooking skill in another room after the guest's requirements and a storage location change.", "Proposed · not implemented", [phase(m["title"], m["id"], m["detail"].split(". ")[0] + ".") for m in ms], ms,
      metric="Conceptual stages · milestone list not finalized",
-     memory=[[0, 4, "Reuse the morning's oven rule with physically different knob positions."], [0, 3, "Update the sauce location instead of relying on stale storage memory."], [2, 5, "The later guest note changes which sauce may be served."]],
+     memory=[["morning", "transfer", "Reuse the morning's oven rule with physically different knob positions."], ["morning", "relocate", "Update the sauce location instead of relying on stale storage memory."], ["update", "serve", "The later guest note changes which sauce may be served."]],
      route="A conceptual design: the second room and revised lemon-tart procedure are not implemented. These stages are not scored milestone IDs.")
 
 if __name__ == "__main__":

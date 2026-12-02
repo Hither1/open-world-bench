@@ -109,6 +109,7 @@
 .stage-pagination button:disabled { opacity: .4; cursor: default; }
 .stage-pagination button:hover:not(:disabled) { border-color: var(--teal); }
 .stage-detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 24px; }
+.stage-detail-grid.single { grid-template-columns: minmax(0, 1fr); }
 #stage-milestones { display: flex; flex-direction: column; gap: 6px; }
 .milestone-choice { display: flex; flex-wrap: wrap; gap: 4px 12px; width: 100%; text-align: left; border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; background: transparent; color: var(--ink); cursor: pointer; }
 .milestone-choice > span:last-child { font-size: .9rem; }

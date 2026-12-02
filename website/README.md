@@ -7,11 +7,13 @@ Source for the GitHub Pages site at https://hither1.github.io/open-world-bench/.
   interactive task diagrams. Task, stage and milestone selections have shareable
   `#explore/<environment>/<task>/<stage>/<milestone>` URLs. Stages support keyboard
   navigation, and diagrams scroll horizontally on small screens.
-- `build_task_data.py`: groups the 15 documented tasks into diagram stages and
-  reads milestone descriptions from `docs/`. It generates `_site/task-data.js`
-  using Python 3's standard library. The build rejects missing, duplicate or
-  unassigned milestone IDs. Edit the source documents for milestone text and
-  this file for stage groupings, branches and memory connections.
+- `build_task_data.py`: draws each documented task with one box per milestone,
+  labelled with an editorial stage name, and reads milestone descriptions from
+  `docs/`. Box positions follow the milestone dependencies. It generates
+  `_site/task-data.js` using Python 3's standard library. The build rejects
+  missing, duplicate or unassigned milestone IDs and memory links to unknown
+  milestones. Edit the source documents for milestone text and this file for
+  stage labels, branches and milestone-to-milestone memory connections.
 - `reference_videos.py`, `reference-player.js`: associate each task with its
   available recordings, render settings, scope and chapter timestamps. The
   build copies declared media and provenance files, rejects missing assets and

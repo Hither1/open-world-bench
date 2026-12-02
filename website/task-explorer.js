@@ -98,7 +98,8 @@
       button.style.left = `${padding + p.position[0] * stepX}px`;
       button.style.top = `${padding + 14 + p.position[1] * stepY}px`;
       button.setAttribute("aria-controls", "stage-title stage-milestones milestone-description");
-      button.append(make("span", "task-node-title", p.title), make("span", "task-node-count", `${p.ids.length} ${task.metric.includes("milestones") ? (p.ids.length === 1 ? "milestone" : "milestones") : (p.ids.length === 1 ? "outcome" : "outcomes")}`));
+      button.title = `${p.group}: ${p.title}`;
+      button.append(make("span", "task-node-title", p.title), make("span", "task-node-count", p.id));
       button.addEventListener("click", (event) => {
         selectStage(i, null, true);
         if (event.detail > 0) {
@@ -204,7 +205,8 @@
   }
 
   function replaceRoute() {
-    history.replaceState(null, "", routeFor(currentTask, currentTask.phases[stageIndex].id, currentMilestone));
+    const stage = currentTask.phases[stageIndex];
+    history.replaceState(null, "", routeFor(currentTask, stage.id, stage.ids.length > 1 ? currentMilestone : null));
   }
 
   function selectStage(index, milestoneId, updateURL) {
@@ -215,9 +217,12 @@
       const related = currentTask.edges.some(([from, to]) => (from === index && to === i) || (to === index && from === i));
       node.classList.toggle("related", related);
     });
-    $("stage-position").textContent = `Stage ${index + 1} of ${currentTask.phases.length}`;
-    $("stage-title").textContent = stage.title;
+    const unit = currentTask.metric.includes("milestones") ? "Milestone" : "Step";
+    $("stage-position").textContent = `${unit} ${index + 1} of ${currentTask.phases.length}`;
+    $("stage-title").textContent = stage.group;
     $("stage-note").textContent = stage.note;
+    $("stage-milestones").hidden = stage.ids.length === 1;
+    document.querySelector(".stage-detail-grid").classList.toggle("single", stage.ids.length === 1);
     $("stage-previous").disabled = index === 0;
     $("stage-next").disabled = index === currentTask.phases.length - 1;
     $("stage-milestones").replaceChildren(...stage.ids.map((id) => {
@@ -239,7 +244,8 @@
         const row = make("div", "memory-connection");
         row.append(make("p", "", description));
         const target = from === index ? to : from;
-        const link = make("button", "memory-jump", `${from === index ? "Used at" : "Learned at"}: ${currentTask.phases[target].title}`);
+        const other = currentTask.phases[target];
+        const link = make("button", "memory-jump", `${from === index ? "Used at" : "Learned at"}: ${other.id} · ${other.title}`);
         link.type = "button";
         link.addEventListener("click", () => {
           selectStage(target, null, true);
@@ -293,9 +299,11 @@
     const task = options.find((t) => t.id === parts[2]) || options[0];
     const changed = task !== currentTask;
     if (changed) renderTask(task);
-    const index = Math.max(0, task.phases.findIndex((p) => p.id === parts[3]));
     let milestoneId;
     try { milestoneId = decodeURIComponent(parts[4] || ""); } catch { milestoneId = ""; }
+    // Older links name a numbered stage plus a milestone; resolve by milestone.
+    let index = task.phases.findIndex((p) => p.id === parts[3]);
+    if (index < 0) index = Math.max(0, task.phases.findIndex((p) => p.ids.includes(milestoneId)));
     selectStage(index, milestoneId, false);
     revealNode(index);
     updateScrollHint();
