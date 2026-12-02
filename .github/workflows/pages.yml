@@ -11,6 +11,7 @@ on:
       - "assets/demos/teyvat-fullscale-b/**"
       - "assets/screenshots/**"
       - "assets/covers/**"
+      - "assets/milestones/**"
       - "videos/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
