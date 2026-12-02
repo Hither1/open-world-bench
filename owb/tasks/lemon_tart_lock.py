@@ -1,18 +1,20 @@
-"""A toaster oven that has to be unlocked: `LemonTart(oven_lock="recipe" | "hidden")`.
+"""A toaster oven that has to be unlocked, with knobs that turn in an order.
 
-The idea follows AdaManip (Wang et al., ICLR 2025): the door has a lock whose
-state cannot be read off the door itself, so pulling the handle is not enough.
+`LemonTart(oven_lock="recipe" | "hidden" | None)`, "recipe" by default. The
+idea follows AdaManip (Wang et al., ICLR 2025): the door has a lock whose state
+cannot be read off the door itself, so pulling the handle is not enough.
 
 - The door is held shut until the button on the oven's front panel is pressed.
 - Once unlocked, the door opens normally. When it has been opened and comes
   back to closed, it locks again; opening it a second time needs another press.
-- `"recipe"`: the recipe text says so, and a lamp over the button shows the
+- `"recipe"`: the recipe card says so, and a lamp over the button shows the
   state (red locked, green unlocked).
-- `"hidden"`: nothing is said and there is no lamp. The agent has to find out
-  from a failed pull, and remember it for the second bake.
+- `"hidden"`: the card says nothing and there is no lamp. The agent has to find
+  out from a failed pull, and remember it for the second bake.
 
-A second, independent option, `LemonTart(oven_knob_order="recipe" | "hidden")`,
-makes the three knobs the recipe uses turn up only in a particular order:
+A second, independent option, `LemonTart(oven_knob_order="recipe" | "hidden" |
+None)`, also "recipe" by default, makes the three knobs the recipe uses turn up
+only in a particular order:
 
 - The order is a permutation of function, temperature and time, drawn afresh
   at every reset. It is not fixed in the code.
@@ -21,15 +23,16 @@ makes the three knobs the recipe uses turn up only in a particular order:
   up in the order and come back down in the reverse order; a knob out of turn
   is held where it is.
 - The time knob runs down by itself. It does not while it is held.
-- `"recipe"`: the recipe text gives the order. `"hidden"`: it does not, and the
+- `"recipe"`: the recipe card gives the order. `"hidden"`: it does not, and the
   agent has to work it out and remember it for the second bake.
 
-Both are off by default; the scored milestones are unchanged.
+The milestones (`owb.tasks.lemon_tart`) use the drawn order in both modes.
 
 With `oven_knob_order="recipe"`, `knobs_zeroed` is also the working-memory probe
-`WM-LT1` (docs/working-memory-probes.md): the order leaves the instruction when
-`crust_baked` latches, and the knobs must come down in reverse. `ReverseKnobProbe`
-scores it; `LemonTart(wm_control=True)` keeps the order in view as the control.
+`WM-LT1` (docs/working-memory-probes.md): the cue counts as last read when
+`crust_baked` latches, and the knobs must come down in reverse.
+`ReverseKnobProbe` scores it; `LemonTart(wm_control=True)` puts the order in
+the instruction as the control.
 """
 from __future__ import annotations
 
@@ -55,10 +58,6 @@ OPENED = 0.15  # the door counts as opened beyond this angle, rad
 SHUT = 0.02  # ... and as shut again below this one
 PULL_TORQUE = 1.0  # the lock holding back more than this counts as a pull, N m
 
-HINT = (
-    " The toaster oven door is locked. Press the button to the left of its knobs "
-    "to unlock it before you pull the handle. The door locks again every time it closes."
-)
 RED, GREEN, GREY = (0.85, 0.10, 0.10, 1.0), (0.10, 0.80, 0.20, 1.0), (0.75, 0.75, 0.78, 1.0)
 
 

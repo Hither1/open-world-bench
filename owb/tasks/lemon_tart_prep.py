@@ -1,19 +1,16 @@
-"""Usable ingredients for the lemon-tart kitchen: `LemonTart(usable_ingredients=True)`.
-
-The default task only moves ingredients about. With this option:
+"""Ingredients that pour and cut, the knife, and the recipe card for `LemonTart`.
 
 - flour, sugar and egg are open containers of loose grains that pour out when
   the container is tipped;
 - butter and lemon are two halves welded together; bringing a knife blade down
   into the seam releases the weld. `cut_rule="lenient"` (default) asks for a
   rough cut, `cut_rule="strict"` for a blade that follows the seam closely;
-- a knife lies in a randomly chosen drawer, and the knife block is removed
-  from the counter;
-- the tart pan is a fluted metal tin, instead of the plate used by the
-  default task.
+- the knife lies in its own drawer or overhead cabinet, and the knife block is
+  removed from the counter;
+- the tart pan is a fluted metal tin;
+- the recipe card is mounted on a thin wooden board, so a gripper can pinch it.
 
-Nothing here changes the scored milestones. Run this file to rebuild the
-generated assets in `owb/assets/lemon_tart/`.
+Run this file to rebuild the generated assets in `owb/assets/lemon_tart/`.
 """
 from __future__ import annotations
 
@@ -29,6 +26,8 @@ GRAIN_RADIUS = 0.006
 GRAIN_PITCH = 0.0125  # spacing of the grains when a container is filled at reset
 GRAIN_MASS = 0.0005
 WALL = 0.004
+# open containers: name -> (width, height), metres; square in plan, origin at the centre
+CONTAINER_SIZE = {"flour": (0.060, 0.090), "sugar": (0.052, 0.075), "egg": (0.054, 0.065)}
 # name -> container model, grains per axis (x, y, layers), grain colour
 GRAINS = {
     "flour": dict(mjcf="flour_bag_open.xml", grid=(4, 4, 3), rgba="0.95 0.91 0.80 1"),
@@ -50,6 +49,10 @@ CUTTABLE = {
 # Everything else in the kitchen is (1, 1) or the fingers' (0, 1), and collides
 # with both the blade and the halves throughout.
 HALF_CONTYPE, HALF_UNCUT, HALF_CUT = 3, 2, 3
+
+# ---- recipe card ----
+RECIPE_CARD_MJCF = "recipe_card.xml"
+CARD_BOARD = (0.055, 0.035, 0.008)  # half-sizes of the wooden backing board
 
 # ---- knife ----
 KNIFE_MJCF = "knife.xml"
@@ -446,9 +449,9 @@ def _lemon_mesh(sign, rings=8, segments=20):
 
 def build_assets():
     ASSETS.mkdir(parents=True, exist_ok=True)
-    _container("flour_bag_open.xml", 0.060, 0.090, "0.82 0.70 0.50 1", "0.55 0.25 0.15 1")
-    _container("sugar_bag_open.xml", 0.052, 0.075, "0.92 0.94 0.98 1", "0.20 0.40 0.75 1")
-    _container("egg_cup_open.xml", 0.054, 0.065, "0.80 0.88 0.92 1", "0.95 0.60 0.10 1")
+    _container("flour_bag_open.xml", *CONTAINER_SIZE["flour"], "0.82 0.70 0.50 1", "0.55 0.25 0.15 1")
+    _container("sugar_bag_open.xml", *CONTAINER_SIZE["sugar"], "0.92 0.94 0.98 1", "0.20 0.40 0.75 1")
+    _container("egg_cup_open.xml", *CONTAINER_SIZE["egg"], "0.80 0.88 0.92 1", "0.95 0.60 0.10 1")
 
     half = f' contype="{HALF_CONTYPE}" conaffinity="{HALF_UNCUT}"'
     rows = [_bbox(BUTTER)]
@@ -471,6 +474,26 @@ def build_assets():
     rows += _box((0, BLADE_Y, 0), BLADE, "0.80 0.82 0.85 1", GRIP + ' contype="1" conaffinity="0"')
     _write(KNIFE_MJCF, rows)
     _write(TART_PAN_MJCF, _tart_pan_rows())
+    _write(RECIPE_CARD_MJCF, _recipe_card_rows())
+
+
+def _recipe_card_rows():
+    """A cream card on a wooden board: a lemon-yellow title band and lines of text."""
+    bx, by, bz = CARD_BOARD
+    rows = [_bbox(CARD_BOARD)]
+    rows += _box((0, 0, 0), CARD_BOARD, "0.52 0.36 0.22 1")
+    top = bz + 0.0004
+    rows.append(_visual_box((0, 0, top), (bx - 0.004, by - 0.004, 0.0004), "0.97 0.94 0.86 1"))
+    rows.append(_visual_box((0, by - 0.011, top + 0.0005), (bx - 0.008, 0.0045, 0.0002), "0.96 0.80 0.16 1"))
+    for i in range(6):
+        y = by - 0.022 - 0.0068 * i
+        length = (bx - 0.010) * (0.55 if i == 5 else 0.9 - 0.06 * (i % 3))
+        rows.append(_visual_box((-(bx - 0.010) + length, y, top + 0.0005), (length, 0.0011, 0.0002), "0.25 0.23 0.22 1"))
+    return rows
+
+
+def _visual_box(pos, half, rgba):
+    return f'<geom class="visual" type="box" pos="{_fmt(pos)}" size="{_fmt(half)}" rgba="{rgba}"/>'
 
 
 def _tart_pan_rows(flutes=20):
