@@ -1,0 +1,1453 @@
+{
+  "method": "Verified seed-7 full-scale traces replayed exactly; one Cycles still per milestone with a presentation-only camera. See assets/milestones/export_teyvat.py and render_teyvat.slurm.",
+  "records": [
+    {
+      "task": "summit",
+      "site_task": "frostfall-spire",
+      "milestone": "charged_strike",
+      "action": 330,
+      "state": "immediately after the completing action",
+      "focus_entity": "lower_0:ice",
+      "clear_line_of_sight": true,
+      "seed": 7,
+      "world": "teyvat-shared-world-v1",
+      "geography_scale": 2.0,
+      "simulated_seconds": 66.0,
+      "time_of_day": 0.40065999999998236,
+      "camera": {
+        "eye": [
+          -202.42999267578125,
+          52.5,
+          82.27999877929688
+        ],
+        "target": [
+          -209.82000732421875,
+          47.650001525878906,
+          81.0
+        ]
+      },
+      "agent_position": [
+        -209.6402587890625,
+        46.35195541381836,
+        82.0002670288086
+      ],
+      "state_digest": "9ec3d4d731f761a9236eaff4ef05d6fd816b75b6111d6b78afbed9d18a422870",
+      "simulation_state_unchanged": true,
+      "simulation_rng_unchanged": true,
+      "scene_sha256": "4123b8f07a9442fa94b8c90609597bfe2c95d8f27360c23719a6573cef68e8a9",
+      "image": "assets/milestones/frostfall-spire/charged_strike.webp",
+      "image_sha256": "fe62bb41c47fe7dca3136bbc627d21b631280718451af8fc304825ff0455a7a1",
+      "caption": "Current shared Teyvat island, Frostfall Spire reference trace (privileged controller, seed 7, full scale), action 330, immediately after the completing action. Presentation camera only; simulator state and RNG unchanged.",
+      "renderer": "Blender 4.5.4 Cycles \u00b7 OptiX GPU \u00b7 128 samples \u00b7 denoised \u00b7 1280 \u00d7 720",
+      "render": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1280,
+        "height": 720,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421
+      }
+    },
+    {
+      "task": "summit",
+      "site_task": "frostfall-spire",
+      "milestone": "lower_0",
+      "action": 364,
+      "state": "immediately after the completing action",
+      "focus_entity": "lower_0:ice",
+      "clear_line_of_sight": true,
+      "seed": 7,
+      "world": "teyvat-shared-world-v1",
+      "geography_scale": 2.0,
+      "simulated_seconds": 72.8,
+      "time_of_day": 0.40072799999998054,
+      "camera": {
+        "eye": [
+          -202.4199981689453,
+          52.5,
+          82.2300033569336
+        ],
+        "target": [
+          -209.82000732421875,
+          47.650001525878906,
+          80.9800033569336
+        ]
+      },
+      "agent_position": [
+        -209.63780212402344,
+        46.35195541381836,
+        81.96937561035156
+      ],
+      "state_digest": "fcc57cd8c89490c033b3d190f2d0b009d34f286bdb3a45f5722e32af62fd4763",
+      "simulation_state_unchanged": true,
+      "simulation_rng_unchanged": true,
+      "scene_sha256": "d0e0a94f0db135bd9021ab8f08339ee3e90a200fb3875246db8fb0132292ee16",
+      "image": "assets/milestones/frostfall-spire/lower_0.webp",
+      "image_sha256": "cfb8b9aed429ac6541786cc33333ea7d37e299859f39cb6497b008ffb298b02e",
+      "caption": "Current shared Teyvat island, Frostfall Spire reference trace (privileged controller, seed 7, full scale), action 364, immediately after the completing action. Presentation camera only; simulator state and RNG unchanged.",
+      "renderer": "Blender 4.5.4 Cycles \u00b7 OptiX GPU \u00b7 128 samples \u00b7 denoised \u00b7 1280 \u00d7 720",
+      "render": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1280,
+        "height": 720,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421
+      }
+    },
+    {
+      "task": "summit",
+      "site_task": "frostfall-spire",
+      "milestone": "lower_1",
+      "action": 853,
+      "state": "immediately after the completing action",
+      "focus_entity": "lower_1:ice",
+      "clear_line_of_sight": true,
+      "seed": 7,
+      "world": "teyvat-shared-world-v1",
+      "geography_scale": 2.0,
+      "simulated_seconds": 170.6,
+      "time_of_day": 0.4017059999999544,
+      "camera": {
+        "eye": [
+          227.5800018310547,
+          56.04999923706055,
+          52.220001220703125
+        ],
+        "target": [
+          220.17999267578125,
+          51.20000076293945,
+          50.9900016784668
+        ]
+      },
+      "agent_position": [
+        220.3695068359375,
+        49.946224212646484,
+        51.98066329956055
+      ],
+      "state_digest": "030669b299b622ae940f7a9c85b1d8b85452031cdf24e7024141aa9c7bc5df69",
+      "simulation_state_unchanged": true,
+      "simulation_rng_unchanged": true,
+      "scene_sha256": "60939ec7a6fb7e1082b1fb4c094739f47cc27534a2284b144d855284695c900d",
+      "image": "assets/milestones/frostfall-spire/lower_1.webp",
+      "image_sha256": "0656c7f02ce42fdd402a837b0b9659642cf14aeb1098eb94bafeb04a8456cf90",
+      "caption": "Current shared Teyvat island, Frostfall Spire reference trace (privileged controller, seed 7, full scale), action 853, immediately after the completing action. Presentation camera only; simulator state and RNG unchanged.",
+      "renderer": "Blender 4.5.4 Cycles \u00b7 OptiX GPU \u00b7 128 samples \u00b7 denoised \u00b7 1280 \u00d7 720",
+      "render": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1280,
+        "height": 720,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421
+      }
+    },
+    {
+      "task": "summit",
+      "site_task": "frostfall-spire",
+      "milestone": "lower_2",
+      "action": 1255,
+      "state": "immediately after the completing action",
+      "focus_entity": "lower_2:ice",
+      "clear_line_of_sight": true,
+      "seed": 7,
+      "world": "teyvat-shared-world-v1",
+      "geography_scale": 2.0,
+      "simulated_seconds": 251.0,
+      "time_of_day": 0.40250999999993287,
+      "camera": {
+        "eye": [
+          -32.41999816894531,
+          49.709999084472656,
+          222.22999572753906
+        ],
+        "target": [
+          -39.81999969482422,
+          44.86000061035156,
+          220.97999572753906
+        ]
+      },
+      "agent_position": [
+        -39.63752746582031,
+        43.5593147277832,
+        221.9698944091797
+      ],
+      "state_digest": "de7103dfa8fc6df31c7a0b2a8c6f6711437a8124b961c323b852e335aab71fc2",
+      "simulation_state_unchanged": true,
+      "simulation_rng_unchanged": true,
+      "scene_sha256": "1e6b5295940da8df7a67f496d8ee31b2ac80fdc2b9e443cfee24ec18b277a454",
+      "image": "assets/milestones/frostfall-spire/lower_2.webp",
+      "image_sha256": "b99fc92699c9e49df9b7a8f1f04bcc3690ddbb08c26bbda31227fd5bf8c05673",
+      "caption": "Current shared Teyvat island, Frostfall Spire reference trace (privileged controller, seed 7, full scale), action 1,255, immediately after the completing action. Presentation camera only; simulator state and RNG unchanged.",
+      "renderer": "Blender 4.5.4 Cycles \u00b7 OptiX GPU \u00b7 128 samples \u00b7 denoised \u00b7 1280 \u00d7 720",
+      "render": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1280,
+        "height": 720,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421
+      }
+    },
+    {
+      "task": "summit",
+      "site_task": "frostfall-spire",
+      "milestone": "ascent",
+      "action": 1548,
+      "state": "immediately after the completing action",
+      "focus_entity": "ascent:gate",
+      "clear_line_of_sight": true,
+      "seed": 7,
+      "world": "teyvat-shared-world-v1",
+      "geography_scale": 2.0,
+      "simulated_seconds": 309.6,
+      "time_of_day": 0.4030959999999172,
+      "camera": {
+        "eye": [
+          4.820000171661377,
+          72.1500015258789,
+          -95.9000015258789
+        ],
+        "target": [
+          0.3100000023841858,
+          67.30000305175781,
+          -89.91000366210938
+        ]
+      },
+      "agent_position": [
+        0.6158958077430725,
+        66.0,
+        -89.81243133544922
+      ],
+      "state_digest": "d6322b77a791ebe62740e60cbf30a3cca85e4d2c33f6998f62822a18d53cac7f",
+      "simulation_state_unchanged": true,
+      "simulation_rng_unchanged": true,
+      "scene_sha256": "35e10f967997950ff14fec404891ca74289046b79c8f3eba275a37db6faae8c8",
+      "image": "assets/milestones/frostfall-spire/ascent.webp",
+      "image_sha256": "110be0efb0dfec9bfe0a2e1f1b0ab5bdb44b03a1391f5dd3c6bf61c0f2c58d2e",
+      "caption": "Current shared Teyvat island, Frostfall Spire reference trace (privileged controller, seed 7, full scale), action 1,548, immediately after the completing action. Presentation camera only; simulator state and RNG unchanged.",
+      "renderer": "Blender 4.5.4 Cycles \u00b7 OptiX GPU \u00b7 128 samples \u00b7 denoised \u00b7 1280 \u00d7 720",
+      "render": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1280,
+        "height": 720,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421
+      }
+    },
+    {
+      "task": "summit",
+      "site_task": "frostfall-spire",
+      "milestone": "upper_0",
+      "action": 1751,
+      "state": "immediately after the completing action",
+      "focus_entity": "upper_0:ice",
+      "clear_line_of_sight": true,
+      "seed": 7,
+      "world": "teyvat-shared-world-v1",
+      "geography_scale": 2.0,
+      "simulated_seconds": 350.2,
+      "time_of_day": 0.4035019999999063,
+      "camera": {
+        "eye": [
+          -102.6500015258789,
+          90.41000366210938,
+          -227.0
+        ],
+        "target": [
+          -109.9000015258789,
+          85.55999755859375,
+          -228.89999389648438
+        ]
+      },
+      "agent_position": [
+        -109.7983627319336,
+        84.25752258300781,
+        -227.80978393554688
+      ],
+      "state_digest": "d9dae136c5f512f70dd434fb8f0826db84555233d2a8219c3f781cc5faeae113",
+      "simulation_state_unchanged": true,
+      "simulation_rng_unchanged": true,
+      "scene_sha256": "81b88d6ae0bfc33ff81cd5589c84651aafeccb0699d61eb7df4d4242d71c3682",
+      "image": "assets/milestones/frostfall-spire/upper_0.webp",
+      "image_sha256": "8faf075e7d5ff0eac165168d55aafc022616227422fae66ee5b437306bb6aac3",
+      "caption": "Current shared Teyvat island, Frostfall Spire reference trace (privileged controller, seed 7, full scale), action 1,751, immediately after the completing action. Presentation camera only; simulator state and RNG unchanged.",
+      "renderer": "Blender 4.5.4 Cycles \u00b7 OptiX GPU \u00b7 128 samples \u00b7 denoised \u00b7 1280 \u00d7 720",
+      "render": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1280,
+        "height": 720,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421
+      }
+    },
+    {
+      "task": "summit",
+      "site_task": "frostfall-spire",
+      "milestone": "upper_1",
+      "action": 2161,
+      "state": "immediately after the completing action",
+      "focus_entity": "upper_1:ice",
+      "clear_line_of_sight": true,
+      "seed": 7,
+      "world": "teyvat-shared-world-v1",
+      "geography_scale": 2.0,
+      "simulated_seconds": 432.2,
+      "time_of_day": 0.4043219999998844,
+      "camera": {
+        "eye": [
+          127.58000183105469,
+          88.33999633789062,
+          -237.77000427246094
+        ],
+        "target": [
+          120.18000030517578,
+          83.48999786376953,
+          -239.02000427246094
+        ]
+      },
+      "agent_position": [
+        120.36186981201172,
+        82.31315612792969,
+        -238.0310821533203
+      ],
+      "state_digest": "5f94a952da62971b243bda63e4ce19ec8267e585dbff41d63102dff249821709",
+      "simulation_state_unchanged": true,
+      "simulation_rng_unchanged": true,
+      "scene_sha256": "a443b292e18e8a0915ba2b58f2f8412b57d966f438ad1f0a35dd09f7ceed8c1d",
+      "image": "assets/milestones/frostfall-spire/upper_1.webp",
+      "image_sha256": "e9697e54a417b56c290df2935e4e6dac8505f4a51293efbdaf4d5ce1439f057a",
+      "caption": "Current shared Teyvat island, Frostfall Spire reference trace (privileged controller, seed 7, full scale), action 2,161, immediately after the completing action. Presentation camera only; simulator state and RNG unchanged.",
+      "renderer": "Blender 4.5.4 Cycles \u00b7 OptiX GPU \u00b7 128 samples \u00b7 denoised \u00b7 1280 \u00d7 720",
+      "render": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1280,
+        "height": 720,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421
+      }
+    },
+    {
+      "task": "summit",
+      "site_task": "frostfall-spire",
+      "milestone": "upper_2",
+      "action": 2377,
+      "state": "immediately after the completing action",
+      "focus_entity": "upper_2:ice",
+      "clear_line_of_sight": true,
+      "seed": 7,
+      "world": "teyvat-shared-world-v1",
+      "geography_scale": 2.0,
+      "simulated_seconds": 475.4,
+      "time_of_day": 0.4047539999998728,
+      "camera": {
+        "eye": [
+          7.579999923706055,
+          94.12999725341797,
+          -337.7699890136719
+        ],
+        "target": [
+          0.18000000715255737,
+          89.27999877929688,
+          -339.0199890136719
+        ]
+      },
+      "agent_position": [
+        0.36209601163864136,
+        87.97978973388672,
+        -338.0309753417969
+      ],
+      "state_digest": "c07366c248abff81e1d0afec5f44113c87ae372aeb3b290d90ca0c7d49586ae8",
+      "simulation_state_unchanged": true,
+      "simulation_rng_unchanged": true,
+      "scene_sha256": "b21c1643aea0849d5c7af15568f9f667013272ecaabdfb7a619d97763825ab61",
+      "image": "assets/milestones/frostfall-spire/upper_2.webp",
+      "image_sha256": "dffc2a48e9fac189034641d52f39fde36236beca1fdd4581d3e66c84adcd64b4",
+      "caption": "Current shared Teyvat island, Frostfall Spire reference trace (privileged controller, seed 7, full scale), action 2,377, immediately after the completing action. Presentation camera only; simulator state and RNG unchanged.",
+      "renderer": "Blender 4.5.4 Cycles \u00b7 OptiX GPU \u00b7 128 samples \u00b7 denoised \u00b7 1280 \u00d7 720",
+      "render": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1280,
+        "height": 720,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421
+      }
+    },
+    {
+      "task": "summit",
+      "site_task": "frostfall-spire",
+      "milestone": "final",
+      "action": 2436,
+      "state": "immediately after the completing action",
+      "focus_entity": "final:spire",
+      "clear_line_of_sight": true,
+      "seed": 7,
+      "world": "teyvat-shared-world-v1",
+      "geography_scale": 2.0,
+      "simulated_seconds": 487.2,
+      "time_of_day": 0.40487199999986967,
+      "camera": {
+        "eye": [
+          4.900000095367432,
+          95.16999816894531,
+          -405.8399963378906
+        ],
+        "target": [
+          0.33000001311302185,
+          90.31999969482422,
+          -399.8999938964844
+        ]
+      },
+      "agent_position": [
+        0.6591955423355103,
+        89.0240478515625,
+        -399.79168701171875
+      ],
+      "state_digest": "2426a05fc61fd5b2ece06ab457bd46ec680476a74aee4e4dadec3e409614e8a8",
+      "simulation_state_unchanged": true,
+      "simulation_rng_unchanged": true,
+      "scene_sha256": "7c3366662916be848992bb7f6285bc9fc0734c24e63598cbd24c2d7840194007",
+      "image": "assets/milestones/frostfall-spire/final.webp",
+      "image_sha256": "14c3c0ccadbd3fa9acb14fb1b0f3b802961621df11739883c61c09371a024ffc",
+      "caption": "Current shared Teyvat island, Frostfall Spire reference trace (privileged controller, seed 7, full scale), action 2,436, immediately after the completing action. Presentation camera only; simulator state and RNG unchanged.",
+      "renderer": "Blender 4.5.4 Cycles \u00b7 OptiX GPU \u00b7 128 samples \u00b7 denoised \u00b7 1280 \u00d7 720",
+      "render": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1280,
+        "height": 720,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421
+      }
+    },
+    {
+      "task": "cleansing",
+      "site_task": "fivefold-cleansing",
+      "milestone": "lens",
+      "action": 87,
+      "state": "immediately after the completing action",
+      "focus_entity": "lens:tool",
+      "clear_line_of_sight": true,
+      "seed": 7,
+      "world": "teyvat-shared-world-v1",
+      "geography_scale": 2.0,
+      "simulated_seconds": 17.4,
+      "time_of_day": 0.40017399999999537,
+      "camera": {
+        "eye": [
+          -896.0399780273438,
+          25.790000915527344,
+          276.510009765625
+        ],
+        "target": [
+          -900.2000122070312,
+          20.940000534057617,
+          270.2699890136719
+        ]
+      },
+      "agent_position": [
+        -900.390869140625,
+        19.64002799987793,
+        270.5314636230469
+      ],
+      "state_digest": "9916ddeaee8925fad14ed5a4e74856e3d3282ae8f7b60363ffe3b1eff370b41c",
+      "simulation_state_unchanged": true,
+      "simulation_rng_unchanged": true,
+      "scene_sha256": "48159f5d80b947fd2d337a79864bec8aab0acdea2df1b0277c49e92420fbd733",
+      "image": "assets/milestones/fivefold-cleansing/lens.webp",
+      "image_sha256": "d999eac7b1d0e2c3f20a6ebd85d77c92100b95485dd462ec3b0ad7f8b1380814",
+      "caption": "Current shared Teyvat island, Fivefold Cleansing reference trace (privileged controller, seed 7, full scale), action 87, immediately after the completing action. Presentation camera only; simulator state and RNG unchanged.",
+      "renderer": "Blender 4.5.4 Cycles \u00b7 OptiX GPU \u00b7 128 samples \u00b7 denoised \u00b7 1280 \u00d7 720",
+      "render": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1280,
+        "height": 720,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421
+      }
+    },
+    {
+      "task": "cleansing",
+      "site_task": "fivefold-cleansing",
+      "milestone": "shrine_0_ward",
+      "action": 280,
+      "state": "immediately after the completing action",
+      "focus_entity": "shrine_0:ward",
+      "clear_line_of_sight": true,
+      "seed": 7,
+      "world": "teyvat-shared-world-v1",
+      "geography_scale": 2.0,
+      "simulated_seconds": 56.0,
+      "time_of_day": 0.40055999999998504,
+      "camera": {
+        "eye": [
+          -1081.9599609375,
+          25.979999542236328,
+          190.97999572753906
+        ],
+        "target": [
+          -1089.0,
+          21.1299991607666,
+          188.38999938964844
+        ]
+      },
+      "agent_position": [
+        -1089.0025634765625,
+        19.882694244384766,
+        188.78819274902344
+      ],
+      "state_digest": "7711d5a0a7a06910f40783f8501415abbcab6e791a0b8f5369ad3cae0d898765",
+      "simulation_state_unchanged": true,
+      "simulation_rng_unchanged": true,
+      "scene_sha256": "9e2a62cd3a4378cb9745e43aeebebfb8c9c553dd3912ef108a0e10e8eca556a6",
+      "image": "assets/milestones/fivefold-cleansing/shrine_0_ward.webp",
+      "image_sha256": "0617b0887cb4e646267a80ef1ff2e3ae1781380d174c98b50ad3fcfed24906b4",
+      "caption": "Current shared Teyvat island, Fivefold Cleansing reference trace (privileged controller, seed 7, full scale), action 280, immediately after the completing action. Presentation camera only; simulator state and RNG unchanged.",
+      "renderer": "Blender 4.5.4 Cycles \u00b7 OptiX GPU \u00b7 128 samples \u00b7 denoised \u00b7 1280 \u00d7 720",
+      "render": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1280,
+        "height": 720,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421
+      }
+    },
+    {
+      "task": "cleansing",
+      "site_task": "fivefold-cleansing",
+      "milestone": "shrine_0_puzzle",
+      "action": 361,
+      "state": "immediately after the completing action",
+      "focus_entity": "shrine_0:ember",
+      "clear_line_of_sight": true,
+      "seed": 7,
+      "world": "teyvat-shared-world-v1",
+      "geography_scale": 2.0,
+      "simulated_seconds": 72.2,
+      "time_of_day": 0.4007219999999807,
+      "camera": {
+        "eye": [
+          -1092.81005859375,
+          25.920000076293945,
+          174.5500030517578
+        ],
+        "target": [
+          -1099.97998046875,
+          21.06999969482422,
+          172.36000061035156
+        ]
+      },
+      "agent_position": [
+        -1099.962646484375,
+        19.768144607543945,
+        172.7176971435547
+      ],
+      "state_digest": "e13cec827c8bd4ed804eeec3b2fcc3d246f9859630449fbc36f859c55ca4311d",
+      "simulation_state_unchanged": true,
+      "simulation_rng_unchanged": true,
+      "scene_sha256": "e68c476b0cad112e48ae7196ee886fe7f5650ff004d54034be939651a66e5e95",
+      "image": "assets/milestones/fivefold-cleansing/shrine_0_puzzle.webp",
+      "image_sha256": "c4e027ce4ffa74abb1ddccbb3a690734f3801093150b753b2e0f73f9a0cc78aa",
+      "caption": "Current shared Teyvat island, Fivefold Cleansing reference trace (privileged controller, seed 7, full scale), action 361, immediately after the completing action. Presentation camera only; simulator state and RNG unchanged.",
+      "renderer": "Blender 4.5.4 Cycles \u00b7 OptiX GPU \u00b7 128 samples \u00b7 denoised \u00b7 1280 \u00d7 720",
+      "render": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1280,
+        "height": 720,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421
+      }
+    },
+    {
+      "task": "cleansing",
+      "site_task": "fivefold-cleansing",
+      "milestone": "shrine_0",
+      "action": 396,
+      "state": "immediately after the completing action",
+      "focus_entity": "shrine_0:altar",
+      "clear_line_of_sight": true,
+      "seed": 7,
+      "world": "teyvat-shared-world-v1",
+      "geography_scale": 2.0,
+      "simulated_seconds": 79.2,
+      "time_of_day": 0.40079199999997883,
+      "camera": {
+        "eye": [
+          -1099.81005859375,
+          22.969999313354492,
+          174.24000549316406
+        ],
+        "target": [
+          -1100.3399658203125,
+          21.06999969482422,
+          179.83999633789062
+        ]
+      },
+      "agent_position": [
+        -1100.686767578125,
+        19.768144607543945,
+        179.67262268066406
+      ],
+      "state_digest": "df5b5c63118d687d4cc016448080bf343e4395f00e576a916c879be44a566138",
+      "simulation_state_unchanged": true,
+      "simulation_rng_unchanged": true,
+      "scene_sha256": "bc80ce8171dc4251b8a5a3a0b2d6ff63af34448ac15edf800030c5dd935523b6",
+      "image": "assets/milestones/fivefold-cleansing/shrine_0.webp",
+      "image_sha256": "d38d2fe218d068e0ba6b0bc19e4d4840f43847a841918cc266edf3cbde0a7457",
+      "caption": "Current shared Teyvat island, Fivefold Cleansing reference trace (privileged controller, seed 7, full scale), action 396, immediately after the completing action. Presentation camera only; simulator state and RNG unchanged.",
+      "renderer": "Blender 4.5.4 Cycles \u00b7 OptiX GPU \u00b7 128 samples \u00b7 denoised \u00b7 1280 \u00d7 720",
+      "render": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1280,
+        "height": 720,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421
+      }
+    },
+    {
+      "task": "cleansing",
+      "site_task": "fivefold-cleansing",
+      "milestone": "shrine_1_ward",
+      "action": 882,
+      "state": "immediately after the completing action",
+      "focus_entity": "shrine_1:ward",
+      "clear_line_of_sight": true,
+      "seed": 7,
+      "world": "teyvat-shared-world-v1",
+      "geography_scale": 2.0,
+      "simulated_seconds": 176.4,
+      "time_of_day": 0.4017639999999528,
+      "camera": {
+        "eye": [
+          -586.6500244140625,
+          22.049999237060547,
+          208.25
+        ],
+        "target": [
+          -579.1799926757812,
+          17.200000762939453,
+          207.61000061035156
+        ]
+      },
+      "agent_position": [
+        -579.3588256835938,
+        15.911711692810059,
+        207.22555541992188
+      ],
+      "state_digest": "7c9d27ace2439f3595f42d4a2e702de2593d10b0a2da4c61f02d4b4d32b08ffc",
+      "simulation_state_unchanged": true,
+      "simulation_rng_unchanged": true,
+      "scene_sha256": "252b0fe61c18b56ea229ccb66af4d5b94bb66dfd390431fb0d3b2164bece6293",
+      "image": "assets/milestones/fivefold-cleansing/shrine_1_ward.webp",
+      "image_sha256": "ab855a0ca24ad8107608913c8771995f1a5400c8c79bceb7f72834f38439f20d",
+      "caption": "Current shared Teyvat island, Fivefold Cleansing reference trace (privileged controller, seed 7, full scale), action 882, immediately after the completing action. Presentation camera only; simulator state and RNG unchanged.",
+      "renderer": "Blender 4.5.4 Cycles \u00b7 OptiX GPU \u00b7 128 samples \u00b7 denoised \u00b7 1280 \u00d7 720",
+      "render": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1280,
+        "height": 720,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421
+      }
+    },
+    {
+      "task": "cleansing",
+      "site_task": "fivefold-cleansing",
+      "milestone": "shrine_1_puzzle",
+      "action": 941,
+      "state": "immediately after the completing action",
+      "focus_entity": "shrine_1:gale",
+      "clear_line_of_sight": true,
+      "seed": 7,
+      "world": "teyvat-shared-world-v1",
+      "geography_scale": 2.0,
+      "simulated_seconds": 188.2,
+      "time_of_day": 0.40188199999994967,
+      "camera": {
+        "eye": [
+          -589.219970703125,
+          22.93000030517578,
+          193.52000427246094
+        ],
+        "target": [
+          -595.739990234375,
+          18.079999923706055,
+          197.22000122070312
+        ]
+      },
+      "agent_position": [
+        -595.4818725585938,
+        17.678375244140625,
+        197.44143676757812
+      ],
+      "state_digest": "e2e3b2c9a1429220702cebbde2153f3d312949dc88e2e21b4b13670b2279b41c",
+      "simulation_state_unchanged": true,
+      "simulation_rng_unchanged": true,
+      "scene_sha256": "480f32900051ebc81ff1533dfeb6b881193264c577dc4cb166d1097ded326552",
+      "image": "assets/milestones/fivefold-cleansing/shrine_1_puzzle.webp",
+      "image_sha256": "8b4890d2e38c95ef479c74600e34cfe10d5f2da82d9d8326bdcf49a1b7f89e28",
+      "caption": "Current shared Teyvat island, Fivefold Cleansing reference trace (privileged controller, seed 7, full scale), action 941, immediately after the completing action. Presentation camera only; simulator state and RNG unchanged.",
+      "renderer": "Blender 4.5.4 Cycles \u00b7 OptiX GPU \u00b7 128 samples \u00b7 denoised \u00b7 1280 \u00d7 720",
+      "render": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1280,
+        "height": 720,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421
+      }
+    },
+    {
+      "task": "cleansing",
+      "site_task": "fivefold-cleansing",
+      "milestone": "shrine_1",
+      "action": 990,
+      "state": "immediately after the completing action",
+      "focus_entity": "shrine_1:altar",
+      "clear_line_of_sight": true,
+      "seed": 7,
+      "world": "teyvat-shared-world-v1",
+      "geography_scale": 2.0,
+      "simulated_seconds": 198.0,
+      "time_of_day": 0.40197999999994705,
+      "camera": {
+        "eye": [
+          -589.9299926757812,
+          19.079999923706055,
+          194.22999572753906
+        ],
+        "target": [
+          -590.3499755859375,
+          17.18000030517578,
+          199.83999633789062
+        ]
+      },
+      "agent_position": [
+        -590.7001953125,
+        15.884807586669922,
+        199.68357849121094
+      ],
+      "state_digest": "c46a4d22d169c3bef91582f3289b0c330b762d91497d2d04b31fdcf76dcca4fd",
+      "simulation_state_unchanged": true,
+      "simulation_rng_unchanged": true,
+      "scene_sha256": "47f958dd90813cfa5ba0b3727772cf8049cef2d1afeab0efd56fce0d5c233285",
+      "image": "assets/milestones/fivefold-cleansing/shrine_1.webp",
+      "image_sha256": "ad4b3609de11752043cd1d916bac2017bd1ca64f752f448b2cdbc81eb8b887b1",
+      "caption": "Current shared Teyvat island, Fivefold Cleansing reference trace (privileged controller, seed 7, full scale), action 990, immediately after the completing action. Presentation camera only; simulator state and RNG unchanged.",
+      "renderer": "Blender 4.5.4 Cycles \u00b7 OptiX GPU \u00b7 128 samples \u00b7 denoised \u00b7 1280 \u00d7 720",
+      "render": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1280,
+        "height": 720,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421
+      }
+    },
+    {
+      "task": "cleansing",
+      "site_task": "fivefold-cleansing",
+      "milestone": "shrine_2_ward",
+      "action": 1559,
+      "state": "immediately after the completing action",
+      "focus_entity": "shrine_2:ward",
+      "clear_line_of_sight": true,
+      "seed": 7,
+      "world": "teyvat-shared-world-v1",
+      "geography_scale": 2.0,
+      "simulated_seconds": 311.8,
+      "time_of_day": 0.4031179999999166,
+      "camera": {
+        "eye": [
+          -1131.8800048828125,
+          20.549999237060547,
+          -99.05999755859375
+        ],
+        "target": [
+          -1128.75,
+          15.699999809265137,
+          -92.23999786376953
+        ]
+      },
+      "agent_position": [
+        -1128.504638671875,
+        14.397326469421387,
+        -92.48915100097656
+      ],
+      "state_digest": "4072a931828872ab3ff630e72139cdcc5c6f0c2bcf2f769aaadc80ebb350b0a6",
+      "simulation_state_unchanged": true,
+      "simulation_rng_unchanged": true,
+      "scene_sha256": "20aeb365edf881bdc1eee5da6c6b5a3845a4e847ba3746a1ff8e757446225bc7",
+      "image": "assets/milestones/fivefold-cleansing/shrine_2_ward.webp",
+      "image_sha256": "bf3211b4993f2fd784ec4307bf64a6605ece0357b9effddd2b39a7fe62be1683",
+      "caption": "Current shared Teyvat island, Fivefold Cleansing reference trace (privileged controller, seed 7, full scale), action 1,559, immediately after the completing action. Presentation camera only; simulator state and RNG unchanged.",
+      "renderer": "Blender 4.5.4 Cycles \u00b7 OptiX GPU \u00b7 128 samples \u00b7 denoised \u00b7 1280 \u00d7 720",
+      "render": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1280,
+        "height": 720,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421
+      }
+    },
+    {
+      "task": "cleansing",
+      "site_task": "fivefold-cleansing",
+      "milestone": "shrine_2_puzzle",
+      "action": 1625,
+      "state": "immediately after the completing action",
+      "focus_entity": "shrine_2:gale",
+      "clear_line_of_sight": true,
+      "seed": 7,
+      "world": "teyvat-shared-world-v1",
+      "geography_scale": 2.0,
+      "simulated_seconds": 325.0,
+      "time_of_day": 0.40324999999991307,
+      "camera": {
+        "eye": [
+          -1131.4100341796875,
+          21.43000030517578,
+          -95.91000366210938
+        ],
+        "target": [
+          -1134.1800537109375,
+          16.579999923706055,
+          -102.87999725341797
+        ]
+      },
+      "agent_position": [
+        -1134.3515625,
+        16.164037704467773,
+        -102.75587463378906
+      ],
+      "state_digest": "cd8073689bdf9ababa2e06d20a05e3d65155a411653af313d66da8b2cb0fea03",
+      "simulation_state_unchanged": true,
+      "simulation_rng_unchanged": true,
+      "scene_sha256": "1d6133986a135486da146bd18506eb8b00c2c5fd2e9d71e696b989e40849daae",
+      "image": "assets/milestones/fivefold-cleansing/shrine_2_puzzle.webp",
+      "image_sha256": "d614f8e36383d3572f2179515424646d4c81ae32d4379dc2801e7735ceee59f5",
+      "caption": "Current shared Teyvat island, Fivefold Cleansing reference trace (privileged controller, seed 7, full scale), action 1,625, immediately after the completing action. Presentation camera only; simulator state and RNG unchanged.",
+      "renderer": "Blender 4.5.4 Cycles \u00b7 OptiX GPU \u00b7 128 samples \u00b7 denoised \u00b7 1280 \u00d7 720",
+      "render": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1280,
+        "height": 720,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421
+      }
+    },
+    {
+      "task": "cleansing",
+      "site_task": "fivefold-cleansing",
+      "milestone": "shrine_2",
+      "action": 1677,
+      "state": "immediately after the completing action",
+      "focus_entity": "shrine_2:altar",
+      "clear_line_of_sight": true,
+      "seed": 7,
+      "world": "teyvat-shared-world-v1",
+      "geography_scale": 2.0,
+      "simulated_seconds": 335.4,
+      "time_of_day": 0.4033539999999103,
+      "camera": {
+        "eye": [
+          -1140.3900146484375,
+          17.600000381469727,
+          -105.76000213623047
+        ],
+        "target": [
+          -1139.6500244140625,
+          15.699999809265137,
+          -100.18000030517578
+        ]
+      },
+      "agent_position": [
+        -1139.294189453125,
+        14.397370338439941,
+        -100.36888885498047
+      ],
+      "state_digest": "95aa478bee5f6806e1b77d6c8805476f65db1f914d0ee5ac0fdbb6993f4e5a0f",
+      "simulation_state_unchanged": true,
+      "simulation_rng_unchanged": true,
+      "scene_sha256": "e5b6bf3d7f6879b559c6ec17a9862165fbcd951fdb2bba0c1820c92d581ee6c0",
+      "image": "assets/milestones/fivefold-cleansing/shrine_2.webp",
+      "image_sha256": "af7c4007cb13fbef598f62392f3363c918b31cf1df75282276eb4b9a5f3343cf",
+      "caption": "Current shared Teyvat island, Fivefold Cleansing reference trace (privileged controller, seed 7, full scale), action 1,677, immediately after the completing action. Presentation camera only; simulator state and RNG unchanged.",
+      "renderer": "Blender 4.5.4 Cycles \u00b7 OptiX GPU \u00b7 128 samples \u00b7 denoised \u00b7 1280 \u00d7 720",
+      "render": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1280,
+        "height": 720,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421
+      }
+    },
+    {
+      "task": "cleansing",
+      "site_task": "fivefold-cleansing",
+      "milestone": "shrine_3_ward",
+      "action": 2235,
+      "state": "immediately after the completing action",
+      "focus_entity": "shrine_3:ward",
+      "clear_line_of_sight": true,
+      "seed": 7,
+      "world": "teyvat-shared-world-v1",
+      "geography_scale": 2.0,
+      "simulated_seconds": 447.0,
+      "time_of_day": 0.4044699999998804,
+      "camera": {
+        "eye": [
+          -546.6400146484375,
+          27.399999618530273,
+          -102.08000183105469
+        ],
+        "target": [
+          -539.1400146484375,
+          22.549999237060547,
+          -102.3499984741211
+        ]
+      },
+      "agent_position": [
+        -539.2803955078125,
+        21.42504119873047,
+        -102.69245147705078
+      ],
+      "state_digest": "f0d3cea0b65b79aa73fe3dc9d7cc76ea43a0ca39f2d0eacb4fd7d72b68a03b00",
+      "simulation_state_unchanged": true,
+      "simulation_rng_unchanged": true,
+      "scene_sha256": "30fb022dc4a5c6bd86f00193cdc87c53fb671d7a9625a74c1272b1717769e9a1",
+      "image": "assets/milestones/fivefold-cleansing/shrine_3_ward.webp",
+      "image_sha256": "bf75408a7bd708a0b8deab013277a3ac35ed44e0daa260d4ff2d355a902d20d5",
+      "caption": "Current shared Teyvat island, Fivefold Cleansing reference trace (privileged controller, seed 7, full scale), action 2,235, immediately after the completing action. Presentation camera only; simulator state and RNG unchanged.",
+      "renderer": "Blender 4.5.4 Cycles \u00b7 OptiX GPU \u00b7 128 samples \u00b7 denoised \u00b7 1280 \u00d7 720",
+      "render": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1280,
+        "height": 720,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421
+      }
+    },
+    {
+      "task": "cleansing",
+      "site_task": "fivefold-cleansing",
+      "milestone": "shrine_3_puzzle",
+      "action": 2306,
+      "state": "immediately after the completing action",
+      "focus_entity": "shrine_3:ember",
+      "clear_line_of_sight": true,
+      "seed": 7,
+      "world": "teyvat-shared-world-v1",
+      "geography_scale": 2.0,
+      "simulated_seconds": 461.2,
+      "time_of_day": 0.4046119999998766,
+      "camera": {
+        "eye": [
+          -544.7899780273438,
+          27.229999542236328,
+          -112.41999816894531
+        ],
+        "target": [
+          -550.1500244140625,
+          22.3799991607666,
+          -117.66999816894531
+        ]
+      },
+      "agent_position": [
+        -550.3026733398438,
+        21.078468322753906,
+        -117.33197021484375
+      ],
+      "state_digest": "803eff85890dead78417c0091881c6e7b95ad920efdd297a6035001a75d0b3db",
+      "simulation_state_unchanged": true,
+      "simulation_rng_unchanged": true,
+      "scene_sha256": "541d26e0eb70d7ac64de31e8632e231c035cd198026746627fefbcfc29cd1577",
+      "image": "assets/milestones/fivefold-cleansing/shrine_3_puzzle.webp",
+      "image_sha256": "8b24184b58ab29e97907372d0b5ad0bc3d0912961f167eea7b7b293777778bc2",
+      "caption": "Current shared Teyvat island, Fivefold Cleansing reference trace (privileged controller, seed 7, full scale), action 2,306, immediately after the completing action. Presentation camera only; simulator state and RNG unchanged.",
+      "renderer": "Blender 4.5.4 Cycles \u00b7 OptiX GPU \u00b7 128 samples \u00b7 denoised \u00b7 1280 \u00d7 720",
+      "render": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1280,
+        "height": 720,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421
+      }
+    },
+    {
+      "task": "cleansing",
+      "site_task": "fivefold-cleansing",
+      "milestone": "shrine_3",
+      "action": 2331,
+      "state": "immediately after the completing action",
+      "focus_entity": "shrine_3:altar",
+      "clear_line_of_sight": true,
+      "seed": 7,
+      "world": "teyvat-shared-world-v1",
+      "geography_scale": 2.0,
+      "simulated_seconds": 466.2,
+      "time_of_day": 0.4046619999998753,
+      "camera": {
+        "eye": [
+          -550.1400146484375,
+          24.280000686645508,
+          -115.76000213623047
+        ],
+        "target": [
+          -550.3499755859375,
+          22.3799991607666,
+          -110.13999938964844
+        ]
+      },
+      "agent_position": [
+        -550.6975708007812,
+        21.078468322753906,
+        -110.28355407714844
+      ],
+      "state_digest": "090ceaf0558a0d18823a5ea0d75a07a80f8685757d20e8f2714ed0457bb915e2",
+      "simulation_state_unchanged": true,
+      "simulation_rng_unchanged": true,
+      "scene_sha256": "1b4e4e49a810eceb6063c6d94a98dfc2aba4bb79b5238ae5fc368fa73a890fe6",
+      "image": "assets/milestones/fivefold-cleansing/shrine_3.webp",
+      "image_sha256": "9769118543494388e28e48f9a9dfe8b83978200b0ceec1f6215703034a8150f7",
+      "caption": "Current shared Teyvat island, Fivefold Cleansing reference trace (privileged controller, seed 7, full scale), action 2,331, immediately after the completing action. Presentation camera only; simulator state and RNG unchanged.",
+      "renderer": "Blender 4.5.4 Cycles \u00b7 OptiX GPU \u00b7 128 samples \u00b7 denoised \u00b7 1280 \u00d7 720",
+      "render": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1280,
+        "height": 720,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421
+      }
+    },
+    {
+      "task": "cleansing",
+      "site_task": "fivefold-cleansing",
+      "milestone": "shrine_4_ward",
+      "action": 2651,
+      "state": "immediately after the completing action",
+      "focus_entity": "shrine_4:ward",
+      "clear_line_of_sight": true,
+      "seed": 7,
+      "world": "teyvat-shared-world-v1",
+      "geography_scale": 2.0,
+      "simulated_seconds": 530.2,
+      "time_of_day": 0.40530199999985816,
+      "camera": {
+        "eye": [
+          -822.0900268554688,
+          23.399999618530273,
+          -308.7099914550781
+        ],
+        "target": [
+          -829.02001953125,
+          18.549999237060547,
+          -311.5899963378906
+        ]
+      },
+      "agent_position": [
+        -829.0366821289062,
+        17.420669555664062,
+        -311.1852111816406
+      ],
+      "state_digest": "9270b2d38eac711b7ccc7cdd972f7f784f5c4e31b8dddbf21baab9de871ca5f6",
+      "simulation_state_unchanged": true,
+      "simulation_rng_unchanged": true,
+      "scene_sha256": "da01603c546f4d06ef94c98be9462cd12a282cdc71cbc5dc0d66ae741ab0f8ae",
+      "image": "assets/milestones/fivefold-cleansing/shrine_4_ward.webp",
+      "image_sha256": "b1410a8e1ff2173199893cba3b74762364aeaf042aa9f34100a37c1167c0bd85",
+      "caption": "Current shared Teyvat island, Fivefold Cleansing reference trace (privileged controller, seed 7, full scale), action 2,651, immediately after the completing action. Presentation camera only; simulator state and RNG unchanged.",
+      "renderer": "Blender 4.5.4 Cycles \u00b7 OptiX GPU \u00b7 128 samples \u00b7 denoised \u00b7 1280 \u00d7 720",
+      "render": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1280,
+        "height": 720,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421
+      }
+    },
+    {
+      "task": "cleansing",
+      "site_task": "fivefold-cleansing",
+      "milestone": "shrine_4_puzzle",
+      "action": 2719,
+      "state": "immediately after the completing action",
+      "focus_entity": "shrine_4:ember",
+      "clear_line_of_sight": true,
+      "seed": 7,
+      "world": "teyvat-shared-world-v1",
+      "geography_scale": 2.0,
+      "simulated_seconds": 543.8,
+      "time_of_day": 0.4054379999998545,
+      "camera": {
+        "eye": [
+          -832.3699951171875,
+          23.229999542236328,
+          -315.55999755859375
+        ],
+        "target": [
+          -834.260009765625,
+          18.3799991607666,
+          -322.82000732421875
+        ]
+      },
+      "agent_position": [
+        -834.5269165039062,
+        17.08037757873535,
+        -322.6357116699219
+      ],
+      "state_digest": "17550c0aabd144cf34bd77e64ebb448b8de44a662d6ff16e3a688fe70cee4a5d",
+      "simulation_state_unchanged": true,
+      "simulation_rng_unchanged": true,
+      "scene_sha256": "d06db1eac2ec8c065e3960be53bf1684417c18260cebd67a2af8f92c5ff9938e",
+      "image": "assets/milestones/fivefold-cleansing/shrine_4_puzzle.webp",
+      "image_sha256": "6564e0bf964f7d327d79772f6443e111b829cad8bda3d2a56013f78a6b1f5b8d",
+      "caption": "Current shared Teyvat island, Fivefold Cleansing reference trace (privileged controller, seed 7, full scale), action 2,719, immediately after the completing action. Presentation camera only; simulator state and RNG unchanged.",
+      "renderer": "Blender 4.5.4 Cycles \u00b7 OptiX GPU \u00b7 128 samples \u00b7 denoised \u00b7 1280 \u00d7 720",
+      "render": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1280,
+        "height": 720,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421
+      }
+    },
+    {
+      "task": "cleansing",
+      "site_task": "fivefold-cleansing",
+      "milestone": "shrine_4",
+      "action": 2764,
+      "state": "immediately after the completing action",
+      "focus_entity": "shrine_4:altar",
+      "clear_line_of_sight": true,
+      "seed": 7,
+      "world": "teyvat-shared-world-v1",
+      "geography_scale": 2.0,
+      "simulated_seconds": 552.8,
+      "time_of_day": 0.4055279999998521,
+      "camera": {
+        "eye": [
+          -839.6599731445312,
+          20.280000686645508,
+          -325.760009765625
+        ],
+        "target": [
+          -840.3499755859375,
+          18.3799991607666,
+          -320.17999267578125
+        ]
+      },
+      "agent_position": [
+        -840.6981201171875,
+        17.08037757873535,
+        -320.3559265136719
+      ],
+      "state_digest": "e2e5d64b529ea6d9f88ddff2cecdd28c097cea2f629b758e57822c41d59f231a",
+      "simulation_state_unchanged": true,
+      "simulation_rng_unchanged": true,
+      "scene_sha256": "4d58c5c96696aa5efabe0ceca45081e51a71e26288384926a3e23f0282c435a5",
+      "image": "assets/milestones/fivefold-cleansing/shrine_4.webp",
+      "image_sha256": "da677ef58d9f485430d90a18089be2b1696fff755e2130839e00a697e0456465",
+      "caption": "Current shared Teyvat island, Fivefold Cleansing reference trace (privileged controller, seed 7, full scale), action 2,764, immediately after the completing action. Presentation camera only; simulator state and RNG unchanged.",
+      "renderer": "Blender 4.5.4 Cycles \u00b7 OptiX GPU \u00b7 128 samples \u00b7 denoised \u00b7 1280 \u00d7 720",
+      "render": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1280,
+        "height": 720,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421
+      }
+    },
+    {
+      "task": "cleansing",
+      "site_task": "fivefold-cleansing",
+      "milestone": "final",
+      "action": 3151,
+      "state": "immediately after the completing action",
+      "focus_entity": "heart:guard",
+      "clear_line_of_sight": true,
+      "seed": 7,
+      "world": "teyvat-shared-world-v1",
+      "geography_scale": 2.0,
+      "simulated_seconds": 630.2,
+      "time_of_day": 0.4063019999998314,
+      "camera": {
+        "eye": [
+          -833.010009765625,
+          26.81999969482422,
+          -88.79000091552734
+        ],
+        "target": [
+          -840.1799926757812,
+          21.969999313354492,
+          -90.98999786376953
+        ]
+      },
+      "agent_position": [
+        -840.1402587890625,
+        20.673904418945312,
+        -90.2179183959961
+      ],
+      "state_digest": "2a98f41c59cfed9b5c12a1f142974c2d516ce83fe6fe69aad0fbba11ddec1774",
+      "simulation_state_unchanged": true,
+      "simulation_rng_unchanged": true,
+      "scene_sha256": "d8c7e5894b7253be80bb8ed18d4716b5739b9331c805553d03842b01ddd1ef38",
+      "image": "assets/milestones/fivefold-cleansing/final.webp",
+      "image_sha256": "b71316c8a50ca87d2bf8236a87893ee944121db3cc965899c49c8bf731dfc711",
+      "caption": "Current shared Teyvat island, Fivefold Cleansing reference trace (privileged controller, seed 7, full scale), action 3,151, immediately after the completing action. Presentation camera only; simulator state and RNG unchanged.",
+      "renderer": "Blender 4.5.4 Cycles \u00b7 OptiX GPU \u00b7 128 samples \u00b7 denoised \u00b7 1280 \u00d7 720",
+      "render": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1280,
+        "height": 720,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421
+      }
+    }
+  ],
+  "source_sha256": {
+    "assets/milestones/export_teyvat.py": "318b9526787d5269366d5b44d83882085acafbe53fd0faafc778e7359008fa09",
+    "assets/covers/export.py": "5278c07c23e28cd706c9d93ab3ed44ba36b72f008e63cae15e70e4405ac11faa",
+    "assets/covers/render.py": "ef0b4db4810ce4b3d636c0748caee57292025a110f99619d59f5c62611c74bb2",
+    "owb/render/scene_export.py": "e045686261ca74bdebaf017d43b7683a5efe7c9d5e3b124124833a28814c88a2",
+    "owb/render/blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
+    "open_world_bench/campaign_world.py": "b031379b3063c9b00fe96e13f27e87bc68b9429f6eb7b27af164d96c4963870b",
+    "open_world_bench/campaign_env.py": "788b9478041d2d2fd1ff05c3ac7eb0ff69040ca47e60241044becdb2f29ccaca",
+    "open_world_bench/campaign_tasks.py": "ea830613fc3215af79c86c66a1f4831b1d6d87ded1d599e33a4df4d01ec42eda",
+    "open_world_bench/render/assets.py": "11400d9c9ddc0d123d1a471e04aacea1da37df38e76c9afde9dc7ddf5f38cfb9",
+    "open_world_bench/render/campaign_assets.py": "2d41bcea960c4573502fef06f1afe1abe45a852c8ee969f2ecdc4daa9423ce39",
+    "open_world_bench/render/soft_renderer.py": "f60023ed0a13d5967308178289441020569232d4be964ec024a7c3872df729be",
+    "open_world_bench/world.py": "d4a095ea776d76bf3a8c155a8323a5a8b854f7ac03cf123b35e3697baa26d425"
+  },
+  "trace_sha256": {
+    "summit": "7dda4d971641bd2ee423db7d232541ebf5b02faff42889f181b4bc1c5a5d53e2",
+    "cleansing": "88368fc9fdf1955220813ededdf6e69a8ece06945444af92352ae2679536e86c"
+  }
+}

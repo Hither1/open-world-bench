@@ -175,10 +175,32 @@
     $("milestone-id").textContent = milestone.id;
     $("milestone-title").textContent = milestone.title;
     $("milestone-description").textContent = milestone.detail;
+    showFigure(milestone);
     $("stage-milestones").querySelectorAll("button").forEach((button) => {
       button.setAttribute("aria-pressed", String(button.dataset.milestone === id));
     });
     if (updateURL) replaceRoute();
+  }
+
+  // One still per milestone: a Cycles render of the reference trace or a frame of
+  // an existing recording. Missing stills state why instead of borrowing another.
+  function showFigure(milestone) {
+    const figure = milestone.figure;
+    $("milestone-figure").hidden = !figure;
+    $("milestone-figure-missing").hidden = Boolean(figure);
+    if (!figure) {
+      $("milestone-figure-image").removeAttribute("src");
+      $("milestone-figure-missing").textContent = `No figure for this milestone. ${milestone.figureUnavailable || ""}`.trim();
+      return;
+    }
+    const image = $("milestone-figure-image");
+    image.width = figure.width;
+    image.height = figure.height;
+    image.src = figure.src;
+    image.alt = `${milestone.id}: ${milestone.title}`;
+    $("milestone-figure-link").href = figure.src;
+    $("milestone-figure-caption").textContent = figure.caption;
+    $("milestone-figure-renderer").textContent = figure.renderer + ".";
   }
 
   function replaceRoute() {

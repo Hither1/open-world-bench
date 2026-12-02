@@ -9,7 +9,8 @@ the simulator state, state digest and every RNG are asserted unchanged.
 
 Usage: python -B assets/milestones/export_teyvat.py OUT [--preview] [TASK ...]
 ``--preview`` writes the cheap soft-renderer framing check instead of NPZ scenes
-(internal QA only, never published).
+(internal QA only, never published). After render_teyvat.slurm has rendered
+OUT, ``--publish OUT`` stores WebP copies at the rendered size plus teyvat.json.
 """
 from dataclasses import replace
 import hashlib
@@ -29,7 +30,7 @@ from open_world_bench.campaign_world import WORLD_VERSION  # noqa: E402
 from owb.render.scene_export import capture_scene  # noqa: E402
 
 TRACES = ROOT / "assets/evaluation/teyvat-campaign-v2/full-seed7"
-TASKS = dict(summit="frostfall-spire", cleansing="fivefold-cleansing", desert="zenith-archive")
+TASKS = dict(summit="frostfall-spire", cleansing="fivefold-cleansing")  # the tasks on the website
 SOURCES = ["assets/milestones/export_teyvat.py", "assets/covers/export.py", "assets/covers/render.py",
            "owb/render/scene_export.py", "owb/render/blender_scene.py",
            "open_world_bench/campaign_world.py", "open_world_bench/campaign_env.py",
@@ -193,8 +194,43 @@ def capture(env, task, milestone, row, entity, focus, output, preview, width, he
     return record
 
 
+TITLES = {"frostfall-spire": "Frostfall Spire", "fivefold-cleansing": "Fivefold Cleansing"}
+
+
+def publish(rendered):
+    """Copy Cycles renders into assets/milestones as WebP, with their provenance."""
+    from PIL import Image
+    scenes = json.loads((rendered / "scenes.json").read_text())
+    published = []
+    for record in scenes["records"]:
+        name = f"{record['site_task']}--{record['milestone']}"
+        report = json.loads((rendered / f"{name}.json").read_text())
+        assert report["engine"] == "CYCLES" and report["compute_device"] == "OPTIX"
+        target = ROOT / "assets/milestones" / record["site_task"] / f"{record['milestone']}.webp"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        Image.open(rendered / f"{name}.png").convert("RGB").save(target, "WEBP", quality=82, method=6)
+        caption = (f"Current shared Teyvat island, {TITLES[record['site_task']]} reference trace "
+                   f"(privileged controller, seed 7, full scale), action {record['action']:,}, {record['state']}. "
+                   "Presentation camera only; simulator state and RNG unchanged.")
+        renderer = (f"Blender {report['blender_version'].split()[0]} Cycles · OptiX GPU · {report['samples']} samples"
+                    f"{' · denoised' if report['denoising'] else ''} · {report['width']} × {report['height']}")
+        published.append(dict(record, image=str(target.relative_to(ROOT)), image_sha256=sha(target),
+                              caption=caption, renderer=renderer,
+                              render=dict((k, report[k]) for k in ("engine", "blender_version", "compute_device",
+                                          "accelerators", "samples", "denoising", "max_bounces", "width", "height",
+                                          "view_transform", "look", "exposure"))))
+    (ROOT / "assets/milestones/teyvat.json").write_text(json.dumps(dict(
+        method="Verified seed-7 full-scale traces replayed exactly; one Cycles still per milestone with a "
+               "presentation-only camera. See assets/milestones/export_teyvat.py and render_teyvat.slurm.",
+        records=published, source_sha256=scenes["source_sha256"], trace_sha256=scenes["trace_sha256"]),
+        indent=2) + "\n")
+    print(f"Published {len(published)} Teyvat milestone stills", flush=True)
+
+
 def main():
     args = sys.argv[1:]
+    if args[:1] == ["--publish"]:
+        return publish(Path(args[1]))
     preview = "--preview" in args
     args = [a for a in args if a != "--preview"]
     output, tasks = Path(args[0]), args[1:] or list(TASKS)

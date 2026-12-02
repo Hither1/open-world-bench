@@ -16,6 +16,10 @@ Source for the GitHub Pages site at https://hither1.github.io/open-world-bench/.
   available recordings, render settings, scope and chapter timestamps. The
   build copies declared media and provenance files, rejects missing assets and
   invalid chapter times, and records explicit availability for unrecorded tasks.
+- `milestone_figures.py`: attaches one still per milestone from
+  [`assets/milestones`](../assets/milestones/README.md) and copies it into
+  `_site/media/milestones/`. A milestone without a still gets an explicit reason;
+  the build fails on a missing image, an unknown milestone or an unexplained gap.
 - `leaderboard-data.js`, `leaderboard.js`: published result data and the
   interactive leaderboard, with condition/world filters and model details.
 - `build.sh`: assembles `_site/` by copying the page plus the GIFs, Cycles stills
@@ -77,6 +81,23 @@ Minecraft and mobile manipulation retain their native game/MuJoCo captures.
 Their concise descriptions and alt text are collected in
 [`copy.json`](../assets/covers/copy.json). Keep the cover caption separate from
 the video caption: the cover and clip can show different courses.
+
+## Milestone figures
+
+Selecting a milestone shows its still under the description, with the scope and
+renderer in the caption:
+
+- **Teyvat (26/26):** Blender Cycles renders of the current shared island. The
+  verified seed-7 full-scale reference traces are replayed exactly. Each still
+  shows the action that completes the milestone, or the action just before it
+  for pickups whose item disappears. Only the presentation camera moves.
+- **Wildlands (36/36) and Skylands (39/39):** single frames from the existing
+  Cycles reference recordings at the end of each milestone's chapter. These show
+  the earlier task versions, and the captions say so.
+- **Lemon tart (20/21):** frames from the continuous MuJoCo run at the logged
+  step where each milestone latched. `tools_restored` was not reached.
+- **Mine Diamond, Ender Dragon and the guest's dessert:** no still. They have no
+  successful reference recording or implementation, so the panel states why.
 
 ## Leaderboard
 
