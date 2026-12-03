@@ -23,7 +23,6 @@
     <a class="brand" href="#top">Open-World Bench</a>
     <nav aria-label="Sections">
       <a href="#leaderboard">Leaderboard</a>
-      <a href="#idea">Idea</a>
       <a href="#worlds">Environments</a>
       <a href="#tasks">Tasks</a>
       <a href="#evaluation">Evaluation</a>
@@ -54,6 +53,54 @@
           <a class="btn" href="#cite">BibTeX</a>
         </div>
       </div>
+    </div>
+  </section>
+
+  <!-- Idea -->
+  <section id="idea" class="section">
+    <div class="wrap narrow">
+      <h2>The information you need was seen hours ago</h2>
+      <p>Most embodied benchmarks fit inside a single episode and a single context window. Open-World Bench (OWB) deliberately does not. Its tasks are designed so that the information needed to act correctly was acquired long before it is needed. The agent has to recall it, re-ground it in the current scene, and act on it, across hours of interaction, across sessions, and after the world has changed.</p>
+    </div>
+    <div class="wrap">
+      <figure class="diagram">
+        <svg viewBox="0 0 860 220" role="img" aria-labelledby="dg-title dg-desc">
+          <title id="dg-title">Why context alone is not enough</title>
+          <desc id="dg-desc">A long episode timeline. A clue is observed near the start. Thousands of actions follow. At the end, the agent's context window covers only the most recent stretch, but the action it must take depends on the clue from the start.</desc>
+          <defs>
+            <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line x1="0" y1="0" x2="0" y2="8" class="dg-hatch"/>
+            </pattern>
+            <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0L10 5L0 10z" class="dg-accent-fill"/>
+            </marker>
+          </defs>
+          <text x="440" y="30" text-anchor="middle" class="dg-label dg-accent-text">must be remembered</text>
+          <path d="M120 120 C 260 40, 640 40, 760 116" class="dg-arc" marker-end="url(#arrow)"/>
+          <rect x="40" y="128" width="780" height="14" rx="7" class="dg-track"/>
+          <rect x="170" y="128" width="400" height="14" fill="url(#hatch)"/>
+          <rect x="600" y="114" width="200" height="42" rx="8" class="dg-window"/>
+          <circle cx="120" cy="135" r="9" class="dg-accent-fill"/>
+          <circle cx="770" cy="135" r="9" class="dg-ink-fill"/>
+          <text x="120" y="182" text-anchor="middle" class="dg-label"><tspan font-weight="600">observe</tspan></text>
+          <text x="120" y="202" text-anchor="middle" class="dg-sub">recipe, landmark, NPC hint</text>
+          <text x="370" y="182" text-anchor="middle" class="dg-sub">hours of intervening work</text>
+          <text x="370" y="202" text-anchor="middle" class="dg-sub">thousands of actions</text>
+          <text x="700" y="182" text-anchor="middle" class="dg-label"><tspan font-weight="600">act</tspan></text>
+          <text x="700" y="202" text-anchor="middle" class="dg-sub dg-teal-text">only this stretch fits in context</text>
+        </svg>
+      </figure>
+    </div>
+    <div class="wrap">
+      <h3 class="kicker">Five memory axes, shared across every world</h3>
+      <ul class="axes">
+        <li><h4>Spatial</h4><p>Recall where a place, resource or object was, and get back to it.</p></li>
+        <li><h4>Episodic</h4><p>Recall what happened: who said what, which door was opened, what a failed attempt already ruled out.</p></li>
+        <li><h4>Procedural</h4><p>Reuse a recipe, build or route discovered many steps earlier.</p></li>
+        <li><h4>Interference &amp; staleness</h4><p>Notice when the world has changed and a memory is no longer true.</p></li>
+        <li><h4>Cross-session</h4><p>Resume a paused episode, or carry knowledge across several episodes in the same world seed.</p></li>
+      </ul>
+      <p class="note">Tasks are scored on success and on targeted memory probes, such as detours and queries that only the right recollection can solve, not on reward alone.</p>
     </div>
   </section>
 
@@ -193,54 +240,6 @@
       </div>
       <p class="note lb-note">— means pending or unscored, never zero. Models with no published result are unranked. Published results will include the suite version, seeds, episode counts, and action and model-call budgets. Reference demonstrations are separate from benchmark scores.</p>
       <noscript><p class="note">Enable JavaScript to filter results and expand model details. The table above lists the planned evaluations.</p></noscript>
-    </div>
-  </section>
-
-  <!-- Idea -->
-  <section id="idea" class="section">
-    <div class="wrap narrow">
-      <h2>The information you need was seen hours ago</h2>
-      <p>Most embodied benchmarks fit inside a single episode and a single context window. Open-World Bench (OWB) deliberately does not. Its tasks are designed so that the information needed to act correctly was acquired long before it is needed. The agent has to recall it, re-ground it in the current scene, and act on it, across hours of interaction, across sessions, and after the world has changed.</p>
-    </div>
-    <div class="wrap">
-      <figure class="diagram">
-        <svg viewBox="0 0 860 220" role="img" aria-labelledby="dg-title dg-desc">
-          <title id="dg-title">Why context alone is not enough</title>
-          <desc id="dg-desc">A long episode timeline. A clue is observed near the start. Thousands of actions follow. At the end, the agent's context window covers only the most recent stretch, but the action it must take depends on the clue from the start.</desc>
-          <defs>
-            <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <line x1="0" y1="0" x2="0" y2="8" class="dg-hatch"/>
-            </pattern>
-            <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-              <path d="M0 0L10 5L0 10z" class="dg-accent-fill"/>
-            </marker>
-          </defs>
-          <text x="440" y="30" text-anchor="middle" class="dg-label dg-accent-text">must be remembered</text>
-          <path d="M120 120 C 260 40, 640 40, 760 116" class="dg-arc" marker-end="url(#arrow)"/>
-          <rect x="40" y="128" width="780" height="14" rx="7" class="dg-track"/>
-          <rect x="170" y="128" width="400" height="14" fill="url(#hatch)"/>
-          <rect x="600" y="114" width="200" height="42" rx="8" class="dg-window"/>
-          <circle cx="120" cy="135" r="9" class="dg-accent-fill"/>
-          <circle cx="770" cy="135" r="9" class="dg-ink-fill"/>
-          <text x="120" y="182" text-anchor="middle" class="dg-label"><tspan font-weight="600">observe</tspan></text>
-          <text x="120" y="202" text-anchor="middle" class="dg-sub">recipe, landmark, NPC hint</text>
-          <text x="370" y="182" text-anchor="middle" class="dg-sub">hours of intervening work</text>
-          <text x="370" y="202" text-anchor="middle" class="dg-sub">thousands of actions</text>
-          <text x="700" y="182" text-anchor="middle" class="dg-label"><tspan font-weight="600">act</tspan></text>
-          <text x="700" y="202" text-anchor="middle" class="dg-sub dg-teal-text">only this stretch fits in context</text>
-        </svg>
-      </figure>
-    </div>
-    <div class="wrap">
-      <h3 class="kicker">Five memory axes, shared across every world</h3>
-      <ul class="axes">
-        <li><h4>Spatial</h4><p>Recall where a place, resource or object was, and get back to it.</p></li>
-        <li><h4>Episodic</h4><p>Recall what happened: who said what, which door was opened, what a failed attempt already ruled out.</p></li>
-        <li><h4>Procedural</h4><p>Reuse a recipe, build or route discovered many steps earlier.</p></li>
-        <li><h4>Interference &amp; staleness</h4><p>Notice when the world has changed and a memory is no longer true.</p></li>
-        <li><h4>Cross-session</h4><p>Resume a paused episode, or carry knowledge across several episodes in the same world seed.</p></li>
-      </ul>
-      <p class="note">Tasks are scored on success and on targeted memory probes, such as detours and queries that only the right recollection can solve, not on reward alone.</p>
     </div>
   </section>
 
