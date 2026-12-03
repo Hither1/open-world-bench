@@ -59,6 +59,7 @@ h1 .en-sub{display:block;font-size:.5em;font-weight:500;line-height:1.3;color:va
 main p{color:var(--ink-2);margin:0 0 20px}
 main ul,main ol{color:var(--ink-2);padding-left:1.3em;margin:0 0 20px}main li{margin-bottom:6px}main li::marker{color:var(--ink-3)}
 main h2{font-weight:600;font-size:clamp(25px,2.4vw,30px);line-height:1.25;letter-spacing:-.01em;margin:64px 0 16px;text-wrap:balance}
+main h3{font-weight:600;font-size:21px;line-height:1.35;letter-spacing:-.005em;margin:44px 0 12px;text-wrap:balance}
 main a{border-bottom:1px solid var(--link-line);transition:color .15s,border-color .15s}
 main a:hover{color:var(--accent);border-bottom-color:var(--accent)}
 strong{font-weight:600;color:var(--ink)}
@@ -120,20 +121,13 @@ pre .c{color:var(--ink-3);font-style:italic}
 <nav class="toc" aria-label="Contents">
   <div class="toc-title"><span lang="en">Contents</span><span lang="zh">目录</span></div>
   <ol>
-    <li><a href="#why"><span lang="en">Why memory</span><span lang="zh">为何需要记忆</span></a></li>
-    <li><a href="#leakage"><span lang="en">New worlds</span><span lang="zh">新世界</span></a></li>
+    <li><a href="#why"><span lang="en">Why OWB</span><span lang="zh">为什么是 OWB</span></a></li>
     <li><a href="#pilot"><span lang="en">First pilots</span><span lang="zh">首轮试点</span></a></li>
-    <li><a href="#behaviour"><span lang="en">Behaviour and cost</span><span lang="zh">行为与成本</span></a></li>
-    <li><a href="#floor"><span lang="en">The floor</span><span lang="zh">地板效应</span></a></li>
-    <li><a href="#ladder"><span lang="en">The ladder</span><span lang="zh">记忆阶梯</span></a></li>
-    <li><a href="#probes"><span lang="en">Probes</span><span lang="zh">探针</span></a></li>
-    <li><a href="#models"><span lang="en">Model hypotheses</span><span lang="zh">模型假设</span></a></li>
-    <li><a href="#methods"><span lang="en">Method hypotheses</span><span lang="zh">方法假设</span></a></li>
+    <li><a href="#measure"><span lang="en">Measuring memory</span><span lang="zh">测量记忆</span></a></li>
+    <li><a href="#hypotheses"><span lang="en">Hypotheses</span><span lang="zh">预期假设</span></a></li>
     <li><a href="#plan"><span lang="en">The analyses</span><span lang="zh">分析计划</span></a></li>
     <li><a href="#open"><span lang="en">Open questions</span><span lang="zh">开放问题</span></a></li>
     <li><a href="#related"><span lang="en">Related work</span><span lang="zh">相关工作</span></a></li>
-    <li><a href="#notes"><span lang="en">References</span><span lang="zh">参考文献</span></a></li>
-    <li><a href="#cite"><span lang="en">Citation</span><span lang="zh">引用</span></a></li>
   </ol>
 </nav>
 
@@ -158,7 +152,7 @@ pre .c{color:var(--ink-3);font-style:italic}
 <p lang="en">Which part of a long task is memory supposed to help with? We track five kinds. <strong>Working</strong> memory holds a code for tens of seconds. <strong>Episodic</strong> memory recalls what happened and who said what. <strong>Spatial</strong> memory recalls where something was and gets back to it. <strong>Semantic</strong> memory holds a rule of this world. <strong>Procedural</strong> memory reuses a sequence learned earlier. Each milestone is tagged with the kind it needs.</p>
 <p lang="zh">记忆究竟应当帮助长任务的哪一部分？我们追踪五种记忆。<strong>工作记忆</strong>把一串密码保持几十秒。<strong>情景记忆</strong>回忆发生了什么、谁说了什么。<strong>空间记忆</strong>回忆某样东西在哪里，并能回到那里。<strong>语义记忆</strong>掌握这个世界的一条规则。<strong>程序性记忆</strong>复用早先学到的操作序列。每个里程碑都标注了它所需要的记忆类型。</p>
 
-<h2 id="leakage"><span lang="en">New worlds that no model has read about</span><span lang="zh">没有模型读到过的新世界</span></h2>
+<h3 id="leakage"><span lang="en">New worlds that no model has read about</span><span lang="zh">没有模型读到过的新世界</span></h3>
 <p lang="en">Minecraft is the most common open world in agent research. It is also one of the most written-about games on the internet. Wikis list every recipe, guides describe routes and builds, and countless videos narrate strategies. Frontier models have very likely seen much of this in pretraining. A model that crafts a diamond pickaxe may be recalling the wiki, not its own episode. For a memory benchmark that is the worst kind of confound: <strong>parametric memory</strong> stands in for <strong>episodic memory</strong>, and the score cannot tell them apart.</p>
 <p lang="zh">Minecraft 是智能体研究中最常用的开放世界，也是互联网上被写得最多的游戏之一：维基列出了每一个配方，攻略描述了路线和建造方法，无数视频讲解了各种策略。前沿模型很可能在预训练中见过其中的大量内容。一个合成出钻石镐的模型，可能是在回忆维基，而不是回忆它自己的这一回合。对记忆基准而言，这是最糟糕的一种混淆：<strong>参数记忆</strong>冒充了<strong>情景记忆</strong>，而分数无法区分二者。</p>
 <p lang="en">Teyvat, Wildlands and Skylands are new simulators written for OWB. Their terrain, landmarks, quests, clue texts, device rules and procedures exist nowhere else, so no pretraining corpus describes them.</p>
@@ -214,7 +208,7 @@ pre .c{color:var(--ink-3);font-style:italic}
 <p lang="en">We do not rank anything yet. There is one seed per arm and the differences are one or two milestones. The world also changed between cohorts, so the no-memory drop from 3 to 2 mixes run-to-run noise with a revision. Still, the shape is suggestive. In Wildlands, where the early milestones are mostly navigation and operating mechanisms, added memory did not help. In Teyvat, where progress depends on local clues and persistent prerequisites, four methods reached milestones that no memory did not. Skylands A held every finished arm at one milestone.</p>
 <p lang="zh">我们现在还不做任何排名：每组只有一个种子，差异只有一到两个里程碑。两批之间世界也发生了变化，因此无记忆从 3 降到 2，混合了运行间的噪声和版本修订。尽管如此，结果的形态仍有启发性。在 Wildlands，早期里程碑主要是导航和操作机关，附加记忆没有帮助。在 Teyvat，进展依赖局部线索和持久的前置条件，有四种方法达成了无记忆未能达成的里程碑。在 Skylands A，所有已完成的组都停在一个里程碑。</p>
 
-<h2 id="behaviour"><span lang="en">Memory changes how the agent moves, and what it costs</span><span lang="zh">记忆改变了智能体的行动方式，也有其代价</span></h2>
+<h3 id="behaviour"><span lang="en">Memory changes how the agent moves, and what it costs</span><span lang="zh">记忆改变了智能体的行动方式，也有其代价</span></h3>
 <p lang="en">The milestone counts hide a second effect. With the same decision budget, the arms behaved very differently.</p>
 <p lang="zh">里程碑数掩盖了第二种效应：在相同的决策预算下，各组的行为差别很大。</p>
 <div class="tw">
@@ -244,7 +238,7 @@ pre .c{color:var(--ink-3);font-style:italic}
 <p lang="en">Every line of that note is true. Most of it is a list of what the agent does not know.</p>
 <p lang="zh">这份笔记的每一行都是真的，但大部分内容只是在列举智能体不知道的事。</p>
 
-<h2 id="floor"><span lang="en">The floor hides the memory</span><span lang="zh">地板效应掩盖了记忆</span></h2>
+<h3 id="floor"><span lang="en">The floor hides the memory</span><span lang="zh">地板效应掩盖了记忆</span></h3>
 <p lang="en">When agents reach two or three milestones, the later ones are never attempted. Those later milestones carry most of the memory demands. How much of the gap is memory at all? A first answer comes from handing the model the world's hidden state.</p>
 <p lang="zh">当智能体只达成两三个里程碑时，后面的里程碑根本没有被尝试，而正是这些后期里程碑承载了大部分记忆需求。差距中究竟有多少来自记忆？第一个答案来自把世界的隐藏状态直接交给模型。</p>
 <div class="tw">
@@ -264,7 +258,8 @@ pre .c{color:var(--ink-3);font-style:italic}
 <p lang="en">Privileged state gives the objective's location, true roles, rules, mechanism state and failure reasons all at once, so it cannot say which one mattered. Two tools take it apart. <strong>Checkpoint starts</strong> begin an episode after K milestones, from a replay-verified reference state, so every segment of a task can be measured even when a model cannot get through the earlier ones. The <strong>memory ladder</strong> adds one kind of information at a time.</p>
 <p lang="zh">特权状态一次性给出目标位置、真实角色、规则、机关状态和失败原因，因此无法说明究竟是哪一项起了作用。有两个工具可以把它拆开。<strong>检查点起点</strong>从经过重放验证的参考状态出发，在完成 K 个里程碑之后开始一个回合；这样即使模型无法通过前面的部分，任务的每一段也都能被测量。<strong>记忆阶梯</strong>则每次只增加一种信息。</p>
 
-<h2 id="ladder"><span lang="en">A ladder separates seeing, remembering and going back</span><span lang="zh">一架阶梯，区分看见、记住和回去</span></h2>
+<h2 id="measure"><span lang="en">Measuring memory on its own</span><span lang="zh">单独测量记忆</span></h2>
+<h3 id="ladder"><span lang="en">A ladder separates seeing, remembering and going back</span><span lang="zh">一架阶梯，区分看见、记住和回去</span></h3>
 <figure class="ladder">
   <div class="wrap scroll">
   <svg viewBox="0 0 760 300" role="img" aria-label="Five information conditions as rising steps: observation only, perception oracle, perfect recall, goal location, and privileged state off the ladder. The rises between them are the perception gap, the memory gap and the exploration gap.">
@@ -308,7 +303,7 @@ pre .c{color:var(--ink-3);font-style:italic}
 <p lang="en">Between rungs 2 and 3, nothing has to be remembered. The only thing added is where to go. A large gap there means the model has the information but cannot turn it into a route or a search. Every condition also records evaluator-only search metrics for each milestone segment: actions before and after arrival, path length against the straight-line distance, and how often the agent re-enters cells it has visited. Segments are labelled <code>known</code> when an objective target was already in a frame the model saw. Long search on a known segment is a failure to return.</p>
 <p lang="zh">在第 2 级和第 3 级之间，不需要记住任何东西，唯一增加的是“该去哪里”。如果这里差距很大，说明模型拥有信息，却无法把它变成一条路线或一次搜索。每种条件还会为每个里程碑段记录仅评估器可见的搜索指标：到达前后的动作数、路径长度与直线距离之比，以及智能体重新进入已访问格子的频率。如果某个目标物在本段开始之前已经出现在模型看过的画面中，该段被标记为 <code>known</code>。在 known 段上长时间搜索，就是“回不去”的失败。</p>
 
-<h2 id="probes"><span lang="en">Short probes isolate each kind of memory</span><span lang="zh">短探针，分别隔离每一种记忆</span></h2>
+<h3 id="probes"><span lang="en">Short probes isolate each kind of memory</span><span lang="zh">短探针，分别隔离每一种记忆</span></h3>
 <p lang="en">A long task gives each kind of memory between zero and a few milestones, each one behind all the milestones before it. Adding more long tasks would not fix that. So OWB has a second tier: short <strong>probe</strong> episodes, one family per kind of memory, in the same Wildlands world. In a guided segment, a guide walks the character, reads boards and demonstrates devices. Then it is the agent's turn. The delay between exposure and test is travel along the roads, and its length is a knob. The agent is never told what will be tested.</p>
 <p lang="zh">一个长任务只给每种记忆分配零到几个里程碑，而且每一个都排在之前所有里程碑之后。增加更多长任务也无法解决这一点。因此 OWB 设有第二层：短小的<strong>探针</strong>回合，每种记忆一个探针族，都位于同一个 Wildlands 世界中。在引导段中，向导带着角色行走、阅读告示板并演示装置；然后轮到智能体。曝光与测试之间的延迟是沿着道路的移动，其长度是一个可调参数。智能体从不会被告知将测试什么。</p>
 <p lang="en">Each probe has a <strong>matched control</strong> that posts the needed information at the test site, so the difference separates remembering from operating the device or finding the place. A <strong>validity window</strong> keeps the families apart. The runner shows the last six decisions verbatim, so a working-memory probe counts only within six keyframes, and an episodic probe only beyond them.</p>
@@ -330,9 +325,12 @@ pre .c{color:var(--ink-3);font-style:italic}
 <p lang="en">The scripted agents keep everything, nothing, the last k observations, or at most k items. They never confuse what they keep. So the knobs built to cause confusion (a <code>lure</code> event, a <code>conflict</code> rule that differs at one box, an <code>interference</code> procedure with the same levers in a different order) register in calibration only through the delay they add. Those knobs target errors that models make. We expect models and memory methods to differ most there.</p>
 <p lang="zh">这些脚本智能体要么记住一切，要么什么都不记，要么记住最近 k 个观测，要么最多记住 k 项，而且从不混淆自己记住的内容。因此，那些为制造混淆而设计的参数（一个 <code>lure</code> 诱饵事件、一个在某个控制箱上不同的 <code>conflict</code> 规则、一个拉杆相同但顺序不同的 <code>interference</code> 流程）在校准中只通过它们增加的延迟体现出来。这些参数针对的是模型会犯的错误。我们预计模型之间、记忆方法之间的差异主要会出现在这里。</p>
 
-<h2 id="models"><span lang="en">What we expect from frontier models</span><span lang="zh">我们对前沿模型的预期</span></h2>
-<p lang="en">The leaderboard will cover Claude Opus 5.5, GPT-6-Astra and Gemini 4 Argon; the pilots so far use GPT-6.1 Sol. We state our expectations now so the results can prove them wrong.</p>
-<p lang="zh">排行榜将涵盖 Claude Opus 5.5、GPT-6-Astra 和 Gemini 4 Argon；目前的试点使用 GPT-6.1 Sol。我们现在就写下预期，好让结果来证伪它们。</p>
+<h2 id="hypotheses"><span lang="en">What we expect</span><span lang="zh">我们的预期</span></h2>
+<p lang="en">We state our expectations now so the results can prove them wrong.</p>
+<p lang="zh">我们现在就写下预期，好让结果来证伪它们。</p>
+<h3 id="models"><span lang="en">Frontier models</span><span lang="zh">前沿模型</span></h3>
+<p lang="en">The leaderboard will cover Claude Opus 5.5, GPT-6-Astra and Gemini 4 Argon; the pilots so far use GPT-6.1 Sol.</p>
+<p lang="zh">排行榜将涵盖 Claude Opus 5.5、GPT-6-Astra 和 Gemini 4 Argon；目前的试点使用 GPT-6.1 Sol。</p>
 <div class="tw">
   <table class="stack">
     <thead><tr><th></th><th><span lang="en">We expect</span><span lang="zh">我们预计</span></th><th><span lang="en">What would change our mind</span><span lang="zh">什么会改变我们的看法</span></th></tr></thead>
@@ -348,7 +346,7 @@ pre .c{color:var(--ink-3);font-style:italic}
   </table>
 </div>
 
-<h2 id="methods"><span lang="en">What we expect from memory methods</span><span lang="zh">我们对记忆方法的预期</span></h2>
+<h3 id="methods"><span lang="en">Memory methods</span><span lang="zh">记忆方法</span></h3>
 <div class="tw">
   <table class="stack">
     <thead><tr><th></th><th><span lang="en">We expect</span><span lang="zh">我们预计</span></th><th><span lang="en">What would change our mind</span><span lang="zh">什么会改变我们的看法</span></th></tr></thead>
@@ -421,7 +419,7 @@ python -B -m owb.bench.probe_runner --family episodic --knob delay=24 query=orde
 <p lang="en"><strong>Open-world and embodied environments.</strong> MineStudio<sup><a href="#r9">9</a></sup> runs the real Minecraft for agents, and RoboCasa<sup><a href="#r10">10</a></sup> provides simulated kitchens for mobile manipulation. OWB uses both, and adds three worlds built for memory: information acquired long before it is needed, probes with matched controls, and content absent from pretraining.</p>
 <p lang="zh"><strong>开放世界与具身环境。</strong>MineStudio<sup><a href="#r9">9</a></sup> 为智能体运行真实的 Minecraft，RoboCasa<sup><a href="#r10">10</a></sup> 提供用于移动操作的模拟厨房。OWB 使用了这两者，并加入三个为记忆而构建的世界：信息在需要之前很久就已获得，探针配有匹配对照，且内容不在预训练数据中。</p>
 
-<h2 id="notes"><span lang="en">References</span><span lang="zh">参考文献</span></h2>
+<h3 id="notes"><span lang="en">References</span><span lang="zh">参考文献</span></h3>
 <ol class="refs">
   <li id="r1">Dynamic Cheatsheet. <a href="https://arxiv.org/abs/2504.07952">arXiv:2504.07952</a></li>
   <li id="r2">ReasoningBank. <a href="https://arxiv.org/abs/2509.25140">arXiv:2509.25140</a></li>
@@ -435,7 +433,7 @@ python -B -m owb.bench.probe_runner --family episodic --knob delay=24 query=orde
   <li id="r10">RoboCasa. <a href="https://robocasa.ai">robocasa.ai</a></li>
 </ol>
 
-<h2 id="cite"><span lang="en">Citation</span><span lang="zh">引用</span></h2>
+<h3 id="cite"><span lang="en">Citation</span><span lang="zh">引用</span></h3>
 <pre><button class="copy" type="button">Copy</button><code>@misc{openworldbench2026,
   title        = {Open-World Bench: Benchmarking Memory in Long-Horizon Embodied Agents},
   author       = {Su, Chloe and Tao, Yiran and Wu, Feiyang and Du, Yilun},
