@@ -12,7 +12,7 @@
    IDEA: a printed research note: one 760px column, ruled tables with a one-line takeaway.
    PICTURE: the five OWB worlds as the hero; a drawn ladder of information conditions.
    COLOUR and TYPE: white paper, grey ink, one blue accent; Hanken Grotesk with Noto Sans SC, Google Sans Code.
-   LAYOUT: breadcrumb, date and language switch, title, standfirst, byline, sticky contents bar, then the body. */
+   LAYOUT: breadcrumb, date and language switch, title, standfirst, byline, sticky contents bar (a fixed left menu at 1280px and wider), then the body. */
 :root{color-scheme:light dark;
   --paper:light-dark(#FFFFFF,#131518);--paper-2:light-dark(#F8F9FA,#1B1E22);--paper-3:light-dark(#F1F3F4,#24282D);
   --ink:light-dark(#202124,#E8EAED);--ink-2:light-dark(#3C4043,#C8CBD0);--ink-3:light-dark(#5F6368,#9AA0A6);
@@ -40,11 +40,22 @@ h1{font-weight:600;font-size:clamp(34px,4.6vw,46px);line-height:1.1;letter-spaci
 h1 .en-sub{display:block;font-size:.5em;font-weight:500;line-height:1.3;color:var(--ink-3);margin-top:10px;letter-spacing:0}
 .standfirst{font-size:20px;line-height:1.4;color:var(--ink-2);margin:18px 0 0}
 .authors{margin:26px 0 0;font-size:15px;font-weight:500}
+.authors a{border-bottom:1px solid var(--link-line);transition:color .15s,border-color .15s}.authors a:hover{color:var(--accent);border-bottom-color:var(--accent)}
 .toc{position:sticky;top:0;z-index:20;background:var(--paper);margin:28px 0 0;border-bottom:1px solid var(--rule)}
 .toc ol{list-style:none;padding:0;margin:0;display:flex;gap:24px;overflow-x:auto;scrollbar-width:none}
 .toc ol::-webkit-scrollbar{display:none}.toc li{flex:none}
 .toc a{display:block;white-space:nowrap;padding:14px 0 11px;border-bottom:2px solid transparent;font-size:15px;color:var(--ink-2);transition:color .15s,border-color .15s}
 .toc a:hover,.toc a.on{color:var(--ink)}.toc a.on{border-bottom-color:var(--accent)}
+.toc-title{display:none}
+/* Wide screens: the contents become a fixed menu left of the 760px column. */
+@media (min-width:1280px){
+  html{scroll-padding-top:32px}
+  .toc{position:fixed;top:40px;left:max(24px,calc(50% - 616px));width:196px;max-height:calc(100vh - 80px);overflow-y:auto;scrollbar-width:thin;margin:0;border:0;background:none}
+  .toc-title{display:block;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);margin:0 0 10px 15px}
+  .toc ol{display:block;overflow:visible;border-left:1px solid var(--rule)}
+  .toc a{white-space:normal;padding:6px 0 6px 13px;margin-left:-1px;border-bottom:0;border-left:2px solid transparent;font-size:14px;line-height:1.4}
+  .toc a.on{border-left-color:var(--accent)}
+}
 main p{color:var(--ink-2);margin:0 0 20px}
 main ul,main ol{color:var(--ink-2);padding-left:1.3em;margin:0 0 20px}main li{margin-bottom:6px}main li::marker{color:var(--ink-3)}
 main h2{font-weight:600;font-size:clamp(25px,2.4vw,30px);line-height:1.25;letter-spacing:-.01em;margin:64px 0 16px;text-wrap:balance}
@@ -103,10 +114,11 @@ pre .c{color:var(--ink-3);font-style:italic}
   <h1><span lang="en">What should memory buy an embodied agent?</span><span lang="zh">记忆应当为具身智能体带来什么？<span class="en-sub">What should memory buy an embodied agent?</span></span></h1>
   <p class="standfirst" lang="en">Open-World Bench asks whether agents remember what they saw hours earlier. This post shares our first pilots, the tools we built to read them, and what we expect to find for frontier models and agentic memory methods.</p>
   <p class="standfirst" lang="zh">Open-World Bench 关心的是：智能体能否记住几个小时之前看到的东西。本文介绍我们的第一轮试点、为解读试点而构建的工具，以及我们对前沿模型和智能体记忆方法的预期。</p>
-  <div class="authors"><span lang="en">By Chloe Su, Yiran Tao, Feiyang Wu and Yilun Du</span><span lang="zh">作者：Chloe Su、Yiran Tao、Feiyang Wu、Yilun Du</span></div>
+  <div class="authors"><span lang="en">By <a href="https://hither1.github.io/" target="_blank" rel="noopener">Chloe Su</a>, <a href="https://yirantao1000.github.io/" target="_blank" rel="noopener">Yiran Tao</a>, <a href="https://raventhatfly.github.io/academic-cv/" target="_blank" rel="noopener">Feiyang Wu</a> and <a href="https://yilundu.github.io/" target="_blank" rel="noopener">Yilun Du</a></span><span lang="zh">作者：<a href="https://hither1.github.io/" target="_blank" rel="noopener">Chloe Su</a>、<a href="https://yirantao1000.github.io/" target="_blank" rel="noopener">Yiran Tao</a>、<a href="https://raventhatfly.github.io/academic-cv/" target="_blank" rel="noopener">Feiyang Wu</a>、<a href="https://yilundu.github.io/" target="_blank" rel="noopener">Yilun Du</a></span></div>
 </header>
 
 <nav class="toc" aria-label="Contents">
+  <div class="toc-title"><span lang="en">Contents</span><span lang="zh">目录</span></div>
   <ol>
     <li><a href="#why"><span lang="en">Why memory</span><span lang="zh">为何需要记忆</span></a></li>
     <li><a href="#leakage"><span lang="en">New worlds</span><span lang="zh">新世界</span></a></li>
@@ -171,7 +183,7 @@ pre .c{color:var(--ink-3);font-style:italic}
 <p lang="en">All arms share one acting agent. Each decision is one primitive action chosen from the current image, the allowlisted sensors and the six most recent steps. OWB's own free-form memory note is removed, so the method's memory is the only memory. <strong>No memory</strong> is the same agent with nothing added. Every arm uses GPT-6.1 Sol at high effort, run through Codex, on seed 7. The budgets are 400 decisions, 6,000 primitive actions and 10 hours of wall time, with three continues after a death. Every action log is replay-verified.</p>
 <p lang="zh">所有对照组共用同一个执行智能体。每次决策根据当前图像、允许使用的传感器和最近六步，选择一个原始动作。OWB 自带的自由格式记忆笔记被移除，因此方法自己的记忆是唯一的记忆。<strong>无记忆</strong>就是同一个智能体，不附加任何东西。每组都使用 GPT-6.1 Sol（高推理强度，经由 Codex 运行），种子为 7。预算为 400 次决策、6,000 个原始动作和 10 小时实际运行时间，死亡后可继续三次。每条动作日志都经过重放验证。</p>
 <div class="tw">
-  <h4><span lang="en">Milestones reached, first cohort (Dec 1)</span><span lang="zh">达成的里程碑，第一批（12 月 1 日）</span></h4>
+  <h4><span lang="en">Milestones reached, first cohort</span><span lang="zh">达成的里程碑，第一批</span></h4>
   <p class="dek"><span lang="en">No memory ties for first in Wildlands and for last in Teyvat.</span><span lang="zh">无记忆在 Wildlands 并列第一，在 Teyvat 并列最后。</span></p>
   <div class="scroll"><table>
     <thead><tr><th><span lang="en">Method</span><span lang="zh">方法</span></th><th class="n">Wildlands A (12)</th><th class="n">Skylands A (15)</th><th class="n">Teyvat Summit (9)</th></tr></thead>
@@ -187,7 +199,7 @@ pre .c{color:var(--ink-3);font-style:italic}
   <p class="tcap"><span lang="en">* Stopped by an interface error after 112 decisions; its rerun below also reached 0. † Stopped at the 10-hour wall-time limit (276 and 340 decisions). OWB commit 05a9107 plus the run's archived patch.</span><span lang="zh">* 在 112 次决策后因接口错误停止；下表中它的重跑同样为 0。† 在 10 小时实际运行时间上限处停止（分别为 276 和 340 次决策）。OWB 提交 05a9107，加上该次运行存档的补丁。</span></p>
 </div>
 <div class="tw">
-  <h4><span lang="en">Later arms, on a revised world (Dec 2)</span><span lang="zh">后续对照组，在修订后的世界上（12 月 2 日）</span></h4>
+  <h4><span lang="en">Later arms, on a revised world</span><span lang="zh">后续对照组，在修订后的世界上</span></h4>
   <p class="dek"><span lang="en">PRO-LONG, which keeps a raw log the agent searches, matches the best first-cohort arm.</span><span lang="zh">PRO-LONG 保留一份由智能体检索的原始日志，与第一批中最好的一组持平。</span></p>
   <div class="scroll"><table>
     <thead><tr><th><span lang="en">Method</span><span lang="zh">方法</span></th><th class="n">Wildlands A (12)</th><th class="n">Teyvat Summit (9)</th></tr></thead>
@@ -247,7 +259,7 @@ pre .c{color:var(--ink-3);font-style:italic}
       <tr><td>Skylands B</td><td class="n">1 / 24</td><td class="n">7 / 24</td></tr>
     </tbody>
   </table></div>
-  <p class="tcap"><span lang="en">Observation only, A tasks: the Dec 1 no-memory arm (high effort, 400 decisions, 10 h). B tasks: Nov 23 runs (medium effort, 200 decisions, 1 h, stopped after 3 milestones). Privileged: Nov 21 runs (medium effort, 400 decisions, 3 h), on the courses before the Dec 2 world revision. Budgets differ, so read this as an order of magnitude.</span><span lang="zh">仅观测，A 任务：12 月 1 日的无记忆组（高推理强度，400 次决策，10 小时）。B 任务：11 月 23 日的运行（中等推理强度，200 次决策，1 小时，达成 3 个里程碑后停止）。特权状态：11 月 21 日的运行（中等推理强度，400 次决策，3 小时），使用 12 月 2 日世界修订之前的版本。各组预算不同，只能作为数量级参考。</span></p>
+  <p class="tcap"><span lang="en">Observation only, A tasks: the first-cohort no-memory arm (high effort, 400 decisions, 10 h). B tasks: earlier runs (medium effort, 200 decisions, 1 h, stopped after 3 milestones). Privileged: earlier runs (medium effort, 400 decisions, 3 h), on the courses before the world revision. Budgets differ, so read this as an order of magnitude.</span><span lang="zh">仅观测，A 任务：第一批中的无记忆组（高推理强度，400 次决策，10 小时）。B 任务：更早的运行（中等推理强度，200 次决策，1 小时，达成 3 个里程碑后停止）。特权状态：更早的运行（中等推理强度，400 次决策，3 小时），使用世界修订之前的版本。各组预算不同，只能作为数量级参考。</span></p>
 </div>
 <p lang="en">Privileged state gives the objective's location, true roles, rules, mechanism state and failure reasons all at once, so it cannot say which one mattered. Two tools take it apart. <strong>Checkpoint starts</strong> begin an episode after K milestones, from a replay-verified reference state, so every segment of a task can be measured even when a model cannot get through the earlier ones. The <strong>memory ladder</strong> adds one kind of information at a time.</p>
 <p lang="zh">特权状态一次性给出目标位置、真实角色、规则、机关状态和失败原因，因此无法说明究竟是哪一项起了作用。有两个工具可以把它拆开。<strong>检查点起点</strong>从经过重放验证的参考状态出发，在完成 K 个里程碑之后开始一个回合；这样即使模型无法通过前面的部分，任务的每一段也都能被测量。<strong>记忆阶梯</strong>则每次只增加一种信息。</p>
@@ -463,7 +475,7 @@ python -B -m owb.bench.probe_runner --family episodic --knob delay=24 query=orde
   const links=[...document.querySelectorAll('.toc a')];
   const byId=new Map(links.map(a=>[a.getAttribute('href').slice(1),a]));
   const tocObserver=new IntersectionObserver(es=>{
-    for(const e of es){if(e.isIntersecting){links.forEach(a=>a.classList.remove('on'));const a=byId.get(e.target.id);if(a){a.classList.add('on');const ol=a.closest('ol');ol.scrollLeft=a.parentElement.offsetLeft-ol.clientWidth/2+a.offsetWidth/2}}}
+    for(const e of es){if(e.isIntersecting){links.forEach(a=>a.classList.remove('on'));const a=byId.get(e.target.id);if(a){a.classList.add('on');const ol=a.closest('ol'),nav=ol.parentElement;if(getComputedStyle(ol).display==='flex')ol.scrollLeft=a.parentElement.offsetLeft-ol.clientWidth/2+a.offsetWidth/2;else if(nav.scrollHeight>nav.clientHeight)nav.scrollTop=a.offsetTop-nav.clientHeight/2}}}
   },{rootMargin:'-80px 0px -70% 0px'});
   document.querySelectorAll('main h2[id]').forEach(h=>tocObserver.observe(h));
 
