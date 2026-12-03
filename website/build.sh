@@ -35,4 +35,9 @@ cp "$ROOT/videos/clips/skylands-b-preview-clip.mp4" \
    "$ROOT/videos/lemon-tart/lemon-tart-full.mp4" \
    "$OUT/media/video/"
 
+# Blog posts. Images point at the covers already in media/img, so none are copied twice.
+mkdir -p "$OUT/blog/memory-pilots"
+sed 's#src="media/#src="../../media/img/#g' "$ROOT/website/blog/memory-pilots/index.html" \
+  > "$OUT/blog/memory-pilots/index.html"
+
 echo "Built site in $OUT ($(du -sh "$OUT" | cut -f1))"
