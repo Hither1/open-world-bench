@@ -18,7 +18,7 @@ from .wildlands_reference import plain
 from ..core import blocks as B
 from ..core.working_memory import WorkingMemoryProbe, summaries as wm_summaries
 from ..core.config import EnvConfig, WorldConfig, RenderConfig, SimConfig
-from ..render.camera import chase_camera, entity_boxes
+from ..render.camera import chase_camera, creature_boxes, entity_boxes
 from ..world.skylands import generate, _island, _tree
 from ..world.worldgen import Landmark
 
@@ -967,7 +967,14 @@ class SkylandsReferenceEnv(SkylandsEnv):
             relevant=self.movers[m.state['mover']]['pos']
         toward=np.asarray(relevant,float)-feet; toward[1]=0
         if 2<np.linalg.norm(toward)<22: heading=toward
-        return chase_camera(self.world,feet,heading,obstacles=entity_boxes(self._extra_entities())+self.presentation_obstacles())
+        return chase_camera(self.world,feet,heading,obstacles=self.presentation_camera_obstacles(feet))
+
+    def presentation_camera_obstacles(self,feet):
+        """Boxes a chase view should see past: fixture impostors, Cycles-only craft
+        and cargo, and nearby creatures (a parked horse)."""
+        npcs=getattr(self,'npcs',None)
+        creatures=creature_boxes(npcs.render_list(feet,radius=16.),feet) if npcs is not None else []
+        return entity_boxes(self._extra_entities())+self.presentation_obstacles()+creatures
 
     def presentation_obstacles(self):
         """Boxes bounding the Cycles-only craft and cargo meshes in

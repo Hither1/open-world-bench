@@ -43,7 +43,8 @@ class SkylandsCampaignPolicy(SkylandsReferencePolicy):
                   and (not want or labels[int(here[0])+dx,int(here[1])+dz]==want)]
             if near:
                 _,dx,dz=min(near)
-                a=self.steer((here[0]+dx+.5,y,here[1]+dz+.5)); a['buttons'][0]=int(e.agent.on_ground)
+                # In water there is no ground to jump from: swim up and onto the bank.
+                a=self.steer((here[0]+dx+.5,y,here[1]+dz+.5)); a['buttons'][0]=int(e.agent.on_ground or e.agent.in_water)
                 self.path=[]; self.key=None
                 self.explanation='Hop up out of the hollow onto level ground'; return a
         if (not (getattr(e,'riding',None) is not None and e.riding.mounted) and e.agent.on_ground
@@ -123,6 +124,12 @@ class SkylandsCampaignPolicy(SkylandsReferencePolicy):
                 if not self.walkable(int(q[0]),int(q[1]),y): return False
         return True
 
+    def beside_water(self,cells,y):
+        """True when one of ``cells`` (standing height ``y``) has open water in
+        a neighbouring column: a canal bank or levee, too narrow for a horse."""
+        vox=self.env.world.vox
+        return any((vox[x-1:x+2,y-1:y+1,z-1:z+2]==B.WATER).any() for x,z in cells)
+
     def cmd(self,name,**kw):
         a=neutral(); a['command']=self.env.commands.index(name); a.update(kw); return a
 
@@ -140,6 +147,11 @@ class SkylandsCampaignPolicy(SkylandsReferencePolicy):
                 if not e.agent.on_ground: return action
                 self.path=[]; self.key=None
                 a=self.cmd('dismount'); self.explanation='Dismount and leave the horse on the trail'; return a
+            if self.walking and e.agent.on_ground and self.beside_water(self.path[:8],int(e.levels[1])):
+                # A horse that steps into water throws its rider: walk the
+                # stretch along the water's edge.
+                self.path=[]; self.key=None; self.recent=[]; self.on_foot_until=e.agent.distance_travelled+25
+                a=self.cmd('dismount'); self.explanation='Dismount: the way ahead runs along open water'; return a
             if self.walking and self.stalled() and e.agent.on_ground:
                 # The horse is wider than its rider: when it makes no headway
                 # (pressed against a trunk or a ledge), go on foot for a stretch.
@@ -153,6 +165,10 @@ class SkylandsCampaignPolicy(SkylandsReferencePolicy):
                 or e.agent.distance_travelled<getattr(self,'on_foot_until',-1)):
             return action
         gap=float(np.linalg.norm((horse.pos-e.agent.pos)[[0,2]]))
+        hx,hz=np.floor(horse.pos[[0,2]]).astype(int)
+        if gap<=20 and (self.beside_water([(int(hx),int(hz))]+self.path[:8],int(e.levels[1]))
+                        or not self.walkable(int(hx),int(hz),int(e.levels[1]))):
+            return action                                   # never mount at the water's edge
         if horse.data.get('route') and getattr(self,'whistled_at',None) is not None:
             a=neutral(); self.explanation=f'Wait for the horse to answer the whistle ({gap:.0f} m away)'; return a
         if gap>20:

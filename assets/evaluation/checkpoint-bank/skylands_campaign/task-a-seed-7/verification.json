@@ -1,12 +1,12 @@
 {
   "success": true,
-  "checked_actions": 21746,
+  "checked_actions": 21786,
   "checked_positions": true,
   "checked_events": true,
   "checked_rewards": true,
   "checked_milestones": 15,
   "final_live_predicate": true,
-  "final_digest": "01f709ce482a5e8b28a7708939fd98a4f276b4cb082f398096344cd406ba4895",
+  "final_digest": "1183b92cd03d6155807cf3d5ea04ad2b8f64c99f7f2121b590a657a35d8b5575",
   "working_memory": {
     "WM-SA12": {
       "milestone": "A12",
@@ -18,19 +18,19 @@
       "first_attempt_correct": true,
       "cue_reads": 1,
       "first_attempt_delay": {
-        "decisions": 79,
-        "seconds": 15.8
+        "decisions": 80,
+        "seconds": 16.0
       },
       "solve_delay": {
-        "decisions": 79,
-        "seconds": 15.8
+        "decisions": 80,
+        "seconds": 16.0
       },
       "source_target": 68,
       "use_target": 69,
       "source_pos": [
-        862.5,
+        863.5,
         9.2,
-        813.5
+        814.5
       ],
       "use_pos": [
         872.0,
@@ -42,9 +42,9 @@
     }
   },
   "checked_working_memory": true,
-  "actions_sha256": "617d53cb13769c9db06d83098288ae11cd98e47cc83dda7aea71fb03ff5d6ee5",
+  "actions_sha256": "b3433af744b4ca299cc88cd7a5fbcd614e4411975d92aff5f2d69e32a1c839fe",
   "sources": {
-    "owb/env/skylands_reference.py": "92e88bb22167627839fcdb09b63e148cc573628cf95e453e86cd7a16184bdcdf",
+    "owb/env/skylands_reference.py": "5747e670e4c3b9f1798f3b536a41543f2f948b175c90188f0e2d4450c621b7e2",
     "owb/bench/baselines/skylands_reference.py": "f9e528b0417a0de2af38ee5062363c277b419b6d4e0a27b331a5866b3f30a688",
     "owb/core/working_memory.py": "714f2138021effed0a8c8e38b77de3fc1d81f6e1dc65f5093760d92766b5ff96",
     "owb/scripts/skylands_reference.py": "744563c97a2292bbba97c12faccc39ea2d92c1181cb8c17164cef9e438aeb4e5",
@@ -52,13 +52,13 @@
     "owb/env/wildlands.py": "6dc38f0300d77cc7f732d0552cde84db2c15262736dc58d27a588c4063517997",
     "owb/world/skylands.py": "d3525df72024ba93ece7eed96e69720f6f4aef253fe24b27f4a6992e74244507",
     "owb/physics/character.py": "d50248592907b56e762033542196ea223d66477275edc6cc4115eb3f48ed1446",
-    "owb/render/scene_export.py": "f8d977c6daa70e419cc0c1521ab93d99c217d476e77baf33d9622c524673ddde",
+    "owb/render/scene_export.py": "3c2fa2d16905ad143154b9024d1082ddf608a6f595a41307b1cbf4a836abdb93",
     "owb/render/blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
     "owb/render/presentation.py": "98b8c200be5953d9ef884c32de507b71b9639165c769d25e80ee056b6e1433d7",
     "owb/render/video.py": "f908ca8ff1f34acf473cbc16e64d28a013521fd659386687190d7505e10939c0",
-    "owb/env/skylands_campaign.py": "f5ea2c4b38542d462fb63a321802b949ad6fd1edbe0adb97491dce99e63f6262",
-    "owb/bench/baselines/skylands_campaign.py": "8854276e5bc48d4eceb64c8315577521854cca385b180812a5f91aec24dc3069",
-    "owb/scripts/skylands_campaign.py": "712c8791dfafd53dfca145ef34e348fbcb2a52d9bc8c3126d3426dc9cb82df74",
+    "owb/env/skylands_campaign.py": "694ef5272f99b8e857bd2a2aec8e6295138cd5fecde354e39bf07abd3f8c96a9",
+    "owb/bench/baselines/skylands_campaign.py": "81db3395fc5089210cc6901199a78f5dd61034dae76b22a34be3d7ad4c6cdbe2",
+    "owb/scripts/skylands_campaign.py": "05844979fb72b18da47ade953033ff55acdc210c9cfecb1c7bf5369f31d2f910",
     "owb/world/organic.py": "e8c44ff79f00cf7a46fbc0d826bee4daadb208b8c54663fbf4f47d8b6e2e043b",
     "owb/world/fauna.py": "1758573b2c160f5a52b91125bf1b472820264371488d320cc314654f07641d12",
     "owb/entities/npc.py": "7ec376a4d10e1bc6fa9d3208f440ef54d00802e79addd69f4f1a751ac42667e0",
@@ -68,7 +68,8 @@
     "owb/sim/survival.py": "a7540f25dc3203ed1b9b5ef69339d2bc8b3f356df8b7b95469e8036e6070d454",
     "owb/world/settlements.py": "445cc30784b93ed7b1e83cb1b9508341a992aac312a33c21244aecc09847513a",
     "owb/world/tempest.py": "1be74ff408d533a871655b890adcdbcb110d6b884667170af61d7cd4b4658af5",
-    "owb/world/relief.py": "c42af37728dc72d8ce951e7501cb7f7524749a957e0996fd3308005421040dc1",
-    "owb/world/landmarks.py": "a7305a813bfe8c4d983c02e0180e24534bf5c6fa1ce1b2744b6b3b8b92b15555"
+    "owb/world/relief.py": "0b92bfa869972886f129b0bc65cc462ce03b2881bfc23dcb73d6dc0e1fc8cb22",
+    "owb/world/landmarks.py": "6bf9e7449ac332b9480ba9b78616c9543258f7ee289e49f1819030630839192e",
+    "owb/world/skylands_organic.py": "03fbe0a4f55be9630965042808edcb62d6f1b741b819cc71f69d043f0348062a"
   }
 }

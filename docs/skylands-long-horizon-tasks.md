@@ -341,17 +341,18 @@ to the first complete entry, in decisions and simulated seconds):
 | Probe | World | Source position | Use-site position | Straight line | Walking path | Line of sight | Reference delay |
 | --- | --- | --- | --- | ---: | ---: | --- | ---: |
 | `WM-SA12` | compact | (65.5, 5.2, 52.5) | (82.0, 39.0, 42.0) | 39.1 m | 12 m + 34 m lift ride | none | 68 / 13.6 s |
-| `WM-SA12` | full-scale | (862.5, 9.2, 813.5) | (872.0, 49.0, 796.0) | 44.5 m | 12 m + 40 m lift ride | none | 79 / 15.8 s |
+| `WM-SA12` | full-scale | (863.5, 9.2, 814.5) | (872.0, 49.0, 796.0) | 44.7 m | 12 m + 40 m lift ride | none | 80 / 16.0 s |
 | `WM-SB10` | compact | (62.5, 39.2, 82.5) | (21.0, 39.0, 100.0) | 45.0 m | 55 m | none | 85 / 17.0 s |
-| `WM-SB10` | full-scale | (991.5, 49.2, 806.5) | (963.0, 49.0, 880.0) | 78.8 m | 98 m | none | 145 / 29.0 s |
+| `WM-SB10` | full-scale | (991.5, 49.2, 804.5) | (963.0, 49.0, 880.0) | 80.7 m | 100 m | none | 60 / 12.0 s |
 | `WM-SB17` | compact | (26.5, 39.2, 60.5) | (13.0, 39.0, 99.0) | 40.8 m | 48 m | none | 69 / 13.8 s |
-| `WM-SB17` | full-scale | (915.5, 49.2, 781.5) | (955.0, 49.0, 719.0) | 73.9 m | 98 m | none | 136 / 27.2 s |
+| `WM-SB17` | full-scale | (919.5, 49.2, 773.5) | (955.0, 49.0, 719.0) | 65.0 m | 86 m | none | 120 / 24.0 s |
 
 Verified seed-7 reference traces with the probes (not rendered) are in
 [`assets/evaluation/working-memory/skylands/`](../assets/evaluation/working-memory/skylands/):
 compact A 1,770 actions / 354.0 s, compact B 3,250 / 650.0 s, full-scale A
-21,746 / 4,349.2 s, full-scale B 37,621 / 7,524.2 s (both collected in the
-[one Skylands world](skylands.md#one-world), 2026-11-30). Every probe was solved on its
+21,786 / 4,357.2 s, full-scale B 35,816 / 7,163.2 s (both collected in the
+[one Skylands world](skylands.md#one-world), re-collected 2026-12-03 on the
+[shared mainland](mainland.md)). Every probe was solved on its
 first attempt with one cue read. Each trace replays independently from reset,
 and verification also compares the working-memory summary with the manifest.
 

@@ -1,6 +1,6 @@
 {
   "success": true,
-  "checked_actions": 1133,
+  "checked_actions": 1131,
   "checked_positions": true,
   "checked_events": true,
   "working_memory": {
@@ -25,18 +25,18 @@
   },
   "checked_rewards": true,
   "checked_milestones": 12,
-  "final_digest": "b030549495bd09ddcb4aee622474c6d285026cba016159986982441eb296ae1c",
-  "actions_sha256": "cb9f641404c1f4856f752b576c282460ec511e6e4b4dbfa2e988241ae4fa86ae",
+  "final_digest": "0c90758f79938d968d0790c6250e29d722645cdead10457717433327126aab94",
+  "actions_sha256": "6526e5c899051c04f544e0cfa8841ac1349f30fbd0d9e0d69a3c2b980551e57c",
   "sources": {
-    "owb/env/wildlands_reference.py": "be2d9626cd35f97eb30ad798f98898e66dfd9c2697c39c3a61cd1c1893aaa0b2",
+    "owb/env/wildlands_reference.py": "a0ab076a996804ddd5dd4eed9fa27f641ef98f5fd8772a0581c05336b20261de",
     "owb/bench/baselines/wildlands_reference.py": "4adfd82a379b1ff1335d0456536b35abec5c9a1c66cb0cdd16e7b88c9ce4a636",
     "owb/core/working_memory.py": "714f2138021effed0a8c8e38b77de3fc1d81f6e1dc65f5093760d92766b5ff96",
-    "owb/scripts/wildlands_reference.py": "5f28ade94f54cea64d55529992ee2a64e770b7af0d20a2cf34b41edf3f7d7f58",
+    "owb/scripts/wildlands_reference.py": "63ce48c471c559774ce5d87d53b37b3bf41c084597ee36ac587fbc5ecd8dda5d",
     "owb/env/wildlands.py": "6dc38f0300d77cc7f732d0552cde84db2c15262736dc58d27a588c4063517997",
     "owb/physics/character.py": "d50248592907b56e762033542196ea223d66477275edc6cc4115eb3f48ed1446",
     "owb/physics/bodies.py": "a4be41f31c7ebbde580fc03729cad4527023b6a8faa66ac20a8b752e51ece214",
     "owb/physics/elements.py": "09b063f534d3bbbb78b0272556812c117422447f68d40f619f26c491d069c356",
-    "owb/render/scene_export.py": "e045686261ca74bdebaf017d43b7683a5efe7c9d5e3b124124833a28814c88a2",
+    "owb/render/scene_export.py": "3c2fa2d16905ad143154b9024d1082ddf608a6f595a41307b1cbf4a836abdb93",
     "owb/render/blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
     "owb/render/dressing.py": "c4a3617b64e1879fd390fdb76171849518325b1a4faa2d3052f287189db1ca1a",
     "owb/render/presentation.py": "98b8c200be5953d9ef884c32de507b71b9639165c769d25e80ee056b6e1433d7",
@@ -51,6 +51,6 @@
     "owb/sim/orchard.py": "f096a850736120a58d9ca9954e53beaf9de10a9d5a108756b66d6231df3573a5",
     "owb/render/creatures.py": "88ef22857bba85cb009ff22fbfdd50669e891802fc3b8a3433b115d75fef5c23",
     "owb/sim/survival.py": "a7540f25dc3203ed1b9b5ef69339d2bc8b3f356df8b7b95469e8036e6070d454",
-    "owb/world/relief.py": "c42af37728dc72d8ce951e7501cb7f7524749a957e0996fd3308005421040dc1"
+    "owb/world/relief.py": "0b92bfa869972886f129b0bc65cc462ce03b2881bfc23dcb73d6dc0e1fc8cb22"
   }
 }

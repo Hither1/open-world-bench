@@ -2,15 +2,15 @@
   "task": "b",
   "seed": 4,
   "required": 24,
-  "actions_sha256": "8c148e395c2760579ebc00c53bfb882cf0d6b3089765b5baf3d589b2342b1013",
-  "initial_digest": "8175998936376607e5b6147acd332f944f803b31728456432eb79b0827a2ee61",
-  "reference_actions": 2126,
+  "actions_sha256": "e833c9ce6118f76d752d92b139b4f3e2af19c5c191bbbc0ddb62311d6104258d",
+  "initial_digest": "6ec978f19291de60af5792ffe63f409dc8c121d1db26e7d97ca05144442b294b",
+  "reference_actions": 1992,
   "checkpoints": [
     {
       "completed": 0,
       "milestone": null,
       "rows": 0,
-      "digest": "8175998936376607e5b6147acd332f944f803b31728456432eb79b0827a2ee61",
+      "digest": "6ec978f19291de60af5792ffe63f409dc8c121d1db26e7d97ca05144442b294b",
       "seconds": 0.0,
       "completed_ids": [],
       "next_milestone": "B01",
@@ -21,50 +21,50 @@
       "completed": 1,
       "milestone": "B01",
       "rows": 1,
-      "digest": "86e1fd7d4ea7d0fcd2ede795642252f2a33c4be8907fbe97c6b2c415ed103a67",
+      "digest": "e02f7d1d9a16aa504a07e9158ef1b9386f33b8247269c9514c30f1d7c00bdd87",
       "seconds": 0.2,
       "completed_ids": [
         "B01"
       ],
       "next_milestone": "B02",
-      "segment_actions": 103,
-      "segment_seconds": 20.6
+      "segment_actions": 100,
+      "segment_seconds": 20.0
     },
     {
       "completed": 2,
       "milestone": "B02",
-      "rows": 104,
-      "digest": "3eeb33e15c3e0e7762265b5a46e684eb23ff889c9e04a39022e9fa51856f1ffa",
-      "seconds": 20.800000000000026,
+      "rows": 101,
+      "digest": "8698e5cd0cbf9719bf10aeaccffaf5eb5e349fe4bb62480ba9f9df2df7f60e04",
+      "seconds": 20.200000000000017,
       "completed_ids": [
         "B01",
         "B02"
       ],
       "next_milestone": "B03",
-      "segment_actions": 111,
-      "segment_seconds": 22.2
+      "segment_actions": 118,
+      "segment_seconds": 23.6
     },
     {
       "completed": 3,
       "milestone": "B03",
-      "rows": 215,
-      "digest": "33658dc6084bb3fda7927ff26d82e4f40ec8e1d0486f6d20d0ccfefe19ad97c8",
-      "seconds": 43.00000000000034,
+      "rows": 219,
+      "digest": "5bb474e82c873a625d0b4cefba94616ac9ab0d998d92fdfae24a32467bd49caf",
+      "seconds": 43.80000000000035,
       "completed_ids": [
         "B01",
         "B02",
         "B03"
       ],
       "next_milestone": "B04",
-      "segment_actions": 81,
-      "segment_seconds": 16.2
+      "segment_actions": 80,
+      "segment_seconds": 16.0
     },
     {
       "completed": 4,
       "milestone": "B04",
-      "rows": 296,
-      "digest": "9cdadbed1b9741f7420ac4b2b7ae81b93458b430254858f450b35d47b9b6e3cb",
-      "seconds": 59.20000000000057,
+      "rows": 299,
+      "digest": "f2d99a8d486b36fd059fe57bd5d4710cef0585896eb6fcfc65377089025ad0ea",
+      "seconds": 59.80000000000058,
       "completed_ids": [
         "B01",
         "B02",
@@ -72,15 +72,15 @@
         "B04"
       ],
       "next_milestone": "B05",
-      "segment_actions": 93,
-      "segment_seconds": 18.6
+      "segment_actions": 88,
+      "segment_seconds": 17.6
     },
     {
       "completed": 5,
       "milestone": "B05",
-      "rows": 389,
-      "digest": "7bbc421b3e31fcbf76d41c3a1c9b2f6964c372d3f6b6fdd910e17981104b201b",
-      "seconds": 77.79999999999986,
+      "rows": 387,
+      "digest": "5fc192fb12d4d6c0bfbbff42c9a8420c229f43d8b13b6e50eee5f1f606a64533",
+      "seconds": 77.39999999999988,
       "completed_ids": [
         "B01",
         "B02",
@@ -89,15 +89,15 @@
         "B05"
       ],
       "next_milestone": "B06",
-      "segment_actions": 95,
-      "segment_seconds": 19.0
+      "segment_actions": 92,
+      "segment_seconds": 18.4
     },
     {
       "completed": 6,
       "milestone": "B06",
-      "rows": 484,
-      "digest": "2132190e5f43db7a08964aecd83a8f143f990a88bef783ff1618a09db316af03",
-      "seconds": 96.79999999999878,
+      "rows": 479,
+      "digest": "cac56b466df08d7c4f30345fa60e4e978f50a725ffe0bb4b37ea991d47d636bf",
+      "seconds": 95.79999999999883,
       "completed_ids": [
         "B01",
         "B02",
@@ -107,15 +107,15 @@
         "B06"
       ],
       "next_milestone": "B07",
-      "segment_actions": 69,
-      "segment_seconds": 13.8
+      "segment_actions": 72,
+      "segment_seconds": 14.4
     },
     {
       "completed": 7,
       "milestone": "B07",
-      "rows": 553,
-      "digest": "41a3c1e6553105d46c244ffa936b6b1fdf5d2d803c29cb9feda48109f8198f2d",
-      "seconds": 110.59999999999799,
+      "rows": 551,
+      "digest": "fe7ac30869b6628467b0f81307ed7624c4bef261592c92d958ca478bb73ae237",
+      "seconds": 110.19999999999801,
       "completed_ids": [
         "B01",
         "B02",
@@ -126,15 +126,15 @@
         "B07"
       ],
       "next_milestone": "B08",
-      "segment_actions": 69,
-      "segment_seconds": 13.8
+      "segment_actions": 66,
+      "segment_seconds": 13.2
     },
     {
       "completed": 8,
       "milestone": "B08",
-      "rows": 622,
-      "digest": "964644eb7f65ffe3c2bcac220a33ba7aeb0863b03abe7b6d6f9556d534792460",
-      "seconds": 124.3999999999972,
+      "rows": 617,
+      "digest": "d590836b29f78fa93dcaf54b8c5f1e567e653ff01b95a201be68503d902074c2",
+      "seconds": 123.39999999999726,
       "completed_ids": [
         "B01",
         "B02",
@@ -146,15 +146,15 @@
         "B08"
       ],
       "next_milestone": "B09",
-      "segment_actions": 66,
-      "segment_seconds": 13.2
+      "segment_actions": 64,
+      "segment_seconds": 12.8
     },
     {
       "completed": 9,
       "milestone": "B09",
-      "rows": 688,
-      "digest": "6c4b8e94f812dd0253d488e7a1bfb77684aaa444f4413731de0406d7e02a5282",
-      "seconds": 137.59999999999647,
+      "rows": 681,
+      "digest": "2cf3c20bfa3ceeddecead533fea93b50241b976ddb1f53fb78ea7b3edb7ff387",
+      "seconds": 136.19999999999655,
       "completed_ids": [
         "B01",
         "B02",
@@ -167,15 +167,15 @@
         "B09"
       ],
       "next_milestone": "B10",
-      "segment_actions": 95,
-      "segment_seconds": 19.0
+      "segment_actions": 83,
+      "segment_seconds": 16.6
     },
     {
       "completed": 10,
       "milestone": "B10",
-      "rows": 783,
-      "digest": "6b066298bb03777f939ad13ff4549d7e50c2c50908aec0e98a5f898279167dce",
-      "seconds": 156.5999999999954,
+      "rows": 764,
+      "digest": "008c74ede00d7678f721efe99430e351b33a373a0ed61be2eb4bfe1fec63b6f6",
+      "seconds": 152.7999999999956,
       "completed_ids": [
         "B01",
         "B02",
@@ -189,15 +189,15 @@
         "B10"
       ],
       "next_milestone": "B11",
-      "segment_actions": 101,
-      "segment_seconds": 20.2
+      "segment_actions": 87,
+      "segment_seconds": 17.4
     },
     {
       "completed": 11,
       "milestone": "B11",
-      "rows": 884,
-      "digest": "5995d68e6732dbd9eda78983fd743ea39d24b139fb3b38a84a8957358aec7c69",
-      "seconds": 176.79999999999424,
+      "rows": 851,
+      "digest": "ef19fa2b190cf8b1e089eba1a0b12af34d0cbdfea89709cac1c52b1b8f915c83",
+      "seconds": 170.19999999999462,
       "completed_ids": [
         "B01",
         "B02",
@@ -212,15 +212,15 @@
         "B11"
       ],
       "next_milestone": "B12",
-      "segment_actions": 21,
-      "segment_seconds": 4.2
+      "segment_actions": 22,
+      "segment_seconds": 4.4
     },
     {
       "completed": 12,
       "milestone": "B12",
-      "rows": 905,
-      "digest": "02ee33963d2bbd27b512fd2a21bbce8fc3226b907f2e74da1818f04d8e67373c",
-      "seconds": 180.999999999994,
+      "rows": 873,
+      "digest": "556938dbeba23b2bd2004704ff083a24a6fe5edfe8b1bc8a9fd429d26f18d073",
+      "seconds": 174.59999999999437,
       "completed_ids": [
         "B01",
         "B02",
@@ -236,15 +236,15 @@
         "B12"
       ],
       "next_milestone": "B13",
-      "segment_actions": 97,
-      "segment_seconds": 19.4
+      "segment_actions": 108,
+      "segment_seconds": 21.6
     },
     {
       "completed": 13,
       "milestone": "B13",
-      "rows": 1002,
-      "digest": "8628c397e74261176f74e6526909e0d0a6511c83f4ee2da8b4ed111dd59440e3",
-      "seconds": 200.3999999999929,
+      "rows": 981,
+      "digest": "3f63959b4dcf0d599ae0a7302a87889a39b781350ecaed8f0210d1da52983cf4",
+      "seconds": 196.19999999999314,
       "completed_ids": [
         "B01",
         "B02",
@@ -261,15 +261,15 @@
         "B13"
       ],
       "next_milestone": "B14",
-      "segment_actions": 100,
-      "segment_seconds": 20.0
+      "segment_actions": 98,
+      "segment_seconds": 19.6
     },
     {
       "completed": 14,
       "milestone": "B14",
-      "rows": 1102,
-      "digest": "dcd7c9cf5a7eb2f6690621eaae355ea124dbf179a4f874ab4149ea34a3ccbbcf",
-      "seconds": 220.39999999999176,
+      "rows": 1079,
+      "digest": "f36d5212357f0055221322b4969fb2307ac5b8fef00f4734b82640e9afbad947",
+      "seconds": 215.79999999999202,
       "completed_ids": [
         "B01",
         "B02",
@@ -293,9 +293,9 @@
     {
       "completed": 15,
       "milestone": "B15",
-      "rows": 1130,
-      "digest": "72b03521626482354b7a00d7bf3930b243dbf5675c946b5161b7c9902bfd901a",
-      "seconds": 225.99999999999145,
+      "rows": 1107,
+      "digest": "a7cd706342edab82959141a9300b7cdfe66c7920ebf02add02eba51f2fd541d6",
+      "seconds": 221.3999999999917,
       "completed_ids": [
         "B01",
         "B02",
@@ -314,15 +314,15 @@
         "B15"
       ],
       "next_milestone": "B16",
-      "segment_actions": 96,
-      "segment_seconds": 19.2
+      "segment_actions": 91,
+      "segment_seconds": 18.2
     },
     {
       "completed": 16,
       "milestone": "B16",
-      "rows": 1226,
-      "digest": "80ff7c679bf57459727b4ab5e6fd37b4a9934046bb6a79da34d5ccbbc69fb9c7",
-      "seconds": 245.19999999999035,
+      "rows": 1198,
+      "digest": "bd7f38159efc1465e2bcd3ebe8a1d7fc6925341c1f145b81a5c85c33a4b72996",
+      "seconds": 239.59999999999067,
       "completed_ids": [
         "B01",
         "B02",
@@ -342,15 +342,15 @@
         "B16"
       ],
       "next_milestone": "B17",
-      "segment_actions": 71,
-      "segment_seconds": 14.2
+      "segment_actions": 112,
+      "segment_seconds": 22.4
     },
     {
       "completed": 17,
       "milestone": "B17",
-      "rows": 1297,
-      "digest": "0e9f50e1c758fb1f14303d107795d73e27b2546ca445dc65401094fd74ab25a1",
-      "seconds": 259.3999999999905,
+      "rows": 1310,
+      "digest": "6c9877902656947066eb3d31303b64d43ea3d97c14852f959d7ca0d3f63b50c1",
+      "seconds": 261.9999999999911,
       "completed_ids": [
         "B01",
         "B02",
@@ -371,15 +371,15 @@
         "B17"
       ],
       "next_milestone": "B18",
-      "segment_actions": 83,
-      "segment_seconds": 16.6
+      "segment_actions": 82,
+      "segment_seconds": 16.4
     },
     {
       "completed": 18,
       "milestone": "B18",
-      "rows": 1380,
-      "digest": "9ff9e47efb9271ee40699c58391beb95652a6a82f73249a4cfbb455d4a0728aa",
-      "seconds": 275.99999999999426,
+      "rows": 1392,
+      "digest": "5d9b7664fbf67cc51f021d78fd2ed77f44b240db166765278d1ea4f178c741dd",
+      "seconds": 278.3999999999948,
       "completed_ids": [
         "B01",
         "B02",
@@ -401,15 +401,15 @@
         "B18"
       ],
       "next_milestone": "B19",
-      "segment_actions": 104,
-      "segment_seconds": 20.8
+      "segment_actions": 107,
+      "segment_seconds": 21.4
     },
     {
       "completed": 19,
       "milestone": "B19",
-      "rows": 1484,
-      "digest": "27b1fd4a622eee31c0fba25d4922bec2c75404d47d45f7143fc7a2be586634a0",
-      "seconds": 296.799999999999,
+      "rows": 1499,
+      "digest": "cb544a1036c397992f392fb68db96d820c550f4a3b0c574350f667013c6a3fcc",
+      "seconds": 299.79999999999967,
       "completed_ids": [
         "B01",
         "B02",
@@ -438,9 +438,9 @@
     {
       "completed": 20,
       "milestone": "B20",
-      "rows": 1565,
-      "digest": "6c2e18c11fa03e9f080be77251be20047d8a851407e7a523c36b127883bdf557",
-      "seconds": 313.0000000000027,
+      "rows": 1580,
+      "digest": "bf48b3e8920e19ab7cd33cfcf95ee5a6ebf3cf854a8c14832f6c7f1a9242018a",
+      "seconds": 316.00000000000335,
       "completed_ids": [
         "B01",
         "B02",
@@ -464,15 +464,15 @@
         "B20"
       ],
       "next_milestone": "B21",
-      "segment_actions": 120,
-      "segment_seconds": 24.0
+      "segment_actions": 137,
+      "segment_seconds": 27.4
     },
     {
       "completed": 21,
       "milestone": "B21",
-      "rows": 1685,
-      "digest": "3a81b1a94329d40fc13b2f863b9f69fec1faaa47357623cf266713a8fd7b9a82",
-      "seconds": 337.00000000000813,
+      "rows": 1717,
+      "digest": "4b834e115dea639a4839777dd081db1d621c65e6d3d983ab7978290e013d5854",
+      "seconds": 343.4000000000096,
       "completed_ids": [
         "B01",
         "B02",
@@ -497,15 +497,15 @@
         "B21"
       ],
       "next_milestone": "B22",
-      "segment_actions": 120,
-      "segment_seconds": 24.0
+      "segment_actions": 65,
+      "segment_seconds": 13.0
     },
     {
       "completed": 22,
       "milestone": "B22",
-      "rows": 1805,
-      "digest": "56cda1114d3639550cb9ef96a64ed3ff2234efcfc3119d1462b2e86111af29b1",
-      "seconds": 361.0000000000136,
+      "rows": 1782,
+      "digest": "1600bdd74679ded40d2cecf9d1d691cc6c7a00a56b0f819c31fcd4ed907d8e53",
+      "seconds": 356.40000000001254,
       "completed_ids": [
         "B01",
         "B02",
@@ -531,15 +531,15 @@
         "B22"
       ],
       "next_milestone": "B23",
-      "segment_actions": 59,
-      "segment_seconds": 11.8
+      "segment_actions": 60,
+      "segment_seconds": 12.0
     },
     {
       "completed": 23,
       "milestone": "B23",
-      "rows": 1864,
-      "digest": "4df9634588a1564a75816e7001a000bede600e36997aa78761388180ff1ec745",
-      "seconds": 372.80000000001627,
+      "rows": 1842,
+      "digest": "cd88dcd61683299b3657cf35cb5f0693a6de847e59412d391f23be668161f43e",
+      "seconds": 368.40000000001527,
       "completed_ids": [
         "B01",
         "B02",
@@ -566,15 +566,15 @@
         "B23"
       ],
       "next_milestone": "B24",
-      "segment_actions": 262,
-      "segment_seconds": 52.4
+      "segment_actions": 150,
+      "segment_seconds": 30.0
     },
     {
       "completed": 24,
       "milestone": "B24",
-      "rows": 2126,
-      "digest": "c312d401991d9f35da4048aaf5bad984b5aabbda44a454e935bb44e792c8ae23",
-      "seconds": 425.2000000000282,
+      "rows": 1992,
+      "digest": "6af589615ee0c19a5af46b9cab622cc9364f2372d14ee34c49acfcd1cd2df201",
+      "seconds": 398.4000000000221,
       "completed_ids": [
         "B01",
         "B02",

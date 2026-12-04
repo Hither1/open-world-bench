@@ -1,5 +1,13 @@
 # Wildlands reference demonstrations
 
+**Shared-mainland update (2026-12-03):** the Wildlands world now follows the
+[mainland plan](mainland.md) it shares with the Skylands surface: the plan's
+coast, central heartland and regions. Sites, roads, the river and every
+mechanism keep their exact cells. Both traces, the working-memory copies, every
+Wildlands checkpoint bank and the probe calibration were re-collected and
+replay-verified in this world. The walkthrough videos were rendered in the
+previous world and are being re-rendered in Cycles.
+
 **Organic-road update (2026-12-02):** the road grid became a winding network
 that links the site rows diagonally (`LINKS` in
 [`owb/env/wildlands_reference.py`](../owb/env/wildlands_reference.py)); sites, the
@@ -41,8 +49,8 @@ gameplay recordings. Every intervening primitive action is preserved in the logs
 
 | Course | Milestones | Primitive actions | Simulated time | Video |
 | --- | --- | --- | --- | --- |
-| A: The Frostbound Pass | 12/12 | 1,151 | 230.2 seconds | Re-rendering |
-| B: The Valley Before the Storm | 24/24 | 3,011 | 602.2 seconds | Re-rendering |
+| A: The Frostbound Pass | 12/12 | 1,131 | 226.2 seconds | Re-rendering |
+| B: The Valley Before the Storm | 24/24 | 1,991 | 398.2 seconds | Re-rendering |
 
 Both runs use seed 7 and complete without a death. These are valid reference
 solutions, not optimality certificates or estimates of benchmark difficulty.
@@ -128,8 +136,8 @@ The probes changed collision geometry and the A07, B11 and B15 mechanisms, so
 the traces were re-collected. They were collected again on 2026-11-30 when both
 courses moved into [one shared world](#world-creatures-and-skills). Course A
 took 1,237 actions and course B 2,672. On the organic road network (2026-12-02)
-course A takes 1,151 actions (230.2 simulated seconds) and course B 3,011
-(602.2 seconds), both complete without a death; the probe table above gives the
+course A takes 1,131 actions (226.2 simulated seconds) and course B 1,991
+(398.2 seconds), both complete without a death; the probe table above gives the
 current delays. The controller is `WorkingMemoryReferencePolicy` in
 [`owb/scripts/wildlands_reference.py`](../owb/scripts/wildlands_reference.py).
 It extends the unchanged base policy, parses each cue from the observation text
@@ -305,3 +313,16 @@ configuration. Tests and replay verification run headlessly and do not need
 Cycles. Relevant automated checks cover remote-control rejection, supported
 mass and brake ordering, flow isolation/recovery, atomic part installation,
 hot-plume rejection, final live-system checks, and presentation isolation.
+
+## Route maps
+
+[Task A](../assets/demos/wildlands-reference/task-a-seed-7/route-map.png) and
+[Task B](../assets/demos/wildlands-reference/task-b-seed-7/route-map.png) route
+maps show each seed-7 reference route on a north-up map of the shared world, with
+numbered milestones. They are drawn by `python -B -m owb.scripts.route_maps` from
+the world's voxels (block colour and hillshade, not Cycles) and the positions in
+the replay-verified action log; the world is reset and checked against the
+trace's initial digest, never stepped. `route-map.json` records the trace hash
+and sources. Walkthroughs rendered from now on carry the same map under the
+status column, with the travelled route in gold and the agent in red
+(`owb/render/route_map.py`).

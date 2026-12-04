@@ -95,6 +95,9 @@ full walkthroughs exceed GitHub's file limit and are listed in
 [videos/skylands](videos/skylands/README.md). A separate
 [compact mechanics testbed](docs/skylands-reference-demos.md) supports regression checks.
 
+Wildlands and the Skylands surface are set on [one shared mainland](docs/mainland.md):
+the same coast, central heartland and surrounding regions, each at its own scale.
+
 ## Evaluation results
 
 Planned task success rates (%) for each model and environment. **—** means results

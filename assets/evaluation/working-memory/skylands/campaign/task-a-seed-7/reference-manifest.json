@@ -1,10 +1,10 @@
 {
   "task": "a",
   "seed": 7,
-  "initial_digest": "36b3ba30d2c1f2c8c66367d9759547cd04b3d1015940db80796a8f03afe2a3ce",
-  "final_digest": "01f709ce482a5e8b28a7708939fd98a4f276b4cb082f398096344cd406ba4895",
-  "decisions": 21746,
-  "simulated_seconds": 4349.199999998291,
+  "initial_digest": "1ba29ede70b94692c88338325a9d4409634519189198c5d793e92b7d7a1ee70e",
+  "final_digest": "1183b92cd03d6155807cf3d5ea04ad2b8f64c99f7f2121b590a657a35d8b5575",
+  "decisions": 21786,
+  "simulated_seconds": 4357.19999999832,
   "milestones": [
     {
       "id": "A01",
@@ -13,73 +13,73 @@
     },
     {
       "id": "A02",
-      "step": 1000,
-      "seconds": 200.0
+      "step": 819,
+      "seconds": 163.8
     },
     {
       "id": "A03",
-      "step": 1782,
-      "seconds": 356.4
+      "step": 1561,
+      "seconds": 312.2
     },
     {
       "id": "A04",
-      "step": 1995,
-      "seconds": 399.0
+      "step": 1816,
+      "seconds": 363.2
     },
     {
       "id": "A05",
-      "step": 2389,
-      "seconds": 477.8
+      "step": 2210,
+      "seconds": 442.0
     },
     {
       "id": "A06",
-      "step": 5016,
-      "seconds": 1003.2
+      "step": 4854,
+      "seconds": 970.8
     },
     {
       "id": "A07",
-      "step": 6744,
-      "seconds": 1348.8
+      "step": 6567,
+      "seconds": 1313.4
     },
     {
       "id": "A08",
-      "step": 10765,
-      "seconds": 2153.0
+      "step": 10565,
+      "seconds": 2113.0
     },
     {
       "id": "A09",
-      "step": 11763,
-      "seconds": 2352.6
+      "step": 11564,
+      "seconds": 2312.8
     },
     {
       "id": "A10",
-      "step": 11939,
-      "seconds": 2387.8
+      "step": 11740,
+      "seconds": 2348.0
     },
     {
       "id": "A11",
-      "step": 13202,
-      "seconds": 2640.4
+      "step": 13155,
+      "seconds": 2631.0
     },
     {
       "id": "A12",
-      "step": 13449,
-      "seconds": 2689.8
+      "step": 13405,
+      "seconds": 2681.0
     },
     {
       "id": "A13",
-      "step": 21615,
-      "seconds": 4323.0
+      "step": 21655,
+      "seconds": 4331.0
     },
     {
       "id": "A14",
-      "step": 21718,
-      "seconds": 4343.6
+      "step": 21758,
+      "seconds": 4351.6
     },
     {
       "id": "A15",
-      "step": 21746,
-      "seconds": 4349.2
+      "step": 21786,
+      "seconds": 4357.2
     }
   ],
   "required": 15,
@@ -88,30 +88,30 @@
   "events": {
     "clue_exposed": 3,
     "milestone_complete": 15,
-    "npc_denned": 103,
+    "npc_denned": 104,
     "horse_calmed": 1,
-    "swing": 16,
-    "tree_struck": 13,
-    "apple_fell": 320,
-    "mounted": 2,
+    "swing": 17,
+    "tree_struck": 14,
+    "apple_fell": 323,
+    "mounted": 4,
     "riding_improved": 2,
-    "dismounted": 2,
+    "dismounted": 4,
     "part_picked": 16,
     "part_mounted": 16,
-    "whistled": 1,
-    "horse_arrived": 1,
     "fan_struck": 3,
     "cargo_loaded": 5,
-    "craft_moved": 1864,
+    "craft_moved": 1938,
     "cargo_delivered": 5,
     "gather": 1,
     "ascended": 7,
     "gallery_serviced": 3,
     "land": 4,
-    "npc_emerged": 103,
+    "npc_emerged": 104,
     "weather": 15,
     "new_day": 4,
     "raft_staged": 1,
+    "whistled": 3,
+    "horse_arrived": 3,
     "layer_changed": 3,
     "dock_lit": 1,
     "vault_door_opened": 1,
@@ -141,7 +141,7 @@
     144,
     1408
   ],
-  "walked_metres": 14037.067139613897,
+  "walked_metres": 14133.140266809736,
   "return_dock": "A06_dock1",
   "cache_bindings": {},
   "working_memory": {
@@ -155,19 +155,19 @@
       "first_attempt_correct": true,
       "cue_reads": 1,
       "first_attempt_delay": {
-        "decisions": 79,
-        "seconds": 15.8
+        "decisions": 80,
+        "seconds": 16.0
       },
       "solve_delay": {
-        "decisions": 79,
-        "seconds": 15.8
+        "decisions": 80,
+        "seconds": 16.0
       },
       "source_target": 68,
       "use_target": 69,
       "source_pos": [
-        862.5,
+        863.5,
         9.2,
-        813.5
+        814.5
       ],
       "use_pos": [
         872.0,
@@ -181,7 +181,7 @@
   "wm_control": false,
   "controller": "privileged action-only full-campaign reference policy",
   "sources": {
-    "owb/env/skylands_reference.py": "92e88bb22167627839fcdb09b63e148cc573628cf95e453e86cd7a16184bdcdf",
+    "owb/env/skylands_reference.py": "5747e670e4c3b9f1798f3b536a41543f2f948b175c90188f0e2d4450c621b7e2",
     "owb/bench/baselines/skylands_reference.py": "f9e528b0417a0de2af38ee5062363c277b419b6d4e0a27b331a5866b3f30a688",
     "owb/core/working_memory.py": "714f2138021effed0a8c8e38b77de3fc1d81f6e1dc65f5093760d92766b5ff96",
     "owb/scripts/skylands_reference.py": "744563c97a2292bbba97c12faccc39ea2d92c1181cb8c17164cef9e438aeb4e5",
@@ -189,13 +189,13 @@
     "owb/env/wildlands.py": "6dc38f0300d77cc7f732d0552cde84db2c15262736dc58d27a588c4063517997",
     "owb/world/skylands.py": "d3525df72024ba93ece7eed96e69720f6f4aef253fe24b27f4a6992e74244507",
     "owb/physics/character.py": "d50248592907b56e762033542196ea223d66477275edc6cc4115eb3f48ed1446",
-    "owb/render/scene_export.py": "f8d977c6daa70e419cc0c1521ab93d99c217d476e77baf33d9622c524673ddde",
+    "owb/render/scene_export.py": "3c2fa2d16905ad143154b9024d1082ddf608a6f595a41307b1cbf4a836abdb93",
     "owb/render/blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
     "owb/render/presentation.py": "98b8c200be5953d9ef884c32de507b71b9639165c769d25e80ee056b6e1433d7",
     "owb/render/video.py": "f908ca8ff1f34acf473cbc16e64d28a013521fd659386687190d7505e10939c0",
-    "owb/env/skylands_campaign.py": "f5ea2c4b38542d462fb63a321802b949ad6fd1edbe0adb97491dce99e63f6262",
-    "owb/bench/baselines/skylands_campaign.py": "8854276e5bc48d4eceb64c8315577521854cca385b180812a5f91aec24dc3069",
-    "owb/scripts/skylands_campaign.py": "712c8791dfafd53dfca145ef34e348fbcb2a52d9bc8c3126d3426dc9cb82df74",
+    "owb/env/skylands_campaign.py": "694ef5272f99b8e857bd2a2aec8e6295138cd5fecde354e39bf07abd3f8c96a9",
+    "owb/bench/baselines/skylands_campaign.py": "81db3395fc5089210cc6901199a78f5dd61034dae76b22a34be3d7ad4c6cdbe2",
+    "owb/scripts/skylands_campaign.py": "05844979fb72b18da47ade953033ff55acdc210c9cfecb1c7bf5369f31d2f910",
     "owb/world/organic.py": "e8c44ff79f00cf7a46fbc0d826bee4daadb208b8c54663fbf4f47d8b6e2e043b",
     "owb/world/fauna.py": "1758573b2c160f5a52b91125bf1b472820264371488d320cc314654f07641d12",
     "owb/entities/npc.py": "7ec376a4d10e1bc6fa9d3208f440ef54d00802e79addd69f4f1a751ac42667e0",
@@ -205,8 +205,9 @@
     "owb/sim/survival.py": "a7540f25dc3203ed1b9b5ef69339d2bc8b3f356df8b7b95469e8036e6070d454",
     "owb/world/settlements.py": "445cc30784b93ed7b1e83cb1b9508341a992aac312a33c21244aecc09847513a",
     "owb/world/tempest.py": "1be74ff408d533a871655b890adcdbcb110d6b884667170af61d7cd4b4658af5",
-    "owb/world/relief.py": "c42af37728dc72d8ce951e7501cb7f7524749a957e0996fd3308005421040dc1",
-    "owb/world/landmarks.py": "a7305a813bfe8c4d983c02e0180e24534bf5c6fa1ce1b2744b6b3b8b92b15555"
+    "owb/world/relief.py": "0b92bfa869972886f129b0bc65cc462ce03b2881bfc23dcb73d6dc0e1fc8cb22",
+    "owb/world/landmarks.py": "6bf9e7449ac332b9480ba9b78616c9543258f7ee289e49f1819030630839192e",
+    "owb/world/skylands_organic.py": "03fbe0a4f55be9630965042808edcb62d6f1b741b819cc71f69d043f0348062a"
   },
-  "actions_sha256": "617d53cb13769c9db06d83098288ae11cd98e47cc83dda7aea71fb03ff5d6ee5"
+  "actions_sha256": "b3433af744b4ca299cc88cd7a5fbcd614e4411975d92aff5f2d69e32a1c839fe"
 }

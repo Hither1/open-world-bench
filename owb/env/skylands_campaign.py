@@ -26,6 +26,7 @@ from .skylands_reference import SkylandsReferenceEnv, Site, A, B_TASK, plain, CO
 from ..sim.riding import COMMANDS as RIDING_COMMANDS
 from ..sim.orchard import Orchard
 from ..world import organic as O
+from ..world import skylands_organic as SO
 from ..world.fauna import populate
 from ..core import blocks as B, noise as N
 from ..world.voxel import VoxelWorld
@@ -341,7 +342,17 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
         width. Surface trails are gravel with dirt verges."""
         y=self.levels[layer]
         identity=('skylands-road',self.world_seed,self.task,layer,tuple(map(tuple,np.asarray(points,int).tolist())))
-        road=O.winding_road(np.asarray(points,float)+.5,identity,radius=radius,meander=meander)
+        corners=np.asarray(points,float)+.5
+        legs=np.hypot(*np.diff(corners,axis=0).T) if len(corners)>1 else np.zeros(0)
+        if (legs>=40).any():
+            # Long legs bend through jittered waypoints (no ruler-straight runs),
+            # keeping clear of water, protected shafts and built walls.
+            spacing,frac,most=((40.,.16,22.),(45.,.24,44.),(60.,.14,28.))[layer]
+            corners=np.asarray(SO.curve_legs(corners,identity,spacing=spacing,frac=frac,max_offset=most,
+                blocked=self._trail_blocked(w,layer),bounds=(12.,np.array((w.size_x,w.size_z))-13.),
+                field=('skylands-trails',self.world_seed,layer),field_scale=70.,min_length=40.))
+            radius=max(radius,.45*spacing)   # round the bends, not just the corners
+        road=O.winding_road(corners,identity,radius=radius,meander=meander)
         mask=road.stamp((w.size_x,w.size_z))&~self._protected(layer)
         mask&=w.vox[:,y-1,:]!=B.WATER
         xs,zs=np.nonzero(mask)
@@ -363,6 +374,13 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
             self._surface_grade(w,mask,y-1)
         self._road_mask|=mask
         self._layer_roads[layer]|=mask
+
+    def _trail_blocked(self,w,layer):
+        """Cells a bent trail must keep 3 m clear of: water, built brick walls
+        and protected shafts/gaps on its level."""
+        y=self.levels[layer]
+        m=(w.vox[:,y-1,:]==B.WATER)|(w.vox[:,y,:]==B.BRICK)|self._protected(layer)
+        return binary_dilation(m,iterations=3)
 
     def _organic_pad(self,w,pos,radius,berth=None):
         x,y,z=map(int,pos)
@@ -389,11 +407,11 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
         w=self.world; y=int(points[0][1])
         legs=[(float(p[0]),float(p[2])) for p in points]
         identity=('skylands-canal',self.world_seed,self.task,tuple(np.round(legs,1).tolist()),width)
-        if y==self.levels[1]: legs=self._meander_legs(legs,identity)
+        bands=[]
+        if y in (self.levels[0],self.levels[1]): legs,bands=self._meander_legs(legs,identity)
         path,_=O.rounded_corners(legs,radius=width+3)
-        # Rounded bends around the authored grid legs the raft steps along; the
-        # footprint otherwise matches the authored canal, so docks keep their
-        # clearance. Banks get irregular graded slopes below.
+        # Rounded bends around the lane the raft steps along; near the docks the
+        # footprint matches the authored canal, so docks keep their clearance.
         channel=O.Road(path,float(width)).stamp((w.size_x,w.size_z))
         core=np.zeros((w.size_x,w.size_z),bool)
         for (ax,az),(bx,bz) in zip(legs,legs[1:]):
@@ -402,6 +420,11 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
             else: core[x0-width:x1+width+1,z0-1:z1+2]=True
         channel&=binary_dilation(core,iterations=1)
         mask=channel|core
+        # Along meandering stretches the river follows the smooth curve, wide
+        # enough to hold the lane's staircase and the craft's deck.
+        for centre,weight in bands:
+            band=O.Road(centre+.5,width+3.0*weight).stamp((w.size_x,w.size_z))
+            mask|=band&~self._protected(self.levels.index(y))
         shore=self._natural_shore(w,mask,legs,identity) if y==self.levels[1] else np.zeros_like(mask)
         xs,zs=np.nonzero(mask)
         w.vox[xs,y-3,zs]=B.WATER; w.vox[xs,y-2,zs]=B.WATER; w.vox[xs,y-1,zs]=B.WATER
@@ -493,53 +516,32 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
             vox[i,y-2:g,j]=B.DIRT; vox[i,g,j]=B.GRASS; vox[i,g+1:g+6,j]=np.where(vox[i,g+1:g+6,j]==B.WATER,B.AIR,vox[i,g+1:g+6,j])
         return basin
 
-    def _meander_legs(self,legs,identity,spacing=40.0,keep=25.0):
-        """Raft lane for a long straight waterway as a staircase of axis-aligned
-        legs that jogs 9-12 m to alternate sides about every ``spacing`` metres,
-        so the river around it meanders. The first and last ``keep`` metres of
-        each leg stay on the authored line (docks, yards and aprons are
-        unchanged); a jog is skipped where it would come near a site, target,
-        dock or protected structure. The craft still steers one axis at a time."""
+    def _meander_legs(self,legs,identity,keep=25.0):
+        """Raft lane for long straight waterways: each long leg follows a smooth
+        meander (keyed to the line, so rafts sharing a line share one river) as a
+        fine staircase of whole-cell axis-aligned legs, because the craft steers
+        one axis at a time. The first and last ``keep`` metres of each leg stay
+        on the authored line (docks, yards and aprons are unchanged); the meander
+        shrinks or is dropped where it would come near a site, target, dock or
+        protected structure. Returns the lane corners and, per meandering leg,
+        its smooth centreline and band-widening weights for the river."""
         avoid=[np.asarray(m.pos,float)[[0,2]] for m in self.milestones]
         avoid+=[np.asarray(o['pos'],float)[[0,2]] for o in self.targets.values()]
         for r in self.rafts.values():
             avoid+=[np.asarray(r[k],float)[[0,2]] for k in ('pos','destination','receiver') if k in r]
         boxes=self.__dict__.get('_protect_boxes',[])
-        def clear(p):
-            if any(np.hypot(*(p-q))<24 for q in avoid): return False
+        def clear(p,ends=()):
+            # The leg's own docks (and sister rafts berthed there) are not obstacles.
+            if any(np.hypot(*(p-q))<24 for q in avoid if all(np.hypot(*(q-e))>30 for e in ends)): return False
             return not any(lo[0]-12<=p[0]<=hi[0]+12 and lo[2]-12<=p[1]<=hi[2]+12 for lo,hi in boxes)
-        out=[np.asarray(legs[0],float)]
-        for k,(a,b) in enumerate(zip(legs,legs[1:])):
+        out=[np.asarray(legs[0],float)]; bands=[]
+        for a,b in zip(legs,legs[1:]):
             a,b=np.asarray(a,float),np.asarray(b,float)
-            axis=0 if a[1]==b[1] else 1; side=1-axis
-            length=abs(b[axis]-a[axis]); sign=np.sign(b[axis]-a[axis])
-            if length<2*keep+spacing:
-                out.append(b); continue
-            # Bends are keyed to the line and start of the leg (not the whole
-            # route), at a fixed spacing from the start, so rafts sharing a leg
-            # share one river and legs that overlap share their first bends.
-            line=('skylands-lane',self.world_seed,self.task,axis,int(sign),float(a[0]),float(a[1]))
-            step=spacing*(.8+.5*O.unit(*line,'spacing'))
-            stops=[keep+i*step for i in range(int((length-2*keep)//step)+1)]
-            if len(stops)<2:
-                out.append(b); continue
-            count=len(stops)-1
-            def at(along,offset):
-                # Whole-cell steps from the leg start, as the craft moves.
-                p=a.copy(); p[axis]=a[axis]+sign*round(along); p[side]=a[side]+round(offset); return p
-            offset=0.0
-            for i in range(count):
-                # Irregular bends: varied size, and sometimes the river keeps to
-                # the same side for a longer reach.
-                flip=O.unit(*line,'flip',i)<.72 or offset==0
-                jog=(6+7*O.unit(*line,'jog',i))*(-np.sign(offset) if flip and offset else (np.sign(offset) or 1))
-                lo,hi=at(stops[i],jog),at(stops[i+1],jog)
-                if not (clear(lo) and clear(hi) and clear((lo+hi)/2)): jog=0.0
-                if jog!=offset: out+=[at(stops[i],offset),at(stops[i],jog)]
-                offset=jog
-            if offset: out+=[at(stops[-1],offset),at(stops[-1],0.0)]
-            out.append(b)
-        # Drop repeated and collinear points.
+            axis=0 if a[1]==b[1] else 1
+            line=('skylands-river',self.world_seed,self.task,axis,float(a[1-axis]))
+            lane,centre,weight=SO.meander_lane(a,b,line,keep=keep,clear=lambda p,a=a,b=b:clear(p,(a,b)))
+            out+=lane[1:]
+            if weight.any(): bands.append((centre,weight))
         clean=[out[0]]
         for p in out[1:]:
             if np.allclose(p,clean[-1]): continue
@@ -547,7 +549,7 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
                 d1=clean[-1]-clean[-2]; d2=p-clean[-1]
                 if abs(d1[0]*d2[1]-d1[1]*d2[0])<1e-9 and d1@d2>0: clean[-1]=p; continue
             clean.append(p)
-        return [tuple(map(float,p)) for p in clean]
+        return [tuple(map(float,p)) for p in clean],bands
 
     def _natural_shore(self,w,mask,legs,identity,round_bends=8,margin=(1.0,5.0)):
         """Shallow river margin around a surface raft lane: the lane's inner
@@ -736,23 +738,45 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
         from ..world import relief as R
         from ..world.settlements import reserved_mask
         w=self.world; identity=('skylands-campaign',self.world_seed,self.task)
-        keep=reserved_mask(self,site_radius=16)|self._road_mask
+        # Protected boxes enter as irregular reaches below, not dilated rectangles.
+        boxes,self._protect_boxes=self._protect_boxes,[]
+        try: keep=reserved_mask(self,site_radius=16)|self._road_mask
+        finally: self._protect_boxes=boxes
         keep|=binary_dilation(self._settlement_mask,iterations=6)
         keep|=binary_dilation((w.vox[:,30:83,:]==B.WATER).any(axis=1),iterations=4)
-        keep|=binary_dilation(self._protected(1),iterations=6)
+        # Protected boxes (shafts, the bridge trial's footprint) are kept low out
+        # to an irregular, noise-varied distance, not a dilated rectangle.
+        protect=self._protected(1)
+        dx,dz=self.descent_xy; protect[dx+14:dx+25,dz-5:dz+6]=True   # the sky descent lands on the surface
+        for lo,hi in boxes:
+            # Sky-level boxes (the bridge trial) do not hold the surface low.
+            if lo[1]<=82 and hi[1]>=30: protect[max(0,lo[0]):hi[0]+1,max(0,lo[2]):hi[2]+1]=True
+        if protect.any():
+            keep|=SO.noisy_reach(distance_transform_edt(~protect),6.,26.,identity+('protect',),scale=22.)[0]
         lakes,made=R.basin_lakes(w,keep,identity,count=2 if self.task=='a' else 3,level=self.levels[1]-2,ylo=30,yhi=82)
         keep|=binary_dilation(lakes,iterations=2)
+        plan=None
+        if self.shared_world:
+            # The mainland plan shared with Wildlands (owb/world/mainland.py): its
+            # coast as open sea, then relief and ground cover by region.
+            from ..world import mainland
+            coast=mainland.flood_coast(w,keep,level=self.levels[1]-3,ylo=30,yhi=82)
+            keep|=binary_dilation(coast,iterations=2)
+            plan=mainland.Relief(keep.shape)
         # Glide corridors: full reach around sky islands, a narrower margin
         # along the sky layer's stone bridges.
         from scipy.ndimage import binary_opening
         sky=B.SOLID[w.vox[:,self.levels[2]-1,:]]
         islands=binary_opening(sky,structure=np.ones((15,15),bool))
-        glide=(distance_transform_edt(~islands)<135)|(distance_transform_edt(~sky)<70)
-        T,G,mesa=R.raise_ground(w,keep,identity,ylo=30,yhi=82,cap=80,low_cap=glide,low_cap_value=57,
-                                wavelength=self.geography_scale)
+        # Corridors never narrower than 135 m / 70 m, with noise-varied edges;
+        # beyond them the ground limit rises gently (no flat-topped terraces).
+        glide,limit=SO.soft_glide_cap(islands,sky,identity)
+        T,G,mesa=R.raise_ground(w,keep,identity,ylo=30,yhi=82,cap=80,low_cap=np.ones_like(glide),low_cap_value=limit,
+                                wavelength=self.geography_scale,plan=plan)
         mouths=R.caves(w,T,G,keep,identity,count=4 if self.task=='a' else 6,ylo=40)
         from ..world import landmarks as Lm
-        castle=Lm.place_castle(self,T,G,keep,identity,level=self.levels[1],low_cap=glide)
+        castle=Lm.place_castle(self,T,G,keep,identity,level=self.levels[1],low_cap=glide,
+                               prefer=plan.w['heartland'] if plan else None)
         camps=Lm.place_camps(self,T,G,keep,self._road_mask,identity,count=6 if self.task=='a' else 9,
                              level=self.levels[1],avoid=binary_dilation(self._settlement_mask,iterations=4)|lakes)
         for rec in ([castle] if castle else [])+camps:
@@ -952,7 +976,9 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
         end=m.x+self.shuttle_span(m)+3
         # A supported service egress from the landing prevents a successful
         # platform crossing from stranding the traveler above uneven terrain.
-        self._road(self.world,m.layer,[(end,m.z),(end,m.z+8),(m.x-4,m.z+8),(m.x-4,m.z)])
+        # Curved, not a rectangular loop: an arc bowing away from the gap.
+        bow=10+int(5*O.unit('skylands-egress',self.world_seed,m.id))
+        self._road(self.world,m.layer,[(end,m.z),(end-2,m.z+bow-3),((end+m.x-4)//2,m.z+bow),(m.x-2,m.z+bow-3),(m.x-4,m.z)])
 
     def _water_route(self,points,width):
         if self.organic_world: return self._organic_water(points,width)

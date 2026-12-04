@@ -971,6 +971,13 @@ def wildlands_reference_layout(native):
     river = W.RIVER.mask(world.vox.shape[::2])
     # Keep pieces off the course, its banks and the river valley.
     forbid = ndimage.binary_dilation(surface, iterations=5) | ndimage.binary_dilation(river, iterations=4)
+    # ... and off natural ground level with the course and joined to it, where a
+    # rider can leave the road.
+    from ..world.organic import top_solid
+    level = top_solid(world) == int(W.Y) - 1
+    joined, _ = ndimage.label(surface | level)
+    flat = np.isin(joined, np.unique(joined[surface])) & (joined > 0)
+    forbid |= ndimage.binary_dilation(flat, iterations=5)
     roads = world.meta.get("course_roads", [])
     segments = [np.stack((np.asarray(r["points"])[:-1], np.asarray(r["points"])[1:]), 1) for r in roads]
     segments = np.concatenate(segments) if segments else np.zeros((0, 2, 2))

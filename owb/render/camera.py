@@ -110,6 +110,53 @@ def entity_boxes(entities):
             for e in entities if e.get("shape") == "box"]
 
 
+#: Creatures too small to hide the traveler from a chase view.
+_SMALL_CREATURES = frozenset(("bird", "fish", "frog", "chuchu", "fire_chuchu", "ice_chuchu", "electro_chuchu"))
+
+
+def creature_boxes(entities, near, radius: float = 14.0):
+    """``(center, half_extents)`` around creatures near ``near`` (render-list dicts).
+
+    A parked horse or a grazing deer beside a mechanism otherwise fills a close
+    chase view. Quadrupeds use their drawn body length along their yaw (the
+    largest per-creature size, with head and neck); other creatures use their
+    collision cylinder. A ridden horse is skipped: it carries the traveler.
+    """
+    from .creatures import SPECIES
+    near = np.asarray(near, float)
+    out = []
+    for e in entities:
+        kind = e.get("kind")
+        if e.get("ridden") or kind in _SMALL_CREATURES:
+            continue
+        center = np.asarray(e["pos"], float)
+        if np.linalg.norm((center - near)[[0, 2]]) > radius:
+            continue
+        feet_y = center[1] - e.get("height", 1.0) / 2
+        sp = SPECIES.get(kind)
+        if sp is not None:
+            # Three boxes along the body (haunch, barrel, neck and head): a
+            # single axis-aligned box round a diagonal horse would be far too big.
+            size = 1.08
+            half_len = size * (sp["L"] / 2 + 0.45 * sp["neck"][0] + 0.5 * sp["head"][0])
+            half_wide = size * sp["body"][2] + 0.1
+            top = size * (sp["leg"] + sp["body"][1] * 1.6 + sp["neck"][0] * np.sin(sp["neck"][1]) + sp["head"][1])
+            yaw = float(e.get("yaw", 0.0))
+            forward = np.array((np.cos(yaw), 0.0, np.sin(yaw)))
+            c, s = abs(forward[0]), abs(forward[2])
+            piece = half_len / 3
+            half = np.array((c * piece + s * half_wide, top / 2, s * piece + c * half_wide))
+            for k in (-1, 0, 1):
+                mid = center + forward * (2 * piece * k)
+                out.append((np.array((mid[0], feet_y + half[1], mid[2])), half))
+        else:
+            r = float(e.get("radius", 0.4)) + 0.1
+            top = float(e.get("height", 1.0))
+            half = np.array((r, top / 2, r))
+            out.append((np.array((center[0], feet_y + half[1], center[2])), half))
+    return out
+
+
 def chase_camera(world, feet, heading, *, distance: float = CHASE_DISTANCE,
                  rise: float = CHASE_RISE, side: float = CHASE_SIDE,
                  chest: float = CHASE_CHEST, obstacles=()):

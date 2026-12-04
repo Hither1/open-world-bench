@@ -1,0 +1,227 @@
+{
+  "kind": "route map",
+  "world": "wildlands",
+  "task": "b",
+  "seed": 7,
+  "file": "route-map.png",
+  "size": [
+    1386,
+    921
+  ],
+  "renderer": "PIL top-down voxel map (diagnostic)",
+  "trace": "actions.jsonl",
+  "actions_sha256": "5754e2d2fe8e8fbf8417d9402f5043d2f9312b600c88f9bae750a87182132343",
+  "initial_digest": "375beb8c6ed0d6dbec53436644978d4a2d61f4edb2e860bebebf341dee20a6ee",
+  "replay_verified": true,
+  "map_bounds_metres": [
+    5.71,
+    9.33,
+    160.0,
+    143.8
+  ],
+  "layers": [
+    "world"
+  ],
+  "layers_used": [
+    "world"
+  ],
+  "milestones": [
+    {
+      "id": "B01",
+      "title": "Accept the floodworks commission",
+      "step": 1,
+      "layer": "world",
+      "x": 22.5,
+      "z": 24.5
+    },
+    {
+      "id": "B02",
+      "title": "Restore the training lift",
+      "step": 99,
+      "layer": "world",
+      "x": 52.26,
+      "z": 24.43
+    },
+    {
+      "id": "B03",
+      "title": "Repair the second gate",
+      "step": 211,
+      "layer": "world",
+      "x": 80.28,
+      "z": 24.49
+    },
+    {
+      "id": "B04",
+      "title": "Restore the thermal shaft",
+      "step": 294,
+      "layer": "world",
+      "x": 119.64,
+      "z": 24.59
+    },
+    {
+      "id": "B05",
+      "title": "Reach the second gallery",
+      "step": 388,
+      "layer": "world",
+      "x": 147.64,
+      "z": 24.58
+    },
+    {
+      "id": "B06",
+      "title": "Restore the flow circuit",
+      "step": 475,
+      "layer": "world",
+      "x": 133.54,
+      "z": 54.18
+    },
+    {
+      "id": "B07",
+      "title": "Commission the second circuit",
+      "step": 543,
+      "layer": "world",
+      "x": 94.72,
+      "z": 54.5
+    },
+    {
+      "id": "B08",
+      "title": "Survey the reserve depot",
+      "step": 609,
+      "layer": "world",
+      "x": 133.54,
+      "z": 96.51
+    },
+    {
+      "id": "B09",
+      "title": "Prepare expedition supplies",
+      "step": 675,
+      "layer": "world",
+      "x": 79.5,
+      "z": 60.72
+    },
+    {
+      "id": "B10",
+      "title": "Recover the wind coupling",
+      "step": 761,
+      "layer": "world",
+      "x": 51.52,
+      "z": 63.46
+    },
+    {
+      "id": "B11",
+      "title": "Recover two couplings",
+      "step": 862,
+      "layer": "world",
+      "x": 28.56,
+      "z": 107.5
+    },
+    {
+      "id": "B12",
+      "title": "Survey channels and safety",
+      "step": 882,
+      "layer": "world",
+      "x": 23.5,
+      "z": 99.45
+    },
+    {
+      "id": "B13",
+      "title": "Open the ridge housing",
+      "step": 985,
+      "layer": "world",
+      "x": 52.55,
+      "z": 96.5
+    },
+    {
+      "id": "B14",
+      "title": "Reach the wind deck",
+      "step": 1082,
+      "layer": "world",
+      "x": 91.64,
+      "z": 96.59
+    },
+    {
+      "id": "B15",
+      "title": "Commission the wind station",
+      "step": 1110,
+      "layer": "world",
+      "x": 91.64,
+      "z": 96.59
+    },
+    {
+      "id": "B16",
+      "title": "Commission the marsh pump",
+      "step": 1201,
+      "layer": "world",
+      "x": 51.54,
+      "z": 125.57
+    },
+    {
+      "id": "B17",
+      "title": "Make the quarry shaft safe",
+      "step": 1313,
+      "layer": "world",
+      "x": 106.53,
+      "z": 122.54
+    },
+    {
+      "id": "B18",
+      "title": "Commission the quarry engine",
+      "step": 1395,
+      "layer": "world",
+      "x": 147.64,
+      "z": 128.4
+    },
+    {
+      "id": "B19",
+      "title": "Inspect the storm update",
+      "step": 1502,
+      "layer": "world",
+      "x": 23.53,
+      "z": 93.57
+    },
+    {
+      "id": "B20",
+      "title": "Retrieve the reserve winch",
+      "step": 1586,
+      "layer": "world",
+      "x": 133.42,
+      "z": 96.72
+    },
+    {
+      "id": "B21",
+      "title": "Repair the final lock",
+      "step": 1728,
+      "layer": "world",
+      "x": 80.55,
+      "z": 128.5
+    },
+    {
+      "id": "B22",
+      "title": "Configure final outlets",
+      "step": 1786,
+      "layer": "world",
+      "x": 103.47,
+      "z": 94.43
+    },
+    {
+      "id": "B23",
+      "title": "Bring the floodworks online",
+      "step": 1845,
+      "layer": "world",
+      "x": 119.64,
+      "z": 96.59
+    },
+    {
+      "id": "B24",
+      "title": "Signal the designated refuge",
+      "step": 1991,
+      "layer": "world",
+      "x": 24.6,
+      "z": 27.13
+    }
+  ],
+  "sources": {
+    "owb/render/route_map.py": "c0fa28d97e2e6304f86bd711e6d29f6583ae498e2b069743ed7b21d1ef5f1117",
+    "owb/scripts/route_maps.py": "3db51969d6b90943d01cba9c21b6def1375d6f51a0737c078f5f723b00d0e898",
+    "owb/sim/world_map.py": "d80317815810c0e59dde2976b034ac46d5fc823258ee39364583a59cd1a82310"
+  }
+}

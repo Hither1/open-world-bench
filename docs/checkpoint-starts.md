@@ -87,13 +87,15 @@ whenever environment code changes the digest.
 
 | Bank | Milestones | Reference actions | Reference actions per segment |
 | --- | ---: | ---: | --- |
-| Wildlands A, seed 7 | 12 | 1,151 | 1, 100, 149, 120, 74, 63, 127, 163, 141, 52, 27, 134 |
-| Wildlands B, seed 7 | 24 | 3,011 | 1, then 21–264 (median 113) |
-| Skylands full-scale A, seed 7 | 15 | 21,746 | 1, then 28–8,166 (median 890) |
-| Skylands full-scale B, seed 7 | 24 | 37,621 | 1, then 184–8,833 (median 993) |
+| Wildlands A, seed 7 | 12 | 1,131 | 1, 105, 160, 120, 75, 61, 127, 163, 136, 51, 27, 105 |
+| Wildlands B, seed 7 | 24 | 1,991 | 1, then 20–146 (median 87) |
+| Skylands full-scale A, seed 7 | 15 | 21,786 | 1, then 28–8,250 (median 780) |
+| Skylands full-scale B, seed 7 | 24 | 35,816 | 1, then 232–8,447 (median 827) |
 
-Skylands banks were collected on 2026-11-30 and Wildlands banks on 2026-12-02
-(after the road grid became an organic network), each in its environment's one
+Banks for both environments were re-collected again on 2026-12-03 in the worlds
+built on the [shared mainland plan](mainland.md); the table shows those banks.
+Before that, banks for both environments were re-collected on 2026-12-02, after their roads,
+rivers and places stopped being straight lines and rectangles, each in its environment's one
 shared world ([Wildlands](wildlands.md), [Skylands](skylands.md#one-world)), so a bank's geography is the same for every task
 and seed; only creatures and seeded task content differ between seeds. Held-out
 Wildlands banks are also committed for A seeds 1 and 11 (1,414 and 1,133 actions)

@@ -1,5 +1,32 @@
 # Skylands full-scale task demonstrations
 
+**Shared-mainland update (2026-12-03):** the surface of the full-scale world now
+follows the [mainland plan](mainland.md) it shares with Wildlands: open sea along
+the plan's coast, relief and ground cover by region, and the keep on the
+heartland hill. No trail, site, waterway or mechanism moved. Both seed-7 traces
+were re-collected in this world and pass independent replay verification: A
+completes 15 / 15 in 21,786 actions (72 min 37.2 sec simulated,
+14.1 km walked), and B completes 24 / 24 in 35,816 actions
+(119 min 23.2 sec, 26.3 km), both at full health with no deaths; every
+working-memory probe is solved on its first attempt. The reference controller now
+gets off the horse where the way runs along open water, and swims out of a
+flooded hollow. The Cycles videos, previews and camera files on this page were
+rendered in the previous world and are being re-rendered.
+
+**Organic-route update (2026-12-02):** Trails, sky bridges and raft lanes in
+the full-scale world now bend and meander instead of running in straight lines,
+rivers follow smooth curves, and the glide corridors and protected ground no
+longer form flat rectangles. Docks, shafts, gates and buildings keep their
+authored footprints. Both seed-7 traces were re-collected on the new geography
+and pass independent replay verification (positions, events, rewards, milestone
+digests, working-memory summary): A completes 15 / 15 in 21,723 actions
+(72 min 24.6 sec simulated, 14.2 km walked), and B completes 24 / 24 in 37,647
+actions (125 min 29.4 sec, 26.4 km), both at full health with no deaths. Every
+working-memory probe is solved on its first attempt. The same traces are the
+demos, the [checkpoint bank](checkpoint-starts.md) and the working-memory
+reference. The walkthroughs are being re-rendered in Cycles with the close
+chase camera.
+
 **One-world update (2026-11-30):** Tasks A and B now run in the
 [one Skylands world](skylands.md#one-world), shared with every other Skylands
 task. Task A moved to Task B's 2.0 geography scale, and the world now also holds
@@ -139,7 +166,14 @@ Rendering uses **Blender 4.5.4 LTS Cycles, OptiX GPU, 1,280 × 720, 64 samples**
 on an NVIDIA RTX PRO 6000 Blackwell Server Edition, with denoising, six light
 bounces, shadows, water, and full botanical geometry. The final 1,600 × 900,
 10 fps H.264 frame adds captions and a route map around the native scene;
-it does not upscale it. The renderer refuses a CPU fallback. Exact settings and
+it does not upscale it. The route map (`owb/render/route_map.py`) is a top-down voxel
+map of the agent's current layer (depths, surface or sky), with the full route
+faint, the travelled route in gold and numbered milestones; videos assembled
+before December 3, 2026 show the earlier plain trail. Whole-route stills for
+[Task A](../assets/demos/skylands-campaign/task-a-seed-7/route-map.png) and
+[Task B](../assets/demos/skylands-campaign/task-b-seed-7/route-map.png), one map
+per layer, come from `python -B -m owb.scripts.route_maps`; they are drawn
+diagrams, not Cycles renders. The renderer refuses a CPU fallback. Exact settings and
 source hashes are in the [A video manifest](../assets/demos/skylands-campaign/task-a-seed-7/video-manifest.json)
 and [B video manifest](../assets/demos/skylands-campaign/task-b-seed-7/video-manifest.json).
 

@@ -15,7 +15,7 @@ import numpy as np
 from gymnasium import spaces
 from .wildlands import WildlandsEnv, COMMANDS as BASE_COMMANDS
 from ..core.config import EnvConfig, WorldConfig, RenderConfig, SimConfig
-from ..render.camera import chase_camera, entity_boxes
+from ..render.camera import chase_camera, creature_boxes, entity_boxes
 from ..core import blocks as B
 from ..core.working_memory import WorkingMemoryProbe, summaries as wm_summaries
 from ..physics.collide import box_collides
@@ -347,7 +347,7 @@ class WildlandsWorldEnv(WildlandsEnv):
         """Ridges, mesas, a lake and caves between and around the course roads,
         rising away from every road, court, the river and the mechanism cells
         (see owb/world/relief.py). Routes keep their walking level."""
-        from ..world import relief as R
+        from ..world import relief as R, mainland
         identity = ('wildlands-reference', WORLD_SEED)   # one world for every task and run
         shape = (w.size_x, w.size_z)
         keep = ndimage.binary_dilation(surface, iterations=2)
@@ -363,7 +363,7 @@ class WildlandsWorldEnv(WildlandsEnv):
                                     distance=8.0, radii=(6, 9))
         keep |= ndimage.binary_dilation(lakes, iterations=2)
         T, G, mesa = R.raise_ground(w, keep, identity, ylo=13, yhi=60, cap=60, wavelength=.4,
-                                    start=5.0, width=(6.0, 14.0))
+                                    start=5.0, width=(6.0, 14.0), plan=mainland.Relief(shape))
         mouths = R.caves(w, T, G, keep, identity, count=2, ylo=14, length=10)
         raised = T > G
         self.relief_summary = dict(raised_fraction=float(raised.mean()), max_height=int(T.max()),
@@ -396,7 +396,10 @@ class WildlandsWorldEnv(WildlandsEnv):
 
     def _build_static_world(self):
         cfg = deepcopy(self.cfg.world_cfg); cfg.seed = WORLD_SEED
-        result = generate(cfg)
+        # The mainland plan shared with the Skylands surface: its coast, low
+        # heartland and regions (owb/world/mainland.py).
+        from ..world import mainland
+        result = generate(cfg, shape_fields=lambda c, f: mainland.shape_fields(c, f, level=28))
         w = result.world
         # Organic access roads and courtyards within the intact procedural
         # landscape: curved roads, irregular pads and graded earth banks.
@@ -427,6 +430,7 @@ class WildlandsWorldEnv(WildlandsEnv):
             w.vox[x, 23:26, z] = B.WATER
         w.fill_box((127,28,95),(131,28,97),B.PLANK)
         self._author_relief(w, surface, coords)
+        mainland.seal_sea_caves(w)
         settle_water(w)
         tops = water_top(w)
         w.meta['river']['water_top'] = [int(tops[int(np.clip(px, 0, 159)), int(np.clip(pz, 0, 159))])
@@ -542,16 +546,29 @@ class WildlandsWorldEnv(WildlandsEnv):
                     color=(.12,.65,.78) if outlets[k] else (.30,.34,.36)
                     batch.tube((x-3,Y+.6,z-3),(x-2+2*k,Y+.6,z-1),.18,color)
                     batch.tube((x-2+2*k,Y+.6,z-1),(x-2+2*k,Y+.6,z+2),.18,color)
+        for x,y,z in self.stores_lamp_positions():
+            batch.box((x,y+.06,z),(.34,.06,.34),(.2,.19,.17))
+            batch.box((x,y-.02,z),(.24,.1,.24),(1.,.8,.5),emissive=1.6)
         self._wm_meshes(batch)
 
     def lantern_positions(self):
         """Two lanterns hang under each courtyard lintel (presentation dressing)."""
         return [(x+dx,Y+4.1,z+5.75) for x,z in PADS for dx in (-2.5,3.5)]
 
+    def stores_lamp_positions(self):
+        """Two ceiling lamps per stores-room aisle (presentation dressing). The
+        warehouse is a sealed room: without them a Cycles view inside is black."""
+        x0,z0,x1,z1=STORES; rows={z for z,_ in STORES_RACKS}
+        return [(x+.5,STORES_FLOOR+1.9,z+.5) for z in range(z0+1,z1) if z not in rows
+                for x in (x0+4,x1-4)]
+
     def presentation_lights(self):
         t=self.elements.climate.time; dusk=min(1.,max(0.,(t-.72)/.06)) if t>.5 else min(1.,max(0.,(.28-t)/.06))
-        return [dict(pos=list(p),color=[1.,.7,.38],power=650.*dusk,radius=.25)
+        lights=[dict(pos=list(p),color=[1.,.7,.38],power=650.*dusk,radius=.25)
                 for p in self.lantern_positions()] if dusk>0 else []
+        # Always lit: the room has no windows, so the lamps do not leak outdoors.
+        return lights+[dict(pos=[x,y-.12,z],color=[1.,.8,.55],power=60.,radius=.12)
+                       for x,y,z in self.stores_lamp_positions()]
 
     def _wm_meshes(self,batch):
         """Cycles presentation of the WM fixtures. Appearance variation is keyed to
@@ -1382,4 +1399,5 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
         if m:
             toward=np.array((m.site[0]+2,Y,m.site[1]))-feet; toward[1]=0
             if 2<np.linalg.norm(toward)<16: heading=toward
-        return chase_camera(self.world,feet,heading,obstacles=entity_boxes(self._extra_entities()))
+        obstacles=entity_boxes(self._extra_entities())+creature_boxes(self.npcs.render_list(feet,radius=16.),feet)
+        return chase_camera(self.world,feet,heading,obstacles=obstacles)
