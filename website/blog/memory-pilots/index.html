@@ -387,6 +387,7 @@ pre .c{color:var(--ink-3);font-style:italic}
   <li><strong>Persistence.</strong> The semantic rule with no exposures, supplied only by a previous episode's memory, and a second task in the same world.</li>
   <li><strong>Contamination.</strong> Minecraft milestones split by whether public knowledge answers them.</li>
   <li><strong>Rank stability.</strong> Agreement of method rankings across worlds and seeds (Kendall τ).</li>
+  <li><strong>Transfer across worlds.</strong> Wildlands and Skylands share one mainland plan, and the Skylands agent uses the Wildlands controls plus a few actions of its own. Some skills recur: both worlds ask the agent to find a way up to a higher gallery. So we can test whether a model or agent generalizes from one world to another: fill a strategy memory in Wildlands and use it in Skylands (or the reverse), and compare it with an empty store and with one filled in the same world. Control symbols are drawn per task, so what can carry over is the procedure, not which button does what.</li>
 </ol>
 <ol lang="zh">
   <li><strong>排行榜。</strong>每个任务达成的里程碑数，附预算，以及至少三个种子上的置信区间。Wildlands A（种子 1 和 11）和 B（种子 4 和 8）已有留出的参考库。</li>
@@ -399,6 +400,7 @@ pre .c{color:var(--ink-3);font-style:italic}
   <li><strong>持久性。</strong>零曝光的语义规则，只能由上一回合的记忆提供；以及在同一世界中完成第二个任务。</li>
   <li><strong>数据污染。</strong>按公开知识能否回答，把 Minecraft 里程碑分成两类。</li>
   <li><strong>排名稳定性。</strong>方法排名在不同世界和种子之间的一致性（Kendall τ）。</li>
+  <li><strong>跨世界迁移。</strong>Wildlands 和 Skylands 共用同一张大陆规划，Skylands 的智能体沿用 Wildlands 的操作，只多出几个自己的动作。有些技能在两个世界中都会出现：两边都要求智能体找到通往更高一层的路。因此我们可以检验模型或智能体能否从一个世界泛化到另一个世界：在 Wildlands 中填充策略型记忆，再拿到 Skylands 中使用（反之亦然），并与空存储、以及在同一世界中填充的存储对比。操作符号按任务抽取，所以能迁移的是流程，而不是哪个按钮对应什么。</li>
 </ol>
 <pre><button class="copy" type="button">Copy</button><code><span class="c"># Checkpoint starts on each ladder rung (Wildlands A, after milestones 2, 5 and 8)</span>
 for c in perception_oracle perfect_recall goal_location; do
