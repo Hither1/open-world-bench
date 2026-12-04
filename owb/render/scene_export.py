@@ -356,18 +356,32 @@ def _add_batch(scene, batch, faded=(), fade_triangles=None):
                           emission=emission[mask], material=name, occluder=occluder)
 
 
-VIEWS = ("presentation", "first_person")
+VIEWS = ("presentation", "chase", "first_person")
+
+#: Teyvat ``chase`` view: the orbit camera's boom shortened to this length
+#: (metres from the shoulder pivot; the policy's orbit camera sits at 7 m).
+TEYVAT_CHASE_DISTANCE = 5.0
 
 
 def teyvat_camera(native, view="presentation"):
     """Eye and target for a Teyvat presentation view; never changes the env.
 
-    ``presentation`` is the policy's own orbit camera. ``first_person`` puts the
-    eye at the active character's eye height, looking level along the
-    character's heading (its facing, not the freely orbiting camera yaw).
+    ``presentation`` is the policy's own orbit camera. ``chase`` keeps that
+    camera's direction and pivot but moves the eye in along the boom to
+    :data:`TEYVAT_CHASE_DISTANCE`, so the traveler reads larger in walkthroughs;
+    the shorter boom lies on the orbit camera's already-cleared line of sight.
+    ``first_person`` puts the eye at the active character's eye height, looking
+    level along the character's heading (its facing, not the freely orbiting
+    camera yaw).
     """
     if view == "presentation":
         return native.cam.eye.copy(), native.cam.pivot.copy()
+    if view == "chase":
+        pivot = np.asarray(native.cam.pivot, np.float32).copy()
+        boom = np.asarray(native.cam.eye, np.float32) - pivot
+        length = float(np.linalg.norm(boom))
+        scale = min(1.0, TEYVAT_CHASE_DISTANCE / length) if length > 1e-6 else 1.0
+        return (pivot + boom * scale).astype(np.float32), pivot
     if view == "first_person":
         from open_world_bench.math3d import yaw_pitch_to_dir
         eye = (native.char.pos + np.array([0.0, native.cfg.character.eye_height, 0.0])).astype(np.float32)
@@ -473,7 +487,7 @@ def _teyvat(native, size, view="presentation"):
         world, native.char, eye, forward, batch=_presentation_batch(), full_detail=True)
     faded = set()
     head = native.char.pos + np.array((0.0, 1.25, 0.0))
-    third_person = view == "presentation"
+    third_person = view in ("presentation", "chase")
     if third_person:
         for n, entity in enumerate(world.entities.values()):
             if entity.alive and _occludes(eye, head, entity.pos[[0, 2]], entity.pos[1], 3.6, 1.15):
@@ -614,9 +628,10 @@ def _wildlands(native, size):
     riding = getattr(native, "riding", None)
     mounted = riding is not None and riding.mounted
     if cfg.render_cfg.third_person and not mounted:
+        from . import pose          # action and movement poses: presentation only
         entities.append(dict(pos=tuple(agent.pos + (0, 0.9, 0)), radius=0.35, height=1.75,
             color=(59, 128, 147), semantic=B.SEM_SELF, yaw=agent.yaw,
-            gliding=agent.gliding, phase=agent.distance_travelled * 2.5))
+            gliding=agent.gliding, phase=agent.distance_travelled * 2.5, pose=pose.of(native)))
     # Box impostors are what a policy sees. The presentation draws the same
     # fixtures, at the same size and colour, as crafted forms (see fixtures).
     from . import fixtures
@@ -721,7 +736,7 @@ def capture_scene(env, *, width=960, height=540, view="presentation"):
     if isinstance(native, OpenWorldEnv):
         return _teyvat(native, (width, height), view)
     if view != "presentation":
-        raise ValueError("first-person scene export is implemented for Teyvat here; "
+        raise ValueError("chase and first-person scene export are implemented for Teyvat here; "
                          "Skylands campaigns use owb.render.skylands_campaign")
     # Deliberately exclude subclasses with extra scene content until adapted.
     from ..env.wildlands_reference import WildlandsReferenceEnv, WildlandsWorldEnv

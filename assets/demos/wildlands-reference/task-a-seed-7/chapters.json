@@ -1,0 +1,98 @@
+[
+  {
+    "id": "A01",
+    "title": "Accept the repair commission",
+    "start_seconds": 0.0,
+    "action_start": 1,
+    "simulation_start": 0.2,
+    "end_seconds": 3.0
+  },
+  {
+    "id": "A02",
+    "title": "Restore the workshop lift",
+    "start_seconds": 3.0,
+    "action_start": 17,
+    "simulation_start": 3.4000000000000017,
+    "end_seconds": 27.6
+  },
+  {
+    "id": "A03",
+    "title": "Reach the thermal gallery",
+    "start_seconds": 27.6,
+    "action_start": 140,
+    "simulation_start": 28.000000000000128,
+    "end_seconds": 42.6
+  },
+  {
+    "id": "A04",
+    "title": "Open the practice gate",
+    "start_seconds": 42.6,
+    "action_start": 326,
+    "simulation_start": 65.20000000000057,
+    "end_seconds": 57.6
+  },
+  {
+    "id": "A05",
+    "title": "Recover the salvage kit",
+    "start_seconds": 57.6,
+    "action_start": 397,
+    "simulation_start": 79.39999999999976,
+    "end_seconds": 75.6
+  },
+  {
+    "id": "A06",
+    "title": "Survey the valley",
+    "start_seconds": 75.6,
+    "action_start": 499,
+    "simulation_start": 99.7999999999986,
+    "end_seconds": 81.0
+  },
+  {
+    "id": "A07",
+    "title": "Obtain the replacement regulator",
+    "start_seconds": 81.0,
+    "action_start": 649,
+    "simulation_start": 129.7999999999969,
+    "end_seconds": 84.0
+  },
+  {
+    "id": "A08",
+    "title": "Retrieve the cached handle",
+    "start_seconds": 84.0,
+    "action_start": 661,
+    "simulation_start": 132.19999999999678,
+    "end_seconds": 95.4
+  },
+  {
+    "id": "A09",
+    "title": "Open the intake housing",
+    "start_seconds": 95.4,
+    "action_start": 839,
+    "simulation_start": 167.79999999999475,
+    "end_seconds": 115.8
+  },
+  {
+    "id": "A10",
+    "title": "Reach the intake gallery",
+    "start_seconds": 115.8,
+    "action_start": 961,
+    "simulation_start": 192.19999999999337,
+    "end_seconds": 130.8
+  },
+  {
+    "id": "A11",
+    "title": "Repair and calibrate the intake",
+    "start_seconds": 130.8,
+    "action_start": 1000,
+    "simulation_start": 199.99999999999292,
+    "end_seconds": 142.8
+  },
+  {
+    "id": "A12",
+    "title": "Reopen the pass and report",
+    "start_seconds": 142.8,
+    "action_start": 1074,
+    "simulation_start": 214.79999999999208,
+    "end_seconds": 153.6
+  }
+]

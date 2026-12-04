@@ -11,7 +11,8 @@ completes 15 / 15 in 21,786 actions (72 min 37.2 sec simulated,
 working-memory probe is solved on its first attempt. The reference controller now
 gets off the horse where the way runs along open water, and swims out of a
 flooded hollow. The Cycles videos, previews and camera files on this page were
-rendered in the previous world and are being re-rendered.
+re-rendered in this world on 2026-12-04, with the traveler
+[drawn doing each action](rendering.md#traveler-poses).
 
 **Organic-route update (2026-12-02):** Trails, sky bridges and raft lanes in
 the full-scale world now bend and meander instead of running in straight lines,
@@ -24,8 +25,8 @@ digests, working-memory summary): A completes 15 / 15 in 21,723 actions
 actions (125 min 29.4 sec, 26.4 km), both at full health with no deaths. Every
 working-memory probe is solved on its first attempt. The same traces are the
 demos, the [checkpoint bank](checkpoint-starts.md) and the working-memory
-reference. The walkthroughs are being re-rendered in Cycles with the close
-chase camera.
+reference. The walkthroughs have since been re-rendered in Cycles with the close
+chase camera (see the shared-mainland note above).
 
 **One-world update (2026-11-30):** Tasks A and B now run in the
 [one Skylands world](skylands.md#one-world), shared with every other Skylands

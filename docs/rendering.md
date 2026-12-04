@@ -239,3 +239,18 @@ the existing Python simulator, plus synchronized camera and entity identifiers.
 The same shared action and observation contract can then remain in place for
 both environments. Moving physics into Godot would be a separate change with
 different determinism and benchmark implications.
+
+## Traveler poses
+
+In Wildlands and Skylands presentation renders the traveler is drawn doing what
+the trace says. A replay names each command it applies
+([owb/render/pose.py](../owb/render/pose.py)), and the model shows it on that
+frame: one arm out to inspect or use, both hands on a control or a part, a
+braced pull while gripping or dragging, a raised blade to strike, a hand to the
+mouth to eat or whistle, a crouch to pick up or cook. Climbing, swimming,
+jumping and sprinting have their own poses, from the agent's physical state.
+Every command other than steering gets its own video frame, held for about half
+a second, so the gesture can be read at walkthrough speed.
+
+Poses are presentation only. Policy observations draw the same walk cycle as
+before, and the pose is never stored in simulation state.

@@ -1,0 +1,194 @@
+[
+  {
+    "id": "B01",
+    "title": "Accept the floodworks commission",
+    "start_seconds": 0.0,
+    "action_start": 1,
+    "simulation_start": 0.2,
+    "end_seconds": 3.0
+  },
+  {
+    "id": "B02",
+    "title": "Restore the training lift",
+    "start_seconds": 3.0,
+    "action_start": 14,
+    "simulation_start": 2.800000000000001,
+    "end_seconds": 27.6
+  },
+  {
+    "id": "B03",
+    "title": "Repair the second gate",
+    "start_seconds": 27.6,
+    "action_start": 122,
+    "simulation_start": 24.400000000000077,
+    "end_seconds": 45.0
+  },
+  {
+    "id": "B04",
+    "title": "Restore the thermal shaft",
+    "start_seconds": 45.0,
+    "action_start": 235,
+    "simulation_start": 47.0000000000004,
+    "end_seconds": 60.0
+  },
+  {
+    "id": "B05",
+    "title": "Reach the second gallery",
+    "start_seconds": 60.0,
+    "action_start": 337,
+    "simulation_start": 67.40000000000045,
+    "end_seconds": 75.0
+  },
+  {
+    "id": "B06",
+    "title": "Restore the flow circuit",
+    "start_seconds": 75.0,
+    "action_start": 427,
+    "simulation_start": 85.39999999999942,
+    "end_seconds": 86.4
+  },
+  {
+    "id": "B07",
+    "title": "Commission the second circuit",
+    "start_seconds": 86.4,
+    "action_start": 490,
+    "simulation_start": 97.9999999999987,
+    "end_seconds": 97.8
+  },
+  {
+    "id": "B08",
+    "title": "Survey the reserve depot",
+    "start_seconds": 97.8,
+    "action_start": 568,
+    "simulation_start": 113.59999999999782,
+    "end_seconds": 106.2
+  },
+  {
+    "id": "B09",
+    "title": "Prepare expedition supplies",
+    "start_seconds": 106.2,
+    "action_start": 631,
+    "simulation_start": 126.1999999999971,
+    "end_seconds": 117.6
+  },
+  {
+    "id": "B10",
+    "title": "Recover the wind coupling",
+    "start_seconds": 117.6,
+    "action_start": 707,
+    "simulation_start": 141.39999999999625,
+    "end_seconds": 123.0
+  },
+  {
+    "id": "B11",
+    "title": "Recover two couplings",
+    "start_seconds": 123.0,
+    "action_start": 774,
+    "simulation_start": 154.7999999999955,
+    "end_seconds": 130.8
+  },
+  {
+    "id": "B12",
+    "title": "Survey channels and safety",
+    "start_seconds": 130.8,
+    "action_start": 882,
+    "simulation_start": 176.39999999999426,
+    "end_seconds": 133.8
+  },
+  {
+    "id": "B13",
+    "title": "Open the ridge housing",
+    "start_seconds": 133.8,
+    "action_start": 903,
+    "simulation_start": 180.59999999999403,
+    "end_seconds": 151.2
+  },
+  {
+    "id": "B14",
+    "title": "Reach the wind deck",
+    "start_seconds": 151.2,
+    "action_start": 1010,
+    "simulation_start": 201.9999999999928,
+    "end_seconds": 168.6
+  },
+  {
+    "id": "B15",
+    "title": "Commission the wind station",
+    "start_seconds": 168.6,
+    "action_start": 1083,
+    "simulation_start": 216.59999999999198,
+    "end_seconds": 174.6
+  },
+  {
+    "id": "B16",
+    "title": "Commission the marsh pump",
+    "start_seconds": 174.6,
+    "action_start": 1143,
+    "simulation_start": 228.5999999999913,
+    "end_seconds": 189.0
+  },
+  {
+    "id": "B17",
+    "title": "Make the quarry shaft safe",
+    "start_seconds": 189.0,
+    "action_start": 1228,
+    "simulation_start": 245.59999999999033,
+    "end_seconds": 200.4
+  },
+  {
+    "id": "B18",
+    "title": "Commission the quarry engine",
+    "start_seconds": 200.4,
+    "action_start": 1321,
+    "simulation_start": 264.1999999999916,
+    "end_seconds": 227.4
+  },
+  {
+    "id": "B19",
+    "title": "Inspect the storm update",
+    "start_seconds": 227.4,
+    "action_start": 1449,
+    "simulation_start": 289.7999999999974,
+    "end_seconds": 232.8
+  },
+  {
+    "id": "B20",
+    "title": "Retrieve the reserve winch",
+    "start_seconds": 232.8,
+    "action_start": 1532,
+    "simulation_start": 306.40000000000117,
+    "end_seconds": 238.2
+  },
+  {
+    "id": "B21",
+    "title": "Repair the final lock",
+    "start_seconds": 238.2,
+    "action_start": 1615,
+    "simulation_start": 323.00000000000495,
+    "end_seconds": 255.6
+  },
+  {
+    "id": "B22",
+    "title": "Configure final outlets",
+    "start_seconds": 255.6,
+    "action_start": 1755,
+    "simulation_start": 351.0000000000113,
+    "end_seconds": 261.0
+  },
+  {
+    "id": "B23",
+    "title": "Bring the floodworks online",
+    "start_seconds": 261.0,
+    "action_start": 1792,
+    "simulation_start": 358.400000000013,
+    "end_seconds": 276.6
+  },
+  {
+    "id": "B24",
+    "title": "Signal the designated refuge",
+    "start_seconds": 276.6,
+    "action_start": 1894,
+    "simulation_start": 378.80000000001763,
+    "end_seconds": 286.2
+  }
+]

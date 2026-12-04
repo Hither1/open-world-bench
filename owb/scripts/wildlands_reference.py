@@ -245,8 +245,9 @@ def font(size,bold=False):
 
 
 class Overlay:
-    def __init__(self,task,samples=48,threads=8):
+    def __init__(self,task,samples=48,threads=8,route=None):
         self.renderer=CyclesBatchRenderer(width=960,height=540,samples=samples,threads=threads)
+        self.route=route   # owb.render.route_map.RouteMap of this trace, drawn under the status lines
         self.task=task; self.fonts={n:font(n) for n in (14,16,18,20,24)}; self.title=font(26,True)
 
     def submit(self,env,row):
@@ -283,7 +284,7 @@ class Overlay:
         else: lines += [f'Parts: {sum(env.satchel.values())}',f'Stations online: {len(env.online)}',f'Road drained: {env.drained}',f'Bridge closed: {env.storm}']
         complete=any(ev['type']=='milestone_complete' for ev in row['events'])
         caption=('VERIFIED: '+row['milestone']+' complete') if complete else row['explanation']
-        return dict(heading=row['milestone']+'  '+row['title'],lines=lines,caption=caption)
+        return dict(heading=row['milestone']+'  '+row['title'],lines=lines,caption=caption,step=row['step'])
 
     def compose(self,panel,rgb):
         from PIL import Image,ImageDraw
@@ -291,7 +292,9 @@ class Overlay:
         d.text((22,14),panel['heading'],font=self.title,fill=(247,237,211))
         d.text((23,54),'WILDLANDS  |  Executed reference course  |  Privileged controller  |  Blender Cycles',font=self.fonts[16],fill=(161,201,194))
         image.paste(Image.fromarray(rgb),(16,93))
-        for i,line in enumerate(panel['lines']): d.text((993,104+i*27),line,font=self.fonts[16],fill=(222,231,223))
+        spacing=21 if self.route else 27
+        for i,line in enumerate(panel['lines']): d.text((993,104+i*spacing),line,font=self.fonts[16],fill=(222,231,223))
+        if self.route: image.paste(self.route.panel(270,190,panel['step']),(993,446))
         caption=panel['caption']
         d.rectangle((16,646,1263,688),fill=(32,66,73))
         d.text((29,655),caption[:105],font=self.fonts[20],fill=(247,237,211))
@@ -363,15 +366,17 @@ def checkpoint_steps(rows):
 
 def render_chunk(directory,cache,first,last,*,stride=12,fps=10,samples=48,threads=8,checkpoints=False):
     from PIL import Image
+    from owb.render import pose
     env,manifest,rows=replay(directory)
     if not 1<=first<=last<=manifest['required']: raise ValueError('Invalid milestone interval')
     folder=cache/f'{directory.name}-{first:02}-{last:02}'
     folder.mkdir(parents=True,exist_ok=True)
-    overlay=Overlay(manifest['task'],samples,threads); entries=[]; previous=None
+    from owb.scripts.route_maps import route_map_for
+    overlay=Overlay(manifest['task'],samples,threads,route_map_for('wildlands',directory)[0]); entries=[]; previous=None
     selected=checkpoint_steps(rows) if checkpoints else None
     contract=dict(first=first,last=last,fps=fps,stride=stride,checkpoints=checkpoints,
                   presentation=overlay.renderer.metadata,trace_sha256=manifest['actions_sha256'],
-                  sources={p:sha(ROOT/p) for p in SOURCES})
+                  sources={p:sha(ROOT/p) for p in SOURCES+('owb/render/route_map.py','owb/scripts/route_maps.py','owb/render/pose.py','owb/render/models.py')})
     plan=folder/'render-plan.json'
     if plan.exists():
         if json.loads(plan.read_text())!=contract: raise RuntimeError('Resume settings or source files changed')
@@ -384,11 +389,11 @@ def render_chunk(directory,cache,first,last,*,stride=12,fps=10,samples=48,thread
         # Collect the frame queued earlier; Blender renders it while the replay continues.
         nonlocal pending
         if pending is None: return
-        job,row,step,digest,new,important=pending; pending=None
+        job,row,step,digest,new,important,acting=pending; pending=None
         rgb=overlay.result(job); name=f'{step:06}.png'
         Image.fromarray(rgb).save(folder/name)
         entries.append(dict(file=name,sha256=sha(folder/name),step=step,id=row['milestone'],title=row['title'],
-            seconds=row['seconds'],new=new,repeats=selected[step] if checkpoints else (8 if important or new else 1),digest=digest))
+            seconds=row['seconds'],new=new,repeats=selected[step] if checkpoints else (8 if important or new else 5 if acting else 1),digest=digest))
         save(progress.with_suffix('.partial'),entries)
         progress.with_suffix('.partial').replace(progress)
         print(f'{row["milestone"]} action {step}: saved Cycles frame; {time.monotonic()-started:.0f} s',flush=True)
@@ -398,12 +403,15 @@ def render_chunk(directory,cache,first,last,*,stride=12,fps=10,samples=48,thread
             if number>last: break
             new=row['milestone']!=previous; previous=row['milestone']
             checked_step(env,row)
+            pose.note(env,row['action']['command'])   # the traveler is drawn doing it (presentation only)
             if number<first: continue
             kinds={e['type'] for e in row['events']}
             important=bool(kinds&IMPORTANT)
             flight=row['kind']=='thermal' and (env.agent.gliding or abs(env.agent.vel[1])>2)
             movement=row['action']['command']==COMMANDS.index('drag')
-            capture=(row['step'] in selected) if checkpoints else (new or important or row['step']%stride==0 or (flight and row['step']%2==0) or (movement and row['step']%4==0))
+            # Every other command gets its own frame, held long enough to read the gesture.
+            acting=pose.gesture(env) is not None and not movement
+            capture=(row['step'] in selected) if checkpoints else (new or important or acting or row['step']%stride==0 or (flight and row['step']%2==0) or (movement and row['step']%4==0))
             if capture:
                 saved=previous_frames.get(row['step'])
                 if saved:
@@ -414,7 +422,7 @@ def render_chunk(directory,cache,first,last,*,stride=12,fps=10,samples=48,thread
                 else:
                     job=overlay.submit(env,row)
                     finish()
-                    pending=(job,row,row['step'],env.state_digest(),new,important)
+                    pending=(job,row,row['step'],env.state_digest(),new,important,acting)
             if 'milestone_complete' in kinds:
                 print(f'{directory.name}: replayed {row["milestone"]}; {len(entries)} frames saved; {time.monotonic()-started:.0f} s',flush=True)
         finish()

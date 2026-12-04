@@ -10,161 +10,161 @@
     "id": "B02",
     "title": "Commission the training barge",
     "video_seconds": 4.5,
-    "source_seconds": 8.199999999999987,
-    "step": 41
+    "source_seconds": 2.600000000000001,
+    "step": 13
   },
   {
     "id": "B03",
     "title": "Deliver the independent practice load",
-    "video_seconds": 57.4,
-    "source_seconds": 249.5999999999901,
-    "step": 1248
+    "video_seconds": 117.5,
+    "source_seconds": 173.59999999999442,
+    "step": 868
   },
   {
     "id": "B04",
     "title": "Open the ascent workshop",
-    "video_seconds": 105.0,
-    "source_seconds": 413.60000000002555,
-    "step": 2068
+    "video_seconds": 164.2,
+    "source_seconds": 320.80000000000445,
+    "step": 1604
   },
   {
     "id": "B05",
     "title": "Recover the upper depot service kit",
-    "video_seconds": 109.9,
-    "source_seconds": 454.60000000003487,
-    "step": 2273
+    "video_seconds": 179.1,
+    "source_seconds": 371.80000000001604,
+    "step": 1859
   },
   {
     "id": "B06",
     "title": "Restore the moving-platform training route",
-    "video_seconds": 121.9,
-    "source_seconds": 540.6000000000544,
-    "step": 2703
+    "video_seconds": 191.4,
+    "source_seconds": 450.60000000003396,
+    "step": 2253
   },
   {
     "id": "B07",
     "title": "Retrieve the shuttle survey pack",
-    "video_seconds": 149.5,
-    "source_seconds": 746.6000000001012,
-    "step": 3733
+    "video_seconds": 225.3,
+    "source_seconds": 700.4000000000907,
+    "step": 3502
   },
   {
     "id": "B08",
     "title": "Survey the three freight regions",
-    "video_seconds": 181.3,
-    "source_seconds": 986.6000000001558,
-    "step": 4933
+    "video_seconds": 244.3,
+    "source_seconds": 822.8000000001185,
+    "step": 4114
   },
   {
     "id": "B09",
     "title": "Distribute the expedition reserves",
-    "video_seconds": 217.2,
-    "source_seconds": 1414.599999999809,
-    "step": 7073
+    "video_seconds": 285.0,
+    "source_seconds": 1285.3999999999264,
+    "step": 6427
   },
   {
     "id": "B10",
     "title": "Recover the marsh coupling",
-    "video_seconds": 293.0,
-    "source_seconds": 1894.3999999993725,
-    "step": 9472
+    "video_seconds": 357.6,
+    "source_seconds": 1708.3999999995417,
+    "step": 8542
   },
   {
     "id": "B11",
     "title": "Charge the sky shuttle power cell",
-    "video_seconds": 322.0,
-    "source_seconds": 2283.3999999990187,
-    "step": 11417
+    "video_seconds": 554.4,
+    "source_seconds": 1899.5999999993678,
+    "step": 9498
   },
   {
     "id": "B12",
     "title": "Establish the depths freight outpost",
-    "video_seconds": 360.6,
-    "source_seconds": 2786.9999999985607,
-    "step": 13935
+    "video_seconds": 755.3,
+    "source_seconds": 2174.9999999991173,
+    "step": 10875
   },
   {
     "id": "B13",
     "title": "Transport the depths power module",
-    "video_seconds": 410.3,
-    "source_seconds": 3249.1999999981404,
-    "step": 16246
+    "video_seconds": 867.8,
+    "source_seconds": 2534.1999999987906,
+    "step": 12671
   },
   {
     "id": "B14",
     "title": "Reach the depths regulator gallery",
-    "video_seconds": 464.6,
-    "source_seconds": 3491.1999999979203,
-    "step": 17456
+    "video_seconds": 924.9,
+    "source_seconds": 2792.9999999985553,
+    "step": 13965
   },
   {
     "id": "B15",
     "title": "Restore the depths station",
-    "video_seconds": 472.2,
-    "source_seconds": 3542.7999999978733,
-    "step": 17714
+    "video_seconds": 932.3,
+    "source_seconds": 2844.3999999985085,
+    "step": 14222
   },
   {
     "id": "B16",
     "title": "Deliver the marsh coupling",
-    "video_seconds": 494.8,
-    "source_seconds": 3668.7999999977587,
-    "step": 18344
+    "video_seconds": 954.9,
+    "source_seconds": 2970.399999998394,
+    "step": 14852
   },
   {
     "id": "B17",
     "title": "Restore the surface station",
-    "video_seconds": 618.1,
-    "source_seconds": 4945.800000000461,
-    "step": 24729
+    "video_seconds": 1258.7,
+    "source_seconds": 4653.399999999398,
+    "step": 23267
   },
   {
     "id": "B18",
     "title": "Recover the sky station spindle",
-    "video_seconds": 637.8,
-    "source_seconds": 5082.80000000096,
-    "step": 25414
+    "video_seconds": 1288.9,
+    "source_seconds": 4735.399999999696,
+    "step": 23677
   },
   {
     "id": "B19",
     "title": "Restore the sky station",
-    "video_seconds": 704.4,
-    "source_seconds": 5805.80000000359,
-    "step": 29029
+    "video_seconds": 1368.0,
+    "source_seconds": 5537.600000002614,
+    "step": 27688
   },
   {
     "id": "B20",
     "title": "Survey the replacement lock approach",
-    "video_seconds": 717.9,
-    "source_seconds": 5870.200000003824,
-    "step": 29351
+    "video_seconds": 1380.9,
+    "source_seconds": 5601.400000002846,
+    "step": 28007
   },
   {
     "id": "B21",
     "title": "Recover and fit the reserved coupling",
-    "video_seconds": 784.4,
-    "source_seconds": 6602.600000006489,
-    "step": 33013
+    "video_seconds": 1433.9,
+    "source_seconds": 6104.400000004676,
+    "step": 30522
   },
   {
     "id": "B22",
     "title": "Reach the lock service terrace",
-    "video_seconds": 832.0,
-    "source_seconds": 7205.200000008681,
-    "step": 36026
+    "video_seconds": 1496.7,
+    "source_seconds": 6917.200000007633,
+    "step": 34586
   },
   {
     "id": "B23",
     "title": "Commission the final cargo lock and barge",
-    "video_seconds": 853.7,
-    "source_seconds": 7262.8000000088905,
-    "step": 36314
+    "video_seconds": 1522.2,
+    "source_seconds": 6963.600000007802,
+    "step": 34818
   },
   {
     "id": "B24",
     "title": "Deliver the relief shipment",
-    "video_seconds": 903.2,
-    "source_seconds": 7390.400000009355,
-    "step": 36952
+    "video_seconds": 1576.0,
+    "source_seconds": 7071.800000008196,
+    "step": 35359
   }
 ]

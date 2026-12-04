@@ -7,7 +7,7 @@ only characters, mechanism state, gates, camera and lighting vary during replay.
 from __future__ import annotations
 import numpy as np
 from .scene_export import SceneSnapshot,_add_batch,_presentation_batch,weather_metadata
-from . import models,palette as P
+from . import models,pose,palette as P
 from .camera import ChaseRig,CHASE_FOV_Y
 from .landscape import _NATURAL,_MODELED
 from ..core import blocks as B,noise as N
@@ -70,7 +70,7 @@ def safe_camera(env):
     heading=np.array((np.cos(env.agent.yaw),0.,np.sin(env.agent.yaw)))
     # Smoothed across consecutive exported frames (presentation-only state).
     rig=env.__dict__.setdefault('_presentation_chase_rig',ChaseRig())
-    eye,target=rig(env.world,feet,heading,int(env.steps))
+    eye,target=rig(env.world,feet,heading,int(env.steps),obstacles=env.presentation_camera_obstacles(feet))
     return dict(eye=eye.tolist(),target=target.tolist(),fov_y=CHASE_FOV_Y)
 
 
@@ -274,7 +274,7 @@ def dynamic_scene(env,first_person=False):
         return scene
     character=models.ModelBatch()
     if not getattr(env,'organic_world',False):
-        models.traveler(character,env.agent.pos,env.agent.yaw,phase=env.agent.distance_travelled*2.5,gliding=env.agent.gliding)
+        models.traveler(character,env.agent.pos,env.agent.yaw,phase=env.agent.distance_travelled*2.5,gliding=env.agent.gliding,pose=pose.of(env))
         _add_batch(scene,character)
         return scene
     # Creatures near the camera, the horse and rider, and apples. Every
@@ -288,7 +288,7 @@ def dynamic_scene(env,first_person=False):
     if env.riding is not None and env.riding.mounted and seat is not None:
         creatures.rider(character,seat[0],seat[1],np.array((59,128,147))/255,env.agent.distance_travelled)
     else:
-        models.traveler(character,env.agent.pos,env.agent.yaw,phase=env.agent.distance_travelled*2.5,gliding=env.agent.gliding)
+        models.traveler(character,env.agent.pos,env.agent.yaw,phase=env.agent.distance_travelled*2.5,gliding=env.agent.gliding,pose=pose.of(env))
     if env.orchard is not None:
         for tree in env.orchard.trees:
             if tree['apples'] and np.linalg.norm(np.asarray(tree['trunk'])-focus)<160:

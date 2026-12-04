@@ -5,17 +5,17 @@
 coast, central heartland and regions. Sites, roads, the river and every
 mechanism keep their exact cells. Both traces, the working-memory copies, every
 Wildlands checkpoint bank and the probe calibration were re-collected and
-replay-verified in this world. The walkthrough videos were rendered in the
-previous world and are being re-rendered in Cycles.
+replay-verified in this world. The walkthrough videos and previews were
+re-rendered in Cycles in this world on 2026-12-04, with the traveler
+[drawn doing each action](rendering.md#traveler-poses).
 
 **Organic-road update (2026-12-02):** the road grid became a winding network
 that links the site rows diagonally (`LINKS` in
 [`owb/env/wildlands_reference.py`](../owb/env/wildlands_reference.py)); sites, the
 flooded return road and the storm bridge keep their exact cells. Both traces,
 the working-memory copies and every Wildlands checkpoint bank were re-collected
-and replay-verified in the new world. The walkthrough videos are being
-re-rendered in Cycles for these traces; the previous videos (old road grid) are
-archived outside the repository until then.
+and replay-verified in the new world. The walkthrough videos have since
+been re-rendered (see the shared-mainland note above).
 
 **Shared-world update (2026-11-30):** tasks A and B now run in one Wildlands
 world, the same for every task and seed ([details](#world-creatures-and-skills)).
