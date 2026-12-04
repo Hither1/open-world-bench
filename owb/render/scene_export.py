@@ -30,6 +30,13 @@ def _presentation_batch():
         def tube(self, start, end, radius, color, obj_id=1, end_radius=None, sides=6):
             super().tube(start, end, radius, color, obj_id, end_radius, max(sides, 12))
 
+        def box(self, center, size, color, yaw=0.0, obj_id=1, emissive=0.0):
+            # Rounded edges inside the same bounds; hairline parts stay plain.
+            from .fixtures import MIN_THICKNESS, rounded_box
+            if float(np.min(size)) < MIN_THICKNESS:
+                return super().box(center, size, color, yaw, obj_id, emissive)
+            rounded_box(self, center, size, color, yaw, obj_id, emissive)
+
     return PresentationBatch()
 
 
@@ -486,7 +493,13 @@ def _wildlands(native, size):
     triangles = _isosurface(renderer._density)
     color = natural_terrain_colors(world.blocks_at, triangles)
     scene.add("Terrain with caves", triangles, color, smooth=True, material="terrain", blend=True)
-    triangles, block = _voxel_faces(renderer._detail.vox, renderer._detail.vox != B.AIR)
+    occupied = renderer._detail.vox != B.AIR
+    if hasattr(native, "world_seed"):
+        # Shafts the presentation redraws as round columns (dressing); still solid in the simulation.
+        from . import dressing
+        for lo, hi in dressing.wildlands_hidden_voxels(native):
+            occupied[lo[0]:hi[0] + 1, lo[1]:hi[1] + 1, lo[2]:hi[2] + 1] = False
+    triangles, block = _voxel_faces(renderer._detail.vox, occupied)
     scene.add("Architecture", triangles, P.COLOR_F[block], material="stone")
     # Presentation grade for dusk and night: a readable moonlit scene. Policy
     # observations and the simulation are unaffected.
@@ -504,7 +517,8 @@ def _wildlands(native, size):
              or e.get("kind") in ("bird", "fish", "frog")]
     pickups = native.gameplay.render_list()
     apples = [e for e in pickups if e.get("item") == "apple"]
-    entities = ([e for e in living if e not in drawn] + native.bodies.render_list()
+    loose = native.bodies.render_list()
+    entities = ([e for e in living if e not in drawn] + loose
                 + [e for e in pickups if e.get("item") != "apple"])
     if world.meta.get("theme") == "skylands":
         entities += native._extra_entities()
@@ -517,7 +531,16 @@ def _wildlands(native, size):
         entities.append(dict(pos=tuple(agent.pos + (0, 0.9, 0)), radius=0.35, height=1.75,
             color=(59, 128, 147), semantic=B.SEM_SELF, yaw=agent.yaw,
             gliding=agent.gliding, phase=agent.distance_travelled * 2.5))
-    batch = renderer._meshes(world, cam.pos, forward, entities, native.ticks)
+    # Box impostors are what a policy sees. The presentation draws the same
+    # fixtures, at the same size and colour, as crafted forms (see fixtures).
+    from . import fixtures
+    boxes = [e for e in entities if fixtures.is_box(e)]
+    batch = renderer._meshes(world, cam.pos, forward, [e for e in entities if not fixtures.is_box(e)], native.ticks)
+    if settings.entity_impostors:
+        for e in boxes:
+            if np.linalg.norm(np.asarray(e["pos"]) - cam.pos) < 137 + e.get("height", 2):
+                fixtures.box_entity(batch, e, loose=any(e is body for body in loose))
+        scene.metadata["presentation_fixtures"] = dict(count=len(boxes), collision=False, observation=False)
     night = bool(native.elements.climate.is_night)
     seat = creatures.emit(batch, drawn, float(native.elapsed), night=night)
     if mounted and seat is not None and cfg.render_cfg.third_person:
@@ -587,6 +610,7 @@ def _wildlands_landscape(scene, native, batch, eye, forward):
         scene.add_texture("ground_detail", layout.mask_image, **layout.mask)
         dressing.emit_pieces(layout, batch, eye, forward, max_distance=260, near_detail=60)
         dressing.wildlands_course_trim(native, batch)
+        dressing.wildlands_structures(native, batch)
         summary = dressing.layout_summary(layout)
         scene.metadata["presentation_landscape"] = dict(scene.metadata.get("presentation_landscape", {}), **summary)
 

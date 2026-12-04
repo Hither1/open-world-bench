@@ -1360,8 +1360,10 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
             if m.kind in ('flow','cool','prepare') and (role=='inlet' or role.startswith('outlet')):
                 on=m.state['inlet'] if role=='inlet' else m.state['outlets'][int(role[-1])]
                 color=(.2,.67,.38) if on else (.65,.27,.16)
-            batch.box(pos-(0,.35,0),(.38,.7,.38),(.39,.31,.21))
-            batch.ellipsoid(pos,(.26,.26,.12),color)
+            from ..render.fixtures import control_post
+            valve=m.kind in ('flow','cool','prepare') and (role=='inlet' or role.startswith('outlet'))
+            # Tone is keyed to the post's fixed position, not to any generator.
+            control_post(batch,pos,color,wheel=valve,tone=.9+.2*((int(pos[0])*31+int(pos[2])*17)%7)/6)
 
     def presentation_lights(self):
         lights=super().presentation_lights()
