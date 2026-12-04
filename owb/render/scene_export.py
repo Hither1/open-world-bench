@@ -189,6 +189,88 @@ def _isosurface(density, level=0.5):
     return triangles[area > 1e-8]
 
 
+def _presentation_density(renderer, native):
+    """Terrain density for the Cycles mesh of the one Wildlands world, and the
+    per-column weight of the change (``None`` when nothing changes).
+
+    The policy renderer keeps voxel-sharp terraces. For presentation, hill and
+    mountain slopes are relaxed into continuous rock with a little crag noise,
+    so a peak no longer reads as stacked blocks. Only raised ground connected
+    to a peak is touched. The graded course (roads, courtyards: height 29),
+    every facility structure and every built block keep their exact surface. Collision and observations are unchanged; the result is a pure
+    function of the fixed world.
+    """
+    density = renderer._density
+    if not hasattr(native, "world_seed"):
+        return density, None
+    from scipy import ndimage
+    from . import dressing
+    from .landscape import _NATURAL
+    from ..core import blocks as B
+    from ..env import wildlands_reference as W
+    height, vox = renderer._height, native.world.vox
+    slopes = ndimage.binary_propagation(height > 37, mask=height > 30)
+    built = ((vox != B.AIR) & B.SOLID[vox] & ~_NATURAL[vox])[:, 28:].any(axis=1)
+    # A structure is a footprint of several built columns. Lone blocks set on
+    # a mountainside (hay tufts) must not hold a whole flank back.
+    labels, count = ndimage.label(built)
+    if count:
+        built = (ndimage.sum(built, labels, np.arange(count + 1)) >= 6)[labels]
+    keep = ndimage.binary_dilation(built, iterations=2)
+    # Structures made of natural stone: gate columns and lintels, service
+    # towers and their hearths, support plates, the stores dock and bay store.
+    for (x, z), kinds in W.FACILITIES.items():
+        keep[max(0, x - 7):x + 9, z + 4:z + 10] = True
+        if "thermal" in kinds:
+            keep[max(0, x - 3):x + 16, max(0, z - 5):z + 8] = True
+        if "balance" in kinds:
+            keep[x + 1:x + 13, max(0, z - 4):z + 7] = True
+    for x0, z0, x1, z1 in (W.STORES, W.BAY_STORE):
+        keep[max(0, x0 - 2):x1 + 3, max(0, z0 - 2):z1 + 3] = True
+    slopes &= ~keep
+    # Full strength right up to the foot of a slope: on a steep flank the outer
+    # columns are most of what is seen. Level ground itself is never touched.
+    weight = np.clip(ndimage.gaussian_filter(slopes.astype(np.float32), .8) * 2, 0, 1)
+    weight[keep | (height <= 30)] = 0
+    if not weight.any():
+        return density, None
+    core = density[1:-1, 1:-1, 1:-1]
+    smooth = ndimage.gaussian_filter(core, (1.5, 1.1, 1.5), mode="nearest")
+    xs, ys, zs = np.meshgrid(*(np.arange(n, dtype=np.float32) for n in core.shape), indexing="ij")
+    crag = dressing.fbm(xs + .6 * ys, zs - .5 * ys, 5.5, octaves=3, salt=int(native.world_seed) & 0xFFFF) - .5
+    w = weight[:, None, :]
+    out = density.copy()
+    out[1:-1, 1:-1, 1:-1] = core * (1 - w) + (smooth + .16 * crag) * w
+    return out, weight
+
+
+def _slope_colors(color, triangles, weight, salt):
+    """Recolour relaxed slopes by slope and height instead of per voxel, so
+    rock and turf follow the smooth surface and not the block grid."""
+    from . import dressing
+    p = triangles.mean(axis=1)
+    n = _unit(np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0]))
+    ix = np.clip(p[:, 0].astype(int), 0, weight.shape[0] - 1)
+    iz = np.clip(p[:, 2].astype(int), 0, weight.shape[1] - 1)
+    w = weight[ix, iz]
+    touched = w > 0
+    if not touched.any():
+        return color
+    q, up = p[touched], np.abs(n[touched, 1])
+    broad = dressing.fbm(q[:, 0], q[:, 2], 14.0, octaves=3, salt=salt)
+    fine = dressing.fbm(q[:, 0] + .7 * q[:, 1], q[:, 2] - .4 * q[:, 1], 2.6, octaves=2, salt=salt + 7)
+    strata = .5 + .5 * np.sin(q[:, 1] * 1.9 + broad * 5.0)
+    rock = (np.array((.36, .36, .35)) * (.86 + .3 * fine[:, None])
+            + np.array((.06, .045, .02)) * strata[:, None] * .7 + np.array((.03, .02, .0)) * (broad[:, None] - .5))
+    turf = np.array((.40, .53, .22)) * (.85 + .3 * broad[:, None]) + np.array((.05, .03, -.02)) * (fine[:, None] - .5)
+    # Turf holds on gentle ground and thins out with height; cliffs stay rock.
+    cover = np.clip((up - .66 + .16 * (fine - .5)) / .16, 0, 1) * np.clip((52 - q[:, 1] + 6 * (broad - .5)) / 8, 0, 1)
+    mixed = rock * (1 - cover[:, None]) + turf * cover[:, None]
+    out = color.copy()
+    out[touched] = color[touched] * (1 - w[touched, None]) + mixed * w[touched, None]
+    return out
+
+
 def _voxel_faces(voxels, occupied):
     """Exposed faces only, retaining architecture and water boundaries."""
     from open_world_bench.render.meshes import _CUBE_V, _CUBE_F
@@ -490,8 +572,12 @@ def _wildlands(native, size):
         lighting=dict(direction=keys["sun"]["dir"].tolist(), color=keys["sun"]["color"].tolist(),
                       strength=keys["sun"]["intensity"], sky=keys["zenith"].tolist(), horizon=keys["horizon"].tolist()),
         weather=weather_metadata(native)))
-    triangles = _isosurface(renderer._density)
+    density, relaxed = _presentation_density(renderer, native)
+    triangles = _isosurface(density)
     color = natural_terrain_colors(world.blocks_at, triangles)
+    if relaxed is not None:
+        color = _slope_colors(color, triangles, relaxed, int(native.world_seed) & 0xFFFF)
+        scene.metadata["relaxed_slopes"] = dict(columns=int((relaxed > 0).sum()), collision=False, observation=False)
     scene.add("Terrain with caves", triangles, color, smooth=True, material="terrain", blend=True)
     occupied = renderer._detail.vox != B.AIR
     if hasattr(native, "world_seed"):
