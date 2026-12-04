@@ -1,9 +1,16 @@
 """Publish existing recordings without re-rendering or re-encoding their video.
 
-One-time asset preparation, not part of the Pages build. Skylands is remuxed at
-keyframes into files below GitHub's per-file limit. Encoded packet hashes must
-match, in order, before a manifest is written. Wildlands archives are copied
-byte-for-byte with their original chapter/renderer receipts.
+Asset preparation after a render, not part of the Pages build. The current
+Skylands walkthroughs are remuxed at keyframes into files below GitHub's
+per-file limit, in videos/skylands/reference/. Encoded packet hashes must
+match, in order, before a manifest is written; a part set whose source video
+has changed is replaced. The current Wildlands walkthroughs are small enough to
+be served from assets/demos/ directly.
+
+videos/skylands/reference-legacy/ holds the earlier rectangular-world
+recordings. Their source videos are gone, so they are kept as committed and
+never regenerated here. The Wildlands archive is copied byte-for-byte with its
+original chapter/renderer receipts when that archive is present.
 """
 import argparse
 import csv
@@ -45,11 +52,14 @@ def prepare(ffmpeg):
         video = source / "walkthrough.mp4"
         receipt = read(source / "video-manifest.json")
         assert digest(video) == receipt["video_sha256"], f"Source hash mismatch: {video}"
-        output = ROOT / "videos/skylands/reference-legacy"
+        output = ROOT / "videos/skylands/reference"
         output.mkdir(parents=True, exist_ok=True)
         manifest = output / f"task-{name}.json"
         if manifest.exists():
-            continue
+            if read(manifest)["source_sha256"] == receipt["video_sha256"]:
+                continue
+            for stale in output.glob(f"task-{name}*"):      # parts of an earlier render
+                stale.unlink()
         listing = output / f"task-{name}-segments.csv"
         run(ffmpeg, "-n", "-i", video, "-map", "0:v:0", "-c", "copy", "-f", "segment",
             "-segment_time", "180", "-reset_timestamps", "1", "-segment_start_number", "1",
@@ -76,13 +86,16 @@ def prepare(ffmpeg):
                     encoded_size=receipt["encoded_size"], source_render_size=receipt["source_render_size"],
                     poster=str(image.relative_to(ROOT)), parts=parts,
                     chapters=read(source / "chapters.json"),
-                    scope="Earlier rectangular-world task, before organic-world and working-memory-probe updates.")
+                    playback=receipt["playback"], trace_sha256=receipt["trace_sha256"],
+                    scope="Current task in the shared-mainland world, with the working-memory probes.")
         manifest.write_text(json.dumps(data, indent=2) + "\n")
         listing.unlink()
         print(f"Skylands {name}: {len(parts)} parts, {len(original_packets)} unchanged encoded frames", flush=True)
 
     for name in ("a", "b"):
         source = ROOT / f".cache/wildlands-published-before-20261115-130716/task-{name}"
+        if not source.exists():
+            continue                                         # archive kept as committed
         receipt = read(source / "summary.json")
         video = source / "walkthrough.mp4"
         assert digest(video) == receipt["video_sha256"]

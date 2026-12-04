@@ -53,19 +53,20 @@ switching tasks stops playback. Where the original chapter timestamps are
 available, the chapter selector and **Watch this milestone** button seek to the
 matching part of the video. Video playback is separate from task completion.
 
-The catalogue includes both archived Wildlands checkpoint walkthroughs, both
-full Skylands tasks, short excerpts, the incomplete lemon-tart procedure, and
+The catalogue includes both current Wildlands checkpoint walkthroughs, both
+current full Skylands tasks, short excerpts, the incomplete lemon-tart procedure, and
 the Minecraft model attempt. The Teyvat branching tasks have not been rendered yet. Captions distinguish earlier task versions, checkpoint videos,
 incomplete attempts and missing recordings. Never substitute a different task's
 video for an unrecorded task.
 
 Skylands' full recordings exceed GitHub's single-file limit. The files in
-`videos/skylands/reference-legacy/` contain every original encoded frame, remuxed
+`videos/skylands/reference/` contain every original encoded frame, remuxed
 at keyframes into consecutive MP4 parts. The player continues to the next part
 and maps chapter times across part boundaries. No video re-encoding, resolution
 change or new rendering is involved. Their manifests record hashes, exact time
-intervals, render settings and the matching original chapters. The older worlds
-and traces are clearly labeled; these are not recordings of the current probes.
+intervals, render settings and the matching original chapters. The earlier
+rectangular-world parts stay in `videos/skylands/reference-legacy/` and are not
+shown on the site; the short excerpts from the earlier worlds are labeled as such.
 
 `prepare_reference_videos.py` is an optional one-time preparation tool, not a
 build dependency. It needs the original local Skylands recordings, archived

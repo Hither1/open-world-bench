@@ -47,27 +47,30 @@ def catalogue(tasks, output=None):
     }
     records = {}
     for task_id, letter in (("frostbound-pass", "a"), ("valley-before-storm", "b")):
-        receipt = f"videos/wildlands/reference-legacy/task-{letter}.json"
-        data = read(receipt)
-        entries = [dict(id=c["id"], title=c["title"], time=c["start_seconds"]) for c in data["chapters"]]
-        records[task_id] = [video("checkpoint", "Complete checkpoint walkthrough", data["video"], data["poster"], data["duration"],
-            f"Privileged reference controller · seed 7 · {12 if letter == 'a' else 24} milestones",
-            "Blender 4.5.4 Cycles · OptiX GPU · 48 samples · native 960 × 540 scene.",
-            "Compact course shown as selected replay states held on screen, not continuous gameplay. This preserved recording predates the organic-world and working-memory-probe updates.", receipt, entries)]
+        folder = f"assets/demos/wildlands-reference/task-{letter}-seed-7"
+        data = read(f"{folder}/summary.json")
+        shot = data["presentation"]
+        records[task_id] = [video("checkpoint", "Complete checkpoint walkthrough", f"{folder}/walkthrough.mp4", f"{folder}/preview.png",
+            data["video_seconds"], f"Privileged reference controller · seed 7 · {data['required']} milestones",
+            f"{shot['blender'].removesuffix(' LTS')} Cycles · OptiX GPU · {shot['samples']} samples · native {shot['width']} × {shot['height']} scene.",
+            "Current Wildlands world on the shared mainland, with winding roads and the working-memory probes. Selected replay states held on screen, not continuous gameplay.",
+            f"{folder}/summary.json", chapters(f"{folder}/chapters.json"))]
     records["frostbound-pass"].append(video("excerpt", "Continuous-motion excerpt", "videos/clips/wildlands-a-preview-clip.mp4",
         "videos/wildlands/reference-legacy/task-a-excerpt-poster.png", 51.8,
         "Privileged reference controller · seed 7 · A01–A05 and A09–A10 only",
         "Blender 4.5.4 Cycles · OptiX GPU · 48 samples · 960 × 540.",
-        "A partial preview of the earlier task, before the working-memory probes. The complete checkpoint walkthrough is available in the recording selector.",
+        "A partial preview of the earlier compact course, before the shared world, winding roads and working-memory probes. The complete checkpoint walkthrough of the current task is in the recording selector.",
         "videos/clips/wildlands-a-preview-clip.json"))
 
     for task_id, letter in (("fallen-observatory", "a"), ("three-layer-lifeline", "b")):
-        receipt = f"videos/skylands/reference-legacy/task-{letter}.json"
+        receipt = f"videos/skylands/reference/task-{letter}.json"
         data = read(receipt)
+        shot = data["renderer"]
         records[task_id] = [dict(id="full", label="Complete task walkthrough", duration=data["duration"],
             credit=f"Privileged reference controller · seed 7 · {15 if letter == 'a' else 24} milestones",
-            renderer="Blender 4.5.4 Cycles · OptiX GPU · 64 samples · native 1280 × 720 scene in a 1600 × 900 annotated frame.",
-            scope="Earlier rectangular-world task, before the organic-world and working-memory-probe updates. The complete recording plays across consecutive parts with no video re-encoding or resolution change.",
+            renderer=f"Blender {shot['blender_version'].removesuffix(' LTS')} Cycles · OptiX GPU · {shot['samples']} samples · "
+                     f"native {shot['width']} × {shot['height']} scene in a {data['encoded_size'][0]} × {data['encoded_size'][1]} annotated frame.",
+            scope="Current task in the shared-mainland world, with the working-memory probes. Walking plays at 16×, craft travel at 8× and mechanisms at 1×. The complete recording plays across consecutive parts with no video re-encoding or resolution change.",
             provenance=asset(receipt), poster=asset(data["poster"]),
             parts=[dict(src=asset(p["path"]), start=p["start"], end=p["end"]) for p in data["parts"]],
             chapters=[dict(id=c["id"], title=c["title"], time=c["video_seconds"]) for c in data["chapters"]])]
@@ -75,7 +78,7 @@ def catalogue(tasks, output=None):
         "videos/skylands/reference-legacy/task-b-excerpt-poster.png", 123.0,
         "Privileged reference controller · seed 7 · B01–B03 and B19–B20 only",
         "Blender 4.5.4 Cycles · OptiX GPU · 64 samples · 1280 × 720 scene in a 1600 × 900 annotated frame.",
-        "An excerpt from the earlier rectangular-world task. Other milestones are in the complete recording; the current working-memory probes are not shown.",
+        "An excerpt from the earlier rectangular-world task, before the shared mainland and the working-memory probes. The complete recording of the current task is in the recording selector.",
         "videos/clips/skylands-b-preview-clip.json", chapters("videos/clips/skylands-b-preview-clip-chapters.json")))
 
     records["ender-dragon"] = [video("model", "Model attempt excerpt · not a reference solution", "videos/minecraft/ender-dragon-end-clip.mp4",

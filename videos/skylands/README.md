@@ -3,11 +3,15 @@
 - [Task A — The Fallen Observatory, 15 milestones: website player](https://hither1.github.io/open-world-bench/#explore/skylands/fallen-observatory)
 - [Task B — The Three-Layer Lifeline, 24 milestones: website player](https://hither1.github.io/open-world-bench/#explore/skylands/three-layer-lifeline)
 
-Open **Reference video** in the task explorer. Both complete earlier Cycles
-recordings are available in [lossless consecutive MP4 parts](reference-legacy/README.md),
-with original milestone chapters. The player continues between parts. These
-recordings show the older rectangular worlds, before the organic-world and
-working-memory-probe updates; current-task re-renders remain pending.
+Open **Reference video** in the task explorer. Both complete Cycles recordings
+of the current tasks (shared-mainland world, working-memory probes, traveler
+action poses; rendered 2026-12-04) are in [reference/](reference/) as lossless
+consecutive MP4 parts, with their milestone chapters. The player continues
+between parts. Task A runs 11:56.6 in 4 parts, Task B 26:30.9 in 9 parts.
+
+The earlier rectangular-world recordings are kept in
+[reference-legacy/](reference-legacy/README.md) and are no longer shown on the
+website.
 
 Task B preview clips (Blender Cycles OptiX, 64 samples, rendered at 1280×720 inside
 a 1600×900 annotated frame), covering milestones B01–B03 and B19–B20 of 24:
@@ -17,7 +21,7 @@ a 1600×900 annotated frame), covering milestones B01–B03 and B19–B20 of 24:
 - [First person, 43 seconds](../clips/skylands-b-preview-clip-first-person.mp4)
   ([settings](../clips/skylands-b-preview-clip-first-person.json))
 
-The original single-file Task A recordings (including the first-person view)
+The single-file recordings (including the earlier Task A first-person view)
 exceed GitHub's 100 MB limit and remain local. The published third-person parts
 preserve all frames without re-encoding or rescaling. See
 [the campaign demos doc](../../docs/skylands-campaign-demos.md) for render settings

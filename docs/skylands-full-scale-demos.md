@@ -50,19 +50,15 @@ with the probes are in
 [`assets/evaluation/working-memory/skylands/campaign/`](../assets/evaluation/working-memory/skylands/campaign/);
 they have not been rendered.
 
-Earlier status: both tasks were re-collected in the organic worlds (winding trails,
-contained water, creatures, riding, open-air gliding, fan striking and apple
-trees) and pass independent replay verification. **The Cycles videos below still
-show the previous rectangular-world traces and are pending re-render**; their
-durations will be updated when the new recordings finish.
-
-Open the [milestone chapter player](../assets/demos/skylands-campaign/index.html),
-or download the individual walkthroughs (previous traces):
+Open the [milestone chapter player](../assets/demos/skylands-campaign/index.html)
+or the website's task explorer, which plays the same recordings in
+[consecutive parts](../videos/skylands/README.md). The single-file walkthroughs
+exceed GitHub's file limit and are local only:
 
 | Walkthrough | Video duration | Full simulated journey |
 | --- | ---: | ---: |
-| [A — The Fallen Observatory: 15 milestones](../videos/skylands/skylands-15-milestones.mp4) | pending re-render | 48 min 26.4 sec |
-| [B — The Three-Layer Lifeline: 24 milestones](../videos/skylands/skylands-24-milestones.mp4) | pending re-render | 1 hr 41 min 27.6 sec |
+| [A — The Fallen Observatory: 15 milestones](../videos/skylands/skylands-15-milestones.mp4) | 11 min 56.6 sec | 72 min 37.2 sec |
+| [B — The Three-Layer Lifeline: 24 milestones](../videos/skylands/skylands-24-milestones.mp4) | 26 min 30.9 sec | 119 min 23.2 sec |
 
 These original Tears of the Kingdom-inspired environments implement full regional
 journeys for the [15- and 24-milestone task designs](skylands-long-horizon-tasks.md).
