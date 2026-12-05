@@ -1,0 +1,316 @@
+"""Cycles walkthroughs of the verified shared-island Teyvat reference traces.
+
+Each task's seed-7 full-scale trace (assets/evaluation/teyvat-campaign-v2) is
+replayed with native actions only and checked action by action against its
+recorded positions, events and state digests. Planned states are rendered in
+Blender Cycles from the presentation-only ``chase`` view: the policy's orbit
+camera with its boom shortened to 5 m (owb.render.scene_export.teyvat_camera).
+Exports are read-only; the state digest and every RNG are asserted unchanged.
+
+  # one GPU per chunk; frames are cached, so a requeued chunk resumes
+  python -B -m owb.scripts.teyvat_walkthrough render summit --chunk 0 4 --cache DIR
+  python -B -m owb.scripts.teyvat_walkthrough assemble summit --cache DIR --output DIR
+
+tools/slurm/render_teyvat_walkthrough.slurm runs the chunks.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import pickle
+import textwrap
+import time
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[2]
+TRACES = ROOT / "assets/evaluation/teyvat-campaign-v2/full-seed7"
+TITLES = dict(summit="Frostfall Spire", cleansing="Fivefold Cleansing", desert="Zenith Archive")
+SIZE = (1280, 720)
+STRIDE, FPS = 5, 10          # one frame per simulated second, played at 10 fps: a 10x time-lapse
+MILESTONE_HOLD, START_HOLD, END_HOLD = 1.5, 1.0, 2.5   # seconds of repeated real frames
+ACTION_HOLD = 0.4            # an interact, attack, skill or burst gets its own frame, held this long
+ACTION_BUTTONS = (2, 3, 5, 6)   # interact, attack, skill, burst in open_world_bench.env.PARTY_BUTTONS
+
+
+def sha(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def trace_dir(task):
+    return TRACES / f"{task}-seed-7-forward"
+
+
+def load_trace(task):
+    directory = trace_dir(task)
+    manifest = json.loads((directory / "manifest.json").read_text())
+    rows = [json.loads(line) for line in (directory / "actions.jsonl").open()]
+    assert [r["step"] for r in rows] == list(range(1, len(rows) + 1)), "trace steps are not contiguous"
+    return manifest, rows
+
+
+def frame_plan(rows):
+    """``{step: repeats}``; step 0 is the reset state. Holds repeat a real frame."""
+    plan = {0: round(FPS * START_HOLD)}
+    for row in rows:
+        if any(e["type"] == "milestone_complete" for e in row["events"]):
+            plan[row["step"]] = round(FPS * MILESTONE_HOLD)
+        elif acting(row):
+            plan[row["step"]] = round(FPS * ACTION_HOLD)     # the figure is drawn doing it (owb.render.pose)
+        elif row["step"] % STRIDE == 0:
+            plan[row["step"]] = 1
+    plan[rows[-1]["step"]] = max(plan.get(rows[-1]["step"], 1), round(FPS * END_HOLD))
+    return dict(sorted(plan.items()))
+
+
+def acting(row):
+    buttons = row["action"]["buttons"]
+    return any(buttons[k] for k in ACTION_BUTTONS if k < len(buttons))
+
+
+def chunk_steps(plan, index, count):
+    steps = list(plan)
+    return steps[index * len(steps) // count:(index + 1) * len(steps) // count]
+
+
+def rng_state(env):
+    return pickle.dumps((env.rng.bit_generator.state, env.np_random.bit_generator.state,
+                         env.world.rng.bit_generator.state, env.campaign.rng.bit_generator.state))
+
+
+def action_of(row):
+    action = dict(row["action"])
+    for key in ("move", "look"):
+        action[key] = np.asarray(action[key], np.float32)
+    action["buttons"] = np.asarray(action["buttons"], np.int8)
+    return action
+
+
+def render_chunk(task, index, count, cache, *, samples, threads):
+    from open_world_bench.campaign_env import TeyvatCampaignEnv, plain
+    from owb.render.cycles_batch import CyclesBatchRenderer
+    from owb.render import pose
+    from owb.render.scene_export import TEYVAT_CHASE_DISTANCE, teyvat_camera
+
+    manifest, rows = load_trace(task)
+    plan = frame_plan(rows)
+    frames = Path(cache) / task / "frames"
+    frames.mkdir(parents=True, exist_ok=True)
+    mine = chunk_steps(plan, index, count)
+    todo = {s for s in mine if not (frames / f"{s:05}.png").exists()}
+    print(f"{task} chunk {index}/{count}: steps {mine[0]}-{mine[-1]}, {len(mine)} frames, {len(todo)} to render",
+          flush=True)
+    if not todo:
+        return
+    last = max(todo)
+    renderer = CyclesBatchRenderer(width=SIZE[0], height=SIZE[1], samples=samples, threads=threads, view="chase")
+    pending = None
+    started = time.monotonic()
+
+    def finish(item):
+        ticket, meta = item
+        from PIL import Image
+        rgb = renderer.result(ticket)
+        name = frames / f"{meta['step']:05}"
+        Image.fromarray(rgb).save(f"{name}.partial.png")
+        Path(f"{name}.json").write_text(json.dumps(meta) + "\n")
+        os.replace(f"{name}.partial.png", f"{name}.png")   # the PNG marks the frame done
+        timing = renderer.timings[-1]
+        print(f"  step {meta['step']:5d}  build {timing['build_seconds']:.1f}s  "
+              f"render {timing['render_seconds']:.1f}s", flush=True)
+
+    with TeyvatCampaignEnv(task, manifest["seed"], render_enabled=False, width=32, height=18,
+                           geography_scale=manifest["geography_scale"], max_steps=manifest["max_steps"]) as env:
+        env.reset(seed=manifest["seed"])
+        assert env.state_digest() == manifest["initial_digest"], "initial state differs from the trace"
+        completed = []
+        try:
+            for step in range(0, last + 1):
+                if step:
+                    row = rows[step - 1]
+                    info = env.step(action_of(row))[-1]
+                    pose.note_teyvat(env, row["action"]["buttons"])   # presentation only; not in the digest
+                    assert env.char.pos.tolist() == row["position_after"], f"position diverged at {step}"
+                    assert plain(info["event_details"]) == row["events"], f"events diverged at {step}"
+                    assert env.state_digest() == row["state_digest"], f"state diverged at {step}"
+                    completed += [e["milestone"] for e in row["events"] if e["type"] == "milestone_complete"]
+                if step not in todo:
+                    continue
+                digest, rngs = env.state_digest(), rng_state(env)
+                eye, target = teyvat_camera(env, "chase")
+                ticket = renderer.submit(env)
+                assert env.state_digest() == digest and rng_state(env) == rngs, "export changed state or RNG"
+                meta = dict(step=step, completed=list(completed), simulated_seconds=round(float(env.world.elapsed), 2),
+                            time_of_day=round(float(env.world.time_of_day), 4), state_digest=digest,
+                            agent_position=plain(env.char.pos),
+                            camera=dict(view="chase", eye=np.round(eye, 3).tolist(), target=np.round(target, 3).tolist(),
+                                        boom_metres=TEYVAT_CHASE_DISTANCE, policy_boom_metres=env.cfg.camera.distance,
+                                        fov_y=env.cfg.camera.fov_y))
+                if pending is not None:
+                    finish(pending)
+                pending = (ticket, meta)
+            if pending is not None:
+                finish(pending)
+        finally:
+            renderer.close()
+    record = dict(task=task, chunk=index, chunks=count, steps=[mine[0], mine[-1]], rendered=len(todo),
+                  renderer=renderer.metadata, wall_seconds=round(time.monotonic() - started, 1),
+                  trace_actions_sha256=sha(trace_dir(task) / "actions.jsonl"))
+    (Path(cache) / task / f"chunk-{index:02}-of-{count:02}.json").write_text(json.dumps(record, indent=2) + "\n")
+    print(f"{task} chunk {index}/{count} done in {record['wall_seconds']} s", flush=True)
+
+
+def _font(size, bold=False):
+    from PIL import ImageFont
+    name = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
+    try:
+        return ImageFont.truetype(name, size)
+    except OSError:
+        import matplotlib
+        return ImageFont.truetype(str(Path(matplotlib.get_data_path()) / "fonts" / "ttf" / name), size)
+
+
+class Captions:
+    """A quiet overlay: task and goal top-left, progress top-right, provenance bottom."""
+
+    def __init__(self, task, manifest, renderer):
+        self.task, self.manifest = task, manifest
+        self.titles = {m["id"]: m["title"] for m in manifest["milestones"]}
+        self.total = len(manifest["milestones"])
+        self.fonts = {k: _font(k) for k in (14, 17)}
+        self.bold = {k: _font(k, True) for k in (17, 24)}
+        self.footer = (f"Blender Cycles {renderer['samples']} spp, {renderer['device']}  |  "
+                       f"seed-7 reference trace, native actions, replay-verified  |  {STRIDE * 0.2 * FPS:g}x time-lapse, actions held")
+
+    def _panel(self, image, box):
+        from PIL import Image, ImageDraw
+        layer = Image.new("RGBA", image.size, (0, 0, 0, 0))
+        ImageDraw.Draw(layer).rounded_rectangle(box, 8, fill=(12, 26, 32, 150))
+        return Image.alpha_composite(image, layer)
+
+    def __call__(self, rgb, meta, fresh):
+        from PIL import Image, ImageDraw
+        image = Image.fromarray(rgb).convert("RGBA")
+        goal = textwrap.shorten(self.manifest["goal"], 70)
+        width = max(ImageDraw.Draw(image).textlength(goal, font=self.fonts[17]), 260) + 36
+        image = self._panel(image, (20, 18, 20 + width, 86))
+        done = meta["completed"]
+        status = f"Milestones {len(done)} / {self.total}"
+        latest = ("Completed: " + self.titles[done[-1]]) if fresh else ""
+        right = max(ImageDraw.Draw(image).textlength(t, font=f) for t, f in
+                    ((status, self.bold[17]), (latest, self.fonts[17]))) + 36
+        image = self._panel(image, (SIZE[0] - 20 - right, 18, SIZE[0] - 20, 86 if latest else 58))
+        image = self._panel(image, (20, SIZE[1] - 44, SIZE[0] - 20, SIZE[1] - 16))
+        draw = ImageDraw.Draw(image)
+        draw.text((38, 26), TITLES[self.task], font=self.bold[24], fill=(247, 244, 230))
+        draw.text((38, 58), goal, font=self.fonts[17], fill=(206, 222, 218))
+        draw.text((SIZE[0] - 2 - right, 29), status, font=self.bold[17], fill=(232, 205, 140))
+        if latest:
+            draw.text((SIZE[0] - 2 - right, 56), latest, font=self.fonts[17], fill=(247, 244, 230))
+        draw.text((36, SIZE[1] - 39), self.footer, font=self.fonts[14], fill=(190, 206, 204))
+        return np.asarray(image.convert("RGB"))
+
+
+def assemble(task, cache, output):
+    from PIL import Image
+    from owb.render.video import H264Writer
+    manifest, rows = load_trace(task)
+    plan = frame_plan(rows)
+    frames = Path(cache) / task / "frames"
+    missing = [s for s in plan if not (frames / f"{s:05}.png").exists()]
+    assert not missing, f"{len(missing)} frames missing, first {missing[:5]}"
+    chunks = [json.loads(p.read_text()) for p in sorted((Path(cache) / task).glob("chunk-*.json"))]
+    assert chunks, "no chunk records"
+    digest = sha(trace_dir(task) / "actions.jsonl")
+    assert all(c["trace_actions_sha256"] == digest for c in chunks), "frames come from a different trace"
+    renderer = {k: v for k, v in chunks[0]["renderer"].items() if k not in ("threads",)}
+    assert all({k: v for k, v in c["renderer"].items() if k != "threads"} == renderer for c in chunks), \
+        "chunks used different render settings"
+    captions = Captions(task, manifest, renderer)
+    output = Path(output)
+    output.mkdir(parents=True, exist_ok=True)
+    partial = output / "walkthrough.partial.mp4"
+    partial.unlink(missing_ok=True)
+    writer = H264Writer(partial, size=SIZE, fps=FPS)
+    chapters, count, seen, poster = [], 0, 0, None
+    try:
+        for step, repeats in plan.items():
+            meta = json.loads((frames / f"{step:05}.json").read_text())
+            fresh = len(meta["completed"]) > seen
+            if fresh:
+                for milestone in meta["completed"][seen:]:
+                    chapters.append(dict(milestone=milestone, title=captions.titles[milestone], action=step,
+                                         simulated_seconds=meta["simulated_seconds"], video_seconds=count / FPS))
+                seen = len(meta["completed"])
+            with Image.open(frames / f"{step:05}.png") as image:
+                rgb = np.asarray(image.convert("RGB"))
+            if poster is None and fresh:
+                poster = rgb
+            frame = captions(rgb, meta, fresh)
+            for _ in range(repeats):
+                writer.append_data(frame)
+                count += 1
+    finally:
+        writer.close()
+    final = json.loads((frames / f"{list(plan)[-1]:05}.json").read_text())
+    summary = json.loads((trace_dir(task) / "summary.json").read_text())
+    assert final["state_digest"] == summary["final_digest"], "final state differs from the trace summary"
+    assert [c["milestone"] for c in chapters] == [m["id"] for m in summary["milestone_order"]]
+    os.replace(partial, output / "walkthrough.mp4")
+    Image.fromarray(poster).save(output / "poster.webp", "WEBP", quality=86, method=6)
+    record = dict(
+        task=task, title=TITLES[task], goal=manifest["goal"], suite_version=manifest["suite_version"],
+        seed=manifest["seed"], geography_scale=manifest["geography_scale"],
+        trace=str(trace_dir(task).relative_to(ROOT)), trace_actions_sha256=digest,
+        final_state_digest=final["state_digest"], replay_verified="position, events and state digest at every action",
+        renderer=dict(engine="CYCLES", **renderer, resolution=list(SIZE), upscaled=False),
+        camera=dict(view="chase", description="policy orbit camera direction and pivot, boom shortened "
+                    f"from {final['camera']['policy_boom_metres']} m to {final['camera']['boom_metres']} m; "
+                    "presentation only, policy observations unchanged",
+                    boom_metres=final["camera"]["boom_metres"], fov_y=final["camera"]["fov_y"]),
+        video=dict(file="walkthrough.mp4", fps=FPS, frames=count, seconds=count / FPS,
+                   rendered_states=len(plan), action_stride=STRIDE, time_lapse=STRIDE * 0.2 * FPS,
+                   holds_seconds=dict(start=START_HOLD, milestone=MILESTONE_HOLD, action=ACTION_HOLD, end=END_HOLD)),
+        chapters=chapters, chunks=[{k: c[k] for k in ("chunk", "steps", "rendered", "wall_seconds")} for c in chunks],
+        sources={p: sha(ROOT / p) for p in ("owb/scripts/teyvat_walkthrough.py", "owb/render/scene_export.py",
+                                            "owb/render/blender_scene.py", "owb/render/cycles_batch.py",
+                                            "owb/render/blender_batch.py", "owb/render/pose.py",
+                                            "open_world_bench/render/meshes.py", "open_world_bench/campaign_env.py",
+                                            "open_world_bench/campaign_world.py", "open_world_bench/campaign_tasks.py")})
+    (output / "walkthrough.json").write_text(json.dumps(record, indent=2) + "\n")
+    print(f"{output / 'walkthrough.mp4'}: {count} frames, {count / FPS:.1f} s, {len(chapters)} milestones", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="mode", required=True)
+    render = sub.add_parser("render")
+    render.add_argument("task", choices=sorted(TITLES))
+    render.add_argument("--chunk", nargs=2, type=int, metavar=("INDEX", "COUNT"), default=(0, 1))
+    render.add_argument("--cache", type=Path, required=True)
+    render.add_argument("--samples", type=int, default=64)
+    render.add_argument("--threads", type=int, default=8)
+    plan = sub.add_parser("plan")
+    plan.add_argument("task", choices=sorted(TITLES))
+    join = sub.add_parser("assemble")
+    join.add_argument("task", choices=sorted(TITLES))
+    join.add_argument("--cache", type=Path, required=True)
+    join.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    if args.mode == "render":
+        index, count = args.chunk
+        if not 0 <= index < count:
+            parser.error("--chunk needs 0 <= INDEX < COUNT")
+        render_chunk(args.task, index, count, args.cache, samples=args.samples, threads=args.threads)
+    elif args.mode == "plan":
+        frames = frame_plan(load_trace(args.task)[1])
+        print(f"{args.task}: {len(frames)} rendered states, {sum(frames.values()) / FPS:.1f} s of video")
+    else:
+        assemble(args.task, args.cache, args.output)
+
+
+if __name__ == "__main__":
+    main()

@@ -252,5 +252,12 @@ jumping and sprinting have their own poses, from the agent's physical state.
 Every command other than steering gets its own video frame, held for about half
 a second, so the gesture can be read at walkthrough speed.
 
+The Teyvat character has four action poses, from the buttons pressed on that
+step ([open_world_bench/render/meshes.py](../open_world_bench/render/meshes.py)):
+interact reaches out, attack swings a short blade, skill thrusts a hand forward
+with an orb in the character's element colour, and burst raises both hands
+under a larger glow. The Teyvat walkthroughs give each such step its own frame,
+held for 0.4 s.
+
 Poses are presentation only. Policy observations draw the same walk cycle as
 before, and the pose is never stored in simulation state.

@@ -40,8 +40,6 @@ def catalogue(tasks, output=None):
                     parts=[dict(src=asset(source), start=0, end=duration)], chapters=list(entries))
 
     missing = {
-        "frostfall-spire": ("Reference traces are verified, but this branching task has not been rendered yet.", "docs/teyvat-branching-validation.md"),
-        "fivefold-cleansing": ("Reference traces are verified, but this branching task has not been rendered yet.", "docs/teyvat-branching-validation.md"),
         "mine-diamond": ("No reference recording is available for Mine Diamond from Scratch yet.", "docs/minecraft-long-horizon-tasks.md"),
         "guest-dessert": ("This is a proposed task. Its second room and reference recording are not implemented yet.", "docs/mobile-manipulation-tasks.md"),
     }
@@ -80,6 +78,19 @@ def catalogue(tasks, output=None):
         "Blender 4.5.4 Cycles · OptiX GPU · 64 samples · 1280 × 720 scene in a 1600 × 900 annotated frame.",
         "An excerpt from the earlier rectangular-world task, before the shared mainland and the working-memory probes. The complete recording of the current task is in the recording selector.",
         "videos/clips/skylands-b-preview-clip.json", chapters("videos/clips/skylands-b-preview-clip-chapters.json")))
+
+    for task_id in ("frostfall-spire", "fivefold-cleansing"):
+        folder = f"videos/teyvat/{task_id}"
+        data = read(f"{folder}/walkthrough.json")
+        shot, film = data["renderer"], data["video"]
+        records[task_id] = [video("walkthrough", "Complete task walkthrough", f"{folder}/{film['file']}", f"{folder}/poster.webp",
+            film["seconds"], f"Verified reference trace · seed {data['seed']} · {len(data['chapters'])} milestones",
+            f"{shot['blender'].removesuffix(' LTS')} Cycles · OptiX GPU · {shot['samples']} samples · native {shot['width']} × {shot['height']} scene.",
+            f"The whole task on the shared island as a {film['time_lapse']:g}× time-lapse: one frame per simulated second, with each interact, attack "
+            f"and skill step held for {film['holds_seconds']['action']} s and each milestone for {film['holds_seconds']['milestone']} s. "
+            f"The camera is the policy's orbit view pulled in to {data['camera']['boom_metres']:g} m; the action poses are drawn for the video only.",
+            f"{folder}/walkthrough.json",
+            [dict(id=c["milestone"], title=c["title"], time=c["video_seconds"]) for c in data["chapters"]])]
 
     records["ender-dragon"] = [video("model", "Model attempt excerpt · not a reference solution", "videos/minecraft/ender-dragon-end-clip.mp4",
         "videos/minecraft/ender-dragon-poster.png", 26.05,

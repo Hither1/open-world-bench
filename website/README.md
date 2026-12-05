@@ -54,8 +54,8 @@ available, the chapter selector and **Watch this milestone** button seek to the
 matching part of the video. Video playback is separate from task completion.
 
 The catalogue includes both current Wildlands checkpoint walkthroughs, both
-current full Skylands tasks, short excerpts, the incomplete lemon-tart procedure, and
-the Minecraft model attempt. The Teyvat branching tasks have not been rendered yet. Captions distinguish earlier task versions, checkpoint videos,
+current full Skylands tasks, both Teyvat task walkthroughs (`videos/teyvat/`), short
+excerpts, the incomplete lemon-tart procedure, and the Minecraft model attempt. Captions distinguish earlier task versions, checkpoint videos,
 incomplete attempts and missing recordings. Never substitute a different task's
 video for an unrecorded task.
 

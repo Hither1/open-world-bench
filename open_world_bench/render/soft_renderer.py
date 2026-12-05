@@ -288,7 +288,8 @@ class SoftRenderer(Renderer):
 
     # --------------------------------------------------------------- meshes
     def _build_meshes(self, world, char: CharacterState, eye: np.ndarray, fwd: np.ndarray,
-                      *, batch: MeshBatch | None = None, full_detail: bool = False) -> MeshBatch:
+                      *, batch: MeshBatch | None = None, full_detail: bool = False,
+                      character_gesture: str | None = None) -> MeshBatch:
         s = self.settings
         batch = MeshBatch() if batch is None else batch
         if s.draw_props and s.ground_cover:
@@ -358,7 +359,7 @@ class SoftRenderer(Renderer):
                     self._element_ring(batch, e.pos, 1.2, e.elemental.shield_element, 100 + n)
         if s.draw_character:
             spec = world.party.active.spec if world.party else None
-            add_character(batch, char, obj_id=2, spec=spec)
+            add_character(batch, char, obj_id=2, spec=spec, gesture=character_gesture)
             if world.party and world.party.shield > 0.0:
                 self._element_ring(batch, char.pos, 0.9, world.party.shield_element, 2)
         for effect in world.combat.effects:

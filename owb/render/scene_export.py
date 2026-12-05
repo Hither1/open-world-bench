@@ -483,8 +483,10 @@ def _teyvat(native, size, view="presentation"):
                        ground_cover=layout is None,
                        prop_draw_distance=max(260, native.cfg.render.prop_draw_distance))
     forward = _unit(target - eye)
+    from . import pose
     batch = SoftRenderer(settings)._build_meshes(
-        world, native.char, eye, forward, batch=_presentation_batch(), full_detail=True)
+        world, native.char, eye, forward, batch=_presentation_batch(), full_detail=True,
+        character_gesture=pose.teyvat_gesture(native))     # the action just taken: presentation only
     faded = set()
     head = native.char.pos + np.array((0.0, 1.25, 0.0))
     third_person = view in ("presentation", "chase")
