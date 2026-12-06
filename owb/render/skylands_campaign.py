@@ -286,7 +286,7 @@ def dynamic_scene(env,first_person=False):
     night=bool(env.elements.climate.is_night)
     seat=creatures.emit(character,living,float(env.elapsed),night=night)
     if env.riding is not None and env.riding.mounted and seat is not None:
-        creatures.rider(character,seat[0],seat[1],np.array((59,128,147))/255,env.agent.distance_travelled)
+        creatures.rider(character,seat[0],seat[1],np.array((59,128,147))/255,env.agent.distance_travelled,fine=True)
     else:
         models.traveler(character,env.agent.pos,env.agent.yaw,phase=env.agent.distance_travelled*2.5,gliding=env.agent.gliding,pose=pose.of(env))
     if env.orchard is not None:

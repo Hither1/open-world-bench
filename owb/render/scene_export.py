@@ -686,7 +686,7 @@ def _wildlands(native, size):
     night = bool(native.elements.climate.is_night)
     seat = creatures.emit(batch, drawn, float(native.elapsed), night=night)
     if mounted and seat is not None and cfg.render_cfg.third_person:
-        creatures.rider(batch, seat[0], seat[1], np.array((59, 128, 147)) / 255, agent.distance_travelled)
+        creatures.rider(batch, seat[0], seat[1], np.array((59, 128, 147)) / 255, agent.distance_travelled, fine=True)
     dens = {tuple(n.data["den"]) for n in native.npcs.npcs if n.alive and n.data.get("den")}
     for den in sorted(dens):
         if np.linalg.norm(np.asarray(den) - cam.pos) < 150:

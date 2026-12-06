@@ -274,4 +274,5 @@ accessories of each world's figure are unchanged, so role cues carry over.
 
 Policy observations keep the coarse figure exactly as it was: the finer body is
 built only for presentation batches (the Cycles exports), about 5,300 triangles
-against 700. The Skylands mounted rider still uses the coarse body.
+against 700. The mounted rider in Wildlands and Skylands is the same body seated astride
+(`creatures.rider(..., fine=True)`), without the tunic's skirt.
