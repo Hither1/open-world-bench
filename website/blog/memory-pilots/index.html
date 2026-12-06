@@ -12,6 +12,7 @@
 <meta name="citation_author" content="Su, Chloe">
 <meta name="citation_author" content="Tao, Yiran">
 <meta name="citation_author" content="Wu, Feiyang">
+<meta name="citation_author" content="Liu, Yuejiang">
 <meta name="citation_author" content="Du, Yilun">
 <meta name="citation_publication_date" content="2026/12/02">
 <meta name="citation_abstract_html_url" content="https://hither1.github.io/open-world-bench/blog/memory-pilots/">
@@ -127,7 +128,7 @@ pre .c{color:var(--ink-3);font-style:italic}
   <h1><span lang="en">What should memory buy an embodied agent?</span><span lang="zh">记忆应当为具身智能体带来什么？<span class="en-sub">What should memory buy an embodied agent?</span></span></h1>
   <p class="standfirst" lang="en">Open-World Bench asks whether agents remember what they saw hours earlier. This post shares our first pilots, the tools we built to read them, and what we expect to find for frontier models and agentic memory methods.</p>
   <p class="standfirst" lang="zh">Open-World Bench 关心的是：智能体能否记住几个小时之前看到的东西。本文介绍我们的第一轮试点、为解读试点而构建的工具，以及我们对前沿模型和智能体记忆方法的预期。</p>
-  <div class="authors"><span lang="en">By <a href="https://hither1.github.io/" target="_blank" rel="noopener">Chloe Su</a>, <a href="https://yirantao1000.github.io/" target="_blank" rel="noopener">Yiran Tao</a>, <a href="https://raventhatfly.github.io/academic-cv/" target="_blank" rel="noopener">Feiyang Wu</a> and <a href="https://yilundu.github.io/" target="_blank" rel="noopener">Yilun Du</a></span><span lang="zh">作者：<a href="https://hither1.github.io/" target="_blank" rel="noopener">Chloe Su</a>、<a href="https://yirantao1000.github.io/" target="_blank" rel="noopener">Yiran Tao</a>、<a href="https://raventhatfly.github.io/academic-cv/" target="_blank" rel="noopener">Feiyang Wu</a>、<a href="https://yilundu.github.io/" target="_blank" rel="noopener">Yilun Du</a></span></div>
+  <div class="authors"><span lang="en">By <a href="https://hither1.github.io/" target="_blank" rel="noopener">Chloe Su</a>, <a href="https://yirantao1000.github.io/" target="_blank" rel="noopener">Yiran Tao</a>, <a href="https://raventhatfly.github.io/academic-cv/" target="_blank" rel="noopener">Feiyang Wu</a>, Yuejiang Liu and <a href="https://yilundu.github.io/" target="_blank" rel="noopener">Yilun Du</a></span><span lang="zh">作者：<a href="https://hither1.github.io/" target="_blank" rel="noopener">Chloe Su</a>、<a href="https://yirantao1000.github.io/" target="_blank" rel="noopener">Yiran Tao</a>、<a href="https://raventhatfly.github.io/academic-cv/" target="_blank" rel="noopener">Feiyang Wu</a>、Yuejiang Liu、<a href="https://yilundu.github.io/" target="_blank" rel="noopener">Yilun Du</a></span></div>
 </header>
 
 <nav class="toc" aria-label="Contents">
@@ -153,7 +154,7 @@ pre .c{color:var(--ink-3);font-style:italic}
     <div><img src="media/minecraft-cover.webp" alt="Minecraft: a forest and a survival inventory"><b>Minecraft</b></div>
     <div><img src="media/mobile-manipulation-cover.webp" alt="A PandaOmron mobile robot working in a kitchen"><b><span lang="en">Mobile manipulation</span><span lang="zh">移动操作</span></b></div>
   </div>
-  <figcaption><span lang="en">Figure 1. The five OWB environments. Teyvat, Wildlands and Skylands are new simulators, shown at seed 7 in Blender Cycles (OptiX, 1920 × 1080, 128 samples). Minecraft is a native 640 × 360 game capture; the kitchen is a crop of the MuJoCo recording. The agents themselves see a 320 × 180 policy render, not these images.</span><span lang="zh">图 1. OWB 的五个环境。Teyvat、Wildlands 和 Skylands 是新的模拟器，图为种子 7，使用 Blender Cycles 渲染（OptiX，1920 × 1080，128 采样）。Minecraft 为原生 640 × 360 游戏画面；厨房为 MuJoCo 录像的裁切。智能体实际看到的是 320 × 180 的策略渲染画面，而不是这些图像。</span></figcaption>
+  <figcaption><span lang="en">Figure 1. The five OWB environments. Teyvat, Wildlands and Skylands are new simulators. Minecraft is a game capture; the kitchen is a crop of the MuJoCo recording. The agents themselves see a 320 × 180 policy render, not these images.</span><span lang="zh">图 1. OWB 的五个环境。Teyvat、Wildlands 和 Skylands 是新的模拟器。Minecraft 为游戏画面；厨房为 MuJoCo 录像的裁切。智能体实际看到的是 320 × 180 的策略渲染画面，而不是这些图像。</span></figcaption>
 </figure>
 
 <h2 id="why"><span lang="en">Long tasks are where memory should matter</span><span lang="zh">长任务正是记忆应当发挥作用的地方</span></h2>
@@ -177,11 +178,20 @@ pre .c{color:var(--ink-3);font-style:italic}
     <tbody>
       <tr><td class="k">Minecraft</td><td><span lang="en">Recipes, mobs, biomes, tech-tree order and common strategies, from wikis, guides and videos</span><span lang="zh">配方、生物、生物群系、科技树顺序和常见策略，来自维基、攻略和视频</span></td><td><span lang="en">This seed's terrain and where the agent left things</span><span lang="zh">本种子的地形，以及智能体把东西留在了哪里</span></td></tr>
       <tr><td class="k">Teyvat, Wildlands, Skylands</td><td><span lang="en">Genre conventions only: a glider slows a fall, a keypad wants a code</span><span lang="zh">只有游戏类型的常识：滑翔伞能减缓下落，键盘锁需要密码</span></td><td><span lang="en">The map, every clue and code, what each lever does, every procedure</span><span lang="zh">地图、每条线索和密码、每个拉杆的作用、每个操作流程</span></td></tr>
+      <tr><td class="k"><span lang="en">Kitchen</span><span lang="zh">厨房</span></td><td><span lang="en">How a lemon tart is made and how kitchen appliances usually work</span><span lang="zh">柠檬挞的做法，以及厨房电器通常如何使用</span></td><td><span lang="en">Where each ingredient, each tool and the recipe card start, and the oven's knob order</span><span lang="zh">每样食材、每件工具和食谱卡的初始位置，以及烤箱旋钮的顺序</span></td></tr>
     </tbody>
   </table>
 </div>
 <p lang="en">Genre knowledge still transfers, and that is fair: a human player brings it too. Content that a test asks about is fixed once the code is public, so we keep the answers out of the code. Codes, courier events, stash sites and lever orders are drawn for each instance from generators keyed to the instance seed. We report held-out seeds separately, and we check every no-memory agent on the new worlds for chance-level scores. We keep Minecraft in the suite because its horizons are real. Its scores will be reported with this caveat, alongside a split between milestones a wiki covers and milestones only the episode can answer.</p>
 <p lang="zh">游戏类型的常识仍然会迁移，这是公平的：人类玩家也会带着这些常识。代码一旦公开，写在代码里的测试内容就固定了，所以我们不把答案写进代码。密码、信使事件、藏匿地点和拉杆顺序都由以实例种子为键的生成器为每个实例单独抽取。我们单独报告留出种子的结果，并检查新世界上每个无记忆智能体的得分是否处于随机水平。我们把 Minecraft 保留在套件中，因为它的任务跨度是真实的。它的分数会附上这一说明，并区分维基能回答的里程碑和只有这一回合才能回答的里程碑。</p>
+
+<h3 id="kitchen"><span lang="en">A kitchen where the recipe is public and the episode is not</span><span lang="zh">食谱公开、回合未知的厨房</span></h3>
+<p lang="en">The fifth environment is a kitchen. A mobile manipulator, a PandaOmron in a RoboCasa<sup><a href="#r10">10</a></sup> kitchen, makes a lemon tart. The task has 21 milestones. The robot reads the recipe card and takes out the ingredients and tools. It cuts the butter and the lemon, mixes and bakes the crust, cooks the curd and bakes the filled tart. Then it puts the leftover ingredients back, loads every tool into the dishwasher and returns each one to where it started. The kitchen is the same in every episode. The seed draws only where things start, the oven's knob order and the robot's start pose.</p>
+<p lang="zh">第五个环境是厨房。一台移动操作机器人（RoboCasa<sup><a href="#r10">10</a></sup> 厨房中的 PandaOmron）要做一个柠檬挞。任务有 21 个里程碑。机器人先读食谱卡，取出食材和工具；切开黄油和柠檬，搅拌并烘烤挞皮，煮柠檬凝乳，再烘烤填好馅的挞；最后把剩下的食材放回原处，把所有工具放进洗碗机，再把每件工具放回它最初的位置。厨房在每个回合中都相同，种子只决定物品的初始位置、烤箱旋钮的顺序和机器人的起始位姿。</p>
+<p lang="en">Anyone can know how a lemon tart is made, so the memory demands sit elsewhere. Flour, sugar, the recipe card and most tools start behind closed drawer and cabinet doors, drawn again for every episode. After the cooking, the ingredients go back behind the doors they came from, and the evaluator counts every wrong door opened on the way. That is <strong>spatial</strong> memory. The toaster oven's three knobs turn up only in an order drawn for the episode. The order is written on the recipe card, not in the instruction, and the card cannot be read while its door is closed. The second bake repeats that order: <strong>procedural</strong> memory. After each bake the knobs must come back down in reverse, which the card says without spelling the reversed order out: <strong>working</strong> memory. The agent may always walk back and read the card again.</p>
+<p lang="zh">柠檬挞的做法人人都可能知道，所以记忆的要求落在别处。面粉、糖、食谱卡和大部分工具一开始都在关着的抽屉和橱柜里，位置每个回合重新抽取。烹饪结束后，食材要放回它们原来所在的门后，评测器会统计途中开错的每一扇门。这是<strong>空间记忆</strong>。烤箱的三个旋钮只能按本回合抽取的顺序调高；这个顺序写在食谱卡上，不在任务指令里，而食谱卡所在的门关着时无法阅读。第二次烘烤要重复同样的顺序：这是<strong>程序性记忆</strong>。每次烘烤后，旋钮必须按相反的顺序调回，食谱卡说明了这一点，但没有把反过来的顺序写出来：这是<strong>工作记忆</strong>。智能体随时可以走回去再读一遍食谱卡。</p>
+<p lang="en">A scripted controller reaches 20 of the 21 milestones in about 40 simulated minutes and fails on the last one, returning the tools. No model has run in the kitchen yet. The robot takes continuous 12-dimensional actions, which the agent used in the pilots below cannot produce, so the pilots cover the other environments only.</p>
+<p lang="zh">一个脚本控制器能在约 40 分钟模拟时间内达成 21 个里程碑中的 20 个，在最后一个（把工具放回原位）上失败。目前还没有模型在厨房中运行过。机器人使用连续的 12 维动作，下文试点中使用的智能体无法输出这种动作，因此试点只覆盖其他环境。</p>
 
 <h2 id="pilot"><span lang="en">In Wildlands, no published memory method beats no memory</span><span lang="zh">在 Wildlands 中，没有任何已发表的记忆方法胜过无记忆</span></h2>
 <p lang="en">Our first pilot ran each published memory method <strong>as released</strong>. Each method keeps its own released code, stores and embeddings. It places its memory in the prompt where its own agent does and updates it at its own moments. ReasoningBank extracts a record after every task, for example, and Mem0 adds to its store every turn.</p>
@@ -202,7 +212,7 @@ pre .c{color:var(--ink-3);font-style:italic}
       <tr><td>Mem0<sup><a href="#r5">5</a></sup></td><td class="n">1</td><td class="n">1</td><td class="n">0</td></tr>
     </tbody>
   </table></div>
-  <p class="tcap"><span lang="en">* Stopped by an interface error after 112 decisions; its rerun below also reached 0. † Stopped at the 10-hour wall-time limit (276 and 340 decisions). OWB commit 05a9107 plus the run's archived patch.</span><span lang="zh">* 在 112 次决策后因接口错误停止；下表中它的重跑同样为 0。† 在 10 小时实际运行时间上限处停止（分别为 276 和 340 次决策）。OWB 提交 05a9107，加上该次运行存档的补丁。</span></p>
+  <p class="tcap"><span lang="en">* Stopped by an interface error after 112 decisions; its rerun below also reached 0. † Stopped at the 10-hour wall-time limit (276 and 340 decisions).</span><span lang="zh">* 在 112 次决策后因接口错误停止；下表中它的重跑同样为 0。† 在 10 小时实际运行时间上限处停止（分别为 276 和 340 次决策）。</span></p>
 </div>
 <div class="tw">
   <h4><span lang="en">Later arms, on a revised world</span><span lang="zh">后续对照组，在修订后的世界上</span></h4>
@@ -215,7 +225,7 @@ pre .c{color:var(--ink-3);font-style:italic}
       <tr><td><span lang="en">No memory (rerun)</span><span lang="zh">无记忆（重跑）</span></td><td class="n">2</td><td class="n">0</td></tr>
     </tbody>
   </table></div>
-  <p class="tcap"><span lang="en">Same model, budgets and runner as the first cohort. PRO-LONG and the rerun used OWB commit fc00bc6, which revised the shared worlds; MIRIX used 4c7a43a with a patch. VISTA<sup><a href="#r8">8</a></sup> is wired in and pending.</span><span lang="zh">模型、预算和运行器与第一批相同。PRO-LONG 和重跑使用 OWB 提交 fc00bc6，该提交修订了共享世界；MIRIX 使用 4c7a43a 加补丁。VISTA<sup><a href="#r8">8</a></sup> 已接入，尚待运行。</span></p>
+  <p class="tcap"><span lang="en">Same model, budgets and runner as the first cohort. PRO-LONG and the rerun ran on a later OWB revision, which revised the shared worlds; MIRIX ran on an earlier one. VISTA<sup><a href="#r8">8</a></sup> is wired in and pending.</span><span lang="zh">模型、预算和运行器与第一批相同。PRO-LONG 和重跑使用较新的 OWB 版本，该版本修订了共享世界；MIRIX 使用较早的版本。VISTA<sup><a href="#r8">8</a></sup> 已接入，尚待运行。</span></p>
 </div>
 <p lang="en">We do not rank anything yet. There is one seed per arm and the differences are one or two milestones. The world also changed between cohorts, so the no-memory drop from 3 to 2 mixes run-to-run noise with a revision. Still, the shape is suggestive. In Wildlands, where the early milestones are mostly navigation and operating mechanisms, added memory did not help. In Teyvat, where progress depends on local clues and persistent prerequisites, four methods reached milestones that no memory did not. Skylands A held every finished arm at one milestone.</p>
 <p lang="zh">我们现在还不做任何排名：每组只有一个种子，差异只有一到两个里程碑。两批之间世界也发生了变化，因此无记忆从 3 降到 2，混合了运行间的噪声和版本修订。尽管如此，结果的形态仍有启发性。在 Wildlands，早期里程碑主要是导航和操作机关，附加记忆没有帮助。在 Teyvat，进展依赖局部线索和持久的前置条件，有四种方法达成了无记忆未能达成的里程碑。在 Skylands A，所有已完成的组都停在一个里程碑。</p>
@@ -450,7 +460,7 @@ python -B -m owb.bench.probe_runner --family episodic --knob delay=24 query=orde
 <h3 id="cite"><span lang="en">Citation</span><span lang="zh">引用</span></h3>
 <pre><button class="copy" type="button">Copy</button><code>@misc{openworldbench2026,
   title        = {Open-World Bench: Benchmarking Memory in Long-Horizon Embodied Agents},
-  author       = {Su, Chloe and Tao, Yiran and Wu, Feiyang and Du, Yilun},
+  author       = {Su, Chloe and Tao, Yiran and Wu, Feiyang and Liu, Yuejiang and Du, Yilun},
   year         = {2026},
   howpublished = {\url{https://github.com/Hither1/open-world-bench}}
 }</code></pre>
