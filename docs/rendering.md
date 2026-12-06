@@ -261,3 +261,17 @@ held for 0.4 s.
 
 Poses are presentation only. Policy observations draw the same walk cycle as
 before, and the pose is never stored in simulation state.
+
+## Finer figures
+
+Presentation renders of all three worlds build the human figures from
+[open_world_bench/render/figure.py](../open_world_bench/render/figure.py): smooth
+slender limbs, a torso with a waist and sloped shoulders, a skirted tunic with a
+belt, collar and cuffs, tall boots, hands with a thumb, a face (eyes, brows,
+nose, mouth, ears) and hair in tapering locks. The Teyvat adventurer also wears
+one hanging cloak in place of two flat panels. The skeleton, poses, colours and
+accessories of each world's figure are unchanged, so role cues carry over.
+
+Policy observations keep the coarse figure exactly as it was: the finer body is
+built only for presentation batches (the Cycles exports), about 5,300 triangles
+against 700. The Skylands mounted rider still uses the coarse body.

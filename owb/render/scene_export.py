@@ -389,6 +389,38 @@ def teyvat_camera(native, view="presentation"):
     raise ValueError(f"view must be one of {VIEWS}")
 
 
+def _road_surface(island, terrain, step=2.0, lift=0.12):
+    """Triangles and colours of the island's roads and square, draped on the terrain."""
+    from open_world_bench.campaign_world import PLAZA_RADIUS, ROAD_COLOR, ROAD_EDGE, ROAD_WIDTH
+    from . import dressing
+    across = np.linspace(-1, 1, 7) * (ROAD_WIDTH / 2 + ROAD_EDGE * .5)
+    grids = []
+    for road in island.roads:
+        seg = np.linalg.norm(np.diff(road, axis=0), axis=1)
+        s = np.concatenate(((0,), np.cumsum(seg)))
+        t = np.linspace(0, s[-1], max(2, int(s[-1] / step) + 1))
+        line = np.stack((np.interp(t, s, road[:, 0]), np.interp(t, s, road[:, 1])), 1)
+        tangent = np.gradient(line, axis=0)
+        tangent /= np.maximum(np.linalg.norm(tangent, axis=1, keepdims=True), 1e-9)
+        side = np.stack((-tangent[:, 1], tangent[:, 0]), 1)
+        grids.append(line[:, None] + side[:, None] * across[None, :, None])
+    if island.town is not None:
+        angle = np.linspace(0, 2 * np.pi, 49)
+        radius = np.linspace(0, PLAZA_RADIUS + ROAD_EDGE * .5, 7)
+        centre = np.asarray(island.town) + (0.0, 3.0)
+        grids.append(centre + np.stack((radius[:, None] * np.cos(angle), radius[:, None] * np.sin(angle)), -1))
+    triangles = []
+    for xz in grids:
+        y = terrain.height_at(xz[..., 0], xz[..., 1]) + lift
+        triangles.append(_grid_triangles(np.stack((xz[..., 0], y, xz[..., 1]), -1)))
+    triangles = np.concatenate(triangles).astype(np.float32)
+    p = triangles.mean(axis=1)
+    grain = dressing.fbm(p[:, 0], p[:, 2], 3.0, octaves=3, salt=911)
+    worn = dressing.fbm(p[:, 0], p[:, 2], 17.0, octaves=2, salt=912)
+    color = np.asarray(ROAD_COLOR, np.float32) * (.86 + .2 * grain[:, None]) + np.array((.03, .02, 0)) * (worn[:, None] - .5)
+    return triangles, color.astype(np.float32)
+
+
 def _teyvat(native, size, view="presentation"):
     from open_world_bench.render.soft_renderer import SoftRenderer
     from open_world_bench.render.style import BIOME_ALBEDO, sky_keys_at
@@ -448,6 +480,11 @@ def _teyvat(native, size, view="presentation"):
         color = color*(1-dry)+sand*dry
     color = _graded_meadow(color, p)
     scene.add("Island terrain", triangles, color, smooth=True, material="terrain")
+    island = getattr(native, "island", None)
+    if island is not None and getattr(island, "roads", ()):
+        # The camp road and the town square as earth laid on the ground: the 5 m
+        # terrain cells are too coarse to carry a 7 m road's edge.
+        scene.add("Roads", *_road_surface(island, terrain), smooth=True, material="terrain")
     if world.architecture is not None:
         scene.metadata["architecture"] = dict(
             revision=1, collision="structural boxes; roofs are not traversal platforms",
@@ -634,6 +671,8 @@ def _wildlands(native, size):
         entities.append(dict(pos=tuple(agent.pos + (0, 0.9, 0)), radius=0.35, height=1.75,
             color=(59, 128, 147), semantic=B.SEM_SELF, yaw=agent.yaw,
             gliding=agent.gliding, phase=agent.distance_travelled * 2.5, pose=pose.of(native)))
+    # Human figures get the finer presentation body (open_world_bench.render.figure).
+    entities = [dict(e, fine=True) if isinstance(e, dict) else e for e in entities]
     # Box impostors are what a policy sees. The presentation draws the same
     # fixtures, at the same size and colour, as crafted forms (see fixtures).
     from . import fixtures

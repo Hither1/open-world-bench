@@ -272,7 +272,7 @@ def dynamic_scene(env,first_person=False):
         scene.meshes=[by_name.get(name) or empty(name,material) for name,material in zip(names,MATERIAL_NAMES)]
         scene.metadata['view']='first_person'
         return scene
-    character=models.ModelBatch()
+    character=models.ModelBatch(); character.presentation_detail=True   # the finer traveler: presentation only
     if not getattr(env,'organic_world',False):
         models.traveler(character,env.agent.pos,env.agent.yaw,phase=env.agent.distance_travelled*2.5,gliding=env.agent.gliding,pose=pose.of(env))
         _add_batch(scene,character)

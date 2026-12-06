@@ -10,9 +10,11 @@ the verified seed-7 reference traces in
   ([settings and chapters](fivefold-cleansing/walkthrough.json))
 
 Both are Blender 4.5.4 Cycles on an OptiX GPU at 64 samples, native 1280 × 720,
-rendered 2026-12-04. They are 10× time-lapses: one frame per simulated second
+rendered 2026-12-05 on island `teyvat-shared-world-v2` with the finer presentation figure. They are 10× time-lapses: one frame per simulated second
 at 10 fps, with each interact, attack and skill step held for 0.4 s and each
-milestone for 1.5 s. The camera is the policy's orbit view with its boom
+milestone for 1.5 s. The inset at the bottom right maps the island around
+the task: woods, buildings, the task's sites, the route walked so far and the
+character's position. The camera is the policy's orbit view with its boom
 shortened to 5 m, and the character's action poses are drawn for the video
 only; policy observations are unchanged.
 

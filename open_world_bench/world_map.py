@@ -38,6 +38,10 @@ def terrain_surface(terrain, props=None, architecture=None, resolution: int = 51
     gx, gz = np.meshgrid(axis, axis, indexing="ij")
     h = np.asarray(terrain.height_at(gx, gz), np.float32)
     albedo = BIOME_ALBEDO[np.asarray(terrain.biome_at(gx, gz))].astype(np.float32)
+    if getattr(terrain, "road_weight", None) is not None:      # the camp road and the town square
+        from .campaign_world import ROAD_COLOR
+        worn = terrain.road_weight(gx, gz)[..., None]
+        albedo = albedo * (1 - worn) + np.asarray(ROAD_COLOR, np.float32) * worn
 
     # Lambert hillshade with a north-west sun.
     dhx, dhz = np.gradient(h, cell)

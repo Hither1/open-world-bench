@@ -90,3 +90,37 @@ def test_snow_stays_on_the_massif_and_sand_in_the_desert():
     from open_world_bench.campaign_world import sand_weight
     camps = np.array([w.regions[task].spawn for task in TASKS])
     assert np.allclose(sand_weight(camps[:, 0], camps[:, 1], 2.0), (0, 0, 1))
+
+
+def test_emberwick_stands_clear_of_every_task_and_the_road_links_the_camps():
+    from open_world_bench.campaign_world import TOWN_CLEARANCE, TOWN_PLAN, TOWN_RADIUS, road_weight
+    w = shared_world(2.0)
+    town = np.asarray(w.town)
+    homes = [b for b in w.buildings if b.id.startswith('town:')]
+    assert len(homes) == len(TOWN_PLAN)
+    points = np.concatenate([r.points for r in w.regions.values()])
+    assert np.min(np.linalg.norm(points-town, axis=1)) > TOWN_CLEARANCE     # no fixture in or beside the town
+    ground = [b.pos[1] for b in homes]
+    assert np.ptp(ground) < .05                                             # one level shelf
+    for b in homes:
+        assert np.linalg.norm(np.asarray(b.pos)[[0, 2]]-town) < TOWN_RADIUS
+    # The street through the square stays walkable; walls are solid.
+    street = np.array([(town[0]+a, ground[0]+.9, town[1]) for a in np.linspace(-TOWN_RADIUS, TOWN_RADIUS, 80)])
+    assert not w.architecture.blocked(street).any()
+    house = next(b for b in homes if b.kind == 'timber_house')
+    assert w.architecture.blocked(np.asarray(house.pos)[None]+(0, 1.0, 0))[0]
+    # Packed earth at every camp and in the square, grass away from the road.
+    camps = np.array([w.regions[t].spawn for t in TASKS])
+    assert np.all(road_weight(w, camps[:, 0], camps[:, 1]) > .99)
+    assert road_weight(w, town[0], town[1]) > .99
+    assert road_weight(w, town[0], town[1]+150) == 0
+    assert w.terrain.road_weight(camps[0, 0], camps[0, 1]) > .99            # what renderers and the map read
+    # No tree or rock stands on the road.
+    on_road = road_weight(w, w.props.pos[:, 0], w.props.pos[:, 2])
+    assert on_road.max() < .5
+
+
+def test_compact_islands_have_the_road_but_no_town():
+    w = shared_world(.5)
+    assert w.town is None and len(w.roads) == 2
+    assert not any(b.id.startswith('town:') for b in w.buildings)

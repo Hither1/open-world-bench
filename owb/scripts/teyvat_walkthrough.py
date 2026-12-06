@@ -173,10 +173,56 @@ def _font(size, bold=False):
         return ImageFont.truetype(str(Path(matplotlib.get_data_path()) / "fonts" / "ttf" / name), size)
 
 
-class Captions:
-    """A quiet overlay: task and goal top-left, progress top-right, provenance bottom."""
+MAP_SIDE, MAP_MARGIN = 216, 60.0     # inset size in pixels; metres of island kept around the route
 
-    def __init__(self, task, manifest, renderer):
+
+def route_map(manifest, rows):
+    """The island around the task's route, north up: ``(image, to_pixel)``.
+
+    The same top-down surface as the policy's world map
+    (open_world_bench.world_map.terrain_surface), without its fog of war."""
+    from PIL import Image
+    from open_world_bench.campaign_world import shared_world
+    from open_world_bench.world_map import terrain_surface
+    world = shared_world(manifest["geography_scale"])
+    base, (x0, z0, x1, z1) = terrain_surface(world.terrain, world.props, world.architecture, resolution=2048)
+    route = np.array([r["position_after"] for r in rows])[:, [0, 2]]
+    centre = (route.min(0) + route.max(0)) / 2
+    half = float((route.max(0) - route.min(0)).max()) / 2 + MAP_MARGIN
+    nx, nz = base.shape[:2]
+    box = [int(round((centre[0] - half - x0) / (x1 - x0) * nx)), int(round((centre[1] - half - z0) / (z1 - z0) * nz)),
+           int(round((centre[0] + half - x0) / (x1 - x0) * nx)), int(round((centre[1] + half - z0) / (z1 - z0) * nz))]
+    image = Image.fromarray(np.ascontiguousarray(base.transpose(1, 0, 2))).crop(box).resize(
+        (MAP_SIDE, MAP_SIDE), Image.BICUBIC)
+
+    def to_pixel(x, z):
+        return ((x - centre[0] + half) / (2 * half) * MAP_SIDE, (z - centre[1] + half) / (2 * half) * MAP_SIDE)
+
+    # Woods, buildings and the task's sites, so the route reads against something.
+    from PIL import ImageDraw
+    pen = ImageDraw.Draw(image)
+    inside = lambda q: 0 <= q[0] < MAP_SIDE and 0 <= q[1] < MAP_SIDE
+    for x, _, z in world.props.pos[::2]:
+        q = to_pixel(float(x), float(z))
+        if inside(q):
+            pen.ellipse((q[0] - 1, q[1] - 1, q[0] + 1, q[1] + 1), fill=(46, 92, 52))
+    for building in world.buildings:
+        q = to_pixel(building.pos[0], building.pos[2])
+        if inside(q):
+            pen.rectangle((q[0] - 3, q[1] - 3, q[0] + 3, q[1] + 3), fill=(112, 86, 64), outline=(40, 32, 26))
+    for _, (x, z) in world.regions[manifest["task"]].sites:
+        q = to_pixel(x, z)
+        pen.polygon([(q[0], q[1] - 6), (q[0] + 5, q[1]), (q[0], q[1] + 6), (q[0] - 5, q[1])],
+                    fill=(236, 200, 110), outline=(60, 44, 20))
+    return image, to_pixel
+
+
+class Captions:
+    """A quiet overlay: task and goal top-left, progress top-right, the route
+    map bottom-right, provenance bottom."""
+
+    def __init__(self, task, manifest, renderer, rows=None):
+        self.map, self.trail = (route_map(manifest, rows) if rows else (None, None)), []
         self.task, self.manifest = task, manifest
         self.titles = {m["id"]: m["title"] for m in manifest["milestones"]}
         self.total = len(manifest["milestones"])
@@ -204,6 +250,21 @@ class Captions:
                     ((status, self.bold[17]), (latest, self.fonts[17]))) + 36
         image = self._panel(image, (SIZE[0] - 20 - right, 18, SIZE[0] - 20, 86 if latest else 58))
         image = self._panel(image, (20, SIZE[1] - 44, SIZE[0] - 20, SIZE[1] - 16))
+        if self.map[0] is not None:
+            # Route walked so far and the character, over the island map.
+            picture, to_pixel = self.map
+            point = to_pixel(meta["agent_position"][0], meta["agent_position"][2])
+            if not self.trail or self.trail[-1] != point:
+                self.trail.append(point)
+            left, top = SIZE[0] - 20 - MAP_SIDE - 12, SIZE[1] - 56 - MAP_SIDE - 12
+            image = self._panel(image, (left, top, left + MAP_SIDE + 12, top + MAP_SIDE + 12))
+            inset = picture.copy()
+            pen = ImageDraw.Draw(inset)
+            if len(self.trail) > 1:
+                pen.line(self.trail, fill=(250, 240, 200), width=2, joint="curve")
+            x, y = point
+            pen.ellipse((x - 5, y - 5, x + 5, y + 5), fill=(226, 84, 60), outline=(255, 255, 255), width=2)
+            image.paste(inset, (left + 6, top + 6))
         draw = ImageDraw.Draw(image)
         draw.text((38, 26), TITLES[self.task], font=self.bold[24], fill=(247, 244, 230))
         draw.text((38, 58), goal, font=self.fonts[17], fill=(206, 222, 218))
@@ -229,7 +290,7 @@ def assemble(task, cache, output):
     renderer = {k: v for k, v in chunks[0]["renderer"].items() if k not in ("threads",)}
     assert all({k: v for k, v in c["renderer"].items() if k != "threads"} == renderer for c in chunks), \
         "chunks used different render settings"
-    captions = Captions(task, manifest, renderer)
+    captions = Captions(task, manifest, renderer, rows)
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
     partial = output / "walkthrough.partial.mp4"

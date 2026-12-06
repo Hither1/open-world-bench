@@ -128,6 +128,7 @@ class SoftRenderer(Renderer):
         sand_w = (mth.smoothstep(4.2, 0.6, y) * np.clip(1.0 - slope / np.radians(34.0), 0.0, 1.0))[:, None]
         albedo = albedo * (1.0 - sand_w) + BIOME_ALBEDO[BEACH][None, :] * sand_w
 
+        road = getattr(terrain, "road_weight", None)
         campaign = getattr(world, "campaign", None)
         if campaign is not None:
             # The shared island's desert region, wherever the active task is.
@@ -135,6 +136,11 @@ class SoftRenderer(Renderer):
             dry = sand_weight(x, z, campaign.scale)[:, None]
             sand = np.array((.66, .49, .29)) * (1 - rock_w) + np.array((.49, .36, .24)) * rock_w
             albedo = albedo * (1 - dry) + sand * dry
+        if road is not None:
+            # Packed earth of the camp road and the town square (campaign_world).
+            from ..campaign_world import ROAD_COLOR
+            worn = road(x, z)[:, None]
+            albedo = albedo * (1 - worn) + np.asarray(ROAD_COLOR, np.float32) * worn
 
         # Gentle macro variation only -- enough to break up flat fields.
         var = nz.fbm(x / 34.0, z / 34.0, world.cfg.seed + 601, octaves=3)

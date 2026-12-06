@@ -88,6 +88,6 @@
   ],
   "final_digest": "8653d921962dc690326bcbeefc3b1ef56332119e6f613aeb5741bd520ba21bf3",
   "actions_sha256": "14cdd793bf7bb022a965501c530c2b8ba0919f6b6a8e251cb65ed70c96abcd02",
-  "geometry_digest": "a64dd867f73b27a158a520470896b8724c469258b6654eca5fa42d4b997afedf",
-  "wall_seconds": 35.21071911486797
+  "geometry_digest": "a3650cd944edcb7bea3dc79bf9c4d8a5e7dd940fc33b8793feb02932ef827f09",
+  "wall_seconds": 22.983771761064418
 }

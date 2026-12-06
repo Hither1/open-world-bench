@@ -1,6 +1,6 @@
 # Teyvat branching-task validation
 
-Suite: `teyvat-campaign-v2`. All three tasks run on one shared island (`teyvat-shared-world-v1`): terrain, vegetation, buildings, and gate frames are identical for every task and seed at each geography scale. These are privileged reference-controller feasibility runs, not model or memory-performance results. Every action uses the native control interface; the controller is checked for simulator-state mutation.
+Suite: `teyvat-campaign-v2`. All three tasks run on one shared island (`teyvat-shared-world-v2`, which adds the town of Emberwick and the camp road; the reference controller takes exactly the same actions and reaches the same final states as on v1): terrain, vegetation, buildings, and gate frames are identical for every task and seed at each geography scale. These are privileged reference-controller feasibility runs, not model or memory-performance results. Every action uses the native control interface; the controller is checked for simulator-state mutation.
 
 | Task | Scale | Seed / branch order | Milestones | Native actions | Simulated minutes | Travel (m) | Success / exact replay |
 | --- | --- | --- | ---: | ---: | ---: | ---: | --- |

@@ -27,7 +27,7 @@ from .architecture import Architecture, Building, RADII
 from .scatter import PropField, scatter_props, PINE, ROCK, BOULDER, CRYSTAL
 from .terrain import Terrain, TerrainConfig
 
-WORLD_VERSION = 'teyvat-shared-world-v1'
+WORLD_VERSION = 'teyvat-shared-world-v2'   # v2: Emberwick town and the camp road
 WORLD_SEED = 7                      # identity of the island's visual detail
 TASKS = ('cleansing', 'summit', 'desert')   # west to east
 REGIONS = dict(cleansing=(-420.0, 0.0), summit=(0.0, 0.0), desert=(420.0, 0.0))
@@ -41,6 +41,22 @@ MAX_HEIGHT = 100.0
 MOISTURE = dict(cleansing=.7, summit=.38, desert=.12)
 PAD_RADIUS, PAD_EDGE = 28.0, 10.0   # metres; level ground under fixtures
 PROP_CLEARANCE, ROUTE_CLEARANCE = 16.0, 4.0
+
+# Emberwick: a small town on a shelf south-west of the Frostfall camp, on the
+# road that links the three regional camps. It is scenery with solid walls: no
+# task fixture stands in it and no validated route crosses it.
+TOWN_NAME = 'Emberwick'
+TOWN = (-70.0, 200.0)                 # design units
+TOWN_RADIUS, TOWN_EDGE = 78.0, 16.0   # metres: levelled ground, then its blend into the hillside
+TOWN_CLEARANCE = 120.0                # built only where no task fixture is nearer (never at compact scales)
+ROAD_WIDTH, ROAD_EDGE = 7.0, 3.0      # metres of packed earth, then its soft verge
+ROAD_COLOR, PLAZA_RADIUS = (0.62, 0.52, 0.36), 13.0
+# (kind, metres along the street, metres across it, yaw): fronts face the street.
+TOWN_PLAN = (('pavilion', 0, 17, np.pi),
+             ('market_stall', -9, -9, 0), ('market_stall', 0, -10, 0), ('market_stall', 9, -9, 0),
+             ('timber_house', -27, 15, np.pi), ('timber_house', 27, 15, np.pi), ('timber_house', -47, 16, np.pi),
+             ('timber_house', 47, 14, np.pi), ('timber_house', -28, -15, 0), ('timber_house', 28, -15, 0),
+             ('timber_house', -46, -13, 0), ('windmill', 52, -24, 0), ('watchtower', -58, -27, 0))
 
 
 def terrain_config(scale: float) -> TerrainConfig:
@@ -117,6 +133,8 @@ class SharedWorld:
     buildings: list
     architecture: Architecture
     regions: dict
+    town: tuple | None = None       # (x, z) of Emberwick's square in metres, or None at compact scales
+    roads: tuple = ()               # (n, 2) polylines in metres
 
     def closed_gates(self, task):
         """Seals of the other regions: closed in this task's world state."""
@@ -124,6 +142,8 @@ class SharedWorld:
 
     def metadata(self):
         return dict(version=WORLD_VERSION, world_seed=WORLD_SEED, geography_scale=self.scale,
+                    town=None if self.town is None else dict(name=TOWN_NAME, square=list(self.town)),
+                    roads=[np.round(r, 2).tolist() for r in self.roads],
                     regions={t: dict(name=REGION_NAMES[t], offset=[c*self.scale for c in REGIONS[t]],
                                      spawn=self.regions[t].spawn.tolist()) for t in TASKS})
 
@@ -201,7 +221,75 @@ def _buildings(terrain, task, plan, segments, index, buildings):
                                   WORLD_SEED*101+10*index+i))
 
 
-def _vegetation(terrain, scale, regions, buildings):
+def _town_site(scale, probes):
+    """Emberwick's square in metres, or None where it would crowd a task fixture."""
+    centre = np.asarray(TOWN)*scale
+    points = np.concatenate([points for _, _, points in probes.values()])
+    return centre if np.min(np.linalg.norm(points-centre, axis=1)) > TOWN_CLEARANCE else None
+
+
+def _level_town(terrain, centre):
+    axis = np.linspace(-terrain._half, terrain._half, terrain.cfg.resolution)
+    x, z = np.meshgrid(axis, axis, indexing='ij')
+    h = float(terrain.height_at(*centre))
+    weight = mth.smoothstep(0.0, 1.0, np.clip((TOWN_RADIUS-np.hypot(x-centre[0], z-centre[1]))/TOWN_EDGE, 0, 1))
+    terrain.height[:] = terrain.height*(1-weight)+h*weight
+
+
+def _town_buildings(terrain, centre, buildings):
+    for i, (kind, along, across, yaw) in enumerate(TOWN_PLAN):
+        x, z = centre[0]+along, centre[1]+across
+        buildings.append(Building(f'town:{i}:{kind}', kind, (float(x), float(terrain.height_at(x, z)), float(z)),
+                                  float(yaw), WORLD_SEED*103+i))
+
+
+def _meander(a, b, salt):
+    """A gently winding polyline from a to b; its ends stay on a and b."""
+    a, b = np.asarray(a, np.float64), np.asarray(b, np.float64)
+    length = float(np.linalg.norm(b-a))
+    t = np.linspace(0, 1, max(2, int(length/30)+1))
+    side = np.array((-(b-a)[1], (b-a)[0]))/max(length, 1e-9)
+    sway = 9*np.sin(t*length/95+salt)*np.sin(np.pi*t)**2
+    return a+(b-a)*t[:, None]+side*sway[:, None]
+
+
+def _roads(regions, town):
+    """The camp road, through Emberwick's street where the town exists."""
+    camps = [regions[t].spawn for t in TASKS]
+    if town is None:
+        return (_meander(camps[0], camps[1], .7), _meander(camps[1], camps[2], 2.1))
+    west, east = town+np.array((-TOWN_RADIUS, 0.0)), town+np.array((TOWN_RADIUS, 0.0))
+    return (_rounded(np.concatenate((_meander(camps[0], west, .7), _meander(east, camps[1], 1.3)))),
+            _meander(camps[1], camps[2], 2.1))
+
+
+def _rounded(line, passes=3):
+    """Corner-cutting (Chaikin) with the two ends kept."""
+    for _ in range(passes):
+        a, b = line[:-1], line[1:]
+        line = np.concatenate((line[:1], np.stack((.75*a+.25*b, .25*a+.75*b), 1).reshape(-1, 2), line[-1:]))
+    return line
+
+
+def road_weight(world, x, z):
+    """Packed-earth cover in [0, 1] at points in metres: roads and the town square."""
+    points = np.stack(np.broadcast_arrays(np.asarray(x, np.float64), np.asarray(z, np.float64)), -1).reshape(-1, 2)
+    weight = np.zeros(len(points))
+    if world.roads:
+        segments = np.concatenate([np.stack((r[:-1], r[1:]), 1) for r in world.roads])
+        near = np.ones(len(points), bool)
+        lo, hi = segments.reshape(-1, 2).min(0)-20, segments.reshape(-1, 2).max(0)+20
+        near &= np.all((points >= lo) & (points <= hi), axis=1)
+        if near.any():
+            d = _segment_distance(points[near], segments)
+            weight[near] = np.clip((ROAD_WIDTH/2+ROAD_EDGE-d)/ROAD_EDGE, 0, 1)
+    if world.town is not None:
+        d = np.linalg.norm(points-(world.town+np.array((0.0, 3.0))), axis=1)
+        weight = np.maximum(weight, np.clip((PLAZA_RADIUS+ROAD_EDGE-d)/ROAD_EDGE, 0, 1))
+    return weight.reshape(np.shape(np.broadcast_arrays(x, z)[0])).astype(np.float32)
+
+
+def _vegetation(terrain, scale, regions, buildings, town=None, roads=()):
     props = scatter_props(terrain, WORLD_SEED, .65)
     design = props.pos[:, [0, 2]]/scale
     weights = region_weights(design[:, 0], design[:, 1])
@@ -219,6 +307,11 @@ def _vegetation(terrain, scale, regions, buildings):
     # Clear vegetation from complete building footprints, including eaves.
     for b in buildings:
         keep &= np.linalg.norm(xz-np.asarray(b.pos)[[0, 2]], axis=1) > RADII[b.kind]+2
+    # The road and the town's levelled ground are kept open.
+    for road in roads:
+        keep &= _segment_distance(xz, np.stack((road[:-1], road[1:]), 1)) >= ROAD_WIDTH/2+2
+    if town is not None:
+        keep &= np.linalg.norm(xz-town, axis=1) > TOWN_RADIUS-TOWN_EDGE
     return PropField(props.pos[keep], props.yaw[keep], props.scale[keep], kind[keep])
 
 
@@ -232,6 +325,9 @@ def shared_world(scale: float = 2.0) -> SharedWorld:
     probes = {t: _plan(terrain, t, scale) for t in TASKS}
     for t in TASKS:
         _level_pads(terrain, probes[t][1])
+    town = _town_site(scale, probes)
+    if town is not None:
+        _level_town(terrain, town)
     terrain._compute_normals(); terrain._compute_biomes()
     regions = {}
     for t, (c, pads, points) in probes.items():
@@ -241,8 +337,15 @@ def shared_world(scale: float = 2.0) -> SharedWorld:
     buildings = []
     for index, t in enumerate(TASKS):
         _buildings(terrain, t, regions[t], _pairs(regions[t].points), index, buildings)
-    props = _vegetation(terrain, scale, regions, buildings)
-    return SharedWorld(scale, terrain, props, buildings, Architecture(buildings), regions)
+    if town is not None:
+        _town_buildings(terrain, town, buildings)
+    roads = _roads(regions, town)
+    props = _vegetation(terrain, scale, regions, buildings, town, roads)
+    world = SharedWorld(scale, terrain, props, buildings, Architecture(buildings), regions,
+                        None if town is None else tuple(float(v) for v in town), roads)
+    # Renderers and the map read the road cover from the terrain they already hold.
+    terrain.road_weight = lambda x, z: road_weight(world, x, z)
+    return world
 
 
 def _ground(terrain, position):

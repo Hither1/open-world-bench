@@ -120,7 +120,7 @@
         415
       ],
       "rendered": 86,
-      "wall_seconds": 463.2
+      "wall_seconds": 466.9
     },
     {
       "chunk": 1,
@@ -129,7 +129,7 @@
         815
       ],
       "rendered": 87,
-      "wall_seconds": 376.5
+      "wall_seconds": 375.5
     },
     {
       "chunk": 2,
@@ -138,7 +138,7 @@
         1210
       ],
       "rendered": 87,
-      "wall_seconds": 412.9
+      "wall_seconds": 435.5
     },
     {
       "chunk": 3,
@@ -147,7 +147,7 @@
         1630
       ],
       "rendered": 86,
-      "wall_seconds": 346.7
+      "wall_seconds": 357.4
     },
     {
       "chunk": 4,
@@ -156,7 +156,7 @@
         2045
       ],
       "rendered": 87,
-      "wall_seconds": 273.8
+      "wall_seconds": 278.9
     },
     {
       "chunk": 5,
@@ -165,19 +165,19 @@
         2436
       ],
       "rendered": 87,
-      "wall_seconds": 274.0
+      "wall_seconds": 272.9
     }
   ],
   "sources": {
-    "owb/scripts/teyvat_walkthrough.py": "c01093a11e04b6448e70cc29b0138f4b77dd48359ff25c958353690b0187bd3a",
-    "owb/render/scene_export.py": "ecbd9425b7839c6d78f76f40d4fd4a45a9fb40e80ae7ff5b1074d72b6e67db00",
+    "owb/scripts/teyvat_walkthrough.py": "012e3b6f53bfd75895e6fe59b6e279949475350593e727ff829d49f8bdcab9a1",
+    "owb/render/scene_export.py": "ca75760bedb7609163384324cded7a479842260821a6b6d9a2d77f87202f75df",
     "owb/render/blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
     "owb/render/cycles_batch.py": "cbad2360348f5b7092cf25398a8cb7936a6827c1b36a29f37264eaf135f02791",
     "owb/render/blender_batch.py": "b8e59f0aefc98c0f9a0b2567a482cb3a727a2f232fc3fc3d7fdf18e1731a2f95",
     "owb/render/pose.py": "71753d60f342b915b7dc366cb16cfe7a384cccf9bac5c2b6a2bd728311ea10c3",
-    "open_world_bench/render/meshes.py": "bfce227dcc26c3d067df0d1c29ae38f403d9532cf5b3d4d13f82f62dca2ebb4a",
+    "open_world_bench/render/meshes.py": "1911574afcd6954d2d88e11bdbea84b0170b035cd0622a04d6593a3943178f9e",
     "open_world_bench/campaign_env.py": "788b9478041d2d2fd1ff05c3ac7eb0ff69040ca47e60241044becdb2f29ccaca",
-    "open_world_bench/campaign_world.py": "b031379b3063c9b00fe96e13f27e87bc68b9429f6eb7b27af164d96c4963870b",
+    "open_world_bench/campaign_world.py": "1c2bbd87ef09508ae2b2cc77b187caa41be2b6c96cf6c36a2365bf3d55b833dc",
     "open_world_bench/campaign_tasks.py": "ea830613fc3215af79c86c66a1f4831b1d6d87ded1d599e33a4df4d01ec42eda"
   }
 }

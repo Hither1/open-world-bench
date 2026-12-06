@@ -61,8 +61,8 @@
       ],
       "final_digest": "e487650c49c6521f20edd105da76d9581dc66fddb88dfda80cd9bc8f20df7b91",
       "actions_sha256": "9759675b4651707839b0983fe27296c0890dc262f27dc18021cb2f6994ac70b9",
-      "geometry_digest": "d8232101ecba872da2713297f6c230b8ea41dcfa3662de4f79bec2f02e4fdd65",
-      "wall_seconds": 46.09743483294733
+      "geometry_digest": "6822a7f725f4273db858ca12fbb4da6fee4c532ea63c184e2b1a3ab5d9e03d32",
+      "wall_seconds": 15.488351015956141
     },
     {
       "task": "cleansing",
@@ -156,8 +156,8 @@
       ],
       "final_digest": "8653d921962dc690326bcbeefc3b1ef56332119e6f613aeb5741bd520ba21bf3",
       "actions_sha256": "14cdd793bf7bb022a965501c530c2b8ba0919f6b6a8e251cb65ed70c96abcd02",
-      "geometry_digest": "a64dd867f73b27a158a520470896b8724c469258b6654eca5fa42d4b997afedf",
-      "wall_seconds": 35.21071911486797
+      "geometry_digest": "a3650cd944edcb7bea3dc79bf9c4d8a5e7dd940fc33b8793feb02932ef827f09",
+      "wall_seconds": 22.983771761064418
     },
     {
       "task": "desert",
@@ -243,8 +243,8 @@
       ],
       "final_digest": "faaa1c393c6de7215f3d7fc69c6d8139a585363890b449736493cbfb2e4a2c49",
       "actions_sha256": "3a57250166d6c117062e52940b6bfdf7a3bf46b4ad1b60427aec006cfdb5dcf4",
-      "geometry_digest": "5a9c16f14bba1e273fb9aa3de96b2cc38971389eee90ae8593d6ffc7a18f492b",
-      "wall_seconds": 21.754985839128494
+      "geometry_digest": "b2d30cc7266350db3793706c851856d5c0c7c1a339101d7c5974c6f7d8cb0ee2",
+      "wall_seconds": 22.659999378956854
     }
   ]
 }

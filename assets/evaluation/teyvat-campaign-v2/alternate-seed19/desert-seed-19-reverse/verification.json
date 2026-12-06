@@ -5,7 +5,7 @@
   "checked_positions": true,
   "checked_events": true,
   "checked_state_digests": true,
-  "geometry_digest": "5a9c16f14bba1e273fb9aa3de96b2cc38971389eee90ae8593d6ffc7a18f492b",
+  "geometry_digest": "b2d30cc7266350db3793706c851856d5c0c7c1a339101d7c5974c6f7d8cb0ee2",
   "actions_sha256": "3a57250166d6c117062e52940b6bfdf7a3bf46b4ad1b60427aec006cfdb5dcf4",
   "scope": "Feasibility and deterministic replay; not evidence of learned planning or memory"
 }

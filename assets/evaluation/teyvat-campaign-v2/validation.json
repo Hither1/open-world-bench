@@ -1,11 +1,11 @@
 {
  "suite_version": "teyvat-campaign-v2",
- "world_version": "teyvat-shared-world-v1",
+ "world_version": "teyvat-shared-world-v2",
  "island_digest": {
-  "0.5": "b22a9c450acfbe4417cc17f432ab9c0c3db621ac9234503cb539207788831aeb",
-  "2.0": "1db028234fc3588b605a3c71bb6bb900829e48f09e60fe7f6c2052b28b6bcc20"
+  "0.5": "0ee75bf78a80117a26431f0d483d5aecf1004d19505e1bb91121fbcee50e311a",
+  "2.0": "390aa9b6fc6f8bf774a650270fc9f00c47fd630c2c924b2231cc2e8ceb07cfce"
  },
- "island_note": "One island per geography scale, shared by every task and seed; per-run geometry digests also cover that task's own seal definitions.",
+ "island_note": "One island per geography scale, shared by every task and seed. The digest is landscape_digest in tests/test_teyvat_shared_world.py (terrain height and moisture, vegetation, buildings); per-run geometry digests also cover that task's own seal definitions. v2 adds Emberwick and the camp road: every run was re-collected on it on 2026-12-05 and has the same actions and final state as on v1.",
  "total_actions": 16237,
  "runs": [
   {
@@ -29,7 +29,7 @@
     "archive_revisits": 0,
     "boss_windows": 2
    },
-   "geometry_digest": "a64dd867f73b27a158a520470896b8724c469258b6654eca5fa42d4b997afedf",
+   "geometry_digest": "a3650cd944edcb7bea3dc79bf9c4d8a5e7dd940fc33b8793feb02932ef827f09",
    "path": "assets/evaluation/teyvat-campaign-v2/alternate-seed19/cleansing-seed-19-reverse"
   },
   {
@@ -53,7 +53,7 @@
     "archive_revisits": 3,
     "boss_windows": 0
    },
-   "geometry_digest": "5a9c16f14bba1e273fb9aa3de96b2cc38971389eee90ae8593d6ffc7a18f492b",
+   "geometry_digest": "b2d30cc7266350db3793706c851856d5c0c7c1a339101d7c5974c6f7d8cb0ee2",
    "path": "assets/evaluation/teyvat-campaign-v2/alternate-seed19/desert-seed-19-reverse"
   },
   {
@@ -77,7 +77,7 @@
     "archive_revisits": 0,
     "boss_windows": 0
    },
-   "geometry_digest": "d8232101ecba872da2713297f6c230b8ea41dcfa3662de4f79bec2f02e4fdd65",
+   "geometry_digest": "6822a7f725f4273db858ca12fbb4da6fee4c532ea63c184e2b1a3ab5d9e03d32",
    "path": "assets/evaluation/teyvat-campaign-v2/alternate-seed19/summit-seed-19-reverse"
   },
   {
@@ -101,7 +101,7 @@
     "archive_revisits": 3,
     "boss_windows": 0
    },
-   "geometry_digest": "5a9c16f14bba1e273fb9aa3de96b2cc38971389eee90ae8593d6ffc7a18f492b",
+   "geometry_digest": "b2d30cc7266350db3793706c851856d5c0c7c1a339101d7c5974c6f7d8cb0ee2",
    "path": "assets/evaluation/teyvat-campaign-v2/compact-seed7/desert-seed-7-forward"
   },
   {
@@ -125,7 +125,7 @@
     "archive_revisits": 0,
     "boss_windows": 2
    },
-   "geometry_digest": "2a327ad8ce667feb783cd3804ed3a215f7d3cd1cca0a07e2766d0b95aad96f6d",
+   "geometry_digest": "0ccc3a286057849ece934932e68f532264f0dca22032a7c4670cc608618185ff",
    "path": "assets/evaluation/teyvat-campaign-v2/full-seed7/cleansing-seed-7-forward"
   },
   {
@@ -149,7 +149,7 @@
     "archive_revisits": 3,
     "boss_windows": 0
    },
-   "geometry_digest": "7f5301dbd1047ba1224535a569b178a3a395b490e8ff6236833d07b2e7da3aae",
+   "geometry_digest": "636322d84cb3dc92bd5e375230f442e2b428cc23acd0ddeecb495d21d0d2c2e6",
    "path": "assets/evaluation/teyvat-campaign-v2/full-seed7/desert-seed-7-forward"
   },
   {
@@ -173,7 +173,7 @@
     "archive_revisits": 0,
     "boss_windows": 0
    },
-   "geometry_digest": "b060cc22784be9f1ac108ad3ae947d3a4c4c34d01c6d161b03ea1d827c518424",
+   "geometry_digest": "95f0a85d4d42c1998b77eaf3294cb3d8871d4e81f6f8403b8eddd84e3dba30b2",
    "path": "assets/evaluation/teyvat-campaign-v2/full-seed7/summit-seed-7-forward"
   }
  ]

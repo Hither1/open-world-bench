@@ -80,6 +80,6 @@
   ],
   "final_digest": "bdb6b7d8f8d0c15e73fe36a4cef814490a6a2acd25e3a3528b5b50e6c81f41be",
   "actions_sha256": "7d5b58a9360bbab075475e051a70922d02ea455e0b21f9f871ab20c4d50ed1cb",
-  "geometry_digest": "5a9c16f14bba1e273fb9aa3de96b2cc38971389eee90ae8593d6ffc7a18f492b",
-  "wall_seconds": 65.11293250299059
+  "geometry_digest": "b2d30cc7266350db3793706c851856d5c0c7c1a339101d7c5974c6f7d8cb0ee2",
+  "wall_seconds": 24.785575881018303
 }

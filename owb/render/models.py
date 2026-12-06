@@ -165,11 +165,15 @@ def grass(batch, pos, variation, time, flower=False, detail=1):
 
 
 def traveler(batch, feet, yaw, height=1.75, color=(0.22, 0.51, 0.62),
-             semantic=B.SEM_SELF, phase=0, gliding=False, pose=None):
+             semantic=B.SEM_SELF, phase=0, gliding=False, pose=None, fine=False):
     """Tapered cloth, rounded head, articulated limbs, scarf and equipment.
 
     ``pose`` (owb.render.pose, presentation only) poses the limbs for an action
-    or a way of moving; without it this is the walk cycle or the glide."""
+    or a way of moving; without it this is the walk cycle or the glide.
+    ``fine`` (presentation only) builds the smooth, slender body of
+    open_world_bench.render.figure on the same joints."""
+    fine = fine or bool(getattr(batch, "presentation_detail", False))
+    legs, arms = [], []
     feet, scale = np.asarray(feet), height / 1.75
     forward = np.array((np.cos(yaw), 0, np.sin(yaw)))
     right = np.array((-forward[2], 0, forward[0]))
@@ -235,40 +239,48 @@ def traveler(batch, feet, yaw, height=1.75, color=(0.22, 0.51, 0.62),
         swing = np.sin(phase) * (0.32 if kind == "sprint" else 0.16) * sign
         knee, ankle, sole = leg(sign, swing)
         knee = p(*knee)
-        branch(batch, p(sign * 0.13, 0.79), knee,
-               0.09 * scale, (0.63, 0.61, 0.46), semantic, taper=0.85)
-        branch(batch, knee, p(*ankle),
-               0.085 * scale, boot, semantic, taper=0.8)
-        ellipsoid(batch, p(*sole), (0.105 * scale, 0.08 * scale, 0.18 * scale),
-                  boot, semantic, -yaw)
-        shoulder = p(sign * 0.27, 1.30)
+        shoulder = p(sign * (0.20 if fine else 0.27), 1.30)
         elbow, hand = arm(sign, swing)
         elbow, hand = p(*elbow), p(*hand)
-        branch(batch, shoulder, elbow, 0.09 * scale, color, semantic)
-        branch(batch, elbow, hand, 0.065 * scale, leather, semantic, taper=0.8)
-        ellipsoid(batch, hand, (0.075 * scale,) * 3, skin, semantic)
+        legs.append((p(sign * 0.10, 0.79), knee, p(*ankle))); arms.append((shoulder, elbow, hand))
+        if not fine:
+            branch(batch, p(sign * 0.13, 0.79), knee,
+                   0.09 * scale, (0.63, 0.61, 0.46), semantic, taper=0.85)
+            branch(batch, knee, p(*ankle),
+                   0.085 * scale, boot, semantic, taper=0.8)
+            ellipsoid(batch, p(*sole), (0.105 * scale, 0.08 * scale, 0.18 * scale),
+                      boot, semantic, -yaw)
+            branch(batch, shoulder, elbow, 0.09 * scale, color, semantic)
+            branch(batch, elbow, hand, 0.065 * scale, leather, semantic, taper=0.8)
+            ellipsoid(batch, hand, (0.075 * scale,) * 3, skin, semantic)
         if kind == "strike" and sign > 0:      # the drawn blade, raised
             branch(batch, hand, p(.27, 1.92, -.16), 0.03 * scale, leather, semantic)
             branch(batch, p(.27, 1.92, -.16), p(.22, 2.42, -.58), 0.028 * scale,
                    (0.71, 0.73, 0.74), semantic, taper=0.35)
-    batch.ellipsoid(p(0, 1.16), np.array((0.17, 0.28, 0.23)) * scale,
-                    color, -yaw, semantic, sides=12, rings=6)
-    batch.cone(p(0, 0.68), 0.28 * scale, 0.32 * scale, np.asarray(color) * 0.9,
-               sides=10, obj_id=semantic, taper=0.70)
-    batch.cone(p(0, 0.94), 0.205 * scale, 0.06 * scale, leather, sides=10, obj_id=semantic, taper=1)
-    branch(batch, p(0, 1.37), p(0, 1.48), 0.07 * scale, skin, semantic)
-    batch.ellipsoid(p(0, 1.56, 0.015), np.array((0.15, 0.195, 0.15)) * scale,
-                    skin, -yaw, semantic, sides=12, rings=6)
-    hair = (0.61, 0.46, 0.23)
-    batch.ellipsoid(p(0, 1.69, -0.025), np.array((0.165, 0.125, 0.17)) * scale,
-                    hair, -yaw, semantic, sides=12, rings=5)
-    for sign in (-1, 1):
-        branch(batch, p(sign * 0.14, 1.67), p(sign * 0.16, 1.44, -0.03),
-               0.065 * scale, hair, semantic, taper=0.12)
-        branch(batch, p(sign * 0.10, 1.73, 0.10), p(sign * 0.12, 1.60, 0.15),
-               0.055 * scale, hair, semantic, taper=0.06)
-        ellipsoid(batch, p(sign * 0.065, 1.57, 0.15), np.array((0.023, 0.027, 0.012)) * scale,
-                  (0.15, 0.26, 0.27), semantic, -yaw)
+    if fine:
+        from open_world_bench.render import figure
+        figure.draw(batch, p, semantic, legs=legs, arms=arms, hip_y=0.80, shoulder_y=1.30, neck_y=1.37,
+                    palette=dict(tunic=color, trousers=(0.63, 0.61, 0.46), boots=boot, skin=skin, hair=(0.61, 0.46, 0.23),
+                                 trim=(0.70, 0.53, 0.27), belt=leather, bracer=leather, eye=(0.15, 0.30, 0.32)))
+    else:
+        batch.ellipsoid(p(0, 1.16), np.array((0.17, 0.28, 0.23)) * scale,
+                        color, -yaw, semantic, sides=12, rings=6)
+        batch.cone(p(0, 0.68), 0.28 * scale, 0.32 * scale, np.asarray(color) * 0.9,
+                   sides=10, obj_id=semantic, taper=0.70)
+        batch.cone(p(0, 0.94), 0.205 * scale, 0.06 * scale, leather, sides=10, obj_id=semantic, taper=1)
+        branch(batch, p(0, 1.37), p(0, 1.48), 0.07 * scale, skin, semantic)
+        batch.ellipsoid(p(0, 1.56, 0.015), np.array((0.15, 0.195, 0.15)) * scale,
+                        skin, -yaw, semantic, sides=12, rings=6)
+        hair = (0.61, 0.46, 0.23)
+        batch.ellipsoid(p(0, 1.69, -0.025), np.array((0.165, 0.125, 0.17)) * scale,
+                        hair, -yaw, semantic, sides=12, rings=5)
+        for sign in (-1, 1):
+            branch(batch, p(sign * 0.14, 1.67), p(sign * 0.16, 1.44, -0.03),
+                   0.065 * scale, hair, semantic, taper=0.12)
+            branch(batch, p(sign * 0.10, 1.73, 0.10), p(sign * 0.12, 1.60, 0.15),
+                   0.055 * scale, hair, semantic, taper=0.06)
+            ellipsoid(batch, p(sign * 0.065, 1.57, 0.15), np.array((0.023, 0.027, 0.012)) * scale,
+                      (0.15, 0.26, 0.27), semantic, -yaw)
     # A short ochre scarf, satchel and diagonal scabbard distinguish the traveler.
     batch.quad(p(-0.20, 1.35, -0.15), p(0.20, 1.35, -0.15),
                p(0.25, 0.84, -0.28), p(-0.15, 0.92, -0.32), (0.70, 0.53, 0.27), semantic)
@@ -327,7 +339,7 @@ def entity(batch, e, time):
     col = np.asarray(e.get("color", (150, 160, 90))) / 255
     if sid in (B.SEM_SELF, B.SEM_NPC) or (sid == B.SEM_MONSTER and height > 1.3):
         traveler(batch, p - (0, height / 2, 0), e.get("yaw", 0), height, col, sid,
-                 e.get("phase", 0), e.get("gliding", False), e.get("pose"))
+                 e.get("phase", 0), e.get("gliding", False), e.get("pose"), e.get("fine", False))
     elif e.get("kind") == "sky_mushroom":
         branch(batch, p, p + (0, height * 0.8, 0), 0.22, (0.42, 0.55, 0.48), sid)
         ellipsoid(batch, p + (0, height * 0.82, 0), (radius, height * 0.22, radius), col, sid)

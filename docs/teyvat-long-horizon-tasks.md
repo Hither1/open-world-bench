@@ -186,9 +186,16 @@ permissions, and consumed items persist while the agent travels elsewhere.
 ## World and presentation
 
 All three tasks take place on **one island** (`open_world_bench/campaign_world.py`,
-`teyvat-shared-world-v1`). From west to east it holds Blightroot Valley
+`teyvat-shared-world-v2`). From west to east it holds Blightroot Valley
 (`cleansing`), the Frostfall massif (`summit`), and the Zenith desert (`desert`),
-each with its own expedition camp on a shared southern trail. Terrain,
+each with its own expedition camp. A packed-earth road links the three camps.
+At full scale it passes through Emberwick, a small town about 150 m south-west
+of the Frostfall camp: seven timber houses, three market stalls and a pavilion
+on the square, a windmill and a watchtower. The town is scenery with solid
+walls. No task fixture stands in it and no reference route crosses it; the
+compact validation islands have the road but no town.
+
+![Emberwick's square](../assets/demos/teyvat-town/square.png) Terrain,
 vegetation, buildings, and gate frames are the same for every task and every
 seed. A task decides only which fixtures are live and at which camp the
 expedition starts. Seeds vary element orders, receiver arrangements, and the
