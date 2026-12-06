@@ -243,7 +243,7 @@
     }
   ],
   "sources": {
-    "owb/scripts/teyvat_walkthrough.py": "012e3b6f53bfd75895e6fe59b6e279949475350593e727ff829d49f8bdcab9a1",
+    "owb/scripts/teyvat_walkthrough.py": "9978dba8a7febd6734240b1b5b2f1285a1365e73301c0709665de0a6e609fadc",
     "owb/render/scene_export.py": "ca75760bedb7609163384324cded7a479842260821a6b6d9a2d77f87202f75df",
     "owb/render/blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
     "owb/render/cycles_batch.py": "cbad2360348f5b7092cf25398a8cb7936a6827c1b36a29f37264eaf135f02791",

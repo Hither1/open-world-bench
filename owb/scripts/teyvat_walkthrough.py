@@ -173,47 +173,58 @@ def _font(size, bold=False):
         return ImageFont.truetype(str(Path(matplotlib.get_data_path()) / "fonts" / "ttf" / name), size)
 
 
-MAP_SIDE, MAP_MARGIN = 216, 60.0     # inset size in pixels; metres of island kept around the route
+MAP_WIDTH, MAP_MARGIN = 400, 50.0    # inset width in pixels; metres of sea kept around the island
+SAND = (222, 196, 138)               # the Zenith desert's ground cover, as the Cycles scene dresses it
 
 
-def route_map(manifest, rows):
-    """The island around the task's route, north up: ``(image, to_pixel)``.
+def route_map(manifest, rows=None):
+    """The whole island with its three regions, north up: ``(image, to_pixel)``.
 
     The same top-down surface as the policy's world map
-    (open_world_bench.world_map.terrain_surface), without its fog of war."""
-    from PIL import Image
-    from open_world_bench.campaign_world import shared_world
+    (open_world_bench.world_map.terrain_surface), without its fog of war. The
+    desert's sand is presentation-only ground cover, so it is tinted here and
+    not on the policy's map."""
+    from PIL import Image, ImageDraw
+    from open_world_bench.campaign_world import REGION_NAMES, REGIONS, TASKS, sand_weight, shared_world
     from open_world_bench.world_map import terrain_surface
-    world = shared_world(manifest["geography_scale"])
-    base, (x0, z0, x1, z1) = terrain_surface(world.terrain, world.props, world.architecture, resolution=2048)
-    route = np.array([r["position_after"] for r in rows])[:, [0, 2]]
-    centre = (route.min(0) + route.max(0)) / 2
-    half = float((route.max(0) - route.min(0)).max()) / 2 + MAP_MARGIN
-    nx, nz = base.shape[:2]
-    box = [int(round((centre[0] - half - x0) / (x1 - x0) * nx)), int(round((centre[1] - half - z0) / (z1 - z0) * nz)),
-           int(round((centre[0] + half - x0) / (x1 - x0) * nx)), int(round((centre[1] + half - z0) / (z1 - z0) * nz))]
-    image = Image.fromarray(np.ascontiguousarray(base.transpose(1, 0, 2))).crop(box).resize(
-        (MAP_SIDE, MAP_SIDE), Image.BICUBIC)
+    scale = manifest["geography_scale"]
+    world = shared_world(scale)
+    terrain = world.terrain
+    base, (x0, z0, x1, z1) = terrain_surface(terrain, world.props, world.architecture, resolution=2048)
+    n = base.shape[0]
+    axis = x0 + (np.arange(n) + 0.5) * (x1 - x0) / n
+    gx, gz = np.meshgrid(axis, axis, indexing="ij")
+    land = np.asarray(terrain.height_at(gx, gz)) > terrain.cfg.sea_level
+    snow = base.min(-1) > 200                      # the massif's snow reaches into the desert's blend band
+    sand = (sand_weight(gx, gz, scale) * land * ~snow)[..., None] * 0.8
+    shade = base.astype(np.float32).mean(-1, keepdims=True) / max(float(base[land].mean()), 1.0)
+    base = (base * (1 - sand) + np.asarray(SAND, np.float32) * np.clip(shade, 0.6, 1.25) * sand).clip(0, 255).astype(np.uint8)
+    # Crop to the shore.
+    ix, iz = np.nonzero(land.any(1))[0], np.nonzero(land.any(0))[0]
+    pad = int(round(MAP_MARGIN / (x1 - x0) * n))
+    box = [max(ix[0] - pad, 0), max(iz[0] - pad, 0), min(ix[-1] + pad, n), min(iz[-1] + pad, n)]
+    size = (MAP_WIDTH, int(round(MAP_WIDTH * (box[3] - box[1]) / (box[2] - box[0]))))
+    image = Image.fromarray(np.ascontiguousarray(base.transpose(1, 0, 2))).crop(box).resize(size, Image.LANCZOS)
+    cell = (x1 - x0) / n
 
     def to_pixel(x, z):
-        return ((x - centre[0] + half) / (2 * half) * MAP_SIDE, (z - centre[1] + half) / (2 * half) * MAP_SIDE)
+        return (((x - x0) / cell - box[0]) / (box[2] - box[0]) * size[0],
+                ((z - z0) / cell - box[1]) / (box[3] - box[1]) * size[1])
 
-    # Woods, buildings and the task's sites, so the route reads against something.
-    from PIL import ImageDraw
     pen = ImageDraw.Draw(image)
-    inside = lambda q: 0 <= q[0] < MAP_SIDE and 0 <= q[1] < MAP_SIDE
-    for x, _, z in world.props.pos[::2]:
-        q = to_pixel(float(x), float(z))
-        if inside(q):
-            pen.ellipse((q[0] - 1, q[1] - 1, q[0] + 1, q[1] + 1), fill=(46, 92, 52))
     for building in world.buildings:
         q = to_pixel(building.pos[0], building.pos[2])
-        if inside(q):
-            pen.rectangle((q[0] - 3, q[1] - 3, q[0] + 3, q[1] + 3), fill=(112, 86, 64), outline=(40, 32, 26))
+        pen.rectangle((q[0] - 2, q[1] - 2, q[0] + 2, q[1] + 2), fill=(112, 86, 64), outline=(40, 32, 26))
     for _, (x, z) in world.regions[manifest["task"]].sites:
         q = to_pixel(x, z)
-        pen.polygon([(q[0], q[1] - 6), (q[0] + 5, q[1]), (q[0], q[1] + 6), (q[0] - 5, q[1])],
+        pen.polygon([(q[0], q[1] - 5), (q[0] + 4, q[1]), (q[0], q[1] + 5), (q[0] - 4, q[1])],
                     fill=(236, 200, 110), outline=(60, 44, 20))
+    font = _font(13, True)
+    north = to_pixel(0, float(axis[iz[0]]))[1]
+    for task in TASKS:
+        name = REGION_NAMES[task].split()[0]        # Blightroot, Frostfall, Zenith: the full names collide
+        x = to_pixel(REGIONS[task][0] * scale, 0)[0] - pen.textlength(name, font=font) / 2
+        pen.text((x, north + 14), name, font=font, fill=(250, 247, 235), stroke_width=2, stroke_fill=(24, 34, 38))
     return image, to_pixel
 
 
@@ -256,14 +267,15 @@ class Captions:
             point = to_pixel(meta["agent_position"][0], meta["agent_position"][2])
             if not self.trail or self.trail[-1] != point:
                 self.trail.append(point)
-            left, top = SIZE[0] - 20 - MAP_SIDE - 12, SIZE[1] - 56 - MAP_SIDE - 12
-            image = self._panel(image, (left, top, left + MAP_SIDE + 12, top + MAP_SIDE + 12))
+            wide, tall = picture.size
+            left, top = SIZE[0] - 20 - wide - 12, SIZE[1] - 56 - tall - 12
+            image = self._panel(image, (left, top, left + wide + 12, top + tall + 12))
             inset = picture.copy()
             pen = ImageDraw.Draw(inset)
             if len(self.trail) > 1:
                 pen.line(self.trail, fill=(250, 240, 200), width=2, joint="curve")
             x, y = point
-            pen.ellipse((x - 5, y - 5, x + 5, y + 5), fill=(226, 84, 60), outline=(255, 255, 255), width=2)
+            pen.ellipse((x - 4, y - 4, x + 4, y + 4), fill=(226, 84, 60), outline=(255, 255, 255), width=1)
             image.paste(inset, (left + 6, top + 6))
         draw = ImageDraw.Draw(image)
         draw.text((38, 26), TITLES[self.task], font=self.bold[24], fill=(247, 244, 230))
