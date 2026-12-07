@@ -1349,26 +1349,40 @@ class FullChef(MixChef, LockChef):
         to the robot, where it stands. Seed 19: the sugar, out of a drawer, stood
         at -30 deg; a hand coming in straight had its palm on the near corner,
         3 cm above the grasp, and one coming in along the box's own axis (base
-        turned) swept over the flour beside it. A grip that high is good enough
-        for a short lift and a turn of the wrist. Returns True if it turned it."""
+        turned) swept over the flour beside it. A grip that high (along its axis,
+        the base straight) is good enough for a short lift and a turn of the
+        wrist. Returns True if it turned it."""
         from owb.scripts.lemon_tart_mix import MixChef, axis_rot
         d = self.d
-        Ro = d.obj_R(name)
-        yaw = float(np.arctan2(Ro[1, 0], Ro[0, 0]))
-        off = (yaw + np.pi / 4) % (np.pi / 2) - np.pi / 4  # from the nearest square pose
-        if abs(off) < np.radians(self.SQUARE_TOL_DEG):
+
+        def turned():
+            Ro = d.obj_R(name)
+            yaw = float(np.arctan2(Ro[1, 0], Ro[0, 0]))
+            return (yaw + np.pi / 4) % (np.pi / 2) - np.pi / 4  # from the nearest square pose
+
+        if abs(turned()) < np.radians(self.SQUARE_TOL_DEG):
             return False
         p = d.obj_pos(name).copy()
-        d.say(f"{name} stands turned {np.degrees(off):.0f} deg; squaring it")
-        super(MixChef, self).pick(name, 30.0, (0.0, 1.0), offset=(0.0, 0.0, 0.012), lift=0.015)
-        p0, R0 = d.eef_pos().copy(), d.goal_R.copy()
-        n = int(abs(off) / 0.25) + 1
-        for k in range(1, n + 1):
-            d.arm_to(p0, axis_rot([0.0, 0.0, 1.0], -off * k / n) @ R0, max_steps=40, tol=0.03, rot_tol=0.08, quiet=True)
-        self.grasp_off = d.obj_pos(name) - d.eef_pos()
-        self.place(name, p + np.array([0.0, 0.0, 0.003]), R=d.goal_R.copy(), above=0.01)
-        self.carry(fwd=0.40, z=max(d.eef_pos()[2], 1.05))
-        self.home()
+        for attempt in range(2):
+            d.say(f"{name} stands turned {np.degrees(turned()):.0f} deg; squaring it")
+            # by two faces, coming in along its own axis (high on it, which does for this);
+            # coming in straight, the fingers closed on two corners and it slipped round in
+            # them (seed 19: at 25 deg, it came out at -22 deg)
+            Ro = d.obj_R(name)
+            heading = max((sg * Ro[:2, i] for i in (0, 1) for sg in (1.0, -1.0)), key=lambda v: v[1])
+            super(MixChef, self).pick(name, 30.0, tuple(heading), offset=(0.0, 0.0, 0.012), lift=0.015)
+            off = turned()
+            p0, R0 = d.eef_pos().copy(), d.goal_R.copy()
+            n = int(abs(off) / 0.25) + 1
+            for k in range(1, n + 1):
+                d.arm_to(p0, axis_rot([0.0, 0.0, 1.0], -off * k / n) @ R0, max_steps=40, tol=0.03, rot_tol=0.08, quiet=True)
+            self.grasp_off = d.obj_pos(name) - d.eef_pos()
+            self.place(name, p + np.array([0.0, 0.0, 0.003]), R=d.goal_R.copy(), above=0.01)
+            self.carry(fwd=0.40, z=max(d.eef_pos()[2], 1.05))
+            self.home()
+            if abs(turned()) < np.radians(self.SQUARE_TOL_DEG):
+                break
+        d.say(f"{name} now turned {np.degrees(turned()):.0f} deg")
         return True
 
     POUR_DWELL = 60  # steps to hold a container fully tipped while it still trickles
