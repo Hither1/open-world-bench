@@ -10,7 +10,9 @@ from ..render.presentation import add_render_arguments
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--env", nargs="+", choices=available_environments(), default=list(available_environments()))
+    # The demo and model policies drive a character; the robot task runs through `owb run`.
+    characters = available_environments("character")
+    parser.add_argument("--env", nargs="+", choices=characters, default=list(characters))
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--task", choices=("summit", "cleansing", "desert"),
                         help="Goal-first Teyvat task; requires --env teyvat")

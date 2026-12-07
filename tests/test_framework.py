@@ -26,6 +26,11 @@ def native_config(name):
     )
 
 
+# The cross-backend contracts below are for character environments; the robot
+# (mobile_manipulation) has its own in tests/test_lemon_tart_bench.py.
+CHARACTERS = available_environments("character")
+
+
 def build(name, **kwargs):
     return make_env(name, native_config=native_config(name), image_size=(32, 24), **kwargs)
 
@@ -35,7 +40,7 @@ def task_env(name, **kwargs):
     return make_env(name, image_size=(32, 24), **kwargs)
 
 
-@pytest.fixture(params=available_environments())
+@pytest.fixture(params=CHARACTERS)
 def env(request):
     with build(request.param, max_steps=8) as instance:
         yield instance
@@ -77,7 +82,9 @@ def test_teyvat_rejects_native_config_and_defaults_to_summit():
 
 
 def test_registration_lists_only_runnable_backends():
-    assert available_environments() == ("teyvat", "wildlands", "skylands")
+    assert available_environments() == ("teyvat", "wildlands", "skylands", "mobile_manipulation")
+    assert CHARACTERS == ("teyvat", "wildlands", "skylands")
+    assert available_environments("robot") == ("mobile_manipulation",)
     assert next(s for s in environment_specs() if s.name == "skylands").implemented
     with pytest.raises(ValueError, match="unknown"):
         make_env("not-an-environment")
@@ -139,7 +146,7 @@ def test_tasks_resolve_by_name_or_id_with_their_own_budget():
 def test_authored_task_target_control_reaches_the_simulator():
     with task_env("wildlands", task="task-a", max_steps=4) as env:
         obs, info = env.reset(seed=7)
-        assert dict(zip(CONTROLS, obs["control_mask"])) == dict(target=1, option=0, vector=1)
+        assert dict(zip(CONTROLS, obs["control_mask"])) == dict(target=1, option=0, vector=1, robot=0)
         assert info["task"] == "task-a" and info["success_defined"] and info["task_progress"] == 0
         assert "Nearby controls 1:" in obs["instruction"]
         action = neutral_action()
@@ -308,7 +315,7 @@ def test_disabled_modalities_are_zero_and_goal_guidance_is_opt_in(env):
         assert not obs["goal"].any()
 
 
-@pytest.mark.parametrize("name", available_environments())
+@pytest.mark.parametrize("name", CHARACTERS)
 def test_shared_config_does_not_mutate_native_config(name):
     cfg = native_config(name)
     if cfg is None:
@@ -321,7 +328,7 @@ def test_shared_config_does_not_mutate_native_config(name):
 
 
 def test_unrepresentable_decision_duration_is_rejected():
-    for name in available_environments():
+    for name in CHARACTERS:
         with pytest.raises(ValueError, match="positive multiple"):
             build(name, decision_seconds=0.07)
 

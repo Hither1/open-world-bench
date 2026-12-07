@@ -1,0 +1,200 @@
+"""The 21-milestone lemon tart behind the common OWB interface.
+
+`owb.make_env("mobile_manipulation/lemon-tart-v1")` wraps this class in a
+BenchmarkEnv through `owb.bench.framework.LemonTartAdapter`. It can also be used
+on its own: `reset(seed=...)` and `step(action)` follow gymnasium, where
+`action` is the PandaOmron's native 12-D vector (ROBOT_ACTION_LAYOUT in
+owb/bench/framework.py, documented in docs/mobile-manipulation-tasks.md).
+
+What the agent gets each decision:
+- `rgb`: one camera (default robot0_agentview_center), the right way up;
+- `instruction`: the task text, plus the recipe card's text while the card is
+  legible (in the hand, or in its home with that door open);
+- `robot_state`: ROBOT_STATE_NAMES;
+- `info["feedback"]`: what the robot felt or heard during the decision (gripper,
+  oven clicks, knob stops, doors, cuts), the same phrases as the model pilots'
+  low-level interface (owb/bench/baselines/lemon_tart_model.py, `Senses`).
+
+Homes, milestones' internals and the knob order are never in the observation.
+`info["milestones"]` is the public 21-milestone state the common interface
+scores from (as in the other environments' info).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import hashlib
+
+import numpy as np
+
+CONTROL_DT = 0.05  # robosuite control_freq 20
+ACTION_DIM = 12
+# The skill oracle uses about 58,000 control steps; robosuite's own horizon is
+# set far above that, and the common interface's max_steps ends the episode.
+HORIZON = 1_000_000
+GRIPPER_EMPTY = 0.004  # finger opening (m) below which a closed gripper holds nothing
+TORSO_JOINT = "mobilebase0_joint_torso_height"
+
+
+@dataclass
+class LemonTartConfig:
+    seed: int = 7
+    width: int = 320
+    height: int = 180
+    camera: str = "robot0_agentview_center"
+    action_repeat: int = 4  # control steps per decision (0.2 s decisions)
+    # The matched control of the knob-memory probe: the instruction states the knob
+    # order (docs/working-memory-probes.md). Off for the scored task.
+    knob_control: bool = False
+
+
+FINGERS_STILL = 0.01  # finger speed (m/s) below which a commanded grip has settled
+GRIP_MIN_SECONDS = 0.2  # ...but not before the fingers have had time to start moving
+
+
+class _Grip:
+    """The little of the model pilots' controller that `Senses` reads.
+
+    `grip` follows the commanded gripper sign only once the fingers have stopped,
+    so "the gripper closes on something / nothing" is said when it is known: a
+    closing gripper passes through every opening on its way shut."""
+
+    def __init__(self, bench):
+        self.bench, self.grip, self.commanded, self.since = bench, -1.0, -1.0, 0.0
+
+    def command(self, sign):
+        if sign != self.commanded:
+            self.commanded, self.since = sign, 0.0
+
+    def settle(self, finger_speed, seconds):
+        self.since += seconds
+        if (self.commanded != self.grip and self.since >= GRIP_MIN_SECONDS - 1e-9
+                and finger_speed < FINGERS_STILL):
+            self.grip = self.commanded
+
+    def holding(self):
+        left, right = self.bench._fingers
+        return self.grip > 0 and float(left - right) > GRIPPER_EMPTY
+
+
+class LemonTartBenchEnv:
+    def __init__(self, cfg: LemonTartConfig | None = None):
+        self.cfg = cfg or LemonTartConfig()
+        if self.cfg.action_repeat < 1:
+            raise ValueError("action_repeat must be at least 1")
+        self.env = None
+        self._fingers = (0.0, 0.0)
+        self.base_velocity = np.zeros(3)
+        self.base_yaw = 0.0
+        self.elapsed = 0.0
+
+    # ---- construction ----
+    def _build(self, seed):
+        from .lemon_tart_env import LemonTart
+
+        if self.env is not None:
+            self.env.close()
+        c = self.cfg
+        # Same construction as the skill oracle's traces, plus the camera.
+        self.env = LemonTart(has_renderer=False, has_offscreen_renderer=True, use_camera_obs=True,
+                             camera_names=[c.camera], camera_widths=c.width, camera_heights=c.height,
+                             seed=seed, flow="full", horizon=HORIZON, renderer="mujoco",
+                             knob_control=c.knob_control)
+        self.seed = seed
+
+    def reset(self, *, seed=None, options=None):
+        if options:
+            raise ValueError("reset options are not supported")
+        seed = self.cfg.seed if seed is None else int(seed)
+        # A fresh build per episode: the same seed always gives the same episode,
+        # exactly as the recorded reference traces were built (build, then reset).
+        self._build(seed)
+        raw = self.env.reset()
+        m = self.env.sim.model  # robosuite builds the sim in reset
+        self._torso_qadr = m.get_joint_qpos_addr(TORSO_JOINT)
+        self._center = m.site_name2id("mobilebase0_center")
+        self._fingers = tuple(raw["robot0_gripper_qpos"])
+        self.t0 = float(self.env.sim.data.time)
+        self.elapsed = 0.0
+        self.base_velocity = np.zeros(3)
+        self._pose()
+        from ..bench.baselines.lemon_tart_model import Senses
+
+        self._grip = _Grip(self)
+        self.senses = Senses(self.env, self._grip)
+        self.info = dict(milestones=dict(self.env.tracker.public_state()["milestones"]), success=False,
+                         feedback=[], control_steps=0)
+        return self._observation(raw), dict(self.info)
+
+    # ---- acting ----
+    def step(self, action):
+        if self.env is None:
+            raise RuntimeError("call reset() first")
+        action = np.asarray(action, np.float64)
+        if action.shape != (ACTION_DIM,):
+            raise ValueError(f"the PandaOmron action is {ACTION_DIM}-D; got shape {action.shape}")
+        action = np.clip(action, -1.0, 1.0)
+        self._grip.command(1.0 if action[10] > 0 else -1.0)
+        before = self._base()
+        reward, done, steps, raw, native = 0.0, False, 0, None, {}
+        for _ in range(self.cfg.action_repeat):
+            raw, r, done, native = self.env.step(action)
+            reward += float(r)
+            steps += 1
+            if done:
+                break
+        self.elapsed = float(self.env.sim.data.time) - self.t0
+        self._fingers = tuple(raw["robot0_gripper_qpos"])
+        self._grip.settle(float(np.abs(raw["robot0_gripper_qvel"]).max()), steps * CONTROL_DT)
+        self.base_velocity = (self._base() - before) / (steps * CONTROL_DT)
+        self._pose()
+        public = native.get("lemon_tart", self.env.tracker.public_state())
+        success = bool(public["success"])
+        self.info = dict(milestones=dict(public["milestones"]), success=success,
+                         feedback=self.senses.update(), control_steps=steps)
+        terminated = success
+        truncated = bool(done and not success)  # robosuite's own horizon (not reached in practice)
+        return self._observation(raw), reward, terminated, truncated, dict(self.info)
+
+    # ---- observing ----
+    def _base(self):
+        return np.array(self.env.sim.data.site_xpos[self._center])
+
+    def _pose(self):
+        R = np.array(self.env.sim.data.site_xmat[self._center]).reshape(3, 3)
+        self.base_yaw = float(np.arctan2(R[1, 0], R[0, 0]))
+
+    def _observation(self, raw):
+        env = self.env
+        # MuJoCo's offscreen buffer is bottom-up (robosuite's OpenGL convention)
+        rgb = np.ascontiguousarray(raw[f"{self.cfg.camera}_image"][::-1])
+        text = env.instruction()
+        recipe = env.read_recipe()
+        if recipe:
+            text += "\n\nThe recipe card reads:\n" + recipe
+        q = env.sim.data.qpos
+        base = self._base()
+        state = np.concatenate([
+            raw["robot0_base_to_eef_pos"], raw["robot0_base_to_eef_quat"],
+            raw["robot0_gripper_qpos"], raw["robot0_joint_pos"],
+            [q[self._torso_qadr]], base[:2], [np.sin(self.base_yaw), np.cos(self.base_yaw)],
+        ]).astype(np.float32)
+        self._rgb = rgb
+        return dict(rgb=rgb, instruction=text, robot_state=state)
+
+    def render(self):
+        return np.array(self._rgb, copy=True)
+
+    def state_digest(self):
+        """sha256 of the simulator time, qpos and qvel (as in the reference traces)."""
+        d = self.env.sim.data
+        return hashlib.sha256(np.concatenate([[d.time], d.qpos, d.qvel]).astype(np.float64).tobytes()).hexdigest()
+
+    def evaluator_state(self):
+        """Milestones plus what only the evaluator sees: homes, restore door opens,
+        the spatial wrong_opens and the knob-memory summary."""
+        return self.env.evaluator_state()
+
+    def close(self):
+        if self.env is not None:
+            self.env.close()
+            self.env = None

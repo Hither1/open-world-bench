@@ -100,6 +100,9 @@ def agent_factory(name):
 
 def restore_action(space, value):
     if isinstance(space, spaces.Dict):
+        if isinstance(value, dict) and "robot" in space.spaces and set(space.spaces) - set(value) == {"robot"}:
+            # schema-4 recordings predate the robot control
+            value = dict(value, robot=[0.0] * space.spaces["robot"].shape[0])
         if not isinstance(value, dict) or set(value) != set(space.spaces):
             raise ValueError("Action fields do not match the task's action space")
         return {key: restore_action(subspace, value[key]) for key, subspace in space.spaces.items()}

@@ -18,24 +18,28 @@ env = owb.make_task("wildlands/task-a-v1")       # the same env, at the task's r
 | `teyvat` | `summit`, `cleansing`, `desert` |
 | `wildlands` | `survival` (open world), `task-a`, `task-b`, `probe-working`, `probe-episodic`, `probe-spatial`, `probe-semantic`, `probe-procedural` |
 | `skylands` | `bridge` (construction trial), `task-a`, `task-b` |
+| `mobile_manipulation` | `lemon-tart` (RoboCasa PandaOmron; needs robosuite and robocasa) |
 
 `owb list` prints the full ids, step budgets and scopes. Without `max_steps`, an
 env runs for its task's budget (for example 14,000 decisions for Wildlands
 Task A). `info["task"]` and `info["episode"]["task"]` name the task.
 
-Minecraft and mobile manipulation are listed by `owb.bench.environment_specs()`
-but are not wired in: `make_env("minecraft")` raises with a pointer to their
-docs. Minecraft runs through MFM's harness on the real game; the lemon tart is a
-native robosuite env whose 12-dimensional arm action does not fit this schema.
+Minecraft is listed by `owb.bench.environment_specs()` but is not wired in:
+`make_env("minecraft")` raises with a pointer to its docs; it runs through MFM's
+harness on the real game. `available_environments("character")` and
+`available_environments("robot")` separate the character worlds from the robot.
 
-The common interface is **schema version 4**. It adds `target`, `option`, and
+The common interface is **schema version 5**. It adds the `robot` control (a
+robot's native continuous action, passed through) and the `robot_state`
+modality for the mobile-manipulation lemon tart (see [Robot control](#robot-control)),
+and lets `instruction` hold 4,096 characters. Version 4 added `target`, `option`, and
 `vector` for the Wildlands and Skylands authored tasks, their interaction
 commands, and `control_mask` (see [Task controls](#task-controls)). Version 3
 added `pointer` and `click` for the on-screen world map (see
 [World map](#world-map)). Version 2 added construction commands, `part`,
 `build_move`, `construction`, and `build_state`. Use `neutral_action()` to
-initialize every field. Version 2 and 3 actions without the later fields are
-accepted with those fields at their neutral values; version 1 action
+initialize every field. Version 2, 3 and 4 actions without the later fields are
+accepted with those fields at their neutral values (recordings too); version 1 action
 dictionaries and recordings need the version 2 fields filled with zero.
 
 ## One pipeline
@@ -93,15 +97,29 @@ these sensor settings; see the [rendering guide](rendering.md).
 | `part`, `build_move` | Part ID 0–8 and three floats for grid manipulation in Skylands; see its guide. |
 | `pointer`, `click` | Normalised screen point `[u, v]` in `[0, 1]` (u right, v down) and 0/1. A click on the map logo opens or closes the world map. |
 | `target`, `option`, `vector` | Authored tasks only; see [Task controls](#task-controls). |
+| `robot` | Robot tasks only: twelve float64 values in `[-1, 1]`; see [Robot control](#robot-control). |
 
 `command_mask`, `button_mask`, `swap_mask`, and `control_mask` (over `target`,
-`option`, `vector`) describe backend support, not
+`option`, `vector`, `robot`) describe backend support, not
 current cooldown/proximity readiness. Unsupported but well-formed requests consume
 a decision and emit `action_unavailable`; supported movement still executes.
 Malformed actions fail before advancing. One command executes per decision.
 Teyvat swaps before skill logic, and translates glide/dive requests to its jump
 control only in the relevant movement states. Native APIs retain richer native
 simultaneous-button combinations.
+
+## Robot control
+
+The lemon tart (`mobile_manipulation/lemon-tart-v1`) is a RoboCasa PandaOmron.
+It accepts only `robot`, the robot's native 12-D action, which the adapter
+passes to the controller unchanged: arm position and rotation deltas, torso,
+base velocity, gripper and base mode (`ROBOT_ACTION_LAYOUT`; the table and the
+controller's quirks are in [mobile-manipulation-tasks.md](mobile-manipulation-tasks.md#common-interface-owbmake_env)).
+`move`, `look`, buttons and commands do nothing there, and `robot` does
+nothing in the character worlds (`action_unavailable`). One decision holds the
+action for `decision_seconds / 0.05` control steps. Observations add
+`robot_state` (`ROBOT_STATE_NAMES`); `proprio` reports the base's velocity, with
+health and stamina at 1.
 
 ## Task controls
 

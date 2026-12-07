@@ -136,7 +136,7 @@ def test_suite_discovery_requires_no_world_build(tmp_path, monkeypatch, capsys):
     output = tmp_path / "uncreated"
     main(["evaluate", "--suite", "core-v1", "--dry-run", "--output", str(output)])
     result = json.loads(capsys.readouterr().out)
-    assert result["suite"]["status"] == "candidate" and len(result["jobs"]) == 21  # 7 tasks x 3 seeds
+    assert result["suite"]["status"] == "candidate" and len(result["jobs"]) == 24  # 8 tasks x 3 seeds
     assert not output.exists()
 
 

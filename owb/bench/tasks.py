@@ -67,6 +67,12 @@ TASKS = (
           ("spatial", "return to a cache seen once"),
           ("semantic", "apply a device rule learned from several instances"),
           ("procedural", "start a changed machine after a demonstration"))),
+    # RoboCasa PandaOmron (docs/mobile-manipulation-tasks.md). At the default 0.2 s
+    # decisions each action is held for 4 control steps; the skill oracle needs about
+    # 58,000 control steps (14,500 decisions).
+    TaskSpec("mobile_manipulation/lemon-tart-v1", "mobile_manipulation", "lemon_tart", "lemon-tart",
+             "Make a lemon tart from a recipe card and put the kitchen back (21 milestones)",
+             30000, "full-scale task", memory_gb=4),
 )
 
 # Earlier IDs, kept so recorded configs and results still resolve.
@@ -81,7 +87,8 @@ REMOVED = {task_id: "the legacy Teyvat worlds were removed; use teyvat/summit-v1
 
 
 # The task make_env builds when no task is named.
-DEFAULT_TASKS = {"teyvat": "summit", "wildlands": "survival", "skylands": "bridge"}
+DEFAULT_TASKS = {"teyvat": "summit", "wildlands": "survival", "skylands": "bridge",
+                 "mobile_manipulation": "lemon-tart"}
 
 
 def task_specs():

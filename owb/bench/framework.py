@@ -22,7 +22,11 @@ from ..sim.construction import MAX_PARTS, PART_COLUMNS, BUILD_STATE_NAMES, BUILD
 # 4: the Wildlands and Skylands authored tasks: target/option/vector controls,
 #    their interaction commands (appended, so earlier indices are unchanged),
 #    and control_mask.
-SCHEMA_VERSION = 4
+# 5: the mobile-manipulation lemon tart: the `robot` control (the PandaOmron's
+#    native 12-D action, passed through), the `robot_state` modality, and room
+#    for the recipe card in `instruction` (max_length 4096). Appended, so earlier
+#    indices are unchanged.
+SCHEMA_VERSION = 5
 BUTTONS = ("jump", "sprint", "climb", "glide", "dive", "crouch")
 # Interactions of the Wildlands and Skylands authored tasks, then riding.
 TASK_COMMANDS = (
@@ -32,10 +36,31 @@ TASK_COMMANDS = (
     "feed", "ride", "dismount", "whistle",
 )
 COMMANDS = ("none", "interact", "attack", "skill", "burst", "eat", "cook", "equip", "stow") + BUILD_COMMANDS + TASK_COMMANDS
-MODALITIES = ("party", "inventory", "survival", "minimap", "goal", "construction", "build_state")
+MODALITIES = ("party", "inventory", "survival", "minimap", "goal", "construction", "build_state", "robot_state")
 # Controls that only some tasks accept. `target` names an object by the id the
-# instruction text lists among nearby controls; 0 means no target.
-CONTROLS = ("target", "option", "vector")
+# instruction text lists among nearby controls; 0 means no target. `robot` is a
+# robot's native continuous action, passed through unchanged (ROBOT_ACTION_LAYOUT).
+CONTROLS = ("target", "option", "vector", "robot")
+# The PandaOmron's 12-D action (RoboCasa HYBRID_MOBILE_BASE controller), each in
+# [-1, 1]: (name, start, end). See docs/mobile-manipulation-tasks.md.
+ROBOT_ACTION_LAYOUT = (
+    ("arm_position", 0, 3),     # end-effector goal delta in the base frame, x 0.05 m
+    ("arm_rotation", 3, 6),     # end-effector goal rotation (axis-angle), base frame, x 0.5 rad
+    ("torso", 6, 7),            # torso height goal delta, x 0.05 m
+    ("base_velocity", 7, 10),   # base forward, left, yaw rate
+    ("gripper", 10, 11),        # -1 open, +1 close
+    ("base_mode", 11, 12),      # > 0: arm goal held while the base moves; <= 0: arm moves with the base
+)
+ROBOT_ACTION_DIM = ROBOT_ACTION_LAYOUT[-1][2]
+# `robot_state`, in this order. Positions in metres, quaternions x, y, z, w.
+ROBOT_STATE_NAMES = (
+    "eef_x", "eef_y", "eef_z",                      # end effector in the base frame
+    "eef_qx", "eef_qy", "eef_qz", "eef_qw",
+    "gripper_left", "gripper_right",                # finger joint positions
+    *(f"arm_joint_{i}" for i in range(1, 8)),
+    "torso_height",
+    "base_x", "base_y", "base_yaw_sin", "base_yaw_cos",  # base in the world (kitchen) frame
+)
 MAX_TARGETS = 512
 DEFAULT_MAX_STEPS = 3000  # environments registered without tasks
 PROPRIO_NAMES = (
@@ -89,7 +114,8 @@ def neutral_action() -> dict:
     return dict(move=np.zeros(2, np.float32), look=np.zeros(2, np.float32),
                 buttons=np.zeros(len(BUTTONS), np.int8), command=0, swap=0, slot=0,
                 ingredients=np.zeros(5, np.int64), part=0, build_move=np.zeros(3, np.float32),
-                pointer=np.zeros(2, np.float32), click=0, target=0, option=0, vector=np.zeros(3, np.float32))
+                pointer=np.zeros(2, np.float32), click=0, target=0, option=0, vector=np.zeros(3, np.float32),
+                robot=np.zeros(ROBOT_ACTION_DIM, np.float64))
 
 
 # Action fields added after schema 2, with the neutral value that older actions get.
@@ -435,6 +461,61 @@ def _skylands_task(config, native_config, task):
     return _fit_task_env(SkylandsCampaignEnv(task, config.seed, render_enabled=True), config)
 
 
+class LemonTartAdapter(NativeAdapter):
+    """The RoboCasa lemon tart (owb/tasks/lemon_tart_bench.py).
+
+    The agent acts only through `robot`, the PandaOmron's native 12-D action;
+    `move`, `look`, buttons and commands do nothing. `proprio` reports the base's
+    velocity on the floor; health and stamina are 1 and the robot is grounded.
+    `robot_state` has the arm, gripper, torso and base (ROBOT_STATE_NAMES). The
+    recipe card's text is appended to `instruction` while the card is readable.
+    """
+    commands = ("none",)
+    buttons = ()
+    modalities = ("robot_state",)
+    controls = ("robot",)
+
+    def translate(self, action):
+        return np.asarray(action["robot"], np.float64).copy()
+
+    def state(self):
+        n = self.native
+        v, yaw = n.base_velocity, n.base_yaw
+        # the common proprio frame is y-up: (east, up, -north) for a z-up world
+        forward = np.array([np.cos(yaw), 0, -np.sin(yaw)])
+        right = np.array([np.sin(yaw), 0, np.cos(yaw)])
+        return (np.array([v[0], v[2], -v[1]]), forward, right, 1.0, 1.0, 1.0, 1.0,
+                True, False, False, False, False, 0.0)
+
+    def project(self, observation):
+        return dict(instruction=observation["instruction"], robot_state=observation["robot_state"])
+
+    def metrics(self, info):
+        done = info["milestones"]
+        return bool(info["success"]), sum(done.values()) / len(done), dict(
+            milestones=[name for name, flag in done.items() if flag])
+
+    def elapsed(self):
+        return self.native.elapsed
+
+
+def _lemon_tart_task(config, native_config, task):
+    from ..tasks.lemon_tart_bench import CONTROL_DT, LemonTartBenchEnv, LemonTartConfig
+
+    if task != "lemon-tart":
+        raise ValueError(f"unknown mobile_manipulation task {task!r}")
+    if native_config is not None and not isinstance(native_config, LemonTartConfig):
+        raise TypeError("mobile_manipulation native_config must be owb.tasks.lemon_tart_bench.LemonTartConfig")
+    cfg = deepcopy(native_config) if native_config is not None else LemonTartConfig()
+    cfg.seed, (cfg.width, cfg.height) = config.seed, config.image_size
+    cfg.action_repeat = _repeat(config.decision_seconds, CONTROL_DT)
+    return LemonTartBenchEnv(cfg)
+
+
+def _lemon_tart(config, native_config):
+    return _lemon_tart_task(config, native_config, "lemon-tart")
+
+
 @dataclass(frozen=True)
 class EnvironmentSpec:
     name: str
@@ -444,6 +525,9 @@ class EnvironmentSpec:
     #: Task backends (TaskSpec.backend) built by their own factory instead of
     #: `factory`: backend -> (factory(config, native_config, native_task), adapter).
     task_backends: dict = field(default_factory=dict)
+    #: "character" (move/look/buttons/commands, PROPRIO_NAMES) or "robot" (the
+    #: `robot` control and `robot_state`; move, look, buttons and commands do nothing).
+    embodiment: str = "character"
 
     @property
     def implemented(self):
@@ -464,8 +548,9 @@ _REGISTRY = {
         "minecraft", None, None, "Real Minecraft through MineStudio; tasks run with MFM's harness "
         "(docs/minecraft-long-horizon-tasks.md)"),
     "mobile_manipulation": EnvironmentSpec(
-        "mobile_manipulation", None, None, "RoboCasa PandaOmron kitchen; the lemon tart runs as a native "
-        "robosuite env (docs/mobile-manipulation-tasks.md)"),
+        "mobile_manipulation", _lemon_tart, LemonTartAdapter, "RoboCasa PandaOmron kitchen: the 21-milestone "
+        "lemon tart (docs/mobile-manipulation-tasks.md); needs robosuite and robocasa",
+        {"lemon_tart": (_lemon_tart_task, LemonTartAdapter)}, embodiment="robot"),
 }
 
 
@@ -473,8 +558,10 @@ def environment_specs() -> tuple[EnvironmentSpec, ...]:
     return tuple(_REGISTRY.values())
 
 
-def available_environments() -> tuple[str, ...]:
-    return tuple(name for name, spec in _REGISTRY.items() if spec.implemented)
+def available_environments(embodiment: str | None = None) -> tuple[str, ...]:
+    """Runnable environments; `embodiment` ("character" or "robot") filters them."""
+    return tuple(name for name, spec in _REGISTRY.items()
+                 if spec.implemented and embodiment in (None, spec.embodiment))
 
 
 def register_environment(spec: EnvironmentSpec) -> None:
@@ -555,12 +642,15 @@ class BenchmarkEnv(gym.Env):
             "target": spaces.Discrete(MAX_TARGETS),
             "option": spaces.Discrete(4),
             "vector": spaces.Box(-1, 1, (3,), np.float32),
+            # Robot tasks only: the robot's native action (ROBOT_ACTION_LAYOUT).
+            # float64, as the controller takes it, so native traces replay exactly.
+            "robot": spaces.Box(-1, 1, (ROBOT_ACTION_DIM,), np.float64),
         })
         width, height = config.image_size
         self.observation_space = spaces.Dict({
             "rgb": spaces.Box(0, 255, (height, width, 3), np.uint8),
             "proprio": spaces.Box(-np.inf, np.inf, (len(PROPRIO_NAMES),), np.float32),
-            "instruction": spaces.Text(max_length=1024, charset=string.printable),
+            "instruction": spaces.Text(max_length=4096, charset=string.printable),
             "party": spaces.Box(0, np.inf, (30,), np.float32),
             "inventory": spaces.Box(0, np.inf, (32, len(INVENTORY_COLUMNS)), np.float32),
             "survival": spaces.Box(-np.inf, np.inf, (len(SURVIVAL_NAMES),), np.float32),
@@ -568,6 +658,7 @@ class BenchmarkEnv(gym.Env):
             "goal": spaces.Box(-np.inf, np.inf, (15,), np.float32),
             "construction": spaces.Box(-np.inf, np.inf, (MAX_PARTS, len(PART_COLUMNS)), np.float32),
             "build_state": spaces.Box(-np.inf, np.inf, (len(BUILD_STATE_NAMES),), np.float32),
+            "robot_state": spaces.Box(-np.inf, np.inf, (len(ROBOT_STATE_NAMES),), np.float32),
             "modality_mask": spaces.MultiBinary(len(MODALITIES)),
             "command_mask": spaces.MultiBinary(len(COMMANDS)),
             "button_mask": spaces.MultiBinary(len(BUTTONS)),
@@ -594,7 +685,8 @@ class BenchmarkEnv(gym.Env):
         if self._needs_reset:
             raise gym.error.ResetNeeded("call reset() before starting or after an episode ends")
         if isinstance(action, dict) and not set(_LATER_FIELDS) <= action.keys():
-            # Schema-2 actions predate the map controls; schema 3, the task controls.
+            # Schema-2 actions predate the map controls; schema 3, the task controls;
+            # schema 4, the robot control.
             action = dict(action)
             for key, default in _LATER_FIELDS.items():
                 action.setdefault(key, deepcopy(default))

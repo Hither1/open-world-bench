@@ -11,7 +11,7 @@
   "model_calls": "Not metered by this generic agent interface. Model cost comparisons require a separately specified model-call protocol.",
   "recovery": "Unmodified native defaults, serialized in each episode config.json.",
   "scoring": "Replay-verified task success rate and task progress per task. Failed/incomplete runs are listed separately. No pooled native reward. Checkpoint and oracle runs are excluded from this suite.",
-  "resources": "Skylands tasks require approximately 12 GB per environment; run on an appropriately provisioned compute node. Jobs and replay run sequentially.",
+  "resources": "Skylands tasks require approximately 12 GB per environment; run on an appropriately provisioned compute node. The lemon tart needs robosuite and robocasa (the robocasa conda env) and about 4 GB. Jobs and replay run sequentially.",
   "tasks": [
     {"task": "teyvat/summit-v1", "max_steps": 40000},
     {"task": "teyvat/cleansing-v1", "max_steps": 40000},
@@ -19,6 +19,7 @@
     {"task": "wildlands/task-a-v1", "max_steps": 14000},
     {"task": "wildlands/task-b-v1", "max_steps": 14000},
     {"task": "skylands/task-a-v1", "max_steps": 80000},
-    {"task": "skylands/task-b-v1", "max_steps": 80000}
+    {"task": "skylands/task-b-v1", "max_steps": 80000},
+    {"task": "mobile_manipulation/lemon-tart-v1", "max_steps": 30000}
   ]
 }

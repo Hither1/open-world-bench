@@ -162,7 +162,7 @@ def test_common_schema_click_reaches_native_map(name):
 
     env = owb.make_env(name, seed=0, image_size=(64, 48))
     _, info = env.reset()
-    assert SCHEMA_VERSION == 4 and info["map_open"] is False and info["explored_fraction"] > 0
+    assert SCHEMA_VERSION == 5 and info["map_open"] is False and info["explored_fraction"] > 0
     action = neutral_action()
     action.update(click=1, pointer=np.array(WM.logo_center(64, 48), np.float32))
     obs, _, _, _, info = env.step(action)
