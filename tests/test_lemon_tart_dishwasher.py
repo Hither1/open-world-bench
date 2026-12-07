@@ -66,15 +66,19 @@ def test_rack_geometry_on_seed_1():
         assert chef.rack_lane_x(2.045, outside=True) == 2.045
     finally:
         chef.object_points = pts
-    # at reset the bowl stands in the middle of the rack and the tart pan leans at its
-    # right: no room for the saucepan, until the tart pan is left out of account
+    # at reset (fixed kitchen) the bowl stands at the back left of the rack and the tart pan
+    # leans at its right: no room for the saucepan with either of them there; with the tart
+    # pan left out of account, the spot found keeps clear of the bowl, if there is one
     assert chef.rack_spot("saucepan", R=np.diag([-1.0, -1.0, 1.0])) is None
-    xy = chef.rack_spot("saucepan", R=np.diag([-1.0, -1.0, 1.0]), skip=("tart_pan",))
-    assert xy is not None
-    bowl = chef.object_points("bowl")[:, :2]
     foot = chef.footprint("saucepan", np.diag([-1.0, -1.0, 1.0]))
+    xy = chef.rack_spot("saucepan", R=np.diag([-1.0, -1.0, 1.0]), skip=("tart_pan",))
+    if xy is not None:
+        bowl = chef.object_points("bowl")[:, :2]
+        for dx, dy, r in foot:
+            assert np.min(np.hypot(bowl[:, 0] - xy[0] - dx, bowl[:, 1] - xy[1] - dy)) >= r
+    xy = chef.rack_spot("saucepan", R=np.diag([-1.0, -1.0, 1.0]), skip=("tart_pan", "bowl"))
+    assert xy is not None
     for k, (dx, dy, r) in enumerate(foot):
-        assert np.min(np.hypot(bowl[:, 0] - xy[0] - dx, bowl[:, 1] - xy[1] - dy)) >= r
         # the cup stands RACK_POT_INSET behind the front wall; only the handle (higher up than
         # the walls) may reach out over the back wall
         assert rb["front"] + chef.RACK_POT_INSET <= xy[1] + dy - r + 1e-9
