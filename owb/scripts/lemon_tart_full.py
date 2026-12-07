@@ -1963,8 +1963,10 @@ class FullChef(MixChef, LockChef):
 
 
     # ---------- dishwasher ----------
-    def grab_tool(self, name, attempt=0):
-        """Take hold of a tool wherever it lies, each in the way that works for it."""
+    def grab_tool(self, name, attempt=0, whisk_along=None, bowl_turn=0.0):
+        """Take hold of a tool wherever it lies, each in the way that works for it.
+        (`whisk_along`: take the whisk at this point along its handle instead of choosing one;
+        `bowl_turn`: take the bowl's rim this many degrees round from its left towards the robot.)"""
         d = self.d
         self.home()
         low = d.obj_pos(name)[2] < 0.9  # on the dishwasher rack, under the counter's edge
@@ -1981,12 +1983,14 @@ class FullChef(MixChef, LockChef):
                 d.arm_line([point[0], point[1], point[2] + 0.12], speed=0.012, max_steps=60, tol=0.03, quiet=True)
 
         if name == "bowl":
-            r = self.cup("bowl")["radius"]
+            r, rim = self.bowl_rim()
             p = d.obj_pos("bowl")
-            go(p[0] - (r - 0.004), min(self.STANCE_Y, p[1] - 0.50))
-            off = np.array([-(r - 0.004), 0.0, self.env.vessel_geometry("bowl")["rim"] - 0.014])
+            t = np.deg2rad(bowl_turn)
+            side = (r - 0.004) * np.array([-np.cos(t), -np.sin(t)])  # the fingers straddle the wall there
+            go(p[0] + side[0], min(self.STANCE_Y, p[1] + side[1] - 0.50))
+            off = np.array([side[0], side[1], rim - 0.014])
             under(d.obj_pos("bowl") + off)
-            Chef.pick(self, "bowl", pitch_deg=90, heading=(0.0, 1.0), offset=tuple(off), lift=0.05, back=0.10, hold_tol=0.2)
+            Chef.pick(self, "bowl", pitch_deg=90, heading=(-np.sin(t), np.cos(t)), offset=tuple(off), lift=0.05, back=0.10, hold_tol=0.2)
         elif name == "saucepan":
             p = self.cup("saucepan")["centre"]
             # On the rack its handle lies across, and the wall has to be taken
@@ -2016,6 +2020,8 @@ class FullChef(MixChef, LockChef):
             end = float(np.min((self.object_points("whisk") - d.obj_pos("whisk")) @ (Ro @ e)))
             spots = [a for a in spots if a >= end + 0.012] or [end + 0.025]
             along = min(spots, key=lambda a: (d.obj_pos("whisk") + Ro @ (e * a))[1] + 0.3 * attempt * abs(a - g0))
+            if whisk_along is not None:
+                along = float(whisk_along)
             grip = d.obj_pos("whisk") + Ro @ (e * along)
             go(grip[0], min(self.STANCE_Y, grip[1] - 0.50))
             Ro = d.obj_R("whisk")
@@ -2048,6 +2054,126 @@ class FullChef(MixChef, LockChef):
             self.pick("knife", pitch_deg=90, heading=tuple(self.knife_dir()), offset=tuple(along * shift), lift=0.05, back=0.10, hold_tol=0.08)
         else:
             raise KeyError(name)
+
+    def whisk_rack_grips(self):
+        """The points along the whisk's handle (as grab_tool measures them) that it may be
+        taken by on the rack, the one grab_tool chooses first, then the others nearest the
+        point it is held by on the counter first."""
+        d = self.d
+        Ro = d.obj_R("whisk")
+        e = self.whisk_shape()["dir"]
+        sc = self.whisk_shape()["scale"]
+        g0 = float(self.whisk_grip() @ e)
+        end = float(np.min((self.object_points("whisk") - d.obj_pos("whisk")) @ (Ro @ e)))
+        spots = [a for a in (a * sc for a in (-0.11, -0.09, -0.07, -0.05, -0.03)) if a >= end + 0.012] or [end + 0.025]
+        first = min(spots, key=lambda a: (d.obj_pos("whisk") + Ro @ (e * a))[1])
+        order = [first] + sorted((a for a in spots if a != first), key=lambda a: abs(a - g0))
+        # the fingers come down open on either side of the handle, across it: first the
+        # points where nothing (the cutlery tray's edge, a wire, another thing) is in their way
+        head = self.whisk_head()
+        h = head[:2] if head[1] > 0 else -head[:2]
+        across = np.array([-h[1], h[0], 0.0]) / max(float(np.linalg.norm(h)), 1e-9)
+        blocked = {a: self.grip_blocked("whisk", d.obj_pos("whisk") + Ro @ (e * a), across) for a in order}
+        return sorted(order, key=lambda a: blocked[a])  # (stable: in the order above among equals)
+
+    # how far either side of the point between them the open fingers reach (half the opening
+    # and a finger's width), and from how high above it the rays look down
+    FINGER_REACH = 0.055
+    RAY_TOP = 0.15
+
+    def hand_box(self):
+        """The hand's body (not the fingers) in the gripper-site frame: (x0, x1), (y0, y1) and
+        the end of it nearest the fingertips along the approach (site z), from its collision
+        geoms as they are now."""
+        import mujoco
+
+        d = self.d
+        m, data = d.sim.model._model, d.sim.data._data
+        p0, R0 = d.eef_pos(), d.eef_R()
+        loc = []
+        for g in range(m.ngeom):
+            body = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, int(m.geom_bodyid[g])) or ""
+            if not body.startswith("gripper0") or "finger" in body or not (m.geom_contype[g] or m.geom_conaffinity[g]):
+                continue
+            c, h = np.asarray(m.geom_aabb[g][:3]), np.asarray(m.geom_aabb[g][3:])
+            corners = c + h * np.array([[sx, sy, sz] for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)], float)
+            loc.append((np.asarray(data.geom_xpos[g]) + corners @ np.asarray(data.geom_xmat[g]).reshape(3, 3).T - p0) @ R0)
+        if not loc:
+            return (-0.10, 0.10), (-0.03, 0.03), -0.026
+        loc = np.concatenate(loc)
+        return (loc[:, 0].min(), loc[:, 0].max()), (loc[:, 1].min(), loc[:, 1].max()), float(loc[:, 2].max())
+
+    def grip_blocked(self, name, point, across):
+        """How much is in the way of the hand coming straight down, fingers open along
+        `across`, until the point between the fingertips is at `point` (on item `name`)?
+        Rays straight down where each finger goes (to 1 cm below the point) and over the
+        hand's body (to where its underside then is) should meet nothing but `name` and the
+        robot: 0 if none does, else the number that meet something, a finger's counting 10."""
+        import mujoco
+
+        d = self.d
+        m, data = d.sim.model._model, d.sim.data._data
+        root = d.sim.model.body_name2id(self.env.objects[name].root_body)
+
+        def ignored(g):
+            b = int(m.geom_bodyid[g])
+            while b > 0:
+                if b == root:
+                    return True
+                b = int(m.body_parentid[b])
+            body = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, int(m.geom_bodyid[g])) or ""
+            return body.startswith(("robot0", "gripper0", "mobilebase0"))
+
+        across = np.asarray(across, float)
+        along = np.cross([0.0, 0.0, 1.0], across)
+        (x0, x1), (y0, y1), under = self.hand_box()
+        probes = [(sg * f * self.FINGER_REACH, 0.0, -0.01, 10) for sg in (-1.0, 1.0) for f in (0.6, 1.0)]
+        # (the hand's underside: `under` along the approach, which points down, i.e. that far
+        # above the point between the fingertips)
+        probes += [(x, y, -under, 1) for x in np.linspace(x0, x1, 5) for y in (y0, 0.0, y1)]
+        blocked = 0
+        geom = np.zeros(1, np.int32)
+        groups = np.array([1, 0, 0, 0, 0, 0], np.uint8)  # the collision geoms
+        down = np.array([0.0, 0.0, -1.0])
+        for x, y, z, weight in probes:
+            o = np.asarray(point, float) + across * x + along * y + np.array([0, 0, self.RAY_TOP])
+            left = self.RAY_TOP - z
+            for _ in range(8):
+                dist = mujoco.mj_ray(m, data, o, down, groups, 1, -1, geom)
+                if dist < 0 or dist > left:
+                    break
+                g = int(geom[0])
+                if (m.geom_contype[g] or m.geom_conaffinity[g]) and not ignored(g):
+                    blocked += weight
+                    break
+                o = o + down * (dist + 1e-4)
+                left -= dist + 1e-4
+        return blocked
+
+    def bowl_rim(self):
+        """(radius, rim height) of the bowl's cup in its own frame, for the rim pinch.
+
+        vessel_geometry reads the rim as the highest point within the cup's radius at
+        half height. On a bowl whose wall flares out towards the top, the lip lies outside
+        that radius and the rim comes out centimetres low: the fingers would come down on
+        the lip instead of straddling the wall. Then the rim is the top of the mesh, and
+        the radius that of the wall just below it, where the fingers close."""
+        geo = self.env.vessel_geometry("bowl")
+        r, rim = float(geo["radius"]), float(geo["rim"])
+        try:
+            d = self.d
+            pts = (self.object_points("bowl") - d.obj_pos("bowl")) @ d.obj_R("bowl") - geo["centre"]
+        except Exception:
+            return r, rim
+        top = float(pts[:, 2].max())
+        if top - rim < 0.01:
+            return r, rim
+        band = pts[np.abs(pts[:, 2] - (top - 0.014)) < 0.006]
+        if len(band) < 3:
+            band = pts[pts[:, 2] > top - 0.02]
+        h = np.hypot(band[:, 0], band[:, 1])
+        # the fingers aim 4 mm inside `r`: at the middle of the wall
+        return 0.5 * float(h.min() + h.max()) + 0.004, top
 
     # ---------- the dishwasher rack, read from the simulator ----------
     # Where things go on the pulled-out rack, as tuned on seed 1 (its
