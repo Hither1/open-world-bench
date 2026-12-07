@@ -364,7 +364,8 @@ class GuestSkills(Skills):
         else:
             chef.take_top(name, chef.piece_points(skip=(name,), near=p))
         chef.carry(fwd=0.42, z=1.18)
-        slot = chef.FRIDGE_SLOTS["egg"] if name == "egg" else chef.shelf_spot_for(name)
+        # (the lemon tart's egg slot is on lemon_2 here: GuestChef.EGG_FRIDGE_SLOT)
+        slot = getattr(chef, "EGG_FRIDGE_SLOT", chef.FRIDGE_SLOTS["egg"]) if name == "egg" else chef.shelf_spot_for(name)
         chef.drive(min(4.48, slot[0] - 0.02), -1.12)
         z = chef.SHELF_Z - self.env.objects[name].bottom_offset[2] + 0.004
         chef.place(name, [slot[0], slot[1], z])
@@ -436,5 +437,7 @@ class GuestSkills(Skills):
         self._ready_on_worktop(dest[1])
         if self.chef.lump_of(key[1]) is None:
             raise _failed(f"there is nothing in the {key[1]} to tip out")
-        self.chef.tip_into(key[1], dest[1], back=(-0.14, 0.0) if key[1] == "bowl" else (0.0, 0.0))
+        # the bowl goes back where it stood (the lemon tart sets it 14 cm left, out of its
+        # saucepan's way; four crusts in a row would walk it onto the guest stove row)
+        self.chef.tip_into(key[1], dest[1], back=(0.0, 0.0))
         self._check_standing(key[1])

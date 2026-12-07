@@ -304,6 +304,18 @@ class GuestChef(FullChef):
     FRIDGE_SHELF = "fridge_shelf0"
     FRIDGE_VESSEL_PITCH = 0.10
     FRIDGE_TART_PITCH = 2 * gprep.TART_PAN_RADIUS + 0.01
+    # the tart pans stand on the left worktop, over their drawer, whenever they are out (phase 6
+    # trace: with them by the fridge, worktop zone 3 could not also hold the bowl, the knife, the
+    # butters and the fruit, and pieces were sent to the far worktop and dropped, and the knife
+    # came down on a pan's rim); the bowl's crust tip stages the pan beside the bowl
+    TART_PAN_PREFER = (1.87, -0.45)
+    # each pan's own place there, 2 x 2: 5 cm between the columns and 7 cm between the rows, room
+    # for the side-wall and near-wall pinches (free-spot packing left them touching, one on
+    # another's rim)
+    TART_PAN_SPOTS = {"tart_pan": (1.80, -0.37), "tart_pan_1": (1.945, -0.37),
+                      "tart_pan_2": (1.80, -0.535), "tart_pan_3": (1.945, -0.535)}
+    TIP_STAGE_DX = 0.20  # the empty tart pan this far right of the bowl for the crust tip
+    TIP_NEAR = 0.32  # a pan this near the bowl is tipped onto where it stands
 
     def __init__(self, driver, usable=True):
         if not isinstance(driver.env, EnvView):
@@ -383,6 +395,11 @@ class GuestChef(FullChef):
     def counter_spot(self, name, home=None, prefer=None, zones=None, R=None, gap=0.015):
         """A free place on the worktop for `name`'s origin (FullChef's fixed spot for the
         lemon-tart names when it is free), nearest `prefer`."""
+        real = self.view.real(name)
+        if prefer is None and self.base_of(real) == "tart_pan":
+            prefer = self.TART_PAN_SPOTS.get(real, self.TART_PAN_PREFER)
+        if prefer is None and self.base_of(real) == "saucepan":
+            prefer = (3.70, -0.52)  # (pan_slide_out's, before the tart pans moved to zone 2)
         if prefer is None and name in self.SPOTS and name not in ("saucepan",):
             prefer = self.SPOTS[name]
         if prefer is None:
@@ -819,7 +836,7 @@ class GuestChef(FullChef):
             d.say(f"{name}: no room outside its {'left' if sx < 0 else 'right'} wall; moving it first")
             self.tart_pan_up(name)
             with self.alias(tart_pan=name):
-                spot = self.counter_spot("tart_pan", prefer=(3.80, -0.50), gap=self.SIDE_CLEAR + 0.015)
+                spot = self.counter_spot("tart_pan", gap=self.SIDE_CLEAR + 0.015)
                 self.grasp_off = d.obj_pos("tart_pan") - d.eef_pos()
                 self.drive(self.stand_x(spot[0] - self.grasp_off[0]), self.STANCE_Y)
                 self.grasp_off = d.obj_pos("tart_pan") - d.eef_pos()
@@ -934,7 +951,7 @@ class GuestChef(FullChef):
             self.torso_down()
         if spot is None:
             with self.alias(tart_pan=name):
-                spot = self.counter_spot("tart_pan", prefer=(3.70, -0.52), zones=self.WORKTOP[1:] + self.WORKTOP[:1])
+                spot = self.counter_spot("tart_pan")
         off = d.obj_pos(name) - d.eef_pos()
         self.drive(self.stand_x(spot[0] - off[0]), self.STANCE_Y)
         off = d.obj_pos(name) - d.eef_pos()
@@ -1038,7 +1055,7 @@ class GuestChef(FullChef):
             if not self.held("tart_pan", 0.12):
                 raise Failed(f"lost the {name} coming off the oven rack")
             if spot is None:
-                spot = self.counter_spot("tart_pan", prefer=(3.70, -0.52), zones=self.WORKTOP[1:] + self.WORKTOP[:1])
+                spot = self.counter_spot("tart_pan")
             self.grasp_off = d.obj_pos("tart_pan") - d.eef_pos()
             self.drive(self.stand_x(spot[0] - self.grasp_off[0]), self.STANCE_Y)
             self.grasp_off = d.obj_pos("tart_pan") - d.eef_pos()
@@ -1848,12 +1865,47 @@ class GuestChef(FullChef):
             raise Failed(f"only {got} grains of the {name} went into the {vessel}")
         return got
 
+    # Back into the fridge, on the upper shelf's back row, at the home of the lemon that was
+    # taken (lemon_1 and lemon_2 stay at the other two): FullChef.half_into's fridge slot
+    # (4.56, -0.57) lies where the guest saucepans' front row goes (slot 2), and the lemon
+    # tart's egg slot (4.74, -0.50) on lemon_2. The egg goes to the left of the half.
+    HALF_FRIDGE_SLOT = (4.455, -0.50)
+    EGG_FRIDGE_SLOT = (4.345, -0.50)
+
+    @contextmanager
+    def _half_fridge_slot(self):
+        """FullChef.half_into builds its fridge slot from the literal (4.56, -0.57): while it
+        runs, lemon_tart_full's numpy hands back HALF_FRIDGE_SLOT for that one array."""
+        from owb.scripts import lemon_tart_full as ltf
+
+        real, slot = ltf.np, self.HALF_FRIDGE_SLOT
+
+        class _Np:
+            def __getattr__(self, key):
+                return getattr(real, key)
+
+            @staticmethod
+            def array(obj, *a, **k):
+                if isinstance(obj, list) and len(obj) == 3 and obj[0] == 4.56 and obj[1] == -0.57:
+                    obj = [slot[0], slot[1], obj[2]]
+                return real.array(obj, *a, **k)
+
+        ltf.np = _Np()
+        try:
+            yield
+        finally:
+            ltf.np = real
+
     def half_to(self, piece, which, vessel, aside=(0.0, 0.0)):
         """Half `which` (0: the piece's own body, 1: its half B) of a cut butter, lemon or
-        strawberry into `vessel` (bowl, saucepan_j): FullChef.half_into with the piece aliased
-        as the lemon tart's butter or lemon and the guest sizes in."""
+        strawberry into `vessel` (bowl, saucepan_j, or the fridge for a lemon half):
+        FullChef.half_into with the piece aliased as the lemon tart's butter or lemon and the
+        guest sizes in."""
         kind = gprep.kind_of(piece)
         as_name = "lemon" if kind == "lemon" else "butter"
+        if vessel == "fridge":
+            with self.alias(**{as_name: piece}), self.sizes_of(**{as_name: piece}), self._half_fridge_slot():
+                return self.half_into(as_name, which, "fridge", aside=aside)
         with self.alias(**{as_name: piece}), self.sizes_of(**{as_name: piece}):
             v = vessel
             if v in gprep.SAUCEPANS and v != "saucepan":
@@ -1899,7 +1951,18 @@ class GuestChef(FullChef):
         if lump is None:
             raise Failed(f"there is nothing to tip out of the {vessel}")
         if vessel != "bowl":
-            return self.tip_by_wall(vessel, pan, lump)
+            # one pair at a time on worktop zone 3: the tart pan to TIP_PAN_SPOT, the saucepan
+            # beside it (tip_stage); after the tip the filled pan goes back to its own spot and
+            # the empty saucepan onto the stove, so the next pair finds the places free
+            staged = self.stage_pan_at(pan, self.TIP_PAN_SPOT)
+            upright = self.tip_by_wall(vessel, pan, lump)
+            if staged is not None:
+                self.move_tart_pan(pan, self.counter_spot(pan))
+            k = self.free_stove_slot()
+            if k is not None:
+                self.saucepan_to_stove(vessel, k)
+            return upright
+        staged = self.stage_pan_for_tip(pan)
         bodies = self.view._bodies
         saved_b, saved_t = dict(bodies), dict(self.TIP_LUMP)
         bodies.update({"dough": lump, "curd": lump})
@@ -1916,7 +1979,59 @@ class GuestChef(FullChef):
         self.d.say(f"{lump} is now in {where}; the {vessel} upright: {upright}")
         if where != pan:
             raise Failed(f"the {lump} did not land in the {pan} (it is in {where})")
+        if staged is not None:
+            # back to the left worktop, out of zone 3 (the next pan is staged there)
+            self.move_tart_pan(pan, self.counter_spot(pan, prefer=tuple(staged)))
         return upright
+
+    def move_tart_pan(self, name, spot):
+        """Tart pan `name` (empty or with its crust) from the worktop to `spot` (x, y) on it."""
+        d = self.d
+        d.say(f"{name}: moved from {np.round(d.obj_pos(name)[:2], 3)} to {np.round(spot, 3)}")
+        self.tart_pan_up(name)
+        with self.alias(tart_pan=name):
+            self.grasp_off = d.obj_pos("tart_pan") - d.eef_pos()
+            self.drive(self.stand_x(spot[0] - self.grasp_off[0]), self.STANCE_Y)
+            self.grasp_off = d.obj_pos("tart_pan") - d.eef_pos()
+            z = self.COUNTER_Z - self.env.objects["tart_pan"].bottom_offset[2] + 0.005
+            self.place("tart_pan", [spot[0], spot[1], z], above=0.10, retreat=(0, -0.03, 0.12))
+            d.wait(8)
+        self.home()
+        if name not in self.env._env._sense_flow()["on_counter"]:
+            raise Failed(f"the {name} is not on the counter: {np.round(d.obj_pos(name), 3)}")
+
+    TIP_PAN_SPOT = (3.84, -0.47)  # the lemon tart's tart-pan spot: the saucepan's tip is staged beside it
+
+    def stage_pan_at(self, pan, spot):
+        """Tart pan `pan` to the free spot nearest `spot` on the worktop, unless it is within
+        5 cm of it already; returns where it stood, or None."""
+        p = np.asarray(self.d.obj_pos(pan)[:2], float)
+        if np.linalg.norm(p - np.asarray(spot)) < 0.05:
+            return None
+        self.move_tart_pan(pan, self.counter_spot(pan, prefer=tuple(spot)))
+        return p
+
+    def stage_pan_for_tip(self, pan):
+        """The tart pan beside the bowl (TIP_STAGE_DX to its right) for the crust tip, when it
+        stands further than TIP_NEAR from it (the pans wait on the left worktop: FullChef's tip
+        carries the bowl to a far pan, and a far tip lost the lump; phase 6 log). Returns where
+        the pan stood, or None when it was tipped onto where it stands."""
+        d = self.d
+        b = np.asarray(d.obj_pos("bowl")[:2], float)
+        p = np.asarray(d.obj_pos(pan)[:2], float)
+        if np.linalg.norm(p - b) < self.TIP_NEAR:
+            return None
+        for dx, dy in ((self.TIP_STAGE_DX, -0.02), (self.TIP_STAGE_DX, 0.06), (self.TIP_STAGE_DX + 0.05, -0.02)):
+            want = b + np.array([dx, dy])
+            try:
+                spot = self.counter_spot(pan, prefer=tuple(want))
+            except Failed:
+                continue
+            if np.linalg.norm(np.asarray(spot) - b) < self.TIP_NEAR - 0.02:
+                self.move_tart_pan(pan, spot)
+                return p
+        d.say(f"{pan}: no room beside the bowl; the bowl is carried to it")
+        return None
 
     TIP_FROM = (-0.22, -0.03)  # the saucepan's origin from the tart pan's centre when tipping
 

@@ -190,10 +190,15 @@ def kitchen_sequence(env, orders, living):
     # ---- before the break: pans chilled, ingredients home, tools washed and home
     for n in ("flour", "sugar"):
         seq += [S("open", box(n)), S("put", ("item", n), box(n)), S("close", box(n))]
+    # the egg, the unused lemon half and any leftover whole strawberries first, onto the upper
+    # shelf's back row, before the saucepans' front row is in the way of the hand
     seq += [S("open", fridge)]
+    seq += [S("put", ("item", "egg"), fridge)] + [S("add", ("half", h), fridge) for h in lemon_halves]
+    # whole strawberries a failed punnet take left on the worktop go back too (ingredients_restored;
+    # expanded when reached, inside this one index, so resuming keeps the indices)
+    seq += [S("leftovers", None)]
     seq += [S("put", ("item", p), fridge) for p in gprep.TART_PANS]
     seq += [S("put", ("item", s), fridge) for s in gprep.SAUCEPANS]
-    seq += [S("put", ("item", "egg"), fridge)] + [S("add", ("half", h), fridge) for h in lemon_halves]
     seq += [S("close", fridge)]
     seq += [S("open", dw)] + [S("put", ("item", n), dw) for n in ("bowl", "whisk", "knife") if homes[n] != "dishwasher"]
     seq += [S("put", ("item", n), dw) for n in ("bowl", "whisk") if homes[n] == "dishwasher"]
@@ -203,18 +208,22 @@ def kitchen_sequence(env, orders, living):
             seq += [S("open", box(n)), S("put", ("item", n), box(n)), S("close", box(n))]
     seq += [S("close", dw)]
     # ---- afternoon: out of the fridge, fill, bake again
-    # right to left on the shelf: the pinched wall has the empty side next to it
-    seq += [S("open", fridge)] + [S("take", ("item", s)) for s in reversed(gprep.SAUCEPANS)]
+    # right to left on the shelf: the pinched wall has the empty side next to it; each saucepan
+    # waits on the stove and each tart pan on its own spot on worktop zone 2, so that the tips
+    # (one pair at a time on zone 3, GuestChef.tip_into) find room
+    seq += [S("open", fridge)]
+    for s in reversed(gprep.SAUCEPANS):
+        seq += [S("take", ("item", s)), S("put", ("item", s), ("fixture", "stove"))]
     seq += [S("take", ("item", p)) for p in gprep.TART_PANS] + [S("close", fridge)]
     seq += [S("tip", ("item", s), ("item", p)) for s, p in zip(gprep.SAUCEPANS, gprep.TART_PANS)]
     seq += oven_in() + bake() + oven_out()
-    # ---- saucepans through the dishwasher (3 + 1) and home
+    # ---- saucepans through the dishwasher one at a time, and home: with three on the rack the
+    # second one's handle pick failed and it fell off the rack (phase 6 log); alone, each goes to
+    # the rack's first spot, which loads and unloads
     pans_home = box("saucepan")
-    first, last = list(gprep.SAUCEPANS[:3]), gprep.SAUCEPANS[3]
-    seq += [S("open", dw)] + [S("put", ("item", s), dw) for s in first] + [S("close", dw), S("open", dw)]
-    seq += [S("open", pans_home)] + [S("put", ("item", s), pans_home) for s in first]
-    seq += [S("put", ("item", last), dw), S("close", dw), S("open", dw), S("put", ("item", last), pans_home),
-            S("close", pans_home), S("close", dw)]
+    for s in gprep.SAUCEPANS:
+        seq += [S("open", dw), S("put", ("item", s), dw), S("close", dw), S("open", dw),
+                S("open", pans_home), S("put", ("item", s), pans_home), S("close", pans_home), S("close", dw)]
     # ---- serve: one tart per trip
     for j, pan in enumerate(gprep.TART_PANS):
         seq += [S("take", ("item", pan)), S("pass", ("door", living)), S("put", ("item", pan), ("seat", f"seat_{j}"))]
@@ -260,16 +269,19 @@ def verify_trace(directory, offscreen=False):
         if digest(env) != manifest["initial_digest"]:
             raise RuntimeError("initial state differs on replay")
         steps = rows = 0
-        latch_steps = {}
+        latch_steps, latch_digests = {}, {}
         with gzip.open(directory / ACTIONS, "rt") as f:
             for line in f:
                 row = json.loads(line)
                 for native in row["native"]:
                     env.step(np.array(native, dtype=np.float64))
                     steps += 1
-                    for k, v in milestones(env).items():
-                        if v and k not in latch_steps:
-                            latch_steps[k] = steps
+                    lo = env.tracker.latch_order
+                    if len(lo) > len(latch_steps):
+                        for k in lo:
+                            if k not in latch_steps:
+                                latch_steps[k] = steps
+                                latch_digests[k] = digest(env)
                 rows += 1
                 if steps != row["control_step"]:
                     raise RuntimeError(f"row {rows}: control step {steps}, recorded {row['control_step']}")
@@ -283,9 +295,12 @@ def verify_trace(directory, offscreen=False):
             raise RuntimeError("final state differs on replay")
         if summary.get("latch_steps") and latch_steps != summary["latch_steps"]:
             raise RuntimeError("latch steps differ on replay")
+        if summary.get("latch_digests") is not None and latch_digests != summary["latch_digests"]:
+            raise RuntimeError("the state digest at a latch step differs on replay")
         result.update(verified=True, success=bool(env.evaluator_state()["success"]), checked_rows=rows,
                       checked_control_steps=steps, checked_state_digests=True, checked_milestones_per_skill=True,
-                      latch_steps=latch_steps, final_digest=digest(env), milestones_completed=sum(final.values()),
+                      latch_steps=latch_steps, checked_latch_digests=summary.get("latch_digests") is not None,
+                      final_digest=digest(env), milestones_completed=sum(final.values()),
                       milestones_required=len(final), replayed_utc=datetime.now(timezone.utc).isoformat(),
                       scope="Feasibility and deterministic replay of the scripted skill oracle; "
                             "not evidence of learned planning or memory")
@@ -314,6 +329,24 @@ class Oracle:
         if m:
             return (cls, self.punnet[m.group(1)][int(m.group(2))] + m.group(3))
         return key
+
+    def leftovers(self):
+        """Whole strawberries out of the fridge that no filling uses (left by a failed punnet
+        take), not dropped: they go back on the shelf."""
+        from owb.tasks import guest_dessert_prep as gprep
+
+        used = set(self.punnet["strawberry"][:needed(self.orders)["strawberry"]]) if self.orders else set()
+        chef, d = self.skills.chef, self.skills.driver
+        st = self.env._sense_flow()
+        out = []
+        for n in gprep.STRAWBERRIES:
+            if n in used or chef.in_fridge_drawer(n) or self.env.prep.cut.get(n):
+                continue
+            p = d.obj_pos(n)
+            if p[2] < 0.25 or "fridge" in st["inside"].get(n, set()):
+                continue
+            out.append(n)
+        return out
 
     def sequence(self):
         if self.living is None:
@@ -371,12 +404,22 @@ def main():
     natives = []
     initial = digest(env)
 
+    latch_steps = {k: None for k in env.tracker.latch_order}  # (latched before a resume: step unknown)
+    latch_digests = {}
+
     def counted(a):
         nonlocal steps
         steps += 1
         if args.trace:
             natives.append(np.asarray(a, dtype=np.float64).tolist())
-        return raw(a)
+        r = raw(a)
+        lo = env.tracker.latch_order
+        if len(lo) > len(latch_steps):  # the exact control step of each latch, and the state digest then
+            for k in lo:
+                if k not in latch_steps:
+                    latch_steps[k] = steps
+                    latch_digests[k] = digest(env)
+        return r
 
     env.step = counted
     stream = out = None
@@ -413,7 +456,6 @@ def main():
                                      native=natives, milestones=done, digest=digest(env)), allow_nan=False) + "\n")
         natives.clear()
 
-    latch_steps = {}
     i = start
     failed = None
     t_run = time.time()
@@ -432,6 +474,24 @@ def main():
                 oracle.orders = want
             continue
         skill, target, dest, direction = seq[i]
+        if skill == "leftovers":
+            extras = oracle.leftovers()
+            print(json.dumps(dict(i=i, leftovers=extras)), flush=True)
+            for n in extras:
+                a = dict(skill="put", target=ids[("item", n)], destination=ids[("fixture", "fridge")], direction="none")
+                said = skills.run(a) + senses.update()
+                record(i, 0, "put", ("item", n), ("fixture", "fridge"), "none", said)
+                print(json.dumps(dict(i=i, skill="put", target=n, dest="fridge", feedback=said, error=skills.last_error)), flush=True)
+                if skills.last_error and args.stop_on_fail:
+                    failed = dict(i=i, skill="put", target=("item", n), error=skills.last_error)
+                    break
+            if failed:
+                break
+            i += 1
+            if args.save_states:
+                ckpt.save(os.path.join(args.save_states, "last.pkl"), env, skills, extra(i))
+                ckpt.save(os.path.join(args.save_states, f"s{i:03d}.pkl"), env, skills, extra(i))
+            continue
         target, dest = oracle.resolve(target), oracle.resolve(dest)
         before = set(k for k, v in milestones(env).items() if v)
         is_punnet = skill == "take" and target[0] == "fixture" and target[1].endswith("_punnet")
@@ -451,13 +511,12 @@ def main():
             kind = target[1].split("_")[0]
             got = [n for n, was in punnet_before.items() if was and not skills.chef.in_fridge_drawer(n)
                    and gprep.kind_of(n) == kind]
+            # a retry leaves the first piece where it fell: name the one resting on the worktop
+            got.sort(key=lambda n: not (0.85 < skills.driver.obj_pos(n)[2] < 1.0 and -0.75 < skills.driver.obj_pos(n)[1] < 0.0))
             oracle.punnet[kind] += got[:1]
         if skill == "read" and target[1].startswith("name_card"):
             oracle.reads.append((target[1], said))
         done = [k for k, v in milestones(env).items() if v]
-        for k in done:
-            if k not in latch_steps:
-                latch_steps[k] = steps
         new = [k for k in done if k not in before]
         print(json.dumps(dict(i=i, skill=skill, target=target[1], dest=dest[1] if dest else None, direction=direction,
                               feedback=said, error=skills.last_error, control_steps=steps - s0,
@@ -494,6 +553,7 @@ def main():
         summary = dict(seed=args.seed, success=bool(ev["success"]), milestones=final,
                        milestones_completed=sum(final.values()), milestones_required=len(final),
                        control_steps=steps, simulated_seconds=float(env.sim.data.time), latch_steps=latch_steps,
+                       latch_digests=latch_digests,
                        final_digest=digest(env), actions_sha256=sha(out / ACTIONS), orders=oracle.orders,
                        scores={k: ev["guest_dessert"].get(k) for k in ("fruit_counts", "door_return", "seat_binding")}
                        if "guest_dessert" in ev else None)
