@@ -34,8 +34,11 @@ load knob; see [memory-dimensions.md](memory-dimensions.md).
 Teyvat has no WM probe. Its probes (`WM-TA06`, `WM-TB09`, `WM-TB10`) lived only in
 the legacy reference courses and full-scale Task B, which were removed so that
 Teyvat has one world; the branching tasks have none yet.
-`WM-LT2` belongs to the 21-milestone lemon-tart procedure; the code still scores
-the previous nine milestones, so only `WM-LT1` is implemented. The lemon-tart
+`WM-LT1` and `WM-LT2` are reported in the summary format below by the
+21-milestone lemon tart (`evaluator_state()["working_memory"]`, see
+[mobile-manipulation-tasks.md](mobile-manipulation-tasks.md#memory-reporting)); the
+cue is the order the agent itself found turning the knobs up, so it emits no
+`wm_cue_read` events and `decisions` in its delays is left to the runner. The lemon-tart
 knobs give physical feedback per knob (a knob out of turn is held), so its
 primary score is reaching `knobs_zeroed` with no blocked turn rather than a
 judged complete entry.

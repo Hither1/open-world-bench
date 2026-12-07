@@ -162,4 +162,6 @@ Interpretation notes:
 - Each bank is a single seed and covers a single reference route. Held-out
   seeds need their own banks.
 - Teyvat is not wired in yet; its branching tasks run through the generic
-  `owb.scripts.benchmark` runner without checkpoint starts. The lemon tart has no model runner.
+  `owb.scripts.benchmark` runner without checkpoint starts. The lemon tart has checkpoint starts behind `owb.make_env` from its verified
+  skill-oracle traces ([mobile-manipulation-tasks.md](mobile-manipulation-tasks.md#checkpoint-starts));
+  its observation-only model runner does not use them yet.

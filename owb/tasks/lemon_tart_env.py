@@ -222,6 +222,7 @@ class LemonTart(Kitchen):
                 FRIDGE, *[fixture.name for fixture in self.drawers], *[fixture.name for fixture in self.cabinets]
             )
             self.tracker = flow.FlowTracker(self.homes, self.storage_ids)
+            self.tracker.knob_control = self.knob_control  # labels the WM summary (matched control)
             self.init_robot_base_ref = self.fridge
             return
         self.homes = assign_homes([fixture.name for fixture in self.drawers], self.rng)

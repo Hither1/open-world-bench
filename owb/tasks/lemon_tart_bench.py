@@ -45,6 +45,11 @@ class LemonTartConfig:
     # The matched control of the knob-memory probe: the instruction states the knob
     # order (docs/working-memory-probes.md). Off for the scored task.
     knob_control: bool = False
+    # Checkpoint start (docs/checkpoint-starts.md): replay a verified trace directory's
+    # prefix to the state after `start_milestones` milestones before the agent acts.
+    # Label such episodes apart from full ones (it is in the recorded native config).
+    checkpoint_bank: str | None = None
+    start_milestones: int = 0
 
 
 FINGERS_STILL = 0.01  # finger speed (m/s) below which a commanded grip has settled
@@ -112,6 +117,9 @@ class LemonTartBenchEnv:
         m = self.env.sim.model  # robosuite builds the sim in reset
         self._torso_qadr = m.get_joint_qpos_addr(TORSO_JOINT)
         self._center = m.site_name2id("mobilebase0_center")
+        self.checkpoint = None
+        if self.cfg.start_milestones:
+            raw = self._start_from_checkpoint()
         self._fingers = tuple(raw["robot0_gripper_qpos"])
         self.t0 = float(self.env.sim.data.time)
         self.elapsed = 0.0
@@ -122,8 +130,23 @@ class LemonTartBenchEnv:
         self._grip = _Grip(self)
         self.senses = Senses(self.env, self._grip)
         self.info = dict(milestones=dict(self.env.tracker.public_state()["milestones"]), success=False,
-                         feedback=[], control_steps=0)
+                         feedback=[], control_steps=0, checkpoint=self.checkpoint)
         return self._observation(raw), dict(self.info)
+
+    def _start_from_checkpoint(self):
+        from ..scripts.lemon_tart_checkpoints import restore
+
+        if not self.cfg.checkpoint_bank:
+            raise ValueError("start_milestones needs checkpoint_bank (a verified trace directory)")
+        camera = f"{self.cfg.camera}_image"
+        self.env.modify_observable(camera, "active", False)  # no rendering while replaying
+        try:
+            entry = restore(self.env, self.cfg.checkpoint_bank, int(self.cfg.start_milestones))
+        finally:
+            self.env.modify_observable(camera, "active", True)
+        self.checkpoint = dict(bank=str(self.cfg.checkpoint_bank), milestones=entry["milestones"],
+                               milestone=entry["milestone"], actions=entry["actions"], digest=entry["digest"])
+        return self.env._get_observations(force_update=True)
 
     # ---- acting ----
     def step(self, action):

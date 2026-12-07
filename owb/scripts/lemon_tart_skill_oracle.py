@@ -193,6 +193,8 @@ def verify_trace(directory, offscreen=False):
         result.update(verified=True, success=all(final.values()), checked_rows=rows, checked_control_steps=steps,
                       checked_state_digests=True, checked_milestones_per_skill=True, final_digest=digest(env),
                       milestones_completed=sum(final.values()), milestones_required=len(final),
+                      memory={key: env.evaluator_state().get(key)  # evaluator-only, recomputed on replay
+                              for key in ("knob_memory", "working_memory", "spatial_memory")},
                       replayed_utc=datetime.now(timezone.utc).isoformat(),
                       scope="Feasibility and deterministic replay of the scripted skill oracle; "
                             "not evidence of learned planning or memory")
@@ -308,7 +310,8 @@ def main():
                        milestones_completed=sum(final.values()), milestones_required=len(final),
                        control_steps=steps, simulated_seconds=float(env.sim.data.time), skills_run=len(seq),
                        final_digest=digest(env), actions_sha256=sha(out / ACTIONS),
-                       knob_memory=ev.get("knob_memory"), knobs=env.knob_state())
+                       knob_memory=ev.get("knob_memory"), working_memory=ev.get("working_memory"),
+                       spatial_memory=ev.get("spatial_memory"), knobs=env.knob_state())
         write_json(out / "summary.json", summary)
         print("trace written to", out, flush=True)
 

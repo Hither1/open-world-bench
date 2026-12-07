@@ -291,6 +291,55 @@ def test_knob_memory_marks_unreached_steps():
     assert memory["first_attempt_correct_count"] == 0
 
 
+
+def test_working_memory_summary_uses_the_shared_format():
+    run = _Run()
+    t = run.tracker
+    t.done["crust_loaded"] = True
+    run.tick()
+    for k in ORDER:
+        run.turn(k, 0.5)
+    cue = run.step  # up1 solved here: the agent's own cue for WM-LT1
+    run.turn("temperature", 0.0)
+    run.wrong(lock.RESET_ON)  # WM-LT1's first attempt is wrong
+    wrong_at = run.step
+    for k in reversed(ORDER):
+        run.turn(k, 0.0)
+    solved_at = run.step
+    t.done["tart_loaded"] = True
+    for k in ORDER:
+        run.turn(k, 0.5)
+    for k in reversed(ORDER):
+        run.turn(k, 0.0)
+    wm = t.evaluator_state()["working_memory"]
+    assert set(wm) == {"WM-LT1", "WM-LT2"} and "working_memory" not in t.public_state()
+    one, two = wm["WM-LT1"], wm["WM-LT2"]
+    keys = {"milestone", "kind", "load", "control", "solved", "attempts", "first_attempt_correct",
+            "cue_reads", "first_attempt_delay", "solve_delay"}
+    assert set(one) == set(two) == keys
+    assert (one["milestone"], one["kind"], one["load"], one["control"]) == ("knobs_zeroed", "reverse", 3, False)
+    assert one["solved"] and one["attempts"] == 2 and one["first_attempt_correct"] is False and one["cue_reads"] == 1
+    assert one["first_attempt_delay"]["control_steps"] == wrong_at - cue
+    assert one["solve_delay"] == dict(decisions=None, control_steps=solved_at - cue, seconds=(solved_at - cue) * 0.05)
+    assert two["milestone"] == "knobs_zeroed_again" and two["attempts"] == 1 and two["first_attempt_correct"] is True
+    assert two["first_attempt_delay"] == two["solve_delay"] and two["solve_delay"]["control_steps"] == 30
+
+
+def test_spatial_memory_scores_the_first_door_opened_on_the_way_back():
+    run = _Run()
+    t = run.tracker
+    assert t.spatial_memory_summary()["first_open_correct"] is None
+    t.done["ingredients_out"] = True
+    state = run.state()
+    state["inside"]["flour"] = set()  # out on the counter: its drawer d1 is where it goes back
+    for opened in ({"d1"}, {"d1", "d4"}):  # then the knife's drawer, where no ingredient goes
+        state["open"] = set(opened)
+        t.update(state)
+    s = t.evaluator_state()["spatial_memory"]
+    assert s["first_open_correct"] is True and s["opens_during_restore"] == 2 and s["wrong_opens"] == 1
+    assert s["milestone"] == "ingredients_restored" and not s["solved"]
+
+
 # ---------- the real kitchen ----------
 
 def test_env_wrong_turn_resets_and_knob_control_is_recorded():

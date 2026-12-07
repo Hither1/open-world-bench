@@ -159,7 +159,30 @@ One decision holds the action for `decision_seconds / 0.05` control steps (20 Hz
 
 **Info.** `info["native"]["feedback"]` lists what the robot felt or heard during the decision, the phrases of the model pilots' low-level interface: the gripper closing on something or nothing (said once the fingers stop), something slipping out, the oven's clicks, a locked door, a knob that will not turn (all three go back), a cut, and doors opening and closing. `info["metrics"]["milestones"]` lists the milestones reached; `task_progress` is that count over 21 and `success` is all 21, which ends the episode (`terminated`). `env.native.evaluator_state()` has what only the evaluator sees: homes, `opens_during_restore`, `wrong_opens` and `knob_memory`.
 
-`tests/test_lemon_tart_bench.py` covers the spaces, masks, feedback and resets.
+Checked: the seed-7 reference trace, fed through `make_env(..., decision_seconds=0.05)` one native action per decision, reaches the same state digest after every skill, the same final digest and 21/21 (58,377 decisions). `tests/test_lemon_tart_bench.py` covers the spaces, masks, feedback and resets.
+
+### Checkpoint starts
+
+As in [checkpoint-starts.md](checkpoint-starts.md), an episode can begin after K milestones from a verified reference state. The bank is a verified skill-oracle trace directory in `assets/evaluation/lemon-tart-v1/` plus its `checkpoints.json`, written by `python -m owb.scripts.lemon_tart_checkpoints index DIR`. Checkpoint K is the state at the end of the skill in which the K-th milestone latched (the reference has set things down and let go); each entry has the control steps to replay, the state digest there, the milestones done, and `segment_actions`, the reference's control steps to the next checkpoint (a yardstick, not an expected length; it is 0 where two milestones latch in one skill). K = 0 is the reset.
+
+```python
+from owb.tasks.lemon_tart_bench import LemonTartConfig
+cfg = LemonTartConfig(checkpoint_bank="assets/evaluation/lemon-tart-v1/skill-oracle-seed-7", start_milestones=9)
+env = owb.make_env("mobile_manipulation/lemon-tart-v1", seed=7, native_config=cfg)
+obs, info = env.reset(seed=7)  # info["native"]["checkpoint"] says where it starts
+```
+
+Reset replays the prefix with the camera off (the per-step sensing still runs: about 13 control steps a second on vector, so checkpoint 3 of seed 7, 14,009 steps, takes 18 minutes and the last ones over an hour) and checks the initial digest and the digest at the checkpoint; a bank from another seed or initial state is refused. The agent never sees the prefix. `task_progress` counts the prefix's milestones too: report the milestones gained after the start, and label checkpoint episodes apart from full ones (`start_milestones` is in the recorded native config). `python -m owb.scripts.lemon_tart_checkpoints check DIR --milestones 3 9` restores by replay and checks. `owb run` starts from reset only; the observation-only model runner has no checkpoint starts yet.
+
+### Memory reporting
+
+`evaluator_state()` (and `env.native.evaluator_state()` behind `make_env`), the skill oracle's `summary.json`, and its `verification.json` (recomputed on replay, under `memory`) report three evaluator-only blocks:
+
+- `knob_memory`: the four knob steps (above).
+- `working_memory`: `WM-LT1` (`knobs_zeroed`) and `WM-LT2` (`knobs_zeroed_again`) in the shared summary format of [working-memory-probes.md](working-memory-probes.md): `milestone`, `kind` (`reverse`), `load` (3), `control` (`knob_control`), `solved`, `attempts` (wrong turns, plus the solve), `first_attempt_correct`, `cue_reads`, `first_attempt_delay` and `solve_delay`. The cue is the agent's own: the order it found on the way up (`up1`, then `up2`). Delays run from the end of that turn-up, in control steps and simulated seconds; `decisions` is left to the runner (None).
+- `spatial_memory`: `opens_during_restore`, `wrong_opens` (storage doors opened during the restore where no unreturned ingredient, nor the card, belongs) and `first_open_correct`, whether the first door opened on the way back was one of those homes (None before any).
+
+The skill oracle opens the right doors by construction, so its traces show the reporting, not memory.
 
 ### What is implemented
 
