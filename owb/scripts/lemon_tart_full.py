@@ -601,13 +601,24 @@ class FullChef(MixChef, LockChef):
         return self.pick_rim(name, cup["radius"], toward=(toward[0], toward[1]), pitch_deg=pitch_deg, inset=0.004,
                              under=-(geo["rim"] - 0.012), tries=tries)
 
+    def drawer_stance_gap(self, drawer, name):
+        """How far behind the open drawer's handle the base stands to take `name` out: 0.20 m,
+        or 0.15 m for something low down and far back, which the arm does not reach from
+        there (seed 19: the sugar at the back of the lowest drawer, the shoulder at its limit
+        4 cm above it). Nearer than about 0.10 the base pushes the drawer in."""
+        handle, _ = self.drawer_state(drawer)
+        p = self.d.obj_pos(name)
+        if p[2] < 0.45 and p[1] - (handle[1] - 0.20) > 0.55:
+            return 0.15
+        return 0.20
+
     def lift_from_drawer(self, drawer, name):
         """Stand in front of the open drawer, take hold of `name` the way that suits it,
         lift it out and draw the arm in."""
         d = self.d
         handle, _ = self.drawer_state(drawer)
         self.home()
-        d.base_goto([handle[0], handle[1] - 0.20], np.pi / 2)
+        d.base_goto([handle[0], handle[1] - self.drawer_stance_gap(drawer, name)], np.pi / 2)
         obj = self.env.objects[name]
         if name == "saucepan":
             self.pick_pan_rim(toward_x=handle[0])
