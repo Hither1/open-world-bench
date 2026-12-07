@@ -1407,8 +1407,11 @@ class GuestChef(FullChef):
             d.base_goto([x, min(lane, y)], yaw, tol=0.05, yaw_tol=0.06, vmax=self.HOLD_VMAX, max_steps=1500)
         return d.base_goto([x, y], yaw, vmax=self.HOLD_VMAX)
 
-    def piece_down(self, name, spot):
-        """The held piece onto the worktop at `spot` (x, y)."""
+    def piece_down(self, name, spot, again=True):
+        """The held piece onto the worktop at `spot` (x, y). A piece that comes to rest on
+        top of something (a strawberry on a butter: the knife then stopped on it four times
+        and the butter was not cut; phase 6 trace) is picked up once more and set down at a
+        new spot."""
         d = self.d
         self.grasp_off = d.obj_pos(name) - d.eef_pos()
         self.drive_gently(self.stand_x(spot[0] - self.grasp_off[0]), self.STANCE_Y)
@@ -1440,6 +1443,13 @@ class GuestChef(FullChef):
             d.say(f"{name} came to rest at {np.round(p, 3)}, off its spot but on the worktop")
             return
         if np.linalg.norm(p[:2] - np.asarray(spot)) > 0.04 or abs(p[2] - (z - 0.003)) > 0.02:
+            if again and 0.85 < p[2] < 1.2 and -0.75 < p[1] < 0.0 and np.linalg.norm(p - d.eef_pos()) > 0.04:
+                d.say(f"{name} came to rest on something at {np.round(p, 3)}; picking it up again")
+                self.home()
+                self.drive(self.stand_x(p[0]), self.STANCE_Y)
+                self.take_top(name, self.piece_points(skip=(name,), near=p))
+                self.carry(fwd=0.40)
+                return self.piece_down(name, self.piece_spot(name), again=False)
             raise Failed(f"the {name} did not end up at {np.round(spot, 3)}: it is at {np.round(p, 3)}")
 
     def piece_into(self, name, vessel):

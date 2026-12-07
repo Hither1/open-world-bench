@@ -527,8 +527,12 @@ def main():
         i += 1
         # "already out" is benign only for an item standing on the worktop (it came out with a
         # neighbour); one on the floor is a failure
-        benign = (skills.last_error == "refused: it is already out" and target[0] == "item"
-                  and target[1] in env._sense_flow()["on_counter"])
+        # "already cut" (one stroke of the knife cut two butters lying side by side), "already
+        # open" or "already closed": the state the skill was for already holds
+        benign = ((skills.last_error == "refused: it is already out" and target[0] == "item"
+                   and target[1] in env._sense_flow()["on_counter"])
+                  or skills.last_error in ("refused: it is already cut", "refused: it is already open",
+                                           "refused: it is already closed"))
         if args.save_states:
             if skills.last_error and not benign:
                 # the state after a failed skill: for a look, not to go on from (last.pkl stays the last good one)
