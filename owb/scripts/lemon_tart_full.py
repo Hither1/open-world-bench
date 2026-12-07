@@ -3557,6 +3557,8 @@ class FullChef(MixChef, LockChef):
             self.unlock_elbow()
         self.onto_rack(name)
 
+    WHISK_LIFT_OFF = 0.06  # straight up off the whisk once let go on the rack
+
     def onto_rack(self, name, avoid=()):
         """Set the held tool down on the pulled-out rack: the knife in the cutlery tray, the
         whisk in the bowl if it is on the rack and not in `avoid`, anything else on the free
@@ -3640,6 +3642,12 @@ class FullChef(MixChef, LockChef):
             self.rack_lower(name, xy, min_z=self.cup("bowl")["rim"] + 0.02)
         else:
             self.rack_lower(name, xy, reach_y=self.RACK_POT_REACH_Y if name == "saucepan" and not front_grip else None)
+        if name == "whisk":
+            # Straight up off it first. Drawn out at once, the open fingers still round
+            # its handle pulled the whisk out of the bowl onto the door (seed 1), and the
+            # closing door knocked it to the bottom of the machine.
+            e = d.eef_pos()
+            d.arm_line([e[0], e[1], e[2] + self.WHISK_LIFT_OFF], speed=0.008, max_steps=40, tol=0.02, quiet=True)
         # out from under the counter's edge and up, before the arm is drawn in
         d.arm_line([d.eef_pos()[0], -0.95, d.eef_pos()[2] + 0.04], speed=0.012, max_steps=50, tol=0.03, quiet=True)
         d.arm_line([d.eef_pos()[0], -0.95, 1.20], speed=0.012, max_steps=70, tol=0.03, quiet=True)
