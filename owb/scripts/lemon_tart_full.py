@@ -1680,6 +1680,9 @@ class FullChef(MixChef, LockChef):
         """World direction from the whisk's handle to its head."""
         return self.d.obj_R("whisk") @ self.whisk_shape()["dir"]
 
+    WHISK_HAND_CCW = np.deg2rad(10.0)  # see stir()
+    WHISK_HAND_MAX_OFF = np.deg2rad(25.0)  # from across the handle, at most
+
     def stir(self, vessel, rest):
         """Fetch the whisk, stand it head down in the vessel, stir, and lay it down at `rest`."""
         d = self.d
@@ -1690,6 +1693,17 @@ class FullChef(MixChef, LockChef):
         Ro = d.obj_R("whisk")
         head = self.whisk_head()
         axis = head[:2] if head[1] > 0 else -head[:2]
+        if head[1] > 0:
+            # The hand at least WHISK_HAND_CCW counterclockwise of straight ahead (a few
+            # degrees off across the handle grip just as well). The half turn below to stand the
+            # whisk up then finds the same arm pose each time. Straight or clockwise of that
+            # (seed 19: 5 deg clockwise; seed 7, which worked: 11 deg counterclockwise),
+            # joint 7 ran onto its stop, the whisk hung 16 deg off plumb, the hand stayed
+            # 8 cm above its goal and the head never got into the bowl.
+            a = float(np.arctan2(-axis[0], axis[1]))
+            if a < self.WHISK_HAND_CCW:
+                a = min(self.WHISK_HAND_CCW, a + self.WHISK_HAND_MAX_OFF)
+                axis = np.array([-np.sin(a), np.cos(a)])
         off = Ro @ self.whisk_grip()
         Chef.pick(self, "whisk", pitch_deg=90, heading=(axis[0], axis[1]), offset=tuple(off), lift=0.12, back=0.10, hold_tol=0.12)
         d.arm_line([d.eef_pos()[0], d.eef_pos()[1], 1.16], speed=0.015, max_steps=40, tol=0.02, quiet=True)
