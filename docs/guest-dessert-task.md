@@ -872,4 +872,22 @@ The oracle was run on seed 1 one stage at a time from checkpoints (`runs/oracle/
 13. **Butter_2 not cut.** The blade went down four times and stopped 2.5 butter heights up, because the knife's handle lay on the lemon 15 cm to the left (contacts `knife_main`-`lemon_main`). Two fixes:
     - `piece_spot` keeps pieces out of the knife's lane over every uncut piece (5 cm either side in y, 22 cm in x). Butters beside butters are allowed.
     - `cut_edge_point` also checks the whole knife, handle included (`blade_hits`), and moves the edge point along the edge when something is under it.
+14. **Pieces carried to the far worktop.** With the lanes kept, pieces were sent to x 2.17 and fell on the way. On the way back from one such trip, the hand took the egg to the fridge: the egg was "stored" again, and `ingredients_out` did not latch.
+    - `piece_spot` now tries the near worktop strictly first, then packed closer there (`PIECE_SEP_NEAR` 0.036 m, 6 mm from any point), and only then a far worktop.
+    - A strawberry's own lane is not kept.
+    - A piece that slips out onto the worktop, or comes to rest off its spot but on the worktop, counts as set down.
+15. **Strawberry cuts on the crowded worktop.** Two of four strawberries were cut. Each of the others failed four times: the knife came down onto a tart pan's rim or a cut strawberry's halves (blade stopped at 0.8 of the piece's height). One tried from an unreachable stance (offset 0.3 m).
+
+**Status at the stop (2026-12-07, 17:55).** Seed 1 reached 7 of 30 milestones (`butter_cut`), skills 0-71 done. The furthest good checkpoints are on vector, in `runs/oracle/ck_f/`:
+- `s072.pkl`: next skill 72, cut strawberry #3;
+- `m07_butter_cut.pkl` and `m06_ingredients_out.pkl`.
+
+Resume with `--resume runs/oracle/ck_f/s072.pkl --save-states DIR --stop-on-fail --retries 4`. `runs/dev/fixup.py` runs extra skills from a checkpoint, and can set the oracle's punnet naming, before saving one to resume from.
+
+Open, in the order the oracle meets them:
+- **The worktop by the fridge is too full** for every pan, tool, ingredient and fruit piece at once. This is behind items 9, 12, 13, 14 and 15. The likely fix is to stand the tart pans on another worktop (or the bowl, flour and sugar), so that fruit, butter and knife have zone 3 to themselves. This needs a replay from `s024`.
+- **Extra strawberries.** Each strawberry retry leaves one more out of the fridge, and `ingredients_restored` wants every unused unit back in. The oracle has no step to put them back.
+- **Fridge slot 3** for the fourth saucepan (item 6).
+- **Dishwasher unload** of the second saucepan (item 8).
+- Not reached yet: the crust stage, the oven with all four pans, the fillings, the break, the afternoon and serving.
 
