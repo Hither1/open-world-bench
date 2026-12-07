@@ -459,6 +459,9 @@ class GuestPrepKit(prep.PrepKit):
         self._sleep = {}  # container -> dict(idx, local, pos, rot) while its grains sleep
         self._still = {name: 0 for name in GRAINS}
         self.sleep_count = 0  # times a container's grains went to sleep (diagnostic)
+        # grains taken out of the scene by mixing (guest_dessert_mix): parked
+        # under the floor with no contacts and no gravity until the next reset
+        self.frozen = {name: np.zeros(spec["count"], bool) for name, spec in GRAINS.items()}
 
     # ---------- model ----------
     def sources(self):
@@ -653,8 +656,8 @@ class GuestPrepKit(prep.PrepKit):
         import mujoco
 
         sim = self.env.sim
-        key = id(sim.model._model)
-        if self._ids is not None and self._ids["key"] == key:
+        key = sim.model._model  # the object: an id() can be reused after a hard reset frees the old model
+        if self._ids is not None and self._ids["key"] is key:
             return self._ids
         m = sim.model._model
         bid = lambda n: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, n)
@@ -1061,14 +1064,30 @@ class GuestPrepKit(prep.PrepKit):
             data.qvel[ids["grain_dof"][name][idx]] = vel
         self._set_grains_live(name, idx, True)
 
-    def wake_all(self):
-        """Every grain live (reset, or before a simulator state is restored)."""
+    def wake_all(self, keep_frozen=False):
+        """Every grain live (reset, or before a simulator state is restored); with
+        `keep_frozen`, grains frozen by mixing stay frozen."""
         for name in list(self._sleep):
             self._wake_grains(name)
+        if not keep_frozen:
+            self.frozen = {name: np.zeros(spec["count"], bool) for name, spec in GRAINS.items()}
         if self.env.sim is not None:
             for name in GRAINS:
-                self._set_grains_live(name, np.arange(GRAINS[name]["count"]), True)
+                self._set_grains_live(name, np.flatnonzero(~self.frozen[name]), True)
+                if self.frozen[name].any():
+                    self._set_grains_live(name, np.flatnonzero(self.frozen[name]), False)
         self._still = {name: 0 for name in GRAINS}
+
+    def freeze_grains(self, name, idx):
+        """Grains parked by mixing: no contacts, no gravity, never woken, until the next reset."""
+        idx = np.atleast_1d(idx)
+        self.frozen[name][idx] = True
+        rec = self._sleep.get(name)
+        if rec is not None:  # a frozen grain is not one of the container's sleeping grains any more
+            keep = ~np.isin(rec["idx"], idx)
+            rec["idx"], rec["local"] = rec["idx"][keep], rec["local"][keep]
+        self.env.sim.data.qvel[self.ids()["grain_dof"][name][idx].ravel()] = 0.0
+        self._set_grains_live(name, idx, False)
 
     def update_sleep(self):
         ids = self.ids()
@@ -1098,11 +1117,14 @@ class GuestPrepKit(prep.PrepKit):
     def sleep_state(self):
         """Which containers' grains sleep, and where they sleep (to save with a simulator state)."""
         return {"sleeping": {n: {k: np.array(v) for k, v in rec.items()} for n, rec in self._sleep.items()},
-                "still": dict(self._still), "count": self.sleep_count}
+                "still": dict(self._still), "count": self.sleep_count,
+                "frozen": {n: np.array(v) for n, v in self.frozen.items()}}
 
     def restore_sleep(self, state):
         """Put the sleep bookkeeping and the grains' contact flags back after a simulator state was restored."""
-        self.wake_all()
+        self.frozen = {n: np.array(v, bool) for n, v in state.get("frozen", {}).items()} or {
+            name: np.zeros(spec["count"], bool) for name, spec in GRAINS.items()}
+        self.wake_all(keep_frozen=True)
         for name, rec in state["sleeping"].items():
             self._sleep[name] = {k: np.array(v) for k, v in rec.items()}
             self._set_grains_live(name, self._sleep[name]["idx"], False)
