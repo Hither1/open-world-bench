@@ -1281,9 +1281,10 @@ class GuestChef(FullChef):
         c = np.asarray(gprep.CUT_SPEC[gprep.kind_of(self.view.real(name))]["centre"], float)
         return 0.5 * ((pa - ra @ c) + (pb + rb @ c))
 
-    # a top grasp closing to less than this share of the piece's width is retried lower; off
-    # (0): a strawberry's normal top grasp closes to 7-10 mm of its 30 and holds (phase 6)
-    TOP_GRIP_MIN = 0.0
+    # a top grasp closing to less than this share of the piece's width is retried lower: a
+    # strawberry's good grasp closes to 10 mm of its 30; at 6-8 mm (off its middle) it stayed on
+    # the fingers when they opened over the worktop (phase 6 log)
+    TOP_GRIP_MIN = 0.30
 
     def take_top(self, name, obstacles, lift=0.10, grip_z=0.0):
         """Pick piece `name` from straight above, the fingers opened just wider than it is
@@ -1369,6 +1370,14 @@ class GuestChef(FullChef):
             raise Failed(f"the {name} dropped out of the fingers")
         return name
 
+    def on_worktop_now(self, name):
+        """`name` lies at rest on a worktop zone, at worktop height, and out of the hand."""
+        d = self.d
+        p = d.obj_pos(name)
+        z = self.COUNTER_Z + 0.5 * float(self.env.objects[name].size[2])
+        inside = any(x0 < p[0] < x1 and y0 - 0.03 < p[1] < y1 for x0, x1, y0, y1 in self.WORKTOP)
+        return bool(inside and abs(p[2] - z) < 0.03 and np.linalg.norm(p - d.eef_pos()) > 0.06)
+
     def drive_gently(self, x, y, yaw=np.pi / 2):
         """Chef.drive by the lane, at HOLD_VMAX: a strawberry held by its narrow top fell out
         of the fingers when the base set off from the fridge drawer at full speed (phase 6)."""
@@ -1386,6 +1395,10 @@ class GuestChef(FullChef):
         d = self.d
         self.grasp_off = d.obj_pos(name) - d.eef_pos()
         self.drive_gently(self.stand_x(spot[0] - self.grasp_off[0]), self.STANCE_Y)
+        if not self.held(name, 0.05) and self.on_worktop_now(name):
+            d.say(f"{name} slipped out onto the worktop at {np.round(d.obj_pos(name), 3)}")
+            self.carry(fwd=0.40)
+            return
         if not self.held(name, 0.05):
             raise Failed(f"dropped the {name} on the way to the counter (it is at {np.round(d.obj_pos(name), 3)})")
         self.grasp_off = d.obj_pos(name) - d.eef_pos()
@@ -1393,6 +1406,22 @@ class GuestChef(FullChef):
         self.place(name, [spot[0], spot[1], z], above=0.06, retreat=(0, 0, 0.10))
         d.wait(5)
         p = d.obj_pos(name)
+        if np.linalg.norm(p - d.eef_pos()) < 0.05 and p[2] > z + 0.02:
+            # stuck to a fingertip after the release (phase 6): open wide, down beside it, back up
+            d.say(f"{name}: still on the fingers after letting go; shaking it off")
+            self.open_fingers_to(0.08, steps=15)
+            e = d.eef_pos()
+            d.arm_line([e[0], e[1], z + 0.02], self.grasp_R, speed=0.006, max_steps=60, tol=0.008, quiet=True)
+            d.wait(8)
+            d.arm_line(d.eef_pos() + np.array([0, -0.04, 0.10]), self.grasp_R, speed=0.008, max_steps=50, tol=0.02,
+                       quiet=True)
+            d.wait(5)
+            p = d.obj_pos(name)
+        if (np.linalg.norm(p[:2] - np.asarray(spot)) < 0.06 and abs(p[2] - (z - 0.003)) < 0.035 and np.linalg.norm(p - d.eef_pos()) > 0.06):
+            return  # on the worktop near its spot (tilted, or leaning on a neighbour)
+        if self.on_worktop_now(name):
+            d.say(f"{name} came to rest at {np.round(p, 3)}, off its spot but on the worktop")
+            return
         if np.linalg.norm(p[:2] - np.asarray(spot)) > 0.04 or abs(p[2] - (z - 0.003)) > 0.02:
             raise Failed(f"the {name} did not end up at {np.round(spot, 3)}: it is at {np.round(p, 3)}")
 
@@ -1413,10 +1442,12 @@ class GuestChef(FullChef):
         d.arm_line(d.eef_pos() + np.array([0, 0, 0.10]), self.grasp_R, speed=0.012, max_steps=40, tol=0.02, quiet=True)
 
     PIECE_SEP = 0.05  # a piece's spot at least this far from the middle of anything on the worktop
+    PIECE_SEP_NEAR = 0.036  # packed closer on the near worktop before going to a far one
 
     # no piece right of this: at x 4.15 the lemon, carried out of the open fridge, was let go
     # 18 cm short of its spot and fell to the floor (spec, Phase 6 log)
     PIECE_X_MAX = 4.10
+    LANE_HALF, LANE_LONG = 0.05, 0.22  # the knife's lane over an uncut piece: half its width, its reach in x
 
     def piece_spot(self, name, prefer=(4.08, -0.56)):
         """A free place on the worktop for a fruit piece or a butter: counter_spot's, unless its
@@ -1431,26 +1462,59 @@ class GuestChef(FullChef):
         mids = np.array([o[0] for o in others]) if others else np.zeros((0, 2))
         rads = np.array([o[1] for o in others]) if others else np.zeros(0)
         apps = list(self.appliance_footprints().values())
+        # every point of what stands there too: a centre and half its size missed the bowl's
+        # flared rim, and a strawberry was set down on it (phase 6 log)
+        pts = self.worktop_points(skip=(name,))
+        # the knife lies along x over an uncut piece (and its handle 13 cm to the left): keep
+        # out of that lane, and keep the lane of this piece clear (butter_2's cut failed four
+        # times with the knife's handle on the lemon; spec, Phase 6 log). Butters beside
+        # butters are fine (1.8 cm high); a strawberry's own lane is not kept (4 of them, side
+        # by side, sent pieces to the far worktop, and they fell on the way).
+        def kind(n):
+            try:
+                return gprep.kind_of(n)
+            except KeyError:
+                return None
 
-        def free(p):
-            if p[0] > self.PIECE_X_MAX:
+        cut_now = self.env._env.prep.cut
+        lanes = [d.obj_pos(n)[:2] for n in cut_now
+                 if n != name and not cut_now[n] and kind(n) != "strawberry" and 0.85 < d.obj_pos(n)[2] < 1.0 and -0.75 < d.obj_pos(n)[1] < 0.0
+                 and not (kind(n) == "butter" and kind(name) == "butter")]
+
+        def in_lane(p):
+            return any(abs(p[1] - q[1]) < self.LANE_HALF and abs(p[0] - q[0]) < self.LANE_LONG for q in lanes)
+
+        def free(p, m=0.015, sep=None):
+            if p[0] > self.PIECE_X_MAX or in_lane(p):
                 return False
-            if len(mids) and np.any(np.linalg.norm(mids - p, axis=1) < np.maximum(self.PIECE_SEP, rads + own + 0.015)):
+            if len(pts) and np.min(np.linalg.norm(pts - p, axis=1)) < own + m:
+                return False
+            if len(mids) and np.any(np.linalg.norm(mids - p, axis=1) < np.maximum(sep or self.PIECE_SEP, rads + own + m)):
                 return False
             return not any(x0 - 0.03 < p[0] < x1 + 0.03 and y0 - 0.03 < p[1] < y1 + 0.03 for x0, x1, y0, y1 in apps)
 
         if free(xy):
             return xy
-        cands = []
-        for x0, x1, y0, y1 in self.WORKTOP:
-            for x in np.arange(x0 + 0.04, x1 - 0.04 + 1e-9, 0.02):
-                for y in np.arange(y0 + 0.06, y1 - 0.06 + 1e-9, 0.02):
-                    cands.append((x, y))
-        cands.sort(key=lambda c: np.hypot(c[0] - prefer[0], c[1] - prefer[1]))
-        for c in cands:
-            if free(np.asarray(c)):
-                d.say(f"{name}: worktop spot moved from {np.round(xy, 3)} to {np.round(c, 3)} (too near another item)")
-                return np.asarray(c, float)
+
+        def grid(zones, edge):
+            out = []
+            for x0, x1, y0, y1 in zones:
+                for x in np.arange(x0 + 0.04, x1 - 0.04 + 1e-9, 0.02):
+                    for y in np.arange(y0 + edge, y1 - edge + 1e-9, 0.02):
+                        out.append((x, y))
+            return sorted(out, key=lambda c: np.hypot(c[0] - prefer[0], c[1] - prefer[1]))
+
+        # the near worktop first, strictly and then packed closer (a piece carried to the far
+        # worktop fell on the way, and once the hand coming back took the egg with it; Phase 6
+        # log), and only then the far ones
+        near = [z for z in self.WORKTOP if z[0] <= prefer[0] <= z[1]] or list(self.WORKTOP[-1:])
+        far = [z for z in self.WORKTOP if z not in near]
+        for zones, edge, m, sep in ((near, 0.06, 0.015, None), (near, 0.045, 0.006, self.PIECE_SEP_NEAR),
+                                    (far, 0.06, 0.015, None)):
+            for c in grid(zones, edge):
+                if free(np.asarray(c), m, sep):
+                    d.say(f"{name}: worktop spot moved from {np.round(xy, 3)} to {np.round(c, 3)} (too near another item)")
+                    return np.asarray(c, float)
         return xy
 
     def tray(self, out):
@@ -1474,12 +1538,19 @@ class GuestChef(FullChef):
     # by side pinch was 26 cm in: the elbow ran onto its stop.
     FRIDGE_STANCE_Y = -1.12  # the lemon tart's fridge_take stance
     FRIDGE_STANCE_X = (4.30, 4.58)
-    FRIDGE_POT_PITCH = 0.14
+    FRIDGE_POT_PITCH = 0.12  # 2.2 cm between cups: set down left to right and taken right to left,
+    # the pinched (right) wall always has the empty side next to it
+    FRIDGE_POT_LEFT = 0.03  # slot 0's cup this far from the shelf's left wall
     FRIDGE_POT_SHELF = "fridge_shelf1"
     FRIDGE_TART_PITCH = 0.14  # 3.7 cm between the pans: room for the outer finger of a side pinch
     FRIDGE_TART_DEPTH = gprep.TART_PAN_RADIUS + 0.025  # the pans' centres this far behind the front edge
     FRIDGE_PAN_STANCE_X = (4.30, 4.62)
     FRIDGE_OVERHANG = 0.65  # of the tart pan's radius, while it is set down or taken (hand outside)
+
+    FRIDGE_PUSH_DEG = 80.0  # how far the door is pushed open (the lemon tart's 80 deg; the hinge stops at 90)
+
+    def fridge_push(self, open_to, hinge):
+        return super().fridge_push(max(open_to, np.deg2rad(self.FRIDGE_PUSH_DEG)), hinge)
 
     def shelf_box(self, shelf=None):
         q0, qx, qy, qz = [np.asarray(q, float) for q in self.env.fridge.get_int_sites(relative=False)[shelf or self.FRIDGE_SHELF][:4]]
@@ -1491,9 +1562,11 @@ class GuestChef(FullChef):
         (upper shelf, front row) or a tart pan's centre (lower shelf, front row)."""
         if self.base_of(name) == "saucepan":
             b = self.shelf_box(self.FRIDGE_POT_SHELF)
-            mid = 0.5 * (b["x0"] + b["x1"])
             r = 0.5 * float(gprep.SAUCEPAN_CUP_D) if hasattr(gprep, "SAUCEPAN_CUP_D") else 0.049
-            return np.array([mid + (k - 1.5) * self.FRIDGE_POT_PITCH, b["front"] + 0.03 + r])
+            # from the left wall, tight: right of x 4.70 the open door's bins and the door
+            # itself are in the way of the hand and the base (slot 3 of a centred row, at x 4.80,
+            # was dropped from either wall; spec, Phase 6 log)
+            return np.array([b["x0"] + self.FRIDGE_POT_LEFT + r + k * self.FRIDGE_POT_PITCH, b["front"] + 0.03 + r])
         b = self.shelf_box()
         mid = 0.5 * (b["x0"] + b["x1"])
         return np.array([mid + (k - 1.5) * self.FRIDGE_TART_PITCH, b["front"] + self.FRIDGE_TART_DEPTH])
@@ -1521,12 +1594,9 @@ class GuestChef(FullChef):
                            stance_x=self.FRIDGE_PAN_STANCE_X, spot=spot, torso=self.FRIDGE_POT_TORSO)
 
     def fridge_pot_side(self, x):
-        """The cup wall pinched for a saucepan at x on the upper shelf: the right one (+1), but
-        the left one (-1) in the rightmost slot. With the torso up, the right wall of slot 3
-        (0.23 m right of the base's limit) put the elbow on its stop and the saucepan fell
-        (spec, Phase 6 log); slot 3's left finger goes in the 4 cm gap next to slot 2."""
-        b = self.shelf_box(self.FRIDGE_POT_SHELF)
-        return -1.0 if x > 0.5 * (b["x0"] + b["x1"]) + self.FRIDGE_POT_PITCH else 1.0
+        """The cup wall pinched for a saucepan at x on the upper shelf: always the right one
+        (a left-wall pinch of the rightmost slot dropped it too)."""
+        return 1.0
 
     def saucepan_by_handle(self, name, stance=None, draw=(0.0, 0.0, 0.12)):
         """Take saucepan `name` from above by its handle (fingers across it, the wrist off to
@@ -2038,6 +2108,46 @@ class GuestChef(FullChef):
         self.place("knife", [spot[0], spot[1], z], R=d.goal_R, retreat=(0, 0, 0.12))
         self.home()
 
+    BLADE_CLEAR = 0.014  # nothing within this of the cutting edge's line, below BLADE_ABOVE over the floor
+    BLADE_ABOVE = 0.06
+
+    def blade_hits(self, name, along, em):
+        """How many points of what stands around `name` lie under the knife (blade and handle)
+        when point `em` of the edge (knife frame) is on the seam, the blade along `along`
+        (MixChef.cut)."""
+        d = self.d
+        pos = d.obj_pos(name)
+        floor = pos[2] - 0.5 * self.env.objects[name].size[2]
+        pts = self.obstacle_points(skip=(name, "knife"), near=pos)
+        if not len(pts):
+            return 0
+        # the whole knife, handle too (its lengthwise extent in the knife frame, y)
+        kp = (self.box_points("knife") - d.obj_pos("knife")) @ d.obj_R("knife")
+        s0, s1 = float(kp[:, 1].min() - em[1]), float(kp[:, 1].max() - em[1])
+        a = np.asarray(along[:2], float) / np.linalg.norm(along[:2])
+        rel = pts[:, :2] - pos[:2]
+        s = rel @ a
+        lat = np.abs(rel @ np.array([-a[1], a[0]]))
+        under = (s > s0 - 0.01) & (s < s1 + 0.01) & (lat < self.BLADE_CLEAR) & (pts[:, 2] < floor + self.BLADE_ABOVE)
+        return int(under.sum())
+
+    def cut_edge_point(self, name, along, hand_for):
+        """MixChef.cut_edge_point, and the blade itself clear: the edge point is moved along
+        the edge until nothing stands under the blade. Butter_2's cut failed four times with
+        the blade resting on the lemon 15 cm beside it (spec, Phase 6 log)."""
+        from owb.tasks import lemon_tart_prep as prep
+
+        em = super().cut_edge_point(name, along, hand_for)
+        if not self.blade_hits(name, along, em):
+            return em
+        heel, tip = np.asarray(prep.EDGE[0], float), np.asarray(prep.EDGE[1], float)
+        for t in sorted(self.EDGE_TRIES, key=lambda t: abs(t - 0.5)) + [0.15, 0.85, 0.1, 0.9]:
+            cand = heel + t * (tip - heel)
+            if not self.blade_hits(name, along, cand):
+                self.d.say(f"{name}: cutting with the edge at {t:.2f} from the heel, so that nothing is under the blade")
+                return cand
+        return em
+
     def cut_piece(self, name, knife_back=True):
         """Cut strawberry_k, lemon_k or butter_k lying on the counter in two (MixChef.cut with
         the guest sizes), the knife taken from the counter and laid back down after."""
@@ -2458,7 +2568,7 @@ def check_fridge_vessels(env, rng):
     pose.settle(5)
     chilled = env.tracker.done["food_chilled"]
     chef.open_fridge()
-    for n in gprep.SAUCEPANS:
+    for n in reversed(gprep.SAUCEPANS):  # right to left (fridge_slot)
         chef.saucepan_from_fridge(n)
         events.append(f"{n} out")
     for n in gprep.TART_PANS:

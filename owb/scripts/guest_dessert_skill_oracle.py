@@ -203,7 +203,8 @@ def kitchen_sequence(env, orders, living):
             seq += [S("open", box(n)), S("put", ("item", n), box(n)), S("close", box(n))]
     seq += [S("close", dw)]
     # ---- afternoon: out of the fridge, fill, bake again
-    seq += [S("open", fridge)] + [S("take", ("item", s)) for s in gprep.SAUCEPANS]
+    # right to left on the shelf: the pinched wall has the empty side next to it
+    seq += [S("open", fridge)] + [S("take", ("item", s)) for s in reversed(gprep.SAUCEPANS)]
     seq += [S("take", ("item", p)) for p in gprep.TART_PANS] + [S("close", fridge)]
     seq += [S("tip", ("item", s), ("item", p)) for s, p in zip(gprep.SAUCEPANS, gprep.TART_PANS)]
     seq += oven_in() + bake() + oven_out()
