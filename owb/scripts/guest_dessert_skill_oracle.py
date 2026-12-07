@@ -134,24 +134,30 @@ def kitchen_sequence(env, orders, living):
         seq += fetch([n], n)
     lemons = list(gprep.LEMONS[:need["lemon"]])
     seq += [S("open", fridge)] + [S("take", ("item", b)) for b in gprep.BUTTERS] + [S("take", ("item", "egg"))]
-    seq += [S("take", ("item", n)) for n in lemons]
-    if need["strawberry"] or need["blueberry"]:
-        seq += [S("open", fdrawer)]
-        seq += [S("take", ("fixture", "strawberry_punnet"))] * need["strawberry"]
-        seq += [S("take", ("fixture", "blueberry_punnet"))] * need["blueberry"]
-        seq += [S("close", fdrawer)]
-    seq += [S("close", fridge)]
+    seq += [S("take", ("item", n)) for n in lemons] + [S("close", fridge)]
     # the punnet takes are anonymous: the oracle names the pieces in the order the punnet gives them
     straws = [f"<strawberry:{i}>" for i in range(need["strawberry"])]
     blues = [f"<blueberry:{i}>" for i in range(need["blueberry"])]
-    # ---- cuts
+    # ---- butters and lemons cut, then the four crusts, one at a time, before any berry is out:
+    # worktop zone 3 by the fridge cannot hold the bowl, the knife, the butters, the berries and a
+    # staged tart pan at once (phase 6 trace: pieces packed against each other, the knife came
+    # down on a neighbour, a strawberry came to rest on a butter). Nothing latches out of order:
+    # crusts_in_pans waits for butter_cut, which waits for ingredients_out (the berries), and
+    # the pans stand on the counter until then
     seq += [S("cut", ("item", b)) for b in gprep.BUTTERS]
-    seq += [S("cut", ("item", n)) for n in lemons] + [S("cut", ("item", s)) for s in straws]
-    # ---- four crusts, one at a time
+    seq += [S("cut", ("item", n)) for n in lemons]
     for k, pan in enumerate(gprep.TART_PANS):
         seq += [S("pour", ("item", "flour"), ("item", "bowl")), S("pour", ("item", "sugar"), ("item", "bowl")),
                 S("add", ("half", f"{gprep.BUTTERS[k]}:1"), ("item", "bowl")), S("stir", ("item", "bowl")),
                 S("tip", ("item", "bowl"), ("item", pan))]
+    # ---- the berries; each strawberry is cut as soon as it is on the worktop, so that the
+    # knife's lane is clear (the next one is set down after)
+    if need["strawberry"] or need["blueberry"]:
+        seq += [S("open", fridge), S("open", fdrawer)]
+        for s in straws:
+            seq += [S("take", ("fixture", "strawberry_punnet")), S("cut", ("item", s))]
+        seq += [S("take", ("fixture", "blueberry_punnet"))] * need["blueberry"]
+        seq += [S("close", fdrawer), S("close", fridge)]
 
     def oven_in():
         return ([S("press", ("fixture", "oven_button")), S("open", ("fixture", "oven_door")),
