@@ -856,6 +856,16 @@ class Skills:
         d.base_goto([p[0] + 0.30, chef.STANCE_Y], np.pi / 2)
         chef.pick("knife", pitch_deg=90, heading=tuple(chef.knife_dir()), lift=0.12, back=0.10)
         d.arm_line([d.eef_pos()[0], d.eef_pos()[1], 1.12], speed=0.015, max_steps=40, tol=0.02, quiet=True)
+        # The cut is laid out for the blade pointing along +x, as a knife from a drawer lies; one
+        # from a cabinet lies front to back (seed 19: the blade never got down into the butter).
+        v = chef.knife_dir()
+        turn = -float(np.arctan2(v[1], v[0]))
+        if abs(turn) > 0.2:
+            from owb.scripts.lemon_tart_mix import axis_rot
+            p0, R0 = d.eef_pos().copy(), d.goal_R.copy()
+            n = int(abs(turn) / 0.25) + 1
+            for k in range(1, n + 1):
+                d.arm_to(p0, axis_rot([0.0, 0.0, 1.0], turn * k / n) @ R0, max_steps=40, tol=0.03, rot_tol=0.08, quiet=True)
         chef.carry(fwd=0.40)
         try:
             chef.cut(name)
