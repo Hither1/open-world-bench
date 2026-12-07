@@ -3809,6 +3809,8 @@ class FullChef(MixChef, LockChef):
         if not self.held(name, self.held_tol(name)):
             raise Failed(f"dropped the {name} while turning it")
 
+    RACK_TOOL_STOW = True  # knife and whisk off the rack into a cabinet: as stow_in_cabinet
+
     def rack_to_cabinet(self, name, cab):
         """Fetch a tool from the pulled-out dishwasher rack and set it down in the open overhead cabinet `cab`.
 
@@ -3831,6 +3833,14 @@ class FullChef(MixChef, LockChef):
             self.deliver(name, self.counter_spot(name), **kw)
             self.home()
             self.put_in_cabinet(cab, name, self.cabinet_floor_spot(cab))  # checks that it is in
+            return
+        if name in ("knife", "whisk") and self.RACK_TOOL_STOW:
+            # Hanging under a hand that points down, the hand stopped 11 cm short of the
+            # cabinet floor's middle at that height, and the knife was let go over the
+            # front edge and fell onto the counter (seed 19). Turned across and tipped
+            # forward (turn_for_cabinet), it goes in under the shelf as from the counter.
+            self.carry(fwd=0.40, z=max(d.eef_pos()[2], 1.15))
+            self.stow_in_cabinet(cab, name, self.cabinet_floor_spot(cab))  # checks that it is in
             return
         xy = self.cabinet_spot(cab, name)
         if xy is None:
