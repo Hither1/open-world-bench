@@ -1631,16 +1631,48 @@ class FullChef(MixChef, LockChef):
                     Rj = axis_rot([0.0, 0.0, 1.0], np.pi * t) @ axis_rot(finger, sign * np.deg2rad(15.0 * k) * (1.0 - t)) @ R0
                     d.arm_to(over, Rj, max_steps=30, tol=0.02, rot_tol=0.08, quiet=True)
                 break
-        if not touched:
-            raise Failed(f"the whisk did not reach the {vessel}")
+        # Down at `rest` even if it did not reach the vessel: let go of over the
+        # stove, a whisk still in the hand ends up anywhere (seed 1: on the floor,
+        # after the next pick closed on nothing)
         self.carry(fwd=0.40)
         self.grasp_off = d.obj_pos("whisk") - d.eef_pos()
         self.grasp_R = d.goal_R.copy()
         self.drive(rest[0] - self.grasp_off[0], self.STANCE_Y)
-        self.grasp_off = d.obj_pos("whisk") - d.eef_pos()
         z = 0.92 - self.env.objects["whisk"].bottom_offset[2] + 0.004
-        self.place("whisk", [rest[0], rest[1], z], retreat=(0, 0, 0.12))
+        self.lay_whisk([rest[0], rest[1], z])
         self.home()
+        if not touched:
+            raise Failed(f"the whisk did not reach the {vessel}")
+
+    def lay_whisk(self, pos, above=0.12, tol=0.03, tries=3):
+        """Set the held whisk down with its origin at `pos` (as Chef.place), checking first,
+        above the spot, where it really is: the arm may not reach out that far with the
+        wrist as the stir left it (seed 1 and seed 3: the hand stopped 0.12-0.19 m short
+        and the whisk was laid down against the saucepan, where the next pick fails). The
+        base then moves along the counter by what is missing."""
+        d = self.d
+        pos = np.asarray(pos, float)
+        R = self.grasp_R
+        last = None
+        for k in range(tries):
+            self.grasp_off = d.obj_pos("whisk") - d.eef_pos()
+            d.arm_to(pos - self.grasp_off + np.array([0, 0, above]), R, max_steps=150, tol=0.015)
+            miss = (d.obj_pos("whisk") - pos)[:2]
+            # (the base moves along x only; and no further once moving it does not help)
+            if abs(miss[0]) < tol or k == tries - 1 or (last is not None and abs(miss[0]) > 0.7 * abs(last)):
+                break
+            last = miss[0]
+            d.say(f"whisk {np.round(miss, 3)} off its spot above it: moving the base along by {-miss[0]:.2f} m")
+            # (up first: the far end of the whisk may be over the saucepan's rim)
+            d.arm_line(d.eef_pos() + np.array([0.0, 0.0, 0.08]), R, speed=0.012, max_steps=30, tol=0.02, quiet=True)
+            self.carry(fwd=0.40)
+            self.drive(d.base_pos()[0] - miss[0], self.STANCE_Y)
+        miss = (d.obj_pos("whisk") - pos)[:2]
+        if np.linalg.norm(miss) > 2 * tol:
+            # (still set down here: the stir itself is done; the next pick looks for the whisk where it lies)
+            d.say(f"warning: the whisk is still {np.round(miss, 3)} off its spot; setting it down there anyway")
+        self.grasp_off = d.obj_pos("whisk") - d.eef_pos()
+        self.place("whisk", pos, R=R, retreat=(0, 0, 0.12))
 
     LEVEL_SAG = 0.05  # m: the hand has given way while levelling the whisk
 
@@ -1683,15 +1715,62 @@ class FullChef(MixChef, LockChef):
         """TIP_REACH for this episode's vessel: the lump comes out over the far rim, so
         it lands further out from a wider cup (but see TIP_SHALLOW)."""
         geo = self.env.vessel_geometry(vessel)
-        if vessel == "bowl" and geo["rim"] - geo["bottom"] < self.TIP_SHALLOW * geo["radius"]:
+        radius = self.cup_radius(vessel)
+        if vessel == "bowl" and geo["rim"] - geo["bottom"] < self.TIP_SHALLOW * radius:
             return self.TIP_REACH_SHALLOW
-        return self.TIP_REACH[vessel] * (geo["radius"] / self.TIP_CUP[vessel][0])
+        return self.TIP_REACH[vessel] * (radius / self.TIP_CUP[vessel][0])
 
     def tip_lift(self, vessel):
         """TIP_LIFT for this episode's vessel: it hangs below the fingers by its depth."""
         geo = self.env.vessel_geometry(vessel)
         r, bottom, rim = self.TIP_CUP[vessel]
         return self.TIP_LIFT[vessel] + ((geo["rim"] - geo["bottom"]) - (rim - bottom))
+
+    # what a tip empties out of each vessel
+    TIP_LUMP = {"bowl": "dough", "saucepan": "curd"}
+    # while the vessel turns: from which 5-degree step the hand follows the lip, how
+    # much of the lip's miss it takes up per step, at most per step and in all (m)
+    TIP_TRACK_FROM = 6
+    TIP_TRACK_GAIN = 0.5
+    TIP_TRACK_STEP = 0.012
+    TIP_TRACK_MAX = 0.25
+    TIP_SHAKES = 4
+    TIP_CLEAR = 0.05  # m: the vessel's lowest point this far above the top of the target, while it turns
+    TIP_DROP_STEP = 0.02  # m: at most this much lower (or higher) per 5-degree step
+    # m: the lip is held this far short of the target's middle (towards where the vessel
+    # came from): the lump leaves the lip moving away from the vessel and lands beyond it
+    # (seed 1's bowl, no-renderer run: it slid out at speed and landed 0.12 m on)
+    TIP_LEAD = 0.03
+    TIP_MAX_DEG = 150  # how far the wrist turns at most, while the lump stays in
+
+    def cup_radius(self, vessel):
+        """The radius of the vessel's cup for the tip: vessel_geometry's, unless a handle
+        that sits low (the shallow saucepan of seeds 12 and 47: its handle is below half the
+        pan's height) counted in it. The cup's wall is then taken as the median, over
+        directions round the centre, of how far out the low part of the mesh reaches; the
+        handle fills only a few of those directions."""
+        cache = self.__dict__.setdefault("_cup_radius", {})
+        if vessel not in cache:
+            geo = self.env.vessel_geometry(vessel)
+            # (no simulator behind this chef, as in the unit tests: vessel_geometry's)
+            pts = self.mesh_points(vessel) if getattr(self, "d", None) is not None else np.zeros((0, 3))
+            r = geo["radius"]
+            if len(pts):
+                low = pts[pts[:, 2] < 0.5 * (pts[:, 2].min() + pts[:, 2].max())]
+                rel = low[:, :2] - geo["centre"][:2]
+                ang = np.floor((np.arctan2(rel[:, 1], rel[:, 0]) + np.pi) / (2 * np.pi) * 24).astype(int) % 24
+                dist = np.hypot(rel[:, 0], rel[:, 1])
+                reach = [float(dist[ang == b].max()) for b in range(24) if np.any(ang == b)]
+                wall = float(np.median(reach)) if reach else r
+                if r > 1.5 * wall:  # (a flared bowl reaches 1.16: no handle)
+                    r = wall
+            cache[vessel] = r
+        return cache[vessel]
+
+    def lump_in(self, lump, vessel):
+        """Whether the lump (dough or curd) is in the vessel's cup."""
+        p = self.d.sim.data.body_xpos[self.d.sim.model.body_name2id(lump)]
+        return bool(self.env._in_vessel(np.array(p, float), vessel)[0])
 
     def tip_onto(self, vessel, target, back=(0.0, 0.0)):
         """Tip `vessel` (bowl or saucepan) over towards `target` until they touch, then set it upright again.
@@ -1701,14 +1780,15 @@ class FullChef(MixChef, LockChef):
         over the low side."""
         d = self.d
         cup = self.cup(vessel)
+        radius = self.cup_radius(vessel)
         v = d.obj_pos(target)[:2] - cup["centre"][:2]
         gap = float(np.linalg.norm(v))
         v = v / gap
-        grasp = cup["centre"] - np.array([v[0], v[1], 0.0]) * (cup["radius"] - 0.004)
+        grasp = cup["centre"] - np.array([v[0], v[1], 0.0]) * (radius - 0.004)
         grasp[2] = cup["rim"] - 0.014
         self.drive(grasp[0], self.STANCE_Y)
         cup = self.cup(vessel)
-        grasp = cup["centre"] - np.array([v[0], v[1], 0.0]) * (cup["radius"] - 0.004)
+        grasp = cup["centre"] - np.array([v[0], v[1], 0.0]) * (radius - 0.004)
         grasp[2] = cup["rim"] - 0.014
         h = np.array([-v[1], v[0]])
         if h[1] < 0:
@@ -1737,24 +1817,105 @@ class FullChef(MixChef, LockChef):
         # it came from; turned the other way it works itself out of the grip)
         axis = np.array([-v[1], v[0], 0.0])
         tilt = 0.0
-        for k in range(1, 23):
+        # What is in the vessel (the dough or the curd, once stirred) comes out over
+        # the lowest point of its rim as it turns past level, and falls from there.
+        # Where the vessel hangs as it turns is not steady enough to hold the hand
+        # at a fixed distance short of the target (seed 3's bowl: the dough fell 6
+        # cm beyond the hand on one try, stayed in on the next), so while it turns,
+        # the hand is moved to keep that lip over the target's middle, as long as
+        # the lump is still in.
+        lump = self.TIP_LUMP[vessel]
+        had = self.lump_in(lump, vessel)
+        geo = self.env.vessel_geometry(vessel)
+
+        def lip():
+            Rv = d.obj_R(vessel)
+            up = Rv[:, 2]
+            c = d.obj_pos(vessel) + Rv @ geo["centre"] + up * geo["rim"]
+            down = np.array([0.0, 0.0, -1.0]) + up * up[2]
+            n = float(np.linalg.norm(down))
+            return c + radius * (down / n if n > 0.2 else np.array([v[0], v[1], 0.0]))
+
+        moved = np.zeros(2)
+        top_z = float(np.max(self.object_points(target)[:, 2]))
+        lift_z = float(over[2])
+
+        aim = np.asarray(tgt[:2], float) - v * self.TIP_LEAD
+
+        def follow(gain=None, step_max=None, xy=True):
+            """Move the hand to bring the lip over the target (TIP_LEAD short of its middle),
+            and the vessel down to just above it: the lump falls out from nearer, and lands
+            nearer to where it left the lip (seed 1's bowl threw it 10 cm beyond the lip
+            from 0.27 m up)."""
+            gain = self.TIP_TRACK_GAIN if gain is None else gain
+            step_max = self.TIP_TRACK_STEP if step_max is None else step_max
+            if xy:
+                step = np.clip(-gain * (lip()[:2] - aim), -step_max, step_max)
+                if np.linalg.norm(moved + step) < self.TIP_TRACK_MAX:
+                    moved[:] += step
+                    over[:2] += step
+            low = float(np.min(self.object_points(vessel)[:, 2]))
+            over[2] += float(np.clip(gain * (top_z + self.TIP_CLEAR - low), -self.TIP_DROP_STEP, self.TIP_DROP_STEP))
+
+        if had:
+            # down to TIP_CLEAR over the target before it turns: lowered only step by step
+            # while turning, the lump could come out from 0.2 m up (seed 1, no-renderer run)
+            low = float(np.min(self.object_points(vessel)[:, 2]))
+            drop = low - (top_z + self.TIP_CLEAR)
+            if drop > 0.01:
+                over[2] -= drop
+                d.arm_line(over, R, speed=0.010, max_steps=80, tol=0.015, quiet=True)
+                over[2] = d.eef_pos()[2]
+
+        k = 0
+        while k < 22 or (had and k < self.TIP_MAX_DEG // 5 and self.lump_in(lump, vessel)):
+            # (past 110 degrees only while the lump is still in: a shallow bowl hangs
+            # in the pinch little past level, and it can stay in; seed 3)
+            k += 1
             tilt = np.deg2rad(5.0 * k)
             d.arm_to(over, axis_rot(axis, tilt) @ R, max_steps=10, tol=0.02, rot_tol=0.06, quiet=True)
+            if had:
+                # (the lip is only well defined once the vessel leans: height from the start,
+                # and on after the lump is out, so that the turning rim does not come down on it)
+                follow(xy=k >= self.TIP_TRACK_FROM and self.lump_in(lump, vessel))
         d.wait(20)
         up = d.obj_R(vessel)[2, 2]
-        d.say(f"{vessel} turned over the {target}: wrist {np.degrees(tilt):.0f} deg, vessel up-axis {up:.2f}")
-        # down until the two touch
+        d.say(f"{vessel} turned over the {target}: wrist {np.degrees(tilt):.0f} deg, vessel up-axis {up:.2f}; "
+              f"lip {np.round(lip()[:2] - tgt[:2], 3)} from the {target}'s middle, hand moved {np.round(moved, 3)}; {lump} still in: {self.lump_in(lump, vessel)}")
         Rt = d.goal_R.copy()
-        top = d.eef_pos().copy()
+        if had and self.lump_in(lump, vessel):
+            # stuck in the upturned vessel: shake it, the lip still over the target
+            for j in range(self.TIP_SHAKES):
+                for _ in range(3):  # the lip over the target again first
+                    follow(gain=1.0, step_max=0.05)
+                    d.arm_line(over, Rt, speed=0.01, max_steps=20, tol=0.01, quiet=True)
+                d.wait(6)
+                top = d.eef_pos().copy()
+                for dz in (0.03, 0.0):
+                    d.arm_line(top + np.array([0.0, 0.0, dz]), Rt, speed=0.02, max_steps=8, tol=0.01, quiet=True)
+                for dt in (8.0, -8.0, 0.0):
+                    d.arm_to(top, axis_rot(axis, tilt + np.deg2rad(dt)) @ R, max_steps=8, tol=0.02, rot_tol=0.06, quiet=True)
+                d.wait(10)
+                if not self.lump_in(lump, vessel):
+                    d.say(f"{lump} shaken out after {j + 1} shake(s)")
+                    break
         touched = False
-        for k in range(1, 130):
-            touched = pair in self.env._sense()["touching"]
-            if touched:
-                break
-            d.goal_pos, d.goal_R = top - np.array([0.0, 0.0, 0.004 * k]), Rt
-            d.step()
-        d.hold_here()
-        d.wait(12)
+        if had and not self.lump_in(lump, vessel):
+            # out: leave it where it fell; lowering the vessel now only pushes it about
+            # (seed 1: it fell in the pan near its rim and the bowl pushed it off)
+            d.hold_here()
+            d.wait(20)
+        else:
+            # down until the two touch
+            top = d.eef_pos().copy()
+            for i in range(1, 130):
+                touched = pair in self.env._sense()["touching"]
+                if touched:
+                    break
+                d.goal_pos, d.goal_R = top - np.array([0.0, 0.0, 0.004 * i]), Rt
+                d.step()
+            d.hold_here()
+            d.wait(12)
         touched = touched or pair in self.env._sense()["touching"]
         landed = {
             n: int((np.linalg.norm((pts - d.obj_pos(target))[:, :2], axis=1) < 0.5 * float(self.env.objects[target].size[0])).sum())
@@ -1764,9 +1925,13 @@ class FullChef(MixChef, LockChef):
         where = np.round(out[:, :2].mean(0) - tgt[:2], 3) if len(out) else None
         lumps = {n: np.round(d.sim.data.body_xpos[d.sim.model.body_name2id(n)] - tgt, 3) for n in ("dough", "curd")}
         d.say(f"{vessel} lowered onto the {target}: touching {touched}; lumps lie at {lumps} from the {target}'s centre; hand was {np.round(over[:2] - tgt[:2], 3)} from it")
+        # straight back up to where it started turning before it is set upright: turning
+        # back low over the target, the rim sweeps what fell out (seed 47: the
+        # saucepan swept the curd off the tart pan)
+        over[2] = max(float(over[2]), lift_z)
         d.arm_line(over, Rt, speed=0.010, max_steps=60, tol=0.02, quiet=True)
-        for k in range(21, -1, -1):
-            d.arm_to(over, axis_rot(axis, np.deg2rad(5.0 * k)) @ R, max_steps=10, tol=0.02, rot_tol=0.06, quiet=True)
+        for j in range(k - 1, -1, -1):
+            d.arm_to(over, axis_rot(axis, np.deg2rad(5.0 * j)) @ R, max_steps=10, tol=0.02, rot_tol=0.06, quiet=True)
         # back to where it stood (or `back` (x, y) from there, out of the way of what comes next)
         start = start + np.array([back[0], back[1], 0.0])
         if far:

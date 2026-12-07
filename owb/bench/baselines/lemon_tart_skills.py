@@ -886,6 +886,8 @@ class Skills:
             raise Refused("there is nothing to stir in it")
         if self._where("whisk") != "out":
             raise Refused("the whisk has to be out")
+        self._ready_on_worktop(key[1])
+        self._ready_on_worktop("whisk")
         self.chef.stir(key[1], self.chef.WHISK_REST)
         self._check_standing(key[1])
         self._check_standing("whisk")
@@ -895,8 +897,15 @@ class Skills:
         dest = self._target(action["destination"], "item")
         if key[1] not in ("bowl", "saucepan") or dest[1] != "tart_pan":
             raise Refused("that does not tip there")
+        self._ready_on_worktop(key[1])
+        self._ready_on_worktop(dest[1])
         lump = "dough" if key[1] == "bowl" else "curd"
         had = bool(self.env._in_vessel(self._body_pos(lump), key[1])[0])
+        if not had and not self._holds_something(key[1]):
+            from owb.scripts.lemon_tart_reference import Failed
+
+            # (an empty vessel turned over the pan would put nothing in it: not "done")
+            raise Failed(f"there is nothing in the {key[1]} to tip out")
         self.chef.tip_onto(key[1], "tart_pan", back=(-0.14, 0.0) if key[1] == "bowl" else (0.0, 0.0))
         self._check_standing(key[1])
         if had:  # what was in it has to have come out onto the tart pan
@@ -905,6 +914,28 @@ class Skills:
             off = self._body_pos(lump)[:2] - self.driver.obj_pos("tart_pan")[:2]
             if float(np.linalg.norm(off)) > 0.5 * float(self.env.objects["tart_pan"].size[0]):
                 raise Failed(f"the {lump} did not land in the tart pan: it lies {np.round(off, 3)} from its centre")
+
+    def _holds_something(self, vessel):
+        """Whether anything is in the vessel: grains (flour, sugar, egg), a half of the lemon or
+        the butter, or a lump (dough or curd)."""
+        st = self.env._sense()
+        return (any(g.get(vessel, 0.0) > 0.02 for g in st["grains"].values())
+                or any(vessel in h for h in st["halves"].values())
+                or vessel in st["lumps"].values())
+
+    def _ready_on_worktop(self, name):
+        """Before a stir or a tip: `name` has to be out (else refused, as for pour), and
+        standing on a worktop, not lying on the floor or in the dishwasher's door (else the
+        attempt fails at once instead of reaching down there: seed 39 stirred a bowl that
+        had fallen to the floor, and lost the whisk down there too; seed 6 carried the bowl
+        towards a tart pan hanging off the dishwasher, and dropped it)."""
+        from owb.scripts.lemon_tart_reference import Failed
+
+        if self._where(name) != "out":
+            raise Refused("take it out first")
+        p = self.driver.obj_pos(name)
+        if p[2] < 0.85:
+            raise Failed(f"the {name} is not on the counter: it is at {np.round(p, 3)}")
 
     def _body_pos(self, body):
         d = self.driver
