@@ -1,6 +1,6 @@
 # Skylands model pilots
 
-Observation-only model runs on the full-scale Skylands campaign courses
+Observation-only model runs on the full-scale Skylands tasks
 (`SkylandsCampaignEnv`). The runner reuses the
 [Wildlands model protocol](wildlands-model-pilots.md); only the action schema,
 the control guide and one allowlisted observation field differ.
@@ -15,12 +15,12 @@ python -u -B -m owb.scripts.skylands_model \
   --memory-chars 6000 --stop-after-milestones 3 --output runs/sol-skylands-pilot
 ```
 
-Each campaign world uses about 10 GB and is generated before the wall clock
+Each full-scale world uses about 10 GB and is generated before the wall clock
 starts. Run it in a Slurm job; the login-node memory cgroup kills it.
 
 ## Interface
 
-- **Actions:** `move`, `look`, `buttons`, `command` (the campaign's full command
+- **Actions:** `move`, `look`, `buttons`, `command` (the environment's full command
   tuple, including riding commands), `target` (0–511), `option` (0–3), `part`
   (0–8), `build_move` (3 values, which also steer a driven craft), `slot`,
   `ingredients`, `repeat`, and `memory`. Only `none` may repeat (1–30 times).
@@ -40,6 +40,30 @@ starts. Run it in a Slurm job; the login-node memory cgroup kills it.
   This is because many evaluator reasons name the missing procedure step. Fan
   strikes report how the fan sounds, not the charge. Earlier runs had no
   interaction feedback at all.
+- From 2026-12-01 (after every observation-only Task A run, across models and
+  memory methods, stalled at A02 with 1/15):
+  - **Visible task objects.** The policy frame draws impostors for control posts
+    (amber, teal once done), loose and held parts, each craft's deck and mounted
+    parts, cargo, and lift/platform decks (`SkylandsReferenceEnv._extra_entities`).
+    Before this they existed only in the presentation renderer: an agent standing
+    beside the workshop raft saw grass and water. Observation only: dynamics,
+    events and digests are unchanged.
+  - **A02 demonstration** (the design's "observe a safe load/trim demonstration").
+    `use` on the workshop control has a workshop hand fit, charge, load and test a
+    spare raft beside the workshop raft over 22 simulated seconds (`DEMO_SCRIPT`).
+    It is drawn in the frame, and an onlooker within 30 m gets a running account in
+    the text. The control's inspection text says a demonstration is available. Its
+    state enters the digest only once requested, so traces that never request it
+    still replay; a trace that used the A02 control before this diverges there
+    (before, `use` did nothing).
+  - **Craft status.** Inspecting a craft reads each mount, load against
+    flotation, and charge out of 300, e.g. `Mounts: 0 pontoon, 1 empty, 2 empty,
+    3 cell. Total load 160 kg; flotation 220 kg; charge 12.0 of 300; supported False.`
+    It used to read only load, charge and `supported`.
+  - **Scoring.** The reference controller needs 17,118 actions for all 15
+    milestones and reaches A05 at 1,856, so 6,000-action runs of Task A are scored
+    on A01–A05 (`--stop-after-milestones 5`; the agent is told it is scored on the
+    next five milestones).
 - Roles are coarse physical categories (control, part, raft, cargo…). Target
   owners, part kinds, positions, cache bindings, milestone state and evaluator
   events are not supplied. Part kinds, ratings and craft charge come only from
@@ -57,6 +81,8 @@ event and reward, plus the milestone and final digests.
 
 These are single-seed pilots, not a memory ablation or a claim of held-out
 skill transfer.
+
+[Checkpoint starts and the perception-oracle condition](checkpoint-starts.md) add segment-level evaluation from verified reference states (`--start-milestone`, `--checkpoint-memory`) and an intermediate `--condition perception_oracle`, so scores are not floored by the first milestones.
 
 ## Privileged-state condition (upper bound)
 

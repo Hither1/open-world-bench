@@ -1,0 +1,293 @@
+{
+  "created": "2026-11-30",
+  "world": "teyvat-shared-world-v1",
+  "purpose": "Cycles stills of the one shared Teyvat island",
+  "presentation_only": true,
+  "post_render_processing": "None; Cycles PNGs copied unchanged",
+  "views": {
+    "overview": {
+      "file": "assets/screenshots/teyvat-island-overview.png",
+      "sha256": "d19c0d785a058930dc315b33b693cb91d44d0b46fe0d1cae2a600dee53aa20e2",
+      "scene": {
+        "scope": "Whole shared Teyvat island (all three regions)",
+        "task": "summit",
+        "seed": 7,
+        "world": "teyvat-shared-world-v1",
+        "island_extent_metres": 3200.0,
+        "geography_scale": 2.0,
+        "camera": {
+          "eye": [
+            -160.0,
+            640.0,
+            1180.0
+          ],
+          "target": [
+            0.0,
+            20.0,
+            -160.0
+          ],
+          "fov_y": 58.0
+        },
+        "time_of_day": 0.4,
+        "state_sha256_before": "2d8b36eafe11cb1fdd18db37445be1e8580a149f95ef86057944db40a0930465",
+        "state_sha256_after": "2d8b36eafe11cb1fdd18db37445be1e8580a149f95ef86057944db40a0930465",
+        "simulation_rng_unchanged": true,
+        "agent_position": [
+          0.0,
+          42.22126007080078,
+          340.0
+        ],
+        "actions_executed": 0,
+        "scene_sha256": "0b568f6123889e8a21e241cb362827f495a2f5d5d1c95c92b843422cc2c9c2e5",
+        "source_sha256": {
+          "assets/covers/export_teyvat.py": "ee38aeec4008ef6f1ed4b6efa58c5b5583f009e358454c1d644c7bcea7c2b5ab",
+          "assets/covers/export.py": "5278c07c23e28cd706c9d93ab3ed44ba36b72f008e63cae15e70e4405ac11faa",
+          "assets/covers/render.py": "ef0b4db4810ce4b3d636c0748caee57292025a110f99619d59f5c62611c74bb2",
+          "owb/render/scene_export.py": "e045686261ca74bdebaf017d43b7683a5efe7c9d5e3b124124833a28814c88a2",
+          "owb/render/blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
+          "open_world_bench/campaign_world.py": "b031379b3063c9b00fe96e13f27e87bc68b9429f6eb7b27af164d96c4963870b",
+          "open_world_bench/campaign_env.py": "788b9478041d2d2fd1ff05c3ac7eb0ff69040ca47e60241044becdb2f29ccaca",
+          "open_world_bench/campaign_tasks.py": "ea830613fc3215af79c86c66a1f4831b1d6d87ded1d599e33a4df4d01ec42eda",
+          "open_world_bench/render/assets.py": "11400d9c9ddc0d123d1a471e04aacea1da37df38e76c9afde9dc7ddf5f38cfb9",
+          "open_world_bench/render/campaign_assets.py": "2d41bcea960c4573502fef06f1afe1abe45a852c8ee969f2ecdc4daa9423ce39",
+          "open_world_bench/render/soft_renderer.py": "f60023ed0a13d5967308178289441020569232d4be964ec024a7c3872df729be",
+          "open_world_bench/world.py": "d4a095ea776d76bf3a8c155a8323a5a8b854f7ac03cf123b35e3697baa26d425"
+        }
+      },
+      "renderer": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "device": "GPU",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1920,
+        "height": 1080,
+        "resolution_percentage": 100,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421,
+        "transparent": false,
+        "output_format": "PNG",
+        "output_color_mode": "RGBA"
+      }
+    },
+    "valley": {
+      "file": "assets/screenshots/teyvat-island-valley.png",
+      "sha256": "751f4552468504608d8f3026c140cebdf5b6a6796a3feb2cc596df9f99d14a65",
+      "scene": {
+        "scope": "Blightroot Valley, cleansing task at its seed-7 reset state",
+        "task": "cleansing",
+        "seed": 7,
+        "world": "teyvat-shared-world-v1",
+        "island_extent_metres": 3200.0,
+        "geography_scale": 2.0,
+        "camera": {
+          "eye": [
+            -1119.0,
+            22.897369384765625,
+            -82.0
+          ],
+          "target": [
+            -1140.0,
+            16.597370147705078,
+            -103.0
+          ],
+          "fov_y": 58.0
+        },
+        "time_of_day": 0.4,
+        "state_sha256_before": "81f102e29c573ed55e033bc5b4bbba846438fead16ce2d4b0577fb243628f103",
+        "state_sha256_after": "81f102e29c573ed55e033bc5b4bbba846438fead16ce2d4b0577fb243628f103",
+        "simulation_rng_unchanged": true,
+        "agent_position": [
+          -840.0,
+          16.75156021118164,
+          340.0
+        ],
+        "actions_executed": 0,
+        "scene_sha256": "fdd0718f97593c649e870b844eec3f40f0c70f7f1a00d5cbe4caa480a8eca2ff",
+        "source_sha256": {
+          "assets/covers/export_teyvat.py": "ee38aeec4008ef6f1ed4b6efa58c5b5583f009e358454c1d644c7bcea7c2b5ab",
+          "assets/covers/export.py": "5278c07c23e28cd706c9d93ab3ed44ba36b72f008e63cae15e70e4405ac11faa",
+          "assets/covers/render.py": "ef0b4db4810ce4b3d636c0748caee57292025a110f99619d59f5c62611c74bb2",
+          "owb/render/scene_export.py": "e045686261ca74bdebaf017d43b7683a5efe7c9d5e3b124124833a28814c88a2",
+          "owb/render/blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
+          "open_world_bench/campaign_world.py": "b031379b3063c9b00fe96e13f27e87bc68b9429f6eb7b27af164d96c4963870b",
+          "open_world_bench/campaign_env.py": "788b9478041d2d2fd1ff05c3ac7eb0ff69040ca47e60241044becdb2f29ccaca",
+          "open_world_bench/campaign_tasks.py": "ea830613fc3215af79c86c66a1f4831b1d6d87ded1d599e33a4df4d01ec42eda",
+          "open_world_bench/render/assets.py": "11400d9c9ddc0d123d1a471e04aacea1da37df38e76c9afde9dc7ddf5f38cfb9",
+          "open_world_bench/render/campaign_assets.py": "2d41bcea960c4573502fef06f1afe1abe45a852c8ee969f2ecdc4daa9423ce39",
+          "open_world_bench/render/soft_renderer.py": "f60023ed0a13d5967308178289441020569232d4be964ec024a7c3872df729be",
+          "open_world_bench/world.py": "d4a095ea776d76bf3a8c155a8323a5a8b854f7ac03cf123b35e3697baa26d425"
+        }
+      },
+      "renderer": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "device": "GPU",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1920,
+        "height": 1080,
+        "resolution_percentage": 100,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421,
+        "transparent": false,
+        "output_format": "PNG",
+        "output_color_mode": "RGBA"
+      }
+    },
+    "desert": {
+      "file": "assets/screenshots/teyvat-island-desert.png",
+      "sha256": "da3ac7c54c565f17569cb63b6fdbedb4233b97b9ea726c9bc5d289711a836a50",
+      "scene": {
+        "scope": "Zenith desert, desert task at its seed-7 reset state",
+        "task": "desert",
+        "seed": 7,
+        "world": "teyvat-shared-world-v1",
+        "island_extent_metres": 3200.0,
+        "geography_scale": 2.0,
+        "camera": {
+          "eye": [
+            1103.0,
+            28.897216796875,
+            75.0
+          ],
+          "target": [
+            1138.0,
+            21.897216796875,
+            52.0
+          ],
+          "fov_y": 58.0
+        },
+        "time_of_day": 0.4,
+        "state_sha256_before": "8c89bc18fe460f5d9e610e8ba6fa6cae9e9512279029ef488272d9296078905e",
+        "state_sha256_after": "8c89bc18fe460f5d9e610e8ba6fa6cae9e9512279029ef488272d9296078905e",
+        "simulation_rng_unchanged": true,
+        "agent_position": [
+          840.0,
+          17.527111053466797,
+          340.0
+        ],
+        "actions_executed": 0,
+        "scene_sha256": "ee64a3f07832808df397007b4e5aa8a43c6dd9dcdc491317bf891fa1035e3b8c",
+        "source_sha256": {
+          "assets/covers/export_teyvat.py": "ee38aeec4008ef6f1ed4b6efa58c5b5583f009e358454c1d644c7bcea7c2b5ab",
+          "assets/covers/export.py": "5278c07c23e28cd706c9d93ab3ed44ba36b72f008e63cae15e70e4405ac11faa",
+          "assets/covers/render.py": "ef0b4db4810ce4b3d636c0748caee57292025a110f99619d59f5c62611c74bb2",
+          "owb/render/scene_export.py": "e045686261ca74bdebaf017d43b7683a5efe7c9d5e3b124124833a28814c88a2",
+          "owb/render/blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
+          "open_world_bench/campaign_world.py": "b031379b3063c9b00fe96e13f27e87bc68b9429f6eb7b27af164d96c4963870b",
+          "open_world_bench/campaign_env.py": "788b9478041d2d2fd1ff05c3ac7eb0ff69040ca47e60241044becdb2f29ccaca",
+          "open_world_bench/campaign_tasks.py": "ea830613fc3215af79c86c66a1f4831b1d6d87ded1d599e33a4df4d01ec42eda",
+          "open_world_bench/render/assets.py": "11400d9c9ddc0d123d1a471e04aacea1da37df38e76c9afde9dc7ddf5f38cfb9",
+          "open_world_bench/render/campaign_assets.py": "2d41bcea960c4573502fef06f1afe1abe45a852c8ee969f2ecdc4daa9423ce39",
+          "open_world_bench/render/soft_renderer.py": "f60023ed0a13d5967308178289441020569232d4be964ec024a7c3872df729be",
+          "open_world_bench/world.py": "d4a095ea776d76bf3a8c155a8323a5a8b854f7ac03cf123b35e3697baa26d425"
+        }
+      },
+      "renderer": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "device": "GPU",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1920,
+        "height": 1080,
+        "resolution_percentage": 100,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421,
+        "transparent": false,
+        "output_format": "PNG",
+        "output_color_mode": "RGBA"
+      }
+    },
+    "summit": {
+      "file": "assets/screenshots/teyvat-island-summit.png",
+      "sha256": "c9fc9298fbbeca4d7bbf7ba68a8ed11f0bf0daf5283ed4d2560c9297a00fa404",
+      "scene": {
+        "scope": "Frostfall massif, summit task at its seed-7 reset state",
+        "task": "summit",
+        "seed": 7,
+        "world": "teyvat-shared-world-v1",
+        "island_extent_metres": 3200.0,
+        "geography_scale": 2.0,
+        "camera": {
+          "eye": [
+            -62.0,
+            109.0240478515625,
+            -282.0
+          ],
+          "target": [
+            0.0,
+            92.0240478515625,
+            -400.0
+          ],
+          "fov_y": 58.0
+        },
+        "time_of_day": 0.4,
+        "state_sha256_before": "2d8b36eafe11cb1fdd18db37445be1e8580a149f95ef86057944db40a0930465",
+        "state_sha256_after": "2d8b36eafe11cb1fdd18db37445be1e8580a149f95ef86057944db40a0930465",
+        "simulation_rng_unchanged": true,
+        "agent_position": [
+          0.0,
+          42.22126007080078,
+          340.0
+        ],
+        "actions_executed": 0,
+        "scene_sha256": "8eeb45c786a1e3eaba5e124bb952ee5b0f547ced2fe997d59271a317bbb950f4",
+        "source_sha256": {
+          "assets/covers/export_teyvat.py": "ee38aeec4008ef6f1ed4b6efa58c5b5583f009e358454c1d644c7bcea7c2b5ab",
+          "assets/covers/export.py": "5278c07c23e28cd706c9d93ab3ed44ba36b72f008e63cae15e70e4405ac11faa",
+          "assets/covers/render.py": "ef0b4db4810ce4b3d636c0748caee57292025a110f99619d59f5c62611c74bb2",
+          "owb/render/scene_export.py": "e045686261ca74bdebaf017d43b7683a5efe7c9d5e3b124124833a28814c88a2",
+          "owb/render/blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
+          "open_world_bench/campaign_world.py": "b031379b3063c9b00fe96e13f27e87bc68b9429f6eb7b27af164d96c4963870b",
+          "open_world_bench/campaign_env.py": "788b9478041d2d2fd1ff05c3ac7eb0ff69040ca47e60241044becdb2f29ccaca",
+          "open_world_bench/campaign_tasks.py": "ea830613fc3215af79c86c66a1f4831b1d6d87ded1d599e33a4df4d01ec42eda",
+          "open_world_bench/render/assets.py": "11400d9c9ddc0d123d1a471e04aacea1da37df38e76c9afde9dc7ddf5f38cfb9",
+          "open_world_bench/render/campaign_assets.py": "2d41bcea960c4573502fef06f1afe1abe45a852c8ee969f2ecdc4daa9423ce39",
+          "open_world_bench/render/soft_renderer.py": "f60023ed0a13d5967308178289441020569232d4be964ec024a7c3872df729be",
+          "open_world_bench/world.py": "d4a095ea776d76bf3a8c155a8323a5a8b854f7ac03cf123b35e3697baa26d425"
+        }
+      },
+      "renderer": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "device": "GPU",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1920,
+        "height": 1080,
+        "resolution_percentage": 100,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421,
+        "transparent": false,
+        "output_format": "PNG",
+        "output_color_mode": "RGBA"
+      }
+    }
+  }
+}

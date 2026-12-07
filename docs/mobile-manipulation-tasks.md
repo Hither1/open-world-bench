@@ -2,8 +2,6 @@
 
 Two tasks. Difficulty lines up with Minecraft: the lemon tart with Mine Diamond (one kitchen procedure), the guest dessert with the Ender Dragon (the same skill later, in another room, after a rule change). This is not the old 12-milestone and 24-milestone binding list.
 
-The old Closing Shift and Catering Week designs are not the tasks to implement. The text is kept in [mobile-robot-long-horizon-tasks.md](mobile-robot-long-horizon-tasks.md).
-
 The simulator is a RoboCasa365 kitchen and a PandaOmron, not RoboCasa's own 365 tasks. Layout 001, style 001. Layout 001 has no wall oven. Baking uses the countertop toaster oven, and the stove is for the curd. Style 001's `ToasterOven003` has temperature and time only, so the environment uses `ToasterOven055`, which also has a function knob.
 
 ## Rules shared by both tasks
@@ -22,7 +20,7 @@ A failed grasp or a door that will not open is scored separately from a wrong lo
 
 ## Task 1: lemon tart
 
-The kitchen and the previous nine milestones are in `owb/tasks/lemon_tart.py` and `owb/tasks/lemon_tart_env.py`. The procedure below is the one to align to. The code still scores the old nine milestones.
+`LemonTartTracker` in `owb/tasks/lemon_tart.py` scores the 21 milestones below. The kitchen, `LemonTart` in `owb/tasks/lemon_tart_env.py`, senses the state the tracker reads (see [What is implemented](#what-is-implemented)).
 
 Ingredients: butter, egg, lemon, flour, sugar. Tools: bowl, whisk, saucepan, tart pan, knife. The finished tart is in the tart pan, and the tart pan with the tart in it stays on the counter. The other four tools go into the dishwasher and back to where they started.
 
@@ -131,15 +129,21 @@ Pour the saucepan into the tart pan. Bake it again the same way: unlock, open, p
 
 ### What is implemented
 
-The 21 milestones, the recipe card, overhead cabinets, and a reverse-order requirement for turning knobs down are not in `lemon_tart.py` yet. The code still scores the old nine milestones: an empty container in the oven or on the stove, the lemon touching the tart pan as assembly, and a baking sheet among the tools. `videos/lemon-tart/lemon-tart-reference.mp4` is that older task. `videos/lemon-tart/lemon-tart-full.mp4` is one run of the procedure in this document: 20 of 21 milestones, then a failed attempt to take the whisk off the dishwasher rack. The stretch after 6:41 is not a result. See [lemon_tart_reference.md](lemon_tart_reference.md).
+`owb/tasks/lemon_tart.py` has the 21 milestones, the success check, the two evaluator counts, the placement table (`assign_homes` over drawers and overhead cabinets, six of them), the instruction, and the recipe card text. It has no simulator imports. Its module docstring lists the sensed state it reads: places, contacts, open doors, the hand within 0.25 m, knob values, cuts and the gap between halves, and the fraction of each container's grains in each vessel. With `knob_order=None` any order counts, but the knobs must come down in reverse and the second bake must repeat the first bake's order. `tests/test_lemon_tart.py` drives it through the procedure on hand-built states.
 
-The flour bag and the old plate are marked non-graspable in the asset table. That filter only affects sampling. The gripper is still contact-based. A preview of the metal tart pan is `videos/lemon-tart/lemon-tart-tart-pan.png`. The whisk has no dishwasher tag, so it is sampled on the counter and moved into the dishwasher after reset.
+The kitchen is the same for every seed and every reset: `LemonTart` builds the layout, textures, and countertop appliances (toaster oven, coffee machine, paper towel) from a fixed `WORLD_SEED` (1, the kitchen in the recorded videos), and the bowl, whisk, and saucepan are fixed models (`TOOL_MODELS`), each small enough for a drawer. The run seed draws only the homes, where each object lies inside its home, the knob order, and the robot's start pose. `LemonTart` builds the objects in the placement table: homes are sampled over the four reachable drawers and the three overhead cabinets with doors in layout 001, seven places for six homes. Cabinet homes are on the bottom shelf (floor at 1.42 m). `_sense` reads, once per control step: each object's place by its origin, and each butter and lemon half by its centre; which vessel a half or a grain is in (a radius about the vessel's origin, up to 3 cm above the rim); contacts from one pass over MuJoCo's contact list; the doors of the fridge, dishwasher, toaster oven, drawers, and cabinets; the gripper within 0.25 m; and the knobs. A step takes about 63 ms with sensing at about 2 ms (numba JIT off, login node).
+
+`python -m owb.scripts.lemon_tart_sensing_check --seeds 0 1 2 3 4 5 6 7` checks that sensing against the milestones on the real kitchen. It poses each stage of the procedure directly in the simulator, runs the environment's per-step update without stepping physics, and asserts which milestones latch at each stage. All 21 latch in order on seeds 0 to 7, with `wrong_opens` 0 and `opens_during_restore` 3. It does not show that the robot can do the task. From reset, 200 zero-action physics steps leave every object, both halves of the butter and the lemon, and every grain in place.
+
+The previous nine milestones were: an empty container in the oven or on the stove, the lemon touching the tart pan as assembly, and a baking sheet among the tools. `videos/lemon-tart/lemon-tart-reference.mp4` is that older task. `videos/lemon-tart/lemon-tart-full.mp4` is one run of the procedure in this document: 20 of 21 milestones, then a failed attempt to take the whisk off the dishwasher rack. The stretch after 6:41 is not a result. The old-video controller is `owb/scripts/lemon_tart_reference.py`. It and the recorded action files of `lemon_tart_mix.py` and `lemon_tart_oven_lock.py` were made for the earlier placement (drawers only, a separately drawn knife drawer) and do not replay in the current kitchen.
+
+A preview of the metal tart pan is `videos/lemon-tart/lemon-tart-tart-pan.png`. The whisk has no dishwasher tag, so it is sampled on the counter and moved into the dishwasher after reset.
 
 Kitchen assets are already on the machine used for this work. Textures, fixtures, Lightwheel objects, and the full Objaverse set are present. The Aigen pack is about 13 GB unpacked and did not fit, so only the categories this task uses were kept. Generative textures were not downloaded.
 
-The PandaOmron gripper bottoms out near 0.29 m, so a drawer whose handle is below 0.30 m is not used as a home. Dishwasher objects sit on the upper rack. See [lemon_tart_reference.md](lemon_tart_reference.md). Whether this arm can open layout 001's overhead cabinets has not been measured.
+The PandaOmron gripper bottoms out near 0.29 m, so a drawer whose handle is below 0.30 m is not used as a home. Dishwasher objects sit on the upper rack. `lemon-tart-full.mp4` shows this arm opening, reaching into, and closing layout 001's overhead cabinets.
 
-Not done: finishing `tools_restored`, other seeds, a one-hour horizon, the transparent-cabinet and spoken-inventory controls, and a `owb.make_env` adapter. An observation-only model runner exists outside that framework: [lemon-tart-model-pilots.md](lemon-tart-model-pilots.md). The PandaOmron's 12-dimensional action does not fit schema 2. `videos/lemon-tart/lemon-tart-state-walkthrough.mp4` poses objects directly. It is not robot actions, and it shows the old milestones.
+Done: the skill oracle (`owb/scripts/lemon_tart_skill_oracle.py`) reaches all 21 milestones from reset, and its logged native actions replay to the same state and milestones: seeds 7 and 1 in [`assets/evaluation/lemon-tart-v1/`](../assets/evaluation/lemon-tart-v1/README.md). `owb/scripts/lemon_tart_sensing_check.py` poses every stage in the kitchen and checks that each milestone latches when it should (seeds 0-7). Not done: a one-hour horizon, the transparent-cabinet and spoken-inventory controls, and a `owb.make_env` adapter. An observation-only model runner exists outside that framework: [lemon-tart-model-pilots.md](lemon-tart-model-pilots.md). The PandaOmron's 12-dimensional action does not fit schema 2. `videos/lemon-tart/lemon-tart-state-walkthrough.mp4` poses objects directly. It is not robot actions, and it shows the old milestones.
 
 ## Task 2: the guest's dessert
 

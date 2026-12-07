@@ -63,9 +63,7 @@ def test_export_repairs_inward_primitives_without_changing_native_meshes():
 @pytest.fixture(params=("teyvat", "wildlands"))
 def env(request):
     if request.param == "teyvat":
-        from open_world_bench import EnvConfig, WorldConfig, TerrainConfig, RenderSettings
-        cfg = EnvConfig(world=WorldConfig(terrain=TerrainConfig(size=512, resolution=33), prop_density=0),
-                        render=RenderSettings(march_steps=16, shadow_steps=0, draw_props=False))
+        cfg = None  # the one shared island; Teyvat takes no native config
     else:
         cfg = owb.EnvConfig(world_cfg=owb.WorldConfig(preset="arena", size_x=24, size_z=24, size_y=40),
                             render_cfg=owb.RenderConfig(max_dist=32, max_steps=32, shadows=False))

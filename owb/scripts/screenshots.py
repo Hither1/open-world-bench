@@ -11,8 +11,6 @@ from pathlib import Path
 import imageio.v3 as iio
 import numpy as np
 
-from open_world_bench import make_env
-
 from ..core.config import EnvConfig, RenderConfig
 from ..env.wildlands import WildlandsEnv
 from ..env.skylands import SkylandsEnv, default_config as skylands_config
@@ -58,11 +56,12 @@ def capture_wildlands(style="landscape", quality="high", view="overlook", **rend
 
 
 def capture_teyvat(**rendering):
-    env = make_env(seed=SEED, backend="soft")
+    from open_world_bench.campaign_env import TeyvatCampaignEnv
+    env = TeyvatCampaignEnv("summit", SEED, width=64, height=36)
     try:
         env.reset(seed=SEED)
-        # Keep the Windrest spawn, framing the coast and nearby waypoint.
-        env.char.yaw = -0.5
+        # The summit expedition camp on the shared island, looking north up the massif.
+        env.char.yaw = 0.0
         env.cam = env.camera_rig.reset(env.char, yaw=env.char.yaw)
         with PresentationRenderer(width=WIDTH, height=HEIGHT, **rendering) as renderer:
             return renderer.render(env)

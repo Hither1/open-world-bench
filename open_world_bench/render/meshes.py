@@ -161,8 +161,14 @@ def add_entity(batch: MeshBatch, kind_name: str, pos: np.ndarray, yaw: float, us
 # ----------------------------------------------------------------- character
 def _humanoid(batch: MeshBatch, feet: np.ndarray, yaw: float, obj_id: int,
               tunic, hair, phase: float, scale: float = 1.0, lean: float = 0.0,
-              arms_out: bool = False, skin=None, hair_style: int = 0) -> None:
-    """An original adventurer silhouette with fitted clothing and jointed limbs."""
+              arms_out: bool = False, skin=None, hair_style: int = 0,
+              gesture: str | None = None, glow=None) -> None:
+    """An original adventurer silhouette with fitted clothing and jointed limbs.
+
+    ``gesture`` (presentation renders only) poses the arms for an action:
+    ``interact`` reaches out, ``attack`` swings a blade, ``skill`` thrusts a
+    glowing hand forward and ``burst`` raises both hands under a larger glow of
+    colour ``glow``. Without it the figure is exactly the movement pose."""
     pal = dict(CHARACTER_PALETTE)
     if skin is not None:
         pal["skin"] = skin
@@ -179,23 +185,66 @@ def _humanoid(batch: MeshBatch, feet: np.ndarray, yaw: float, obj_id: int,
     swing = np.sin(phase * 2.0 * np.pi) * 0.22
     gold = (0.88, 0.73, 0.43)
     cloth = np.asarray(tunic)
+    # Presentation batches get the finer body (render.figure); policy
+    # observations keep the coarse primitives below, unchanged.
+    fine = bool(getattr(batch, "presentation_detail", False))
+    legs, arms = [], []
     for side in (-1, 1):
         batch.current_material = 5
         hip = local(side * 0.12, 0.88, 0)
         knee = local(side * 0.13, 0.49, side * swing)
         ankle = local(side * 0.14, 0.12, -side * swing * 0.5)
-        batch.tube(hip, knee, 0.09 * s, (0.31, 0.34, 0.43), obj_id, end_radius=0.07 * s)
-        batch.tube(knee, ankle, 0.075 * s, pal["boots"], obj_id, end_radius=0.055 * s)
-        batch.ellipsoid(ankle + (0, -0.05 * s, 0), (0.08 * s, 0.065 * s, 0.14 * s),
-                        pal["boots"], yaw, obj_id, sides=6, rings=3)
+        if not fine:
+            batch.tube(hip, knee, 0.09 * s, (0.31, 0.34, 0.43), obj_id, end_radius=0.07 * s)
+            batch.tube(knee, ankle, 0.075 * s, pal["boots"], obj_id, end_radius=0.055 * s)
+            batch.ellipsoid(ankle + (0, -0.05 * s, 0), (0.08 * s, 0.065 * s, 0.14 * s),
+                            pal["boots"], yaw, obj_id, sides=6, rings=3)
         shoulder = local(side * 0.23, 1.35, 0)
         elbow = local(side * (0.48 if arms_out else 0.29), 1.23 if arms_out else 1.08, -side * swing)
         hand = local(side * (0.70 if arms_out else 0.30), 1.35 if arms_out else 0.88, -side * swing * 1.3)
-        batch.tube(shoulder, elbow, 0.095 * s, tunic, obj_id, end_radius=0.065 * s)
-        batch.tube(elbow, hand, 0.06 * s, pal["trim"], obj_id, end_radius=0.045 * s)
-        batch.current_material = 6
-        batch.ellipsoid(hand, (0.055 * s, 0.075 * s, 0.05 * s), pal["skin"], yaw, obj_id, sides=6, rings=3)
+        if gesture == "burst":
+            elbow, hand = local(side * 0.34, 1.60, -0.06), local(side * 0.17, 1.92, -0.12)
+        elif gesture and side > 0:                      # the acting arm
+            elbow, hand = {"interact": (local(0.27, 1.20, -0.24), local(0.21, 1.28, -0.52)),   # the figure faces -z
+                           "attack": (local(0.31, 1.42, -0.22), local(0.22, 1.48, -0.50)),
+                           "skill": (local(0.25, 1.30, -0.28), local(0.17, 1.40, -0.58))}[gesture]
+        elif gesture in ("attack", "skill"):            # the other arm swings back for balance
+            elbow, hand = local(-0.34, 1.14, 0.14), local(-0.42, 0.98, 0.28)
+        legs.append((hip, knee, ankle)); arms.append((shoulder, elbow, hand))
+        if not fine:
+            batch.tube(shoulder, elbow, 0.095 * s, tunic, obj_id, end_radius=0.065 * s)
+            batch.tube(elbow, hand, 0.06 * s, pal["trim"], obj_id, end_radius=0.045 * s)
+            batch.current_material = 6
+            batch.ellipsoid(hand, (0.055 * s, 0.075 * s, 0.05 * s), pal["skin"], yaw, obj_id, sides=6, rings=3)
+        if gesture == "attack" and side > 0:            # a short blade, mid-swing across the front
+            guard, tip = local(0.20, 1.47, -0.58), local(0.02, 1.30, -1.28)
+            batch.current_material = 5
+            batch.tube(hand, guard, 0.028 * s, pal["boots"], obj_id)
+            batch.tube(local(0.27, 1.50, -0.56), local(0.13, 1.43, -0.60), 0.022 * s, gold, obj_id, sides=4)
+            batch.tube(guard, tip, (0.03 if fine else 0.042) * s, (0.82, 0.85, 0.88), obj_id, end_radius=0.008 * s, sides=4)
+        elif gesture == "skill" and side > 0:
+            batch.ellipsoid(local(0.15, 1.42, -0.74), (0.10 * s, 0.10 * s, 0.10 * s),
+                            glow if glow is not None else gold, yaw, obj_id, sides=8, rings=4)
+            batch.emissive[-1][:] = 3.0
+    if gesture == "burst":
+        batch.current_material = 5
+        batch.ellipsoid(local(0, 2.16, -0.12), (0.19 * s, 0.19 * s, 0.19 * s),
+                        glow if glow is not None else gold, yaw, obj_id, sides=10, rings=5)
+        batch.emissive[-1][:] = 4.0
 
+    if fine:
+        from . import figure
+        figure.draw(batch, lambda x, y, z: local(x, y, -z), obj_id, legs=legs, arms=arms,
+                    hip_y=0.88, shoulder_y=1.36, neck_y=1.44, hair_style=hair_style,
+                    palette=dict(tunic=tunic, trousers=(0.31, 0.34, 0.43), boots=pal["boots"], skin=pal["skin"],
+                                 hair=hair, trim=gold, belt=pal["trim"], bracer=pal["trim"], eye=(0.16, 0.30, 0.42)),
+                    materials=dict(cloth=5, skin=6))
+        batch.current_material = 5
+        if hair_style == 3:
+            batch.ellipsoid(local(0,1.82,0),(.23*s,.10*s,.21*s),cloth*.72,yaw,obj_id)
+            batch.box(local(0,1.80,-.14),(.36*s,.035*s,.24*s),cloth*.72,yaw,obj_id)
+        batch.current_material = 0
+        return
     batch.current_material = 5
     batch.ellipsoid(local(0, 1.20, 0), (0.225 * s, 0.30 * s, 0.14 * s), tunic, yaw, obj_id)
     batch.cone(local(0, 0.70, 0), 0.29 * s, 0.32 * s, cloth * 0.85, 8, obj_id, taper=0.60)
@@ -223,8 +272,11 @@ def _humanoid(batch: MeshBatch, feet: np.ndarray, yaw: float, obj_id: int,
     batch.current_material = 0
 
 
-def add_character(batch: MeshBatch, st: CharacterState, obj_id: int = 2, spec=None) -> None:
-    """Build the player avatar, posed for its current movement state."""
+def add_character(batch: MeshBatch, st: CharacterState, obj_id: int = 2, spec=None, gesture=None) -> None:
+    """Build the player avatar, posed for its current movement state.
+
+    ``gesture`` is set only by presentation renders (owb.render.pose); policy
+    observations never pass it."""
     pal = dict(CHARACTER_PALETTE)
     if spec is not None:
         pal.update(tunic=spec.tunic, hair=spec.hair)
@@ -238,8 +290,16 @@ def add_character(batch: MeshBatch, st: CharacterState, obj_id: int = 2, spec=No
     if swimming:
         feet = feet + np.array([0.0, -0.35, 0.0], dtype=np.float32)
 
+    glow = None
+    if gesture in ("skill", "burst") and spec is not None:
+        from ..elements import ELEMENT_COLORS
+        glow = ELEMENT_COLORS[spec.element]
+    # An action is drawn only from a standing or airborne figure: the glide,
+    # climb and swim poses already use both arms.
+    acting = gesture if st.state in (MoveState.GROUNDED, MoveState.AIRBORNE) else None
     _humanoid(batch, feet, st.yaw, obj_id, tunic=pal["tunic"], hair=pal["hair"],
-              phase=phase, scale=1.0, lean=lean, arms_out=gliding or swimming)
+              phase=phase, scale=1.0, lean=(-0.12 if acting in ("attack", "skill") else lean),
+              arms_out=gliding or swimming, gesture=acting, glow=glow)
 
     if gliding:
         batch.current_material = 5
@@ -269,6 +329,23 @@ def add_character(batch: MeshBatch, st: CharacterState, obj_id: int = 2, spec=No
         back = np.array([-s, 0.0, c], dtype=np.float32)
         top = feet + np.array([0.0, 1.5, 0.0], dtype=np.float32)
         flap = 0.12 * np.sin(st.anim_phase * 6.28)
+        if getattr(batch, "presentation_detail", False):
+            # Presentation: one light cloak hanging from the shoulders, gathered at
+            # the neck and swaying with the stride, in place of the two flat panels.
+            from . import figure
+            up = np.array([0.0, 1.0, 0.0], dtype=np.float32)
+            t = np.linspace(0, 1, 6)[:, None, None]
+            u = np.linspace(-1, 1, 9)[None, :, None]
+            fold = 0.018 * np.cos(u * 3 * np.pi) * t
+            points = (top - up * 0.06 + right * (u * (0.15 + 0.10 * t))
+                      + back * (0.105 + 0.17 * t + flap * t * t + 0.05 * (1 - u * u) * t + fold) - up * (0.74 * t))
+            normal = np.broadcast_to(back + up * 0.25, points.shape)
+            figure._grid(batch, points, normal / np.linalg.norm(back + up * 0.25), pal["cape"], obj_id, closed=False)
+            hem = points[-1]
+            for a, b in zip(hem[:-1], hem[1:]):
+                batch.tube(a, b, 0.008, (0.88, 0.74, 0.45), obj_id, sides=4)
+            batch.current_material = 0
+            return
         for side in (-1, 1):
             a = top + right * (side * 0.24) + back * 0.12
             b = top + right * (side * 0.03) + back * 0.18

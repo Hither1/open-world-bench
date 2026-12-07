@@ -75,7 +75,7 @@ def install_building(env, name, kind, pos):
     env.world.fill_box(p+(-9, 0, -8), p+(9, 24, 8), B.AIR)
     for lo, hi, block in envelope(kind):
         env.world.fill_box(p+lo, p+hi, block)
-    record = dict(id=name, kind=kind, pos=p.tolist(), appearance=identity(env._seed, name))
+    record = dict(id=name, kind=kind, pos=p.tolist(), appearance=identity(getattr(env, "world_seed", env._seed), name))
     env.architecture.append(record)
     return record
 
@@ -129,6 +129,27 @@ def author_settlements(env):
             if not placed:
                 raise RuntimeError(f"No safe plot for {m.id} {kind}")
     env.world.recompute_heightmaps()
+
+
+def author_tempest_works(env):
+    """The engine island, the sky salvage canal (craft T01) and their two service
+    buildings. Part of the one Skylands world: authored once with the world and
+    idle in every task except Tempest/Restoration, which reuse the craft state.
+    Returns (forge position, the T01 site)."""
+    from ..env.skylands_reference import Site
+    forge = author_engine(env)
+    fx, y, fz = forge
+    site = Site("T01", "Sky salvage canal", "raft", 2, fx, fz, elevation=y)
+    env._add_raft(site, "T01")
+    rx, _, rz = env.rafts["T01"]["receiver"].astype(int)
+    env._pad(env.world, (rx, y, rz), radius=3)
+    env._road(env.world, 2, [(rx, rz), (int(env.engine_pos[0])-16, rz)])
+    for name, kind, pos in (("sky-salvage-foundry", "foundry", (fx-45, y, fz-20)),
+                            ("engine-service-gantry", "gantry", (int(env.engine_pos[0])+43, y, fz))):
+        install_building(env, name, kind, pos)
+        p = np.asarray(pos, int)   # settlements and landforms keep clear of the buildings
+        env._protect_boxes.append((tuple(p+(-9, -1, -8)), tuple(p+(9, 24, 8))))
+    return forge, site
 
 
 def author_engine(env):

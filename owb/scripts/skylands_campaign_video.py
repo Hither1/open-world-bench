@@ -6,6 +6,10 @@ import numpy as np
 from owb.scripts.skylands_campaign import replay,sources
 from owb.scripts.skylands_reference import checked_step,save,sha,plain
 from owb.render.skylands_campaign import static_scene,dynamic_scene,grass_prototypes
+from owb.render import pose
+from owb.env.skylands_campaign import SkylandsCampaignEnv
+
+COMMAND_NAMES=SkylandsCampaignEnv.commands
 
 KEYS={'part_picked','part_mounted','cargo_loaded','cargo_delivered','gallery_serviced','ascended',
  'core_extracted','raft_staged','dock_lit','freight_loaded','hoist_started','lift_arrived','core_installed',
@@ -20,12 +24,15 @@ def sampling(rows):
         craft='craft_moved' in types
         speed=16 if walking else 8 if craft else 1
         stride=40 if walking else 20 if craft else 3
-        if types&KEYS or row['step']-last>=stride or i==len(rows)-1:
+        # A command other than steering gets its own frame, so the traveler is seen doing it.
+        acting=COMMAND_NAMES[row['action']['command']] in pose.GESTURES
+        if types&KEYS or acting or row['step']-last>=stride or i==len(rows)-1:
             span=row['step']-last
             # Source time always advances by the actual trace interval.
             duration=max(.2,span*.2/speed)
             pause=bool(types&KEYS)
             if pause: duration=max(1.2,duration)
+            elif acting: duration=max(.5,duration)
             selected[row['step']]=dict(speed=speed,duration=duration,annotation_pause=pause,
                                       source_start_step=last,source_end_step=row['step'])
             last=row['step']
@@ -44,7 +51,7 @@ def export(directory,output):
     entries=[];trail=[]
     (output/'states').mkdir()
     for row in rows:
-        checked_step(env,row)
+        checked_step(env,row);pose.note(env,row['action']['command'])
         if row['step'] not in selected: continue
         env.reference_view_id=row['milestone'];before=env.state_digest()
         state=dynamic_scene(env);assert before==env.state_digest()
@@ -90,19 +97,23 @@ def verified_images(entries,render_dir,trace_sha256):
             yield result
 
 
-def assemble(directory,render_dir,output,*,view_label=None,min_repeats=2,preview_index=None):
+def assemble(directory,render_dir,output,*,view_label=None,min_repeats=2,preview_index=None,trace=None):
     from PIL import Image,ImageDraw,ImageFont
     import matplotlib
     from owb.render.video import H264Writer
     from owb.render import video as encoder_module
     assembly_sources={str(Path(__file__).relative_to(Path(__file__).resolve().parents[2])):sha(Path(__file__)),str(Path(encoder_module.__file__).relative_to(Path(__file__).resolve().parents[2])):sha(Path(encoder_module.__file__))}
     data=json.loads((directory/'frames.json').read_text());entries=data['entries']
+    from owb.scripts.route_maps import route_map_for
+    route,manifest,_=route_map_for('skylands',trace or output)   # the exported trace: same log, verified
+    if manifest['actions_sha256']!=data['trace_sha256']: raise RuntimeError('Route-map trace differs from the exported trace')
+    assembly_sources.update({p:sha(Path(p)) for p in ('owb/render/route_map.py','owb/scripts/route_maps.py')})
     fontpath=Path(matplotlib.get_data_path())/'fonts/ttf/DejaVuSans.ttf'
     fonts={n:ImageFont.truetype(str(fontpath),n) for n in (17,19,22,27,30)}
     output.mkdir(parents=True,exist_ok=True)
     partial=output/'walkthrough.partial.mp4';final=output/'walkthrough.mp4'
     if final.exists(): raise FileExistsError(final)
-    chapters=[];last=None;video_seconds=0;trail=[];frame_count=0
+    chapters=[];last=None;video_seconds=0;frame_count=0
     writer=H264Writer(partial,size=(1600,900),fps=10)
     try:
         for entry,rgb in verified_images(entries,render_dir,data['trace_sha256']):
@@ -120,12 +131,8 @@ def assemble(directory,render_dir,output,*,view_label=None,min_repeats=2,preview
             draw.text((x,265),label,font=fonts[19],fill=(246,200,114))
             p=entry['position'];layer='SKY' if p[1]>100 else 'DEPTHS' if p[1]<40 else 'SURFACE'
             draw.text((x,315),layer,font=fonts[22],fill=(151,223,206))
-            # A stable whole-world route map makes the complete journey legible.
-            mapbox=(x,360,x+270,650);draw.rectangle(mapbox,fill=(24,44,49),outline=(68,99,99))
-            def point(q): return (x+10+q[0]/data['world_shape'][0]*250,370+q[2]/data['world_shape'][2]*270)
-            trail.append(p)
-            if len(trail)>1:draw.line([point(q) for q in trail],fill=(87,154,155),width=2)
-            px,pz=point(p);draw.ellipse((px-4,pz-4,px+4,pz+4),fill=(255,217,123))
+            # A stable route map of the agent's current layer makes the complete journey legible.
+            canvas.paste(route.panel(270,290,entry['step']),(x,360))
             draw.text((x,668),'Full action log + replay',font=fonts[17],fill=(163,190,190))
             draw.text((x,694),'verification accompany video.',font=fonts[17],fill=(163,190,190))
             text=entry['explanation'];draw.text((22,828),text[:108],font=fonts[22],fill=(239,231,211))
@@ -153,5 +160,6 @@ def assemble(directory,render_dir,output,*,view_label=None,min_repeats=2,preview
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('operation',choices=['export','assemble'])
     p.add_argument('--directory',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--render-dir',type=Path)
-    a=p.parse_args();export(a.directory,a.output) if a.operation=='export' else assemble(a.directory,a.render_dir,a.output)
+    p.add_argument('--trace',type=Path,help='trace folder for the route map (default: --output)')
+    a=p.parse_args();export(a.directory,a.output) if a.operation=='export' else assemble(a.directory,a.render_dir,a.output,trace=a.trace)
 if __name__=='__main__':main()

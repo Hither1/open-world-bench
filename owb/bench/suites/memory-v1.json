@@ -1,0 +1,23 @@
+{
+  "id": "memory-v1",
+  "status": "candidate",
+  "description": "Tier 2 of the two-tier memory evaluation (docs/memory-dimensions.md): one Wildlands probe family per memory dimension (working, episodic, spatial, semantic, procedural), each at its default knobs. Tier 1 is the integrated task suite core-v1, scored separately. Knob sweeps and matched controls run through owb.bench.probe_runner; this generic listing runs default knobs only. Seeds are probe instances in one fixed world (world seed 7).",
+  "seeds": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+  "seed_split": "Public probe instances; content is drawn per instance from dedicated generators, never the simulation RNG.",
+  "tier1_suite": "core-v1",
+  "information_condition": "native_observation",
+  "start": "reset",
+  "memory": "reset_each_episode",
+  "action_protocol": "One agent call per environment step. During the guided tour each step returns one keyframe and the action is ignored; during the agent's turn one call produces one native action.",
+  "model_calls": "Not metered by this generic agent interface; owb.bench.probe_runner meters model decisions and tokens.",
+  "recovery": "Unmodified native defaults, serialized in each episode config.json.",
+  "scoring": "Per family, the primary probe score in info['probe'] (working, procedural: first_attempt_correct; episodic: correct; spatial: first_cache_correct; semantic: query_accuracy), reported per family and knob level with the measured delay and its validity flag. Episodes whose delay leaves the family's memory dimension (validity.valid false) are reported separately. Never pooled across families or with tier 1.",
+  "calibration": "assets/evaluation/memory-probes/calibration-v1 (controlled-memory scripted agents; no model calls).",
+  "tasks": [
+    {"task": "wildlands/probe-working-v1", "max_steps": 6000},
+    {"task": "wildlands/probe-episodic-v1", "max_steps": 6000},
+    {"task": "wildlands/probe-spatial-v1", "max_steps": 6000},
+    {"task": "wildlands/probe-semantic-v1", "max_steps": 6000},
+    {"task": "wildlands/probe-procedural-v1", "max_steps": 6000}
+  ]
+}

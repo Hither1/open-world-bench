@@ -128,9 +128,19 @@ class SoftRenderer(Renderer):
         sand_w = (mth.smoothstep(4.2, 0.6, y) * np.clip(1.0 - slope / np.radians(34.0), 0.0, 1.0))[:, None]
         albedo = albedo * (1.0 - sand_w) + BIOME_ALBEDO[BEACH][None, :] * sand_w
 
-        if getattr(getattr(world, "campaign", None), "task", None) == "desert":
-            albedo = np.broadcast_to((.66, .49, .29), albedo.shape).copy()
-            albedo = albedo * (1-rock_w) + np.array((.49,.36,.24))*rock_w
+        road = getattr(terrain, "road_weight", None)
+        campaign = getattr(world, "campaign", None)
+        if campaign is not None:
+            # The shared island's desert region, wherever the active task is.
+            from ..campaign_world import sand_weight
+            dry = sand_weight(x, z, campaign.scale)[:, None]
+            sand = np.array((.66, .49, .29)) * (1 - rock_w) + np.array((.49, .36, .24)) * rock_w
+            albedo = albedo * (1 - dry) + sand * dry
+        if road is not None:
+            # Packed earth of the camp road and the town square (campaign_world).
+            from ..campaign_world import ROAD_COLOR
+            worn = road(x, z)[:, None]
+            albedo = albedo * (1 - worn) + np.asarray(ROAD_COLOR, np.float32) * worn
 
         # Gentle macro variation only -- enough to break up flat fields.
         var = nz.fbm(x / 34.0, z / 34.0, world.cfg.seed + 601, octaves=3)
@@ -284,7 +294,8 @@ class SoftRenderer(Renderer):
 
     # --------------------------------------------------------------- meshes
     def _build_meshes(self, world, char: CharacterState, eye: np.ndarray, fwd: np.ndarray,
-                      *, batch: MeshBatch | None = None, full_detail: bool = False) -> MeshBatch:
+                      *, batch: MeshBatch | None = None, full_detail: bool = False,
+                      character_gesture: str | None = None) -> MeshBatch:
         s = self.settings
         batch = MeshBatch() if batch is None else batch
         if s.draw_props and s.ground_cover:
@@ -354,7 +365,7 @@ class SoftRenderer(Renderer):
                     self._element_ring(batch, e.pos, 1.2, e.elemental.shield_element, 100 + n)
         if s.draw_character:
             spec = world.party.active.spec if world.party else None
-            add_character(batch, char, obj_id=2, spec=spec)
+            add_character(batch, char, obj_id=2, spec=spec, gesture=character_gesture)
             if world.party and world.party.shield > 0.0:
                 self._element_ring(batch, char.pos, 0.9, world.party.shield_element, 2)
         for effect in world.combat.effects:

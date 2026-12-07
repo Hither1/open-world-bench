@@ -1,0 +1,115 @@
+"""Discoverable task identities. Every task runs through the common interface:
+make_task(id), make_env(id) and make_env(environment, task=name) build the same
+BenchmarkEnv. The simulator behind it stays reachable as `env.native`.
+"""
+from dataclasses import asdict, dataclass
+
+# Backends built by the environment's own make_env factory; the rest are
+# authored-task backends registered in EnvironmentSpec.task_backends.
+WORLD_BACKENDS = ("teyvat_campaign", "wildlands_world", "skylands_world")
+# Authored tasks render at the resolution their recorded runs used.
+AUTHORED_IMAGE_SIZE, WORLD_IMAGE_SIZE = (320, 180), (160, 120)
+
+
+@dataclass(frozen=True)
+class TaskSpec:
+    id: str
+    environment: str
+    backend: str
+    task: str | None  # the simulator's own task argument
+    description: str
+    max_steps: int
+    scope: str
+    success_defined: bool = True
+    memory_gb: int = 2
+
+    @property
+    def name(self):
+        """The task name make_env takes: the id without environment and version."""
+        return self.id.split("/", 1)[1].rsplit("-v", 1)[0]
+
+    @property
+    def demo_supported(self):
+        """The scripted demo policy only knows the open worlds and Teyvat."""
+        return self.backend in WORLD_BACKENDS
+
+    def metadata(self):
+        return asdict(self)
+
+    def make(self, seed=7):
+        from .framework import make_env
+        size = WORLD_IMAGE_SIZE if self.backend in WORLD_BACKENDS else AUTHORED_IMAGE_SIZE
+        return make_env(self.id, seed=seed, image_size=size)
+
+
+TASKS = (
+    TaskSpec("wildlands/survival-v1", "wildlands", "wildlands_world", None,
+             "Open-ended survival; no task-success score", 3000, "diagnostic", False),
+    TaskSpec("skylands/bridge-v1", "skylands", "skylands_world", None,
+             "Build a crossing and activate the beacon", 3000, "diagnostic"),
+    *(TaskSpec(f"teyvat/{task}-v1", "teyvat", "teyvat_campaign", task, description,
+               40000, "branching task")
+      for task, description in (("summit", "Restore the snowy summit"),
+                                ("cleansing", "Cleanse five shrines and defeat their boss"),
+                                ("desert", "Upgrade clearance and revisit the archives"))),
+    *(TaskSpec(f"wildlands/task-{task}-v1", "wildlands", "wildlands_reference", task,
+               f"Authored repair course {task.upper()}, with working-memory probes",
+               14000, "compact course") for task in ("a", "b")),
+    *(TaskSpec(f"skylands/task-{task}-v1", "skylands", "skylands_campaign", task,
+               f"Full-scale layered task {task.upper()}, with working-memory probes",
+               80000, "full-scale task", memory_gb=12) for task in ("a", "b")),
+    # Tier-2 memory probes (docs/memory-dimensions.md): default knobs; the seed is the instance.
+    *(TaskSpec(f"wildlands/probe-{family}-v1", "wildlands", "wildlands_probe", family,
+               f"Memory probe ({family}): {question}", 6000, "memory probe")
+      for family, question in (
+          ("working", "hold a fresh code over a short walk"),
+          ("episodic", "recall what happened where on a guided tour"),
+          ("spatial", "return to a cache seen once"),
+          ("semantic", "apply a device rule learned from several instances"),
+          ("procedural", "start a changed machine after a demonstration"))),
+)
+
+# Earlier IDs, kept so recorded configs and results still resolve.
+ALIASES = {"skylands/campaign-a-v1": "skylands/task-a-v1",
+           "skylands/campaign-b-v1": "skylands/task-b-v1"}
+
+# Removed with the legacy Teyvat worlds (2026-11-30): every Teyvat task now runs
+# on one shared island. Kept so old configs fail with a clear message.
+REMOVED = {task_id: "the legacy Teyvat worlds were removed; use teyvat/summit-v1, teyvat/cleansing-v1, "
+                    "or teyvat/desert-v1 on the shared island"
+           for task_id in ("teyvat/exploration-v1", "teyvat/reference-a-v1", "teyvat/reference-b-v1")}
+
+
+# The task make_env builds when no task is named.
+DEFAULT_TASKS = {"teyvat": "summit", "wildlands": "survival", "skylands": "bridge"}
+
+
+def task_specs():
+    return TASKS
+
+
+def resolve_task(environment, name=None):
+    """The TaskSpec for a task name within an environment, or None for an
+    environment that has no registered tasks."""
+    specs = [spec for spec in TASKS if spec.environment == environment]
+    if not specs:
+        return None
+    name = DEFAULT_TASKS[environment] if name is None else name
+    for spec in specs:
+        if spec.name == name:
+            return spec
+    raise ValueError(f"unknown {environment} task {name!r}; choose from {tuple(s.name for s in specs)}")
+
+
+def get_task(task_id):
+    task_id = ALIASES.get(task_id, task_id)
+    if task_id in REMOVED:
+        raise ValueError(f"Task {task_id!r} was removed: {REMOVED[task_id]}")
+    for spec in TASKS:
+        if spec.id == task_id:
+            return spec
+    raise ValueError(f"Unknown task {task_id!r}; use 'owb list' to see runnable tasks")
+
+
+def make_task(task_id, *, seed=7):
+    return get_task(task_id).make(seed)

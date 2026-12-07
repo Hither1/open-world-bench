@@ -73,9 +73,14 @@ def test_gym_contract_and_seeded_resets(mode):
 
 
 def test_registered_environment():
-    with gym.make("OpenWorldBench/Wildlands-v0", cfg=config()) as e:
-        obs, _ = e.reset(seed=3)
-        assert e.observation_space.contains(obs)
+    small = owb.EnvConfig(render_cfg=owb.RenderConfig(width=32, height=24, max_dist=40, shadows=False), obs_rgb=False)
+    for name in ("OpenWorldBench/Wildlands-v0", "OpenWorldBench/Wildlands-Small-v0"):
+        with gym.make(name, cfg=small) as e:
+            obs, _ = e.reset(seed=3)
+            assert e.observation_space.contains(obs)
+            assert e.unwrapped.world_seed is not None   # the one Wildlands world
+    with pytest.raises(ValueError, match="fixed"):
+        gym.make("OpenWorldBench/Wildlands-v0", cfg=config())
 
 
 def test_gather_cook_eat_once_per_decision(env):

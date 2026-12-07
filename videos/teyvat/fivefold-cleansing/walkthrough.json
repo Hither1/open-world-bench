@@ -1,0 +1,257 @@
+{
+  "task": "cleansing",
+  "title": "Fivefold Cleansing",
+  "goal": "End the valley blight by defeating the sealed Blightroot Heart.",
+  "suite_version": "teyvat-campaign-v2",
+  "seed": 7,
+  "geography_scale": 2.0,
+  "trace": "assets/evaluation/teyvat-campaign-v2/full-seed7/cleansing-seed-7-forward",
+  "trace_actions_sha256": "88368fc9fdf1955220813ededdf6e69a8ece06945444af92352ae2679536e86c",
+  "final_state_digest": "2a98f41c59cfed9b5c12a1f142974c2d516ce83fe6fe69aad0fbba11ddec1774",
+  "replay_verified": "position, events and state digest at every action",
+  "renderer": {
+    "engine": "CYCLES",
+    "backend": "cycles",
+    "width": 1280,
+    "height": 720,
+    "view": "chase",
+    "samples": 64,
+    "device": "OPTIX",
+    "process": "persistent",
+    "blender": "Blender 4.5.4 LTS",
+    "denoiser": "OPENIMAGEDENOISE",
+    "resolution": [
+      1280,
+      720
+    ],
+    "upscaled": false
+  },
+  "camera": {
+    "view": "chase",
+    "description": "policy orbit camera direction and pivot, boom shortened from 7 m to 5.0 m; presentation only, policy observations unchanged",
+    "boom_metres": 5.0,
+    "fov_y": 58.0
+  },
+  "video": {
+    "file": "walkthrough.mp4",
+    "fps": 10,
+    "frames": 1218,
+    "seconds": 121.8,
+    "rendered_states": 712,
+    "action_stride": 5,
+    "time_lapse": 10.0,
+    "holds_seconds": {
+      "start": 1.0,
+      "milestone": 1.5,
+      "action": 0.4,
+      "end": 2.5
+    }
+  },
+  "chapters": [
+    {
+      "milestone": "lens",
+      "title": "Recover the Echo Lens",
+      "action": 87,
+      "simulated_seconds": 17.4,
+      "video_seconds": 2.7
+    },
+    {
+      "milestone": "shrine_0_ward",
+      "title": "Recover shrine 1 ward",
+      "action": 280,
+      "simulated_seconds": 56.0,
+      "video_seconds": 8.0
+    },
+    {
+      "milestone": "shrine_0_puzzle",
+      "title": "Restore shrine 1 pattern",
+      "action": 361,
+      "simulated_seconds": 72.2,
+      "video_seconds": 12.7
+    },
+    {
+      "milestone": "shrine_0",
+      "title": "Cleanse shrine 1",
+      "action": 396,
+      "simulated_seconds": 79.2,
+      "video_seconds": 17.5
+    },
+    {
+      "milestone": "shrine_1_ward",
+      "title": "Recover shrine 2 ward",
+      "action": 882,
+      "simulated_seconds": 176.4,
+      "video_seconds": 28.7
+    },
+    {
+      "milestone": "shrine_1_puzzle",
+      "title": "Restore shrine 2 pattern",
+      "action": 941,
+      "simulated_seconds": 188.2,
+      "video_seconds": 32.9
+    },
+    {
+      "milestone": "shrine_1",
+      "title": "Cleanse shrine 2",
+      "action": 990,
+      "simulated_seconds": 198.0,
+      "video_seconds": 39.1
+    },
+    {
+      "milestone": "shrine_2_ward",
+      "title": "Recover shrine 3 ward",
+      "action": 1559,
+      "simulated_seconds": 311.8,
+      "video_seconds": 51.9
+    },
+    {
+      "milestone": "shrine_2_puzzle",
+      "title": "Restore shrine 3 pattern",
+      "action": 1625,
+      "simulated_seconds": 325.0,
+      "video_seconds": 56.3
+    },
+    {
+      "milestone": "shrine_2",
+      "title": "Cleanse shrine 3",
+      "action": 1677,
+      "simulated_seconds": 335.4,
+      "video_seconds": 62.6
+    },
+    {
+      "milestone": "shrine_3_ward",
+      "title": "Recover shrine 4 ward",
+      "action": 2235,
+      "simulated_seconds": 447.0,
+      "video_seconds": 75.2
+    },
+    {
+      "milestone": "shrine_3_puzzle",
+      "title": "Restore shrine 4 pattern",
+      "action": 2306,
+      "simulated_seconds": 461.2,
+      "video_seconds": 79.6
+    },
+    {
+      "milestone": "shrine_3",
+      "title": "Cleanse shrine 4",
+      "action": 2331,
+      "simulated_seconds": 466.2,
+      "video_seconds": 84.3
+    },
+    {
+      "milestone": "shrine_4_ward",
+      "title": "Recover shrine 5 ward",
+      "action": 2651,
+      "simulated_seconds": 530.2,
+      "video_seconds": 92.2
+    },
+    {
+      "milestone": "shrine_4_puzzle",
+      "title": "Restore shrine 5 pattern",
+      "action": 2719,
+      "simulated_seconds": 543.8,
+      "video_seconds": 96.5
+    },
+    {
+      "milestone": "shrine_4",
+      "title": "Cleanse shrine 5",
+      "action": 2764,
+      "simulated_seconds": 552.8,
+      "video_seconds": 101.6
+    },
+    {
+      "milestone": "final",
+      "title": "Defeat the Blightroot Heart",
+      "action": 3151,
+      "simulated_seconds": 630.2,
+      "video_seconds": 119.3
+    }
+  ],
+  "chunks": [
+    {
+      "chunk": 0,
+      "steps": [
+        0,
+        385
+      ],
+      "rendered": 89,
+      "wall_seconds": 802.1
+    },
+    {
+      "chunk": 1,
+      "steps": [
+        390,
+        825
+      ],
+      "rendered": 89,
+      "wall_seconds": 753.1
+    },
+    {
+      "chunk": 2,
+      "steps": [
+        830,
+        1205
+      ],
+      "rendered": 89,
+      "wall_seconds": 791.2
+    },
+    {
+      "chunk": 3,
+      "steps": [
+        1210,
+        1625
+      ],
+      "rendered": 89,
+      "wall_seconds": 781.4
+    },
+    {
+      "chunk": 4,
+      "steps": [
+        1630,
+        2025
+      ],
+      "rendered": 89,
+      "wall_seconds": 774.7
+    },
+    {
+      "chunk": 5,
+      "steps": [
+        2030,
+        2415
+      ],
+      "rendered": 89,
+      "wall_seconds": 807.7
+    },
+    {
+      "chunk": 6,
+      "steps": [
+        2420,
+        2800
+      ],
+      "rendered": 89,
+      "wall_seconds": 787.4
+    },
+    {
+      "chunk": 7,
+      "steps": [
+        2805,
+        3151
+      ],
+      "rendered": 89,
+      "wall_seconds": 788.1
+    }
+  ],
+  "sources": {
+    "owb/scripts/teyvat_walkthrough.py": "9978dba8a7febd6734240b1b5b2f1285a1365e73301c0709665de0a6e609fadc",
+    "owb/render/scene_export.py": "ca75760bedb7609163384324cded7a479842260821a6b6d9a2d77f87202f75df",
+    "owb/render/blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
+    "owb/render/cycles_batch.py": "cbad2360348f5b7092cf25398a8cb7936a6827c1b36a29f37264eaf135f02791",
+    "owb/render/blender_batch.py": "b8e59f0aefc98c0f9a0b2567a482cb3a727a2f232fc3fc3d7fdf18e1731a2f95",
+    "owb/render/pose.py": "71753d60f342b915b7dc366cb16cfe7a384cccf9bac5c2b6a2bd728311ea10c3",
+    "open_world_bench/render/meshes.py": "1911574afcd6954d2d88e11bdbea84b0170b035cd0622a04d6593a3943178f9e",
+    "open_world_bench/campaign_env.py": "788b9478041d2d2fd1ff05c3ac7eb0ff69040ca47e60241044becdb2f29ccaca",
+    "open_world_bench/campaign_world.py": "1c2bbd87ef09508ae2b2cc77b187caa41be2b6c96cf6c36a2365bf3d55b833dc",
+    "open_world_bench/campaign_tasks.py": "ea830613fc3215af79c86c66a1f4831b1d6d87ded1d599e33a4df4d01ec42eda"
+  }
+}

@@ -1,0 +1,362 @@
+{
+  "created": "2026-11-24",
+  "purpose": "Website and GitHub environment covers",
+  "images": {
+    "wildlands": {
+      "scene": {
+        "scope": "Full-size procedural Wildlands sandbox, reset state",
+        "seed": 7,
+        "world_shape": [
+          256,
+          80,
+          256
+        ],
+        "camera": {
+          "eye": [
+            163.5,
+            73.0,
+            236.5
+          ],
+          "target": [
+            163.1930389404297,
+            72.7927017211914,
+            235.57113647460938
+          ],
+          "fov_y": 41.554596568496
+        },
+        "time_of_day": 0.3,
+        "state_sha256_before": "afee815b1edb5078ffe6c8350d0aa04e57a5c4cdf6ac1dd4de0297ee14655013",
+        "state_sha256_after": "afee815b1edb5078ffe6c8350d0aa04e57a5c4cdf6ac1dd4de0297ee14655013",
+        "simulation_rng_unchanged": true,
+        "agent_position": [
+          143.5,
+          46.0099983215332,
+          123.5
+        ],
+        "actions_executed": 0,
+        "scene_sha256": "bc751b9d0290558a6fa1a17f2f918f2038979e6dd2356fc00ade292db4f30d5f",
+        "presentation_landscape": {
+          "horizon_layers": 2
+        },
+        "source_sha256": {
+          "assets/covers/export.py": "5278c07c23e28cd706c9d93ab3ed44ba36b72f008e63cae15e70e4405ac11faa",
+          "owb/render/scene_export.py": "cdfa39b46aafba3a22878c924d38ea164690f6e919dafda24c26523a10932749",
+          "owb/render/blender_scene.py": "ae3b16fa80e1dbc0148badcad620ddfb6b964745ad922d8f30df8333dea43990",
+          "owb/render/landscape.py": "962cc0032d566099efc22a7f2f6c5eaee1565bd9418f9ef99cb5021054f8cbd0",
+          "owb/render/models.py": "6d5e435356885ac7051e77a64609717171f866f00be74f2cf061ba00c49a66a3",
+          "owb/render/dressing.py": "0108db6882a9a68f7bb5f47a1ff5ecd0336c56e9f3eeecba1ef8726226f4d3cb",
+          "owb/world/skylands.py": "9cb36dc5aa8b7c82075e199fe03710c253a291285bd2f9d4dcf537a2d5a849ce",
+          "owb/world/worldgen.py": "192e3036bcbe9f82575a718b149aa08e028d6965eca808ee380dd60c21286951"
+        }
+      },
+      "renderer": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "device": "GPU",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA A100-SXM4-40GB"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1920,
+        "height": 1080,
+        "resolution_percentage": 100,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421,
+        "transparent": false,
+        "output_format": "PNG",
+        "output_color_mode": "RGBA"
+      },
+      "files": {
+        "wildlands-cover.png": {
+          "bytes": 2886381,
+          "sha256": "89d39b44dc1673771bca1dc51f3e6b03689f2a228c64394bbc093038dd8feec7"
+        },
+        "wildlands-cover.webp": {
+          "bytes": 184862,
+          "sha256": "26571a7ec045407a1e149802a9c571744000a7d101e20badceeeca372112561a"
+        }
+      },
+      "webp": {
+        "quality": 92,
+        "method": 6,
+        "resized": false
+      },
+      "source_directory": ".cache/covers-20261124-v2"
+    },
+    "skylands": {
+      "scene": {
+        "scope": "Aster Reach introductory construction course, full-size variant, reset state",
+        "seed": 7,
+        "world_shape": [
+          96,
+          96,
+          96
+        ],
+        "camera": {
+          "eye": [
+            25.0,
+            96.0,
+            50.5
+          ],
+          "target": [
+            25.957826614379883,
+            95.71265411376953,
+            50.5
+          ],
+          "fov_y": 41.554596568496
+        },
+        "time_of_day": 0.3,
+        "state_sha256_before": "40214fa35b206bf8c041ceaa84774b8e02140fbd0fbc928b13ac371a0f4c528b",
+        "state_sha256_after": "40214fa35b206bf8c041ceaa84774b8e02140fbd0fbc928b13ac371a0f4c528b",
+        "simulation_rng_unchanged": true,
+        "agent_position": [
+          41.5,
+          87.01000213623047,
+          50.5
+        ],
+        "actions_executed": 0,
+        "scene_sha256": "9c0fc7982c0c1f66515c3015ac6981c8474cb93b9d7e440b0d8680b9b366a536",
+        "presentation_landscape": {
+          "horizon_layers": 2
+        },
+        "source_sha256": {
+          "assets/covers/export.py": "5278c07c23e28cd706c9d93ab3ed44ba36b72f008e63cae15e70e4405ac11faa",
+          "owb/render/scene_export.py": "cdfa39b46aafba3a22878c924d38ea164690f6e919dafda24c26523a10932749",
+          "owb/render/blender_scene.py": "ae3b16fa80e1dbc0148badcad620ddfb6b964745ad922d8f30df8333dea43990",
+          "owb/render/landscape.py": "962cc0032d566099efc22a7f2f6c5eaee1565bd9418f9ef99cb5021054f8cbd0",
+          "owb/render/models.py": "6d5e435356885ac7051e77a64609717171f866f00be74f2cf061ba00c49a66a3",
+          "owb/render/dressing.py": "0108db6882a9a68f7bb5f47a1ff5ecd0336c56e9f3eeecba1ef8726226f4d3cb",
+          "owb/world/skylands.py": "9cb36dc5aa8b7c82075e199fe03710c253a291285bd2f9d4dcf537a2d5a849ce",
+          "owb/world/worldgen.py": "192e3036bcbe9f82575a718b149aa08e028d6965eca808ee380dd60c21286951"
+        }
+      },
+      "renderer": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "device": "GPU",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA A100-SXM4-40GB"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1920,
+        "height": 1080,
+        "resolution_percentage": 100,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421,
+        "transparent": false,
+        "output_format": "PNG",
+        "output_color_mode": "RGBA"
+      },
+      "files": {
+        "skylands-cover.png": {
+          "bytes": 2906781,
+          "sha256": "4d6ac3b8708714d60256692dd6f4fda6af7d318353d47f995f2ecfc4ac320889"
+        },
+        "skylands-cover.webp": {
+          "bytes": 193584,
+          "sha256": "2434817cb78c7a6f4189e18c5d0bf4f2137633a9dbc52b24f9da83d7fe69e13a"
+        }
+      },
+      "webp": {
+        "quality": 92,
+        "method": 6,
+        "resized": false
+      },
+      "source_directory": ".cache/covers-20261124-v2"
+    },
+    "teyvat": {
+      "scene": {
+        "scope": "Blightroot Valley, cleansing task at its seed-7 reset state",
+        "task": "cleansing",
+        "seed": 7,
+        "world": "teyvat-shared-world-v1",
+        "island_extent_metres": 3200.0,
+        "geography_scale": 2.0,
+        "camera": {
+          "eye": [
+            -1119.0,
+            22.897369384765625,
+            -82.0
+          ],
+          "target": [
+            -1140.0,
+            16.597370147705078,
+            -103.0
+          ],
+          "fov_y": 58.0
+        },
+        "time_of_day": 0.4,
+        "state_sha256_before": "81f102e29c573ed55e033bc5b4bbba846438fead16ce2d4b0577fb243628f103",
+        "state_sha256_after": "81f102e29c573ed55e033bc5b4bbba846438fead16ce2d4b0577fb243628f103",
+        "simulation_rng_unchanged": true,
+        "agent_position": [
+          -840.0,
+          16.75156021118164,
+          340.0
+        ],
+        "actions_executed": 0,
+        "scene_sha256": "fdd0718f97593c649e870b844eec3f40f0c70f7f1a00d5cbe4caa480a8eca2ff",
+        "source_sha256": {
+          "assets/covers/export_teyvat.py": "ee38aeec4008ef6f1ed4b6efa58c5b5583f009e358454c1d644c7bcea7c2b5ab",
+          "assets/covers/export.py": "5278c07c23e28cd706c9d93ab3ed44ba36b72f008e63cae15e70e4405ac11faa",
+          "assets/covers/render.py": "ef0b4db4810ce4b3d636c0748caee57292025a110f99619d59f5c62611c74bb2",
+          "owb/render/scene_export.py": "e045686261ca74bdebaf017d43b7683a5efe7c9d5e3b124124833a28814c88a2",
+          "owb/render/blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
+          "open_world_bench/campaign_world.py": "b031379b3063c9b00fe96e13f27e87bc68b9429f6eb7b27af164d96c4963870b",
+          "open_world_bench/campaign_env.py": "788b9478041d2d2fd1ff05c3ac7eb0ff69040ca47e60241044becdb2f29ccaca",
+          "open_world_bench/campaign_tasks.py": "ea830613fc3215af79c86c66a1f4831b1d6d87ded1d599e33a4df4d01ec42eda",
+          "open_world_bench/render/assets.py": "11400d9c9ddc0d123d1a471e04aacea1da37df38e76c9afde9dc7ddf5f38cfb9",
+          "open_world_bench/render/campaign_assets.py": "2d41bcea960c4573502fef06f1afe1abe45a852c8ee969f2ecdc4daa9423ce39",
+          "open_world_bench/render/soft_renderer.py": "f60023ed0a13d5967308178289441020569232d4be964ec024a7c3872df729be",
+          "open_world_bench/world.py": "d4a095ea776d76bf3a8c155a8323a5a8b854f7ac03cf123b35e3697baa26d425"
+        }
+      },
+      "renderer": {
+        "engine": "CYCLES",
+        "blender_version": "4.5.4 LTS",
+        "device": "GPU",
+        "compute_device": "OPTIX",
+        "accelerators": [
+          "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+        ],
+        "samples": 128,
+        "denoising": true,
+        "max_bounces": 6,
+        "width": 1920,
+        "height": 1080,
+        "resolution_percentage": 100,
+        "view_transform": "AgX",
+        "look": "AgX - Medium High Contrast",
+        "exposure": 0.6499999761581421,
+        "transparent": false,
+        "output_format": "PNG",
+        "output_color_mode": "RGBA"
+      },
+      "files": {
+        "teyvat-cover.png": {
+          "bytes": 2799333,
+          "sha256": "751f4552468504608d8f3026c140cebdf5b6a6796a3feb2cc596df9f99d14a65"
+        },
+        "teyvat-cover.webp": {
+          "bytes": 119636,
+          "sha256": "2a4143930084b054ffe6163fb885b32ce99e2b41d79938b4f812a1b08f6cb985"
+        }
+      }
+    },
+    "minecraft": {
+      "source": {
+        "scope": "Mine Diamond from Scratch, early Overworld frame, step 1",
+        "renderer": "Minecraft client via MineStudio / MCU",
+        "cycles_exporter": false,
+        "source": "assets/covers/sources/minecraft-step-0000001.jpg",
+        "source_sha256": "8072768967baf33a750f167067a8a75cba91c5b47f0b543e5c060c9d672ca384",
+        "original_source": "MFM-abl/MCU/output/abl_opus_diamond_flat/episode_001/hires/0000001.jpg",
+        "source_dimensions": [
+          640,
+          360
+        ],
+        "output_dimensions": [
+          640,
+          360
+        ],
+        "decoding": "Restore RGB order from the channel-reversed MCU wire JPEG",
+        "decoding_reference": "MFM-abl/MCU/worldmodel_purple_agent.py::_decode_image",
+        "cropped": false,
+        "upscaled": false,
+        "hud_retained": true,
+        "brightness_adjusted": false,
+        "task_performance_claim": false,
+        "extractor": "ffmpeg version 7.0.2-static https://johnvansickle.com/ffmpeg/  Copyright (c) 2000-2024 the FFmpeg developers",
+        "extraction_script_sha256": "e99dcba77861e2fb8a197b797abf6d8a5790fbc47599f986f8cc23218d55a555",
+        "image_sha256": "b9876e7b8571b7d7b9366ca3b94ea9001b95126d2cb8abf4e460f8156bf869c6"
+      },
+      "source_directory": ".cache/native-covers-20261124-v2",
+      "files": {
+        "minecraft-cover.png": {
+          "bytes": 421298,
+          "sha256": "b9876e7b8571b7d7b9366ca3b94ea9001b95126d2cb8abf4e460f8156bf869c6"
+        },
+        "minecraft-cover.webp": {
+          "bytes": 74824,
+          "sha256": "9099ef8171d31b1f040770ce5a56c9b21e7af06d57e61eb3a97b5f452157ab60"
+        }
+      },
+      "webp": {
+        "quality": 92,
+        "method": 6,
+        "resized": false
+      }
+    },
+    "mobile-manipulation": {
+      "source": {
+        "scope": "PandaOmron lemon-tart reference run, video timestamp 05:20",
+        "renderer": "MuJoCo native offscreen renderer",
+        "cycles_exporter": false,
+        "source": "videos/lemon-tart/lemon-tart-full.mp4",
+        "source_sha256": "879e24024d63621c2cb6c02467e26a41419dbe2e341b7e94b06edfd3be138138",
+        "source_record": "videos/lemon-tart/lemon-tart-full.json",
+        "seed": 1,
+        "source_dimensions": [
+          1280,
+          720
+        ],
+        "output_dimensions": [
+          1152,
+          648
+        ],
+        "timestamp_seconds": 320,
+        "crop": {
+          "x": 64,
+          "y": 72,
+          "width": 1152,
+          "height": 648
+        },
+        "crop_purpose": "Remove the video caption while preserving the scene pixels",
+        "upscaled": false,
+        "brightness_adjusted": false,
+        "scene_content_replaced": false,
+        "source_run_success": false,
+        "source_run_milestones": "20/21",
+        "task_performance_claim": false,
+        "extractor": "ffmpeg version 7.0.2-static https://johnvansickle.com/ffmpeg/  Copyright (c) 2000-2024 the FFmpeg developers",
+        "extraction_script_sha256": "e99dcba77861e2fb8a197b797abf6d8a5790fbc47599f986f8cc23218d55a555",
+        "image_sha256": "f88147adb0898c5aae9a66f393be3feb028501a8fe7b79d73c2909a8261dbbb7"
+      },
+      "source_directory": ".cache/native-covers-20261124-v2",
+      "files": {
+        "mobile-manipulation-cover.png": {
+          "bytes": 850034,
+          "sha256": "f88147adb0898c5aae9a66f393be3feb028501a8fe7b79d73c2909a8261dbbb7"
+        },
+        "mobile-manipulation-cover.webp": {
+          "bytes": 99790,
+          "sha256": "290b2441083bc5c260cb88435f753233d3ff978234d5c8ce520f883d41e6169e"
+        }
+      },
+      "webp": {
+        "quality": 92,
+        "method": 6,
+        "resized": false
+      }
+    }
+  },
+  "presentation_only": true,
+  "sources": {
+    "assets/covers/export.py": "5278c07c23e28cd706c9d93ab3ed44ba36b72f008e63cae15e70e4405ac11faa",
+    "assets/covers/render.py": "ef0b4db4810ce4b3d636c0748caee57292025a110f99619d59f5c62611c74bb2",
+    "assets/covers/render.slurm": "94fc762046097067414fb55a0a10d43de6883232e32feaf04f444edb52c8a439",
+    "assets/covers/export_teyvat.py": "ee38aeec4008ef6f1ed4b6efa58c5b5583f009e358454c1d644c7bcea7c2b5ab",
+    "assets/covers/render_teyvat.slurm": "3501e1888e15140ca7c12bb196f4eb0c30954fcd5248e361c86fbcd90a322cc5",
+    "assets/covers/extract_native.py": "e99dcba77861e2fb8a197b797abf6d8a5790fbc47599f986f8cc23218d55a555"
+  },
+  "updated": "2026-11-30",
+  "post_render_processing": "Cycles renders unchanged; native RGB decoding/crop recorded per image; WebP format conversion only."
+}

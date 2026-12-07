@@ -1,5 +1,29 @@
 # Wildlands reference demonstrations
 
+**Shared-mainland update (2026-12-03):** the Wildlands world now follows the
+[mainland plan](mainland.md) it shares with the Skylands surface: the plan's
+coast, central heartland and regions. Sites, roads, the river and every
+mechanism keep their exact cells. Both traces, the working-memory copies, every
+Wildlands checkpoint bank and the probe calibration were re-collected and
+replay-verified in this world. The walkthrough videos and previews were
+re-rendered in Cycles in this world on 2026-12-04, with the traveler
+[drawn doing each action](rendering.md#traveler-poses).
+
+**Organic-road update (2026-12-02):** the road grid became a winding network
+that links the site rows diagonally (`LINKS` in
+[`owb/env/wildlands_reference.py`](../owb/env/wildlands_reference.py)); sites, the
+flooded return road and the storm bridge keep their exact cells. Both traces,
+the working-memory copies and every Wildlands checkpoint bank were re-collected
+and replay-verified in the new world. The walkthrough videos have since
+been re-rendered (see the shared-mainland note above).
+
+**Shared-world update (2026-11-30):** tasks A and B now run in one Wildlands
+world, the same for every task and seed ([details](#world-creatures-and-skills)).
+The traces, checkpoint bank, walkthrough videos and previews on this page were
+re-collected, replay-verified and re-rendered in Cycles in that world. The traces
+include the working-memory probes `WM-WA07`, `WM-WB11` and `WM-WB15`, and are the
+same files as [`assets/evaluation/working-memory/wildlands/`](../assets/evaluation/working-memory/wildlands/).
+
 **Current status:** both complete action traces are independently replay-verified,
 and both walkthroughs are rendered in Blender Cycles (OptiX, 48 samples) with the
 [presentation landscape](rendering.md#presentation-landscape), with every encoded
@@ -25,8 +49,8 @@ gameplay recordings. Every intervening primitive action is preserved in the logs
 
 | Course | Milestones | Primitive actions | Simulated time | Video |
 | --- | --- | --- | --- | --- |
-| A: The Frostbound Pass | 12/12 | 1,018 | 203.6 seconds | [MP4](../assets/demos/wildlands-reference/task-a-seed-7/walkthrough.mp4) |
-| B: The Valley Before the Storm | 24/24 | 1,791 | 358.2 seconds | [MP4](../assets/demos/wildlands-reference/task-b-seed-7/walkthrough.mp4) |
+| A: The Frostbound Pass | 12/12 | 1,131 | 226.2 seconds | Re-rendering |
+| B: The Valley Before the Storm | 24/24 | 1,991 | 398.2 seconds | Re-rendering |
 
 Both runs use seed 7 and complete without a death. These are valid reference
 solutions, not optimality certificates or estimates of benchmark difficulty.
@@ -46,10 +70,111 @@ The recorder replays and checks the trace again before rendering each state.
 Scene capture is checked not to change the simulation. Assembly checks cached
 image hashes and decodes every MP4 frame before publishing the video.
 
+## Working-memory probes
+
+The compact courses implement the three Wildlands probes of the
+[working-memory contract](working-memory-probes.md) as extra physical
+requirements of A07, B11 and B15 ([task notes](wildlands-long-horizon-tasks.md#working-memory-probes)).
+Positions are world coordinates (x east, y up, z south); y = 30 is chest height
+at course level.
+
+| Probe | Source (cue) | Use site | Straight line | Reference path from cue to first attempt | First-attempt delay |
+| --- | --- | --- | ---: | --- | --- |
+| `WM-WA07` | Dispatch board on the depot access road, (130.5, 30, 58.5) | Keypad on the locker at the end of the stores warehouse aisles, (119.05, 33.2, 63.5) | 12.9 m | 73.1 m on foot: about 12 m to the dock, a 3 m climb, about 61 m of aisles | 122 decisions, 24.4 s |
+| `WM-WB11` | Yard manifest at the yard gate, (35.5, 30, 62.5) | Six numbered bays south of the archive court; doors at x 28.5–33.5, (·, 30, 107.05) | 44.8 m | 68.3 m on foot, by way of the yard office | 105 decisions, 21.0 s (solved at 109, 21.8 s) |
+| `WM-WB15` | Weather board against the east face of the station base, (95.5, 30, 96.0) | Pitch dial on the deck, (92.6, 34.2, 95.4–96.6), beside the colour-tagged rotor | 5.1 m | 42.3 m including the B14 vent, launch and glide (4 m climb) | 64 decisions, 12.8 s |
+
+Delays are measured from the most recent cue read to the first judged entry or
+opened bay. In both seed-7 reference runs each cue was read once and every first
+attempt was correct. The reference is a privileged controller, so these delays
+describe the course layout, not agent performance.
+
+What makes the use site out of sight:
+
+- **Stores warehouse** (A07): a closed brick building with a plank roof on a
+  three-block stone loading dock, x 104–120, z 56–64, floor at y = 32. Its only
+  doorway is in the east wall at (120, 32, 57), above a ladder on the dock face;
+  the rest of the dock face leads up the wall to the closed roof. Inside,
+  floor-to-ceiling plank racks at z 58, 60 and 62, each open at one end, make four
+  aisles from the doorway to the locker at the far end of the last one. The
+  locker moved here from the open court.
+- **Coupling store** (B11): a brick block at x 27–34, z 104–106. Its six plank
+  bay doors face south, away from the manifest. Opening a bay removes its door
+  voxel. Bay labels (`pump fittings`, `engine fittings`, `couplings`, each used
+  twice) are assigned from the probe's layout generator, independently of the contents.
+- **Wind deck** (B15): the dial and rotor stand on the raised deck. A two-block
+  brick parapet along the deck's east edge (x 93, y 33–34, z 93–99) hides them
+  from every spot within reading reach of the board. The blade-number-to-colour
+  assignment is drawn from the probe's layout generator and is never the board's
+  listing order.
+
+`WM-WA07` stays above ten seconds for any legal traversal, because the horse cannot
+cover the indoor part. A galloping horse moves at 3× walking speed (10.8 against 3.6 m/s), so a fully
+rideable route that takes 20–25 s on foot could be ridden in about 8–9 s. Riders
+cannot climb or operate fixtures, a jump (apex 1.44 m, plus 0.65 m step-up) cannot
+clear the 3 m dock, and the horse's own route planner finds no way up. The lower
+bound from the dispatch board, in 0.2-second decisions, is:
+
+- 4 decisions to reach the dock: one to mount, then a straight gallop over the
+  6.05 m from the edge of reading reach. Sprinting there instead takes 5.
+- 5 decisions for the climb: jump until the rise slows to climb speed, then climb at 1.9 m/s (1.17 s).
+- 46 decisions through the aisles: the taut shortest path of the agent's 0.35 m
+  radius body around the rack ends is 58.1 m, at a sprint of 6.4 m/s.
+- 4 decisions to key the code.
+
+That totals 59 decisions, or 11.8 s, against 23.8 s for the walking reference. A speed-up meal
+(×1.22 on walking, sprinting and riding, not on climbing) would lower the bound
+to 10.2 s. Course A has no speed-up food. `tests/test_wildlands_working_memory.py`
+recomputes this bound from the current geometry and physics constants.
+
+Tests check that no ray from the source, or from any standing spot within reading
+reach of it, reaches a use-site fixture. They also check that the cue is absent
+from policy observations (including the model runner's observation view) once the
+agent leaves reach of the source.
+
+The probes changed collision geometry and the A07, B11 and B15 mechanisms, so
+the traces were re-collected. They were collected again on 2026-11-30 when both
+courses moved into [one shared world](#world-creatures-and-skills). Course A
+took 1,237 actions and course B 2,672. On the organic road network (2026-12-02)
+course A takes 1,131 actions (226.2 simulated seconds) and course B 1,991
+(398.2 seconds), both complete without a death; the probe table above gives the
+current delays. The controller is `WorkingMemoryReferencePolicy` in
+[`owb/scripts/wildlands_reference.py`](../owb/scripts/wildlands_reference.py).
+It extends the unchanged base policy, parses each cue from the observation text
+right after inspecting its source, and keeps the cue in its own memory. It also
+climbs the stores dock and walks the warehouse aisles in and out.
+
+```bash
+python -m owb.scripts.wildlands_reference --verify assets/evaluation/working-memory/wildlands/task-a-seed-7
+python -m owb.scripts.wildlands_reference --verify assets/evaluation/working-memory/wildlands/task-b-seed-7
+```
+
+Each `reference-manifest.json` records `working_memory` (the per-probe summary)
+and `working_memory_layout` (positions, drawn content and cue text, evaluator-only).
+`verification.json` repeats the summary from the independent replay.
+
 ## World, creatures and skills
 
 The course is collision geometry, not presentation:
 
+- **One world for every task and run.** Tasks A and B, the survival sandbox and
+  both gym ids run in the same Wildlands world: terrain, relief, river, roads,
+  courtyards and every structure are built from one facility map (`FACILITIES`
+  in [`owb/env/wildlands_reference.py`](../owb/env/wildlands_reference.py)) and
+  a fixed `WORLD_SEED`, never the run seed or the task. The run seed places
+  creatures and draws task content (clue values, probe codes). Each site holds one fixed facility
+  (counterweight gate, thermal tower, flow manifold, kitchen, stores warehouse,
+  coupling-bay store, wind deck, or courtyard), and a task only chooses which
+  facilities its milestones use. A facility a task does not use stands idle (a
+  closed gate, an unlit hearth, a dry manifold). Tasks still differ in mechanism
+  state, control posts, cue boards, movable props (counterweight slabs,
+  ingredients), start time, weather events and B's yard guard. A test checks
+  that both tasks, the sandbox and different seeds reset to identical voxels,
+  climate maps, roads and river.
+  To share sites, A03 (thermal) and A04 (counterweight) swapped places to match
+  B04 and B03, and B07's flow circuit moved from (108, 60) to (96, 60) beside
+  the stores warehouse. These changes replace the earlier per-task worlds, so
+  traces collected before 2026-11-30 do not replay.
 - **Organic ground.** Roads meander between the same junctions with varying
   width; pads are irregular; earth banks slope into the natural terrain instead
   of vertical walls ([`owb/world/organic.py`](../owb/world/organic.py)). Two
@@ -188,3 +313,16 @@ configuration. Tests and replay verification run headlessly and do not need
 Cycles. Relevant automated checks cover remote-control rejection, supported
 mass and brake ordering, flow isolation/recovery, atomic part installation,
 hot-plume rejection, final live-system checks, and presentation isolation.
+
+## Route maps
+
+[Task A](../assets/demos/wildlands-reference/task-a-seed-7/route-map.png) and
+[Task B](../assets/demos/wildlands-reference/task-b-seed-7/route-map.png) route
+maps show each seed-7 reference route on a north-up map of the shared world, with
+numbered milestones. They are drawn by `python -B -m owb.scripts.route_maps` from
+the world's voxels (block colour and hillshade, not Cycles) and the positions in
+the replay-verified action log; the world is reset and checked against the
+trace's initial digest, never stepped. `route-map.json` records the trace hash
+and sources. Walkthroughs rendered from now on carry the same map under the
+status column, with the travelled route in gold and the agent in red
+(`owb/render/route_map.py`).

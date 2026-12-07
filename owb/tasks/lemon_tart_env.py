@@ -168,7 +168,11 @@ class LemonTart(Kitchen):
         self.knob_order = None
         # Diagnostic only: the matched control that states the knob order in the
         # instruction (lemon_tart_lock.KNOB_CONTROL). Off by default.
-        self.knob_control = bool(kwargs.pop("knob_control", False))
+        # The matched control for the knob-memory probe. `wm_control` is the name the other
+        # environments use for their matched controls (docs/working-memory-probes.md).
+        control = (bool(kwargs.pop("knob_control", False)), bool(kwargs.pop("wm_control", False)))
+        self.knob_control = any(control)
+        self.wm_control = self.knob_control
         if self.knob_control and not knob_mode:
             raise ValueError("knob_control needs the knob order (oven_knob_order or flow='full')")
         self.expose_object_state = kwargs.pop("expose_object_state", False)

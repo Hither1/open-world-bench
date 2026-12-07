@@ -7,6 +7,8 @@ Architectural blocks retain exact geometry. No image assets or GPU are needed.
 """
 from __future__ import annotations
 
+import hashlib
+
 import numpy as np
 
 from open_world_bench.render import raster
@@ -29,6 +31,16 @@ _MODELED[[B.LOG, B.LEAVES, B.TALL_GRASS, B.FLOWER, B.BUSH, B.COOKPOT,
           B.CRYSTAL, B.VINE, B.GLASS]] = True
 
 
+def _fingerprint(world):
+    """Digest of everything ``_prepare`` reads from the world."""
+    h = hashlib.blake2b(digest_size=16)
+    h.update(repr((world.vox.shape, world.sea_level, world.meta.get("theme"),
+                   world.meta.get("layer_heights"))).encode())
+    for array in (world.vox, world.biome):
+        h.update(np.ascontiguousarray(array).data)
+    return h.digest()
+
+
 class LandscapeRenderer(VoxelRenderer):
     def __init__(self, cfg=None):
         super().__init__(cfg)
@@ -41,7 +53,13 @@ class LandscapeRenderer(VoxelRenderer):
     def _prepare(self, world):
         if world is self._world and world.rev == self._revision:
             return
+        # A reset hands over a fresh copy of the same fixed world; reuse the
+        # prepared surface when the content is identical.
+        key = _fingerprint(world)
         self._world, self._revision = world, world.rev
+        if key == getattr(self, "_content_key", None):
+            return
+        self._content_key = key
         self._tree_meshes = {}
         natural = _NATURAL[world.vox]
         density = natural.astype(np.float32)

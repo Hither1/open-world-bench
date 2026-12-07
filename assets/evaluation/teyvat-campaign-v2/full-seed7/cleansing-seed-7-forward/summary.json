@@ -1,0 +1,93 @@
+{
+  "success": true,
+  "failures": [],
+  "completed": 17,
+  "required": 17,
+  "metrics": {
+    "wrong_applications": 0,
+    "blocked_interactions": 0,
+    "quartz_expirations": 0,
+    "cold_damage": 0.0,
+    "distance_metres": 3223.713604797871,
+    "recharge_visits": 0,
+    "archive_revisits": 0,
+    "boss_windows": 2
+  },
+  "scope": "Procedural campaign; native-action feasibility, not a learned-agent score",
+  "actions": 3151,
+  "simulated_seconds": 630.2000000000842,
+  "milestone_order": [
+    {
+      "id": "lens",
+      "time": 17.233333
+    },
+    {
+      "id": "shrine_0_ward",
+      "time": 55.833333
+    },
+    {
+      "id": "shrine_0_puzzle",
+      "time": 72.033333
+    },
+    {
+      "id": "shrine_0",
+      "time": 79.033333
+    },
+    {
+      "id": "shrine_1_ward",
+      "time": 176.233333
+    },
+    {
+      "id": "shrine_1_puzzle",
+      "time": 188.033333
+    },
+    {
+      "id": "shrine_1",
+      "time": 197.833333
+    },
+    {
+      "id": "shrine_2_ward",
+      "time": 311.633333
+    },
+    {
+      "id": "shrine_2_puzzle",
+      "time": 324.833333
+    },
+    {
+      "id": "shrine_2",
+      "time": 335.233333
+    },
+    {
+      "id": "shrine_3_ward",
+      "time": 446.833333
+    },
+    {
+      "id": "shrine_3_puzzle",
+      "time": 461.033333
+    },
+    {
+      "id": "shrine_3",
+      "time": 466.033333
+    },
+    {
+      "id": "shrine_4_ward",
+      "time": 530.033333
+    },
+    {
+      "id": "shrine_4_puzzle",
+      "time": 543.633333
+    },
+    {
+      "id": "shrine_4",
+      "time": 552.633333
+    },
+    {
+      "id": "final",
+      "time": 630.033333
+    }
+  ],
+  "final_digest": "2a98f41c59cfed9b5c12a1f142974c2d516ce83fe6fe69aad0fbba11ddec1774",
+  "actions_sha256": "88368fc9fdf1955220813ededdf6e69a8ece06945444af92352ae2679536e86c",
+  "geometry_digest": "0ccc3a286057849ece934932e68f532264f0dca22032a7c4670cc608618185ff",
+  "wall_seconds": 50.90707436494995
+}

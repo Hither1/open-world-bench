@@ -12,19 +12,19 @@
     "foliage": "all trees at detail 2; complete high-tier ground-cover instances",
     "blender_version": "4.5.4 LTS",
     "accelerators": [
-      "NVIDIA RTX A6000"
+      "NVIDIA RTX PRO 6000 Blackwell Server Edition"
     ],
     "render_sources": {
-      "blender_campaign.py": "6e760fd4dde59c27db6a76c60344405d5dd84ea0239a899c2b15a2009f5ad5da",
-      "blender_scene.py": "cc2d0d5fb6566510b406d6bc1bfec753925e173eca0a510ad4d7b7a063d5b27d",
+      "blender_campaign.py": "a193e9ba9253a712ec67ed47923b8da2f01416775ca35ad998cf5635b589fee3",
+      "blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
       "blender_campaign_baked.py": "aacdb64f7c4c7c41f9c922d422e46053bbfe7bae22f9fe354186428885e1232c"
     },
     "ground_cover": {
       "method": "fixed native meshes in one collection instance",
-      "source_instances": 6208588,
-      "triangles": 124171760,
-      "vertices": 248343520,
-      "stored_faces": 69326258,
+      "source_instances": 4352868,
+      "triangles": 87057360,
+      "vertices": 174114720,
+      "stored_faces": 48606401,
       "prototype_triangulation_verified": true,
       "full_geometry": true,
       "distance_culling": false
@@ -35,7 +35,7 @@
         "renderer": {
           "blender_version": "4.5.4 LTS",
           "accelerators": [
-            "NVIDIA RTX A6000"
+            "NVIDIA RTX PRO 6000 Blackwell Server Edition"
           ],
           "device": "OPTIX GPU",
           "samples": 64,
@@ -44,16 +44,16 @@
           "denoising": true,
           "max_bounces": 6,
           "render_sources": {
-            "blender_campaign.py": "6e760fd4dde59c27db6a76c60344405d5dd84ea0239a899c2b15a2009f5ad5da",
-            "blender_scene.py": "cc2d0d5fb6566510b406d6bc1bfec753925e173eca0a510ad4d7b7a063d5b27d",
+            "blender_campaign.py": "a193e9ba9253a712ec67ed47923b8da2f01416775ca35ad998cf5635b589fee3",
+            "blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
             "blender_campaign_baked.py": "aacdb64f7c4c7c41f9c922d422e46053bbfe7bae22f9fe354186428885e1232c"
           },
           "ground_cover": {
             "method": "fixed native meshes in one collection instance",
-            "source_instances": 6208588,
-            "triangles": 124171760,
-            "vertices": 248343520,
-            "stored_faces": 69326258,
+            "source_instances": 4352868,
+            "triangles": 87057360,
+            "vertices": 174114720,
+            "stored_faces": 48606401,
             "prototype_triangulation_verified": true,
             "full_geometry": true,
             "distance_culling": false
@@ -65,7 +65,7 @@
         "renderer": {
           "blender_version": "4.5.4 LTS",
           "accelerators": [
-            "NVIDIA RTX A6000"
+            "NVIDIA RTX PRO 6000 Blackwell Server Edition"
           ],
           "device": "OPTIX GPU",
           "samples": 64,
@@ -74,16 +74,16 @@
           "denoising": true,
           "max_bounces": 6,
           "render_sources": {
-            "blender_campaign.py": "6e760fd4dde59c27db6a76c60344405d5dd84ea0239a899c2b15a2009f5ad5da",
-            "blender_scene.py": "cc2d0d5fb6566510b406d6bc1bfec753925e173eca0a510ad4d7b7a063d5b27d",
+            "blender_campaign.py": "a193e9ba9253a712ec67ed47923b8da2f01416775ca35ad998cf5635b589fee3",
+            "blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
             "blender_campaign_baked.py": "aacdb64f7c4c7c41f9c922d422e46053bbfe7bae22f9fe354186428885e1232c"
           },
           "ground_cover": {
             "method": "fixed native meshes in one collection instance",
-            "source_instances": 6208588,
-            "triangles": 124171760,
-            "vertices": 248343520,
-            "stored_faces": 69326258,
+            "source_instances": 4352868,
+            "triangles": 87057360,
+            "vertices": 174114720,
+            "stored_faces": 48606401,
             "prototype_triangulation_verified": true,
             "full_geometry": true,
             "distance_culling": false
@@ -95,7 +95,7 @@
         "renderer": {
           "blender_version": "4.5.4 LTS",
           "accelerators": [
-            "NVIDIA RTX A6000"
+            "NVIDIA RTX PRO 6000 Blackwell Server Edition"
           ],
           "device": "OPTIX GPU",
           "samples": 64,
@@ -104,16 +104,16 @@
           "denoising": true,
           "max_bounces": 6,
           "render_sources": {
-            "blender_campaign.py": "6e760fd4dde59c27db6a76c60344405d5dd84ea0239a899c2b15a2009f5ad5da",
-            "blender_scene.py": "cc2d0d5fb6566510b406d6bc1bfec753925e173eca0a510ad4d7b7a063d5b27d",
+            "blender_campaign.py": "a193e9ba9253a712ec67ed47923b8da2f01416775ca35ad998cf5635b589fee3",
+            "blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
             "blender_campaign_baked.py": "aacdb64f7c4c7c41f9c922d422e46053bbfe7bae22f9fe354186428885e1232c"
           },
           "ground_cover": {
             "method": "fixed native meshes in one collection instance",
-            "source_instances": 6208588,
-            "triangles": 124171760,
-            "vertices": 248343520,
-            "stored_faces": 69326258,
+            "source_instances": 4352868,
+            "triangles": 87057360,
+            "vertices": 174114720,
+            "stored_faces": 48606401,
             "prototype_triangulation_verified": true,
             "full_geometry": true,
             "distance_culling": false
@@ -125,7 +125,7 @@
         "renderer": {
           "blender_version": "4.5.4 LTS",
           "accelerators": [
-            "NVIDIA RTX A6000"
+            "NVIDIA RTX PRO 6000 Blackwell Server Edition"
           ],
           "device": "OPTIX GPU",
           "samples": 64,
@@ -134,16 +134,16 @@
           "denoising": true,
           "max_bounces": 6,
           "render_sources": {
-            "blender_campaign.py": "6e760fd4dde59c27db6a76c60344405d5dd84ea0239a899c2b15a2009f5ad5da",
-            "blender_scene.py": "cc2d0d5fb6566510b406d6bc1bfec753925e173eca0a510ad4d7b7a063d5b27d",
+            "blender_campaign.py": "a193e9ba9253a712ec67ed47923b8da2f01416775ca35ad998cf5635b589fee3",
+            "blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
             "blender_campaign_baked.py": "aacdb64f7c4c7c41f9c922d422e46053bbfe7bae22f9fe354186428885e1232c"
           },
           "ground_cover": {
             "method": "fixed native meshes in one collection instance",
-            "source_instances": 6208588,
-            "triangles": 124171760,
-            "vertices": 248343520,
-            "stored_faces": 69326258,
+            "source_instances": 4352868,
+            "triangles": 87057360,
+            "vertices": 174114720,
+            "stored_faces": 48606401,
             "prototype_triangulation_verified": true,
             "full_geometry": true,
             "distance_culling": false
@@ -153,12 +153,12 @@
     ]
   },
   "playback": "Complete journey sampled with labeled 16x walking / 8x craft travel; 1x mechanisms; annotation pauses, including time to read full clues.",
-  "duration_seconds": 914.5000000000024,
-  "frames": 9145,
-  "rendered_states": 1170,
-  "source_seconds": 7464.200000009623,
-  "trace_sha256": "a634f169bde7418dd32728ddb3e14a8a04975fd19e8560db8c8a534d10a37034",
-  "video_sha256": "751e6fb0724d3c19bf3cc5d284299745c93267194341fbffa4b0796b400918ec",
+  "duration_seconds": 1590.8999999999912,
+  "frames": 15909,
+  "rendered_states": 2093,
+  "source_seconds": 7163.200000008528,
+  "trace_sha256": "2deb0d9e085654ed39f9003482742c519507998f9ba3f996fde1da23f70dee41",
+  "video_sha256": "903d2b60047b7eb137597406e6167ecd6e81914e22c266cb49969c2f489e5e07",
   "encoded_size": [
     1600,
     900
@@ -170,7 +170,9 @@
   "encoded_fps": 10,
   "upscaling": false,
   "assembly_sources": {
-    "owb/scripts/skylands_campaign_video.py": "922f96bcfb6e14e7bf96ee2a420cd21f7b1d6f67e959c848f1a6c9b6146190a5",
-    "owb/render/video.py": "f908ca8ff1f34acf473cbc16e64d28a013521fd659386687190d7505e10939c0"
+    "owb/scripts/skylands_campaign_video.py": "79100fda6da43b7ca7fbdc7ce5098ae454a5ff7a0f7baf0ea06d029678a3df46",
+    "owb/render/video.py": "f908ca8ff1f34acf473cbc16e64d28a013521fd659386687190d7505e10939c0",
+    "owb/render/route_map.py": "c0fa28d97e2e6304f86bd711e6d29f6583ae498e2b069743ed7b21d1ef5f1117",
+    "owb/scripts/route_maps.py": "3db51969d6b90943d01cba9c21b6def1375d6f51a0737c078f5f723b00d0e898"
   }
 }

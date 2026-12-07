@@ -10,98 +10,98 @@
     "id": "A02",
     "title": "Restore the workshop cargo raft",
     "video_seconds": 3.0,
-    "source_seconds": 8.199999999999987,
-    "step": 41
+    "source_seconds": 2.600000000000001,
+    "step": 13
   },
   {
     "id": "A03",
     "title": "Deliver the practice load",
-    "video_seconds": 45.4,
-    "source_seconds": 134.39999999999665,
-    "step": 672
+    "video_seconds": 113.9,
+    "source_seconds": 171.79999999999453,
+    "step": 859
   },
   {
     "id": "A04",
     "title": "Open the ascent workshop",
-    "video_seconds": 89.8,
-    "source_seconds": 288.3999999999971,
-    "step": 1442
+    "video_seconds": 160.8,
+    "source_seconds": 320.2000000000043,
+    "step": 1601
   },
   {
     "id": "A05",
     "title": "Recover the survey instrument",
-    "video_seconds": 96.7,
-    "source_seconds": 316.80000000000354,
-    "step": 1584
+    "video_seconds": 175.7,
+    "source_seconds": 371.2000000000159,
+    "step": 1856
   },
   {
     "id": "A06",
     "title": "Stage the surface return raft",
-    "video_seconds": 103.1,
-    "source_seconds": 382.2000000000184,
-    "step": 1911
+    "video_seconds": 188.0,
+    "source_seconds": 450.0000000000338,
+    "step": 2250
   },
   {
     "id": "A07",
     "title": "Survey the buried works",
-    "video_seconds": 158.6,
-    "source_seconds": 789.0000000001108,
-    "step": 3945
+    "video_seconds": 253.6,
+    "source_seconds": 978.800000000154,
+    "step": 4894
   },
   {
     "id": "A08",
     "title": "Establish the depths staging dock",
-    "video_seconds": 188.5,
-    "source_seconds": 1199.4000000000046,
-    "step": 5997
+    "video_seconds": 281.2,
+    "source_seconds": 1321.3999999998937,
+    "step": 6607
   },
   {
     "id": "A09",
     "title": "Open the vault service entrance",
-    "video_seconds": 243.3,
-    "source_seconds": 1794.1999999994637,
-    "step": 8971
+    "video_seconds": 436.0,
+    "source_seconds": 2120.9999999991664,
+    "step": 10605
   },
   {
     "id": "A10",
     "title": "Extract and secure the navigation core",
-    "video_seconds": 259.1,
-    "source_seconds": 1943.9999999993274,
-    "step": 9720
+    "video_seconds": 456.8,
+    "source_seconds": 2320.7999999989847,
+    "step": 11604
   },
   {
     "id": "A11",
     "title": "Ferry the core through the flooded gallery",
-    "video_seconds": 263.4,
-    "source_seconds": 1970.799999999303,
-    "step": 9854
+    "video_seconds": 462.0,
+    "source_seconds": 2355.9999999989527,
+    "step": 11780
   },
   {
     "id": "A12",
     "title": "Raise the core to the surface",
-    "video_seconds": 329.4,
-    "source_seconds": 2178.3999999991142,
-    "step": 10892
+    "video_seconds": 525.5,
+    "source_seconds": 2632.799999998701,
+    "step": 13164
   },
   {
     "id": "A13",
     "title": "Recover the staged raft and ferry the core",
-    "video_seconds": 347.4,
-    "source_seconds": 2217.199999999079,
-    "step": 11086
+    "video_seconds": 559.3,
+    "source_seconds": 2688.99999999865,
+    "step": 13445
   },
   {
     "id": "A14",
     "title": "Raise the core to the observatory",
-    "video_seconds": 446.3,
-    "source_seconds": 3449.599999997958,
-    "step": 17248
+    "video_seconds": 683.8,
+    "source_seconds": 4332.5999999982305,
+    "step": 21663
   },
   {
     "id": "A15",
     "title": "Restore navigation service",
-    "video_seconds": 469.1,
-    "source_seconds": 3468.9999999979404,
-    "step": 17345
+    "video_seconds": 706.4,
+    "source_seconds": 4351.7999999983,
+    "step": 21759
   }
 ]

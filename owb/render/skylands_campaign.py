@@ -6,8 +6,9 @@ only characters, mechanism state, gates, camera and lighting vary during replay.
 """
 from __future__ import annotations
 import numpy as np
-from .scene_export import SceneSnapshot,_add_batch,_presentation_batch
-from . import models,palette as P
+from .scene_export import SceneSnapshot,_add_batch,_presentation_batch,weather_metadata
+from . import models,pose,palette as P
+from .camera import ChaseRig,CHASE_FOV_Y
 from .landscape import _NATURAL,_MODELED
 from ..core import blocks as B,noise as N
 from ..world.biomes import BIOMES
@@ -63,31 +64,14 @@ def exact_surfaces(vox):
 
 
 def safe_camera(env):
-    """Keep the traveler in view, including after vertical gallery transitions."""
-    target=env.agent.pos.astype(float)+np.array((0.,1.,0.))
-    rise=7. if target[1]<40 else 10.
-    offset=np.array((-12.,rise,-15.));best=None
-    def clearance(direction,distance):
-        hit=env.world.raycast(target,direction,distance)
-        return max(.6,hit.dist-.6) if hit.hit else distance
-    for angle in (0.,np.pi/2,-np.pi/2,np.pi,np.pi/4,-np.pi/4,3*np.pi/4,-3*np.pi/4):
-        c,t=np.cos(angle),np.sin(angle)
-        delta=np.array((offset[0]*c-offset[2]*t,rise,offset[0]*t+offset[2]*c))
-        distance=np.linalg.norm(delta);direction=delta/distance
-        clear=clearance(direction,distance)
-        # The near view must be open too, not only the line to the traveler:
-        # rays toward points beside and below the eye catch roofs, walls or
-        # cliffs that would fill a corner of the frame.
-        right=np.cross(direction,(0.,1.,0.));right/=max(np.linalg.norm(right),1e-6)
-        up=np.cross(right,direction)
-        worst=clear/distance
-        for side in (right*3.5,-right*3.5,-up*2.5,up*2.):
-            corner=delta+side;length=np.linalg.norm(corner)
-            worst=min(worst,clearance(corner/length,length)/length)
-        candidate=(worst,clear,target+direction*clear)
-        if best is None or candidate[:2]>best[:2]:best=candidate
-        if worst>=.9:break
-    return dict(eye=best[2].tolist(),target=target.tolist(),fov_y=46.)
+    """Low three-quarter chase view of the traveler, clear of terrain and roofs,
+    including after vertical gallery transitions."""
+    feet=env.agent.pos.astype(float)
+    heading=np.array((np.cos(env.agent.yaw),0.,np.sin(env.agent.yaw)))
+    # Smoothed across consecutive exported frames (presentation-only state).
+    rig=env.__dict__.setdefault('_presentation_chase_rig',ChaseRig())
+    eye,target=rig(env.world,feet,heading,int(env.steps),obstacles=env.presentation_camera_obstacles(feet))
+    return dict(eye=eye.tolist(),target=target.tolist(),fov_y=CHASE_FOV_Y)
 
 
 def camera_obscures_traveler(env,camera):
@@ -158,7 +142,8 @@ def metadata(env,width=1280,height=720,camera=None):
         time_of_day=float(env.elements.climate.time),coordinates='Y-up, metres',size=[width,height],
         camera=camera,
         lighting=dict(direction=keys['sun']['dir'].tolist(),color=keys['sun']['color'].tolist(),
-            strength=keys['sun']['intensity'],sky=keys['zenith'].tolist(),horizon=keys['horizon'].tolist()),point_lights=lights)
+            strength=keys['sun']['intensity'],sky=keys['zenith'].tolist(),horizon=keys['horizon'].tolist()),point_lights=lights,
+        weather=weather_metadata(env))
 
 
 def static_scene(env):
@@ -242,7 +227,9 @@ def _landscape(scene,env):
     from . import dressing
     from .scene_export import _add_ridges
     w=env.world; half=max(w.size_x,w.size_z)/2; center=(w.size_x/2,w.size_z/2); ground=float(env.levels[1])
-    _add_ridges(scene,('skylands',type(env).__name__,int(env._seed),w.size_x,w.size_z),
+    # The shared Skylands world keeps one horizon for every task and run.
+    ridge_id=('skylands-world',int(env.world_seed)) if getattr(env,'shared_world',False) else (type(env).__name__,int(env._seed))
+    _add_ridges(scene,('skylands',)+ridge_id+(w.size_x,w.size_z),
         [dict(center=center,half_extent=half,inner_gap=4,depth=half*1.6,floor=ground-4,peak=ground+150,gaps=False),
          dict(center=center,half_extent=half,inner_gap=half*1.9,depth=half*2.6,floor=ground-10,peak=ground+380,gaps=False,snow=ground+300)])
     layout=dressing.skylands_campaign_layout(env)
@@ -263,7 +250,9 @@ def dynamic_scene(env,first_person=False):
     camera=first_person_camera(env) if first_person else None
     scene=SceneSnapshot(metadata(env,camera=camera)); batch=_presentation_batch()
     env.presentation_meshes(batch)
-    for obj in [*env.movers.values(),*env.rafts.values()]:
+    # Lifts and platforms keep their plank deck; rafts draw their own log deck
+    # in presentation_meshes.
+    for obj in env.movers.values():
         if obj['under']: batch.box(obj['pos']+(.5,-.5,.5),(3,1,3),P.COLOR_F[B.PLANK])
     bounds=[env.vault_gate] if env.task=='a' else [env.closure_bounds()]
     for lo,hi in bounds:
@@ -283,9 +272,9 @@ def dynamic_scene(env,first_person=False):
         scene.meshes=[by_name.get(name) or empty(name,material) for name,material in zip(names,MATERIAL_NAMES)]
         scene.metadata['view']='first_person'
         return scene
-    character=models.ModelBatch()
+    character=models.ModelBatch(); character.presentation_detail=True   # the finer traveler: presentation only
     if not getattr(env,'organic_world',False):
-        models.traveler(character,env.agent.pos,env.agent.yaw,phase=env.agent.distance_travelled*2.5,gliding=env.agent.gliding)
+        models.traveler(character,env.agent.pos,env.agent.yaw,phase=env.agent.distance_travelled*2.5,gliding=env.agent.gliding,pose=pose.of(env))
         _add_batch(scene,character)
         return scene
     # Creatures near the camera, the horse and rider, and apples. Every
@@ -297,9 +286,9 @@ def dynamic_scene(env,first_person=False):
     night=bool(env.elements.climate.is_night)
     seat=creatures.emit(character,living,float(env.elapsed),night=night)
     if env.riding is not None and env.riding.mounted and seat is not None:
-        creatures.rider(character,seat[0],seat[1],np.array((59,128,147))/255,env.agent.distance_travelled)
+        creatures.rider(character,seat[0],seat[1],np.array((59,128,147))/255,env.agent.distance_travelled,fine=True)
     else:
-        models.traveler(character,env.agent.pos,env.agent.yaw,phase=env.agent.distance_travelled*2.5,gliding=env.agent.gliding)
+        models.traveler(character,env.agent.pos,env.agent.yaw,phase=env.agent.distance_travelled*2.5,gliding=env.agent.gliding,pose=pose.of(env))
     if env.orchard is not None:
         for tree in env.orchard.trees:
             if tree['apples'] and np.linalg.norm(np.asarray(tree['trunk'])-focus)<160:

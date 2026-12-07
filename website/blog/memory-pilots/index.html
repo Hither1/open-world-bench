@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What should memory buy an embodied agent?</title>
+<meta name="description" content="Open-World Bench asks whether agents remember what they saw hours earlier. This post shares our first pilots, the tools we built to read them, and what we expect to find for frontier models and agentic memory methods.">
+<link rel="canonical" href="https://hither1.github.io/open-world-bench/blog/memory-pilots/">
+<!-- Google Scholar (Highwire Press) tags. The title matches the BibTeX in the
+     Citation section and the future benchmark paper, so citations collect under one record. -->
+<meta name="citation_title" content="Open-World Bench: Benchmarking Memory in Long-Horizon Embodied Agents">
+<meta name="citation_author" content="Su, Chloe">
+<meta name="citation_author" content="Tao, Yiran">
+<meta name="citation_author" content="Wu, Feiyang">
+<meta name="citation_author" content="Liu, Yuejiang">
+<meta name="citation_author" content="Du, Yilun">
+<meta name="citation_publication_date" content="2026/12/02">
+<meta name="citation_abstract_html_url" content="https://hither1.github.io/open-world-bench/blog/memory-pilots/">
+<meta name="citation_language" content="en">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,400..700;1,400&family=Google+Sans+Code:wght@400;600&family=Noto+Sans+SC:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a research lab's blog post: calm, exact, first person plural, findings as headings; English and Chinese.
+   IDEA: a printed research note: one 760px column, ruled tables with a one-line takeaway.
+   PICTURE: the five OWB worlds as the hero; a drawn ladder of information conditions.
+   COLOUR and TYPE: white paper, grey ink, one blue accent; Hanken Grotesk with Noto Sans SC, Google Sans Code.
+   LAYOUT: breadcrumb, date and language switch, title, standfirst, byline, sticky contents bar (a fixed left menu at 1280px and wider), then the body. */
+:root{color-scheme:light dark;
+  --paper:light-dark(#FFFFFF,#131518);--paper-2:light-dark(#F8F9FA,#1B1E22);--paper-3:light-dark(#F1F3F4,#24282D);
+  --ink:light-dark(#202124,#E8EAED);--ink-2:light-dark(#3C4043,#C8CBD0);--ink-3:light-dark(#5F6368,#9AA0A6);
+  --rule:light-dark(#DADCE0,#3C4043);--rule-2:light-dark(#E8EAED,#2A2E33);
+  --accent:light-dark(#1A73E8,#8AB4F8);--link-line:light-dark(rgba(26,115,232,.35),rgba(138,180,248,.4));
+  --hl:light-dark(#EEF4FE,#1C2A3D);--mint:light-dark(#D3E3FD,#28446E);--mint-ink:light-dark(#041E49,#E8F0FE);
+  --sans:'Hanken Grotesk','Noto Sans SC','PingFang SC','Microsoft YaHei','Helvetica Neue',Arial,sans-serif;
+  --mono:'Google Sans Code',ui-monospace,Menlo,monospace;--gutter:24px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root:not(.zh) body [lang=zh],:root.zh body [lang=en]{display:none}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.65 var(--sans);overflow-x:clip}
+:root.zh main p,:root.zh main li,:root.zh td{line-height:1.8}
+a{color:inherit;text-decoration:none}
+.page{max-width:calc(760px + 2*var(--gutter));margin:0 auto;padding:0 var(--gutter) 96px}
+.crumb{display:flex;gap:8px;font-size:14px;font-weight:600;color:var(--ink-3);margin:40px 0 36px}
+.crumb b{color:var(--ink-2);font-weight:600}
+.eyebrow{display:flex;align-items:center;gap:12px;font-size:14px;font-weight:600;color:var(--ink-2);margin-bottom:20px}
+.lang{margin-left:auto;display:inline-flex;border-radius:50px;background:var(--paper-3);padding:2px}
+.lang button{font:600 14px var(--sans);min-height:34px;padding:5px 14px;border:0;border-radius:50px;background:transparent;color:var(--ink-2);cursor:pointer}
+.lang button[aria-pressed=true]{background:var(--mint);color:var(--mint-ink)}
+.lang button:focus-visible,.copy:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-weight:600;font-size:clamp(34px,4.6vw,46px);line-height:1.1;letter-spacing:-.01em;margin:0;text-wrap:balance}
+h1 .en-sub{display:block;font-size:.5em;font-weight:500;line-height:1.3;color:var(--ink-3);margin-top:10px;letter-spacing:0}
+.standfirst{font-size:20px;line-height:1.4;color:var(--ink-2);margin:18px 0 0}
+.authors{margin:26px 0 0;font-size:15px;font-weight:500}
+.authors a{border-bottom:1px solid var(--link-line);transition:color .15s,border-color .15s}.authors a:hover{color:var(--accent);border-bottom-color:var(--accent)}
+.toc{position:sticky;top:0;z-index:20;background:var(--paper);margin:28px 0 0;border-bottom:1px solid var(--rule)}
+.toc ol{list-style:none;padding:0;margin:0;display:flex;gap:24px;overflow-x:auto;scrollbar-width:none}
+.toc ol::-webkit-scrollbar{display:none}.toc li{flex:none}
+.toc a{display:block;white-space:nowrap;padding:14px 0 11px;border-bottom:2px solid transparent;font-size:15px;color:var(--ink-2);transition:color .15s,border-color .15s}
+.toc a:hover,.toc a.on{color:var(--ink)}.toc a.on{border-bottom-color:var(--accent)}
+.toc-title{display:none}
+/* Wide screens: the contents become a fixed menu left of the 760px column. */
+@media (min-width:1280px){
+  html{scroll-padding-top:32px}
+  .toc{position:fixed;top:40px;left:max(24px,calc(50% - 616px));width:196px;max-height:calc(100vh - 80px);overflow-y:auto;scrollbar-width:thin;margin:0;border:0;background:none}
+  .toc-title{display:block;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);margin:0 0 10px 15px}
+  .toc ol{display:block;overflow:visible;border-left:1px solid var(--rule)}
+  .toc a{white-space:normal;padding:6px 0 6px 13px;margin-left:-1px;border-bottom:0;border-left:2px solid transparent;font-size:14px;line-height:1.4}
+  .toc a.on{border-left-color:var(--accent)}
+}
+main p{color:var(--ink-2);margin:0 0 20px}
+main ul,main ol{color:var(--ink-2);padding-left:1.3em;margin:0 0 20px}main li{margin-bottom:6px}main li::marker{color:var(--ink-3)}
+main h2{font-weight:600;font-size:clamp(25px,2.4vw,30px);line-height:1.25;letter-spacing:-.01em;margin:64px 0 16px;text-wrap:balance}
+main h3{font-weight:600;font-size:21px;line-height:1.35;letter-spacing:-.005em;margin:44px 0 12px;text-wrap:balance}
+main a{border-bottom:1px solid var(--link-line);transition:color .15s,border-color .15s}
+main a:hover{color:var(--accent);border-bottom-color:var(--accent)}
+strong{font-weight:600;color:var(--ink)}
+code{font-family:var(--mono);font-size:.86em;background:var(--paper-3);border-radius:4px;padding:1px 5px;overflow-wrap:anywhere}
+sup a{font-size:.75em;font-weight:600;color:var(--accent);border:0!important;padding-left:1px}
+figure{margin:36px 0}
+figcaption{font-size:14px;line-height:1.55;color:var(--ink-3);margin-top:10px}
+.worlds{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.worlds div{grid-column:span 2;position:relative}.worlds div:nth-child(n+4){grid-column:span 3}
+.worlds img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border:1px solid var(--rule-2);border-radius:8px;background:var(--paper-2)}
+.worlds b{position:absolute;left:8px;bottom:8px;font-size:13px;font-weight:600;color:#fff;background:rgba(20,22,26,.62);padding:2px 8px;border-radius:50px}
+.tw{margin:30px 0 34px}
+.tw h4{font-size:18px;font-weight:600;line-height:1.3;letter-spacing:-.01em;margin:0 0 6px}
+.tw .dek{font-size:15px;line-height:1.5;color:var(--ink-3);margin:0 0 12px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14.5px;font-variant-numeric:tabular-nums}
+th{font-size:13px;font-weight:600;color:var(--ink-2);text-align:left;padding:9px 12px 9px 0;border-bottom:1px solid var(--ink-2);white-space:nowrap}
+td{padding:8px 12px 8px 0;border-bottom:1px solid var(--rule-2);color:var(--ink-2);vertical-align:top}
+th.n,td.n{text-align:right;padding-left:12px;white-space:nowrap}
+tr.hl td{color:var(--ink);font-weight:600;background:var(--hl)}
+td.k{white-space:nowrap;font-weight:600;color:var(--ink)}
+.tcap{font-size:13.5px;line-height:1.55;color:var(--ink-3);margin:10px 0 0}
+blockquote{margin:24px 0;padding:2px 0 2px 18px;border-left:2px solid var(--rule)}
+blockquote p{font-family:var(--mono);font-size:14px;line-height:1.6;margin:0 0 8px}
+.ladder svg{display:block;width:100%;min-width:620px;height:auto;color:var(--ink)}
+.ladder .wrap{border:1px solid var(--rule-2);border-radius:8px;background:var(--paper-2);padding:14px 10px}
+pre{position:relative;background:var(--paper-2);border:1px solid var(--rule-2);border-radius:8px;padding:16px 18px;overflow-x:auto;font:13px/1.6 var(--mono);color:var(--ink)}
+pre .c{color:var(--ink-3);font-style:italic}
+.copy{position:absolute;top:8px;right:8px;font:600 12px var(--sans);color:var(--ink-2);background:var(--paper);border:1px solid var(--rule);border-radius:6px;padding:4px 10px;min-height:28px;cursor:pointer}
+.refs{font-size:15px;line-height:1.55}.refs li{margin-bottom:8px}
+.foot{margin-top:56px;padding-top:20px;border-top:1px solid var(--rule);font-size:14px;color:var(--ink-3);display:flex;gap:20px;flex-wrap:wrap}
+@media(max-width:600px){
+  body{font-size:16px}.standfirst{font-size:18px}
+  .worlds div,.worlds div:nth-child(n+4){grid-column:span 6}
+  table{font-size:13px}
+  .stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule-2)}
+  .stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}
+  .stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;font-weight:600;color:var(--ink-3);white-space:normal}
+  .stack td:empty{display:none}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style>
+</head>
+<body>
+<div class="page">
+
+<header id="top">
+  <div class="crumb"><b><a href="../../">Open-World Bench</a></b><span>›</span><span><span lang="en">Blog</span><span lang="zh">博客</span></span></div>
+  <div class="eyebrow"><span><span lang="en">Dec 2, 2026</span><span lang="zh">2026 年 12 月 2 日</span></span>
+    <div class="lang" role="group" aria-label="Language"><button type="button" data-lang="en" aria-pressed="true">EN</button><button type="button" data-lang="zh" aria-pressed="false">中文</button></div>
+  </div>
+  <h1><span lang="en">What should memory buy an embodied agent?</span><span lang="zh">记忆应当为具身智能体带来什么？<span class="en-sub">What should memory buy an embodied agent?</span></span></h1>
+  <p class="standfirst" lang="en">Open-World Bench asks whether agents remember what they saw hours earlier. This post shares our first pilots, the tools we built to read them, and what we expect to find for frontier models and agentic memory methods.</p>
+  <p class="standfirst" lang="zh">Open-World Bench 关心的是：智能体能否记住几个小时之前看到的东西。本文介绍我们的第一轮试点、为解读试点而构建的工具，以及我们对前沿模型和智能体记忆方法的预期。</p>
+  <div class="authors"><span lang="en">By <a href="https://hither1.github.io/" target="_blank" rel="noopener">Chloe Su</a>, <a href="https://yirantao1000.github.io/" target="_blank" rel="noopener">Yiran Tao</a>, <a href="https://raventhatfly.github.io/academic-cv/" target="_blank" rel="noopener">Feiyang Wu</a>, Yuejiang Liu and <a href="https://yilundu.github.io/" target="_blank" rel="noopener">Yilun Du</a></span><span lang="zh">作者：<a href="https://hither1.github.io/" target="_blank" rel="noopener">Chloe Su</a>、<a href="https://yirantao1000.github.io/" target="_blank" rel="noopener">Yiran Tao</a>、<a href="https://raventhatfly.github.io/academic-cv/" target="_blank" rel="noopener">Feiyang Wu</a>、Yuejiang Liu、<a href="https://yilundu.github.io/" target="_blank" rel="noopener">Yilun Du</a></span></div>
+</header>
+
+<nav class="toc" aria-label="Contents">
+  <div class="toc-title"><span lang="en">Contents</span><span lang="zh">目录</span></div>
+  <ol>
+    <li><a href="#why"><span lang="en">Why OWB</span><span lang="zh">为什么是 OWB</span></a></li>
+    <li><a href="#pilot"><span lang="en">First pilots</span><span lang="zh">首轮试点</span></a></li>
+    <li><a href="#measure"><span lang="en">Measuring memory</span><span lang="zh">测量记忆</span></a></li>
+    <li><a href="#hypotheses"><span lang="en">Hypotheses</span><span lang="zh">预期假设</span></a></li>
+    <li><a href="#plan"><span lang="en">The analyses</span><span lang="zh">分析计划</span></a></li>
+    <li><a href="#open"><span lang="en">Open questions</span><span lang="zh">开放问题</span></a></li>
+    <li><a href="#related"><span lang="en">Related work</span><span lang="zh">相关工作</span></a></li>
+  </ol>
+</nav>
+
+<main>
+
+<figure id="hero">
+  <div class="worlds">
+    <div><img src="media/teyvat-cover.webp" alt="Teyvat: an island with quests, shrines and a snowy summit"><b>Teyvat</b></div>
+    <div><img src="media/wildlands-cover.webp" alt="Wildlands: forested cliffs, mountain landmarks and turquoise water"><b>Wildlands</b></div>
+    <div><img src="media/skylands-cover.webp" alt="Skylands: floating islands, golden trees and a ruined arch across a gap"><b>Skylands</b></div>
+    <div><img src="media/minecraft-cover.webp" alt="Minecraft: a forest and a survival inventory"><b>Minecraft</b></div>
+    <div><img src="media/mobile-manipulation-cover.webp" alt="A PandaOmron mobile robot working in a kitchen"><b><span lang="en">Mobile manipulation</span><span lang="zh">移动操作</span></b></div>
+  </div>
+  <figcaption><span lang="en">Figure 1. The five OWB environments. Teyvat, Wildlands and Skylands are new simulators. Minecraft is a game capture; the kitchen is a crop of the MuJoCo recording. The agents themselves see a 320 × 180 policy render, not these images.</span><span lang="zh">图 1. OWB 的五个环境。Teyvat、Wildlands 和 Skylands 是新的模拟器。Minecraft 为游戏画面；厨房为 MuJoCo 录像的裁切。智能体实际看到的是 320 × 180 的策略渲染画面，而不是这些图像。</span></figcaption>
+</figure>
+
+<h2 id="why"><span lang="en">Long tasks are where memory should matter</span><span lang="zh">长任务正是记忆应当发挥作用的地方</span></h2>
+<p lang="en">Most embodied benchmarks fit inside one episode and one context window. An agent that reads a clue, walks for twenty minutes, and only then needs the clue is rarely tested. <strong>Open-World Bench</strong> (OWB) is built around that case. Its tasks are designed so that the information needed to act was acquired long before it is needed, and must be recalled, re-grounded and used.</p>
+<p lang="zh">大多数具身基准都能装进一个回合和一个上下文窗口。智能体读到一条线索、走上二十分钟、之后才需要用到这条线索，这样的情形很少被测试。<strong>Open-World Bench</strong>（OWB）正是围绕这种情形构建的：任务的设计使得行动所需的信息早在需要之前就已获得，智能体必须把它回忆起来、重新对应到眼前的世界，并加以使用。</p>
+<p lang="en">The tasks are long. The Skylands reference journeys take 57.9 and 124.4 simulated minutes (21,723 and 37,647 actions). The Wildlands tasks need 1,151 and 3,011 reference actions for 12 and 24 milestones. Each world is one fixed map shared by every task and seed. Only creatures and seeded task content vary, so tasks are episodes in a persistent world.</p>
+<p lang="zh">这些任务很长。Skylands 的两条参考流程分别耗时 57.9 和 124.4 分钟模拟时间（21,723 和 37,647 个动作）。Wildlands 的两个任务分别需要 1,151 和 3,011 个参考动作，对应 12 和 24 个里程碑。每个世界都是一张固定地图，由所有任务和种子共用；只有生物和按种子生成的任务内容会变化，因此各个任务是同一个持久世界中的不同回合。</p>
+<p lang="en">Which part of a long task is memory supposed to help with? We track five kinds. <strong>Working</strong> memory holds a code for tens of seconds. <strong>Episodic</strong> memory recalls what happened and who said what. <strong>Spatial</strong> memory recalls where something was and gets back to it. <strong>Semantic</strong> memory holds a rule of this world. <strong>Procedural</strong> memory reuses a sequence learned earlier. Each milestone is tagged with the kind it needs.</p>
+<p lang="zh">记忆究竟应当帮助长任务的哪一部分？我们追踪五种记忆。<strong>工作记忆</strong>把一串密码保持几十秒。<strong>情景记忆</strong>回忆发生了什么、谁说了什么。<strong>空间记忆</strong>回忆某样东西在哪里，并能回到那里。<strong>语义记忆</strong>掌握这个世界的一条规则。<strong>程序性记忆</strong>复用早先学到的操作序列。每个里程碑都标注了它所需要的记忆类型。</p>
+
+<h3 id="leakage"><span lang="en">New worlds that no model has read about</span><span lang="zh">没有模型读到过的新世界</span></h3>
+<p lang="en">Minecraft is the most common open world in agent research. It is also one of the most written-about games on the internet. Wikis list every recipe, guides describe routes and builds, and countless videos narrate strategies. Frontier models have very likely seen much of this in pretraining. A model that crafts a diamond pickaxe may be recalling the wiki, not its own episode. For a memory benchmark that is the worst kind of confound: <strong>parametric memory</strong> stands in for <strong>episodic memory</strong>, and the score cannot tell them apart.</p>
+<p lang="zh">Minecraft 是智能体研究中最常用的开放世界，也是互联网上被写得最多的游戏之一：维基列出了每一个配方，攻略描述了路线和建造方法，无数视频讲解了各种策略。前沿模型很可能在预训练中见过其中的大量内容。一个合成出钻石镐的模型，可能是在回忆维基，而不是回忆它自己的这一回合。对记忆基准而言，这是最糟糕的一种混淆：<strong>参数记忆</strong>冒充了<strong>情景记忆</strong>，而分数无法区分二者。</p>
+<p lang="en">Teyvat, Wildlands and Skylands are new simulators written for OWB. Their terrain, landmarks, quests, clue texts, device rules and procedures exist nowhere else, so no pretraining corpus describes them.</p>
+<p lang="zh">Teyvat、Wildlands 和 Skylands 是专为 OWB 编写的新模拟器。它们的地形、地标、任务、线索文本、装置规则和操作流程在别处都不存在，因此没有任何预训练语料描述过它们。</p>
+<div class="tw">
+  <h4><span lang="en">What a model could know before its first step</span><span lang="zh">模型在迈出第一步之前可能知道什么</span></h4>
+  <p class="dek"><span lang="en">On the new worlds, a correct answer has to come from the episode.</span><span lang="zh">在新世界中，正确答案只能来自这一回合本身。</span></p>
+  <table class="stack">
+    <thead><tr><th><span lang="en">Environment</span><span lang="zh">环境</span></th><th><span lang="en">Public knowledge a model may have seen</span><span lang="zh">模型可能见过的公开知识</span></th><th><span lang="en">What it cannot know in advance</span><span lang="zh">无法预先知道的内容</span></th></tr></thead>
+    <tbody>
+      <tr><td class="k">Minecraft</td><td><span lang="en">Recipes, mobs, biomes, tech-tree order and common strategies, from wikis, guides and videos</span><span lang="zh">配方、生物、生物群系、科技树顺序和常见策略，来自维基、攻略和视频</span></td><td><span lang="en">This seed's terrain and where the agent left things</span><span lang="zh">本种子的地形，以及智能体把东西留在了哪里</span></td></tr>
+      <tr><td class="k">Teyvat, Wildlands, Skylands</td><td><span lang="en">Genre conventions only: a glider slows a fall, a keypad wants a code</span><span lang="zh">只有游戏类型的常识：滑翔伞能减缓下落，键盘锁需要密码</span></td><td><span lang="en">The map, every clue and code, what each lever does, every procedure</span><span lang="zh">地图、每条线索和密码、每个拉杆的作用、每个操作流程</span></td></tr>
+      <tr><td class="k"><span lang="en">Kitchen</span><span lang="zh">厨房</span></td><td><span lang="en">How a lemon tart is made and how kitchen appliances usually work</span><span lang="zh">柠檬挞的做法，以及厨房电器通常如何使用</span></td><td><span lang="en">Where each ingredient, each tool and the recipe card start, and the oven's knob order</span><span lang="zh">每样食材、每件工具和食谱卡的初始位置，以及烤箱旋钮的顺序</span></td></tr>
+    </tbody>
+  </table>
+</div>
+<p lang="en">Genre knowledge still transfers, and that is fair: a human player brings it too. Content that a test asks about is fixed once the code is public, so we keep the answers out of the code. Codes, courier events, stash sites and lever orders are drawn for each instance from generators keyed to the instance seed. We report held-out seeds separately, and we check every no-memory agent on the new worlds for chance-level scores. We keep Minecraft in the suite because its horizons are real. Its scores will be reported with this caveat, alongside a split between milestones a wiki covers and milestones only the episode can answer.</p>
+<p lang="zh">游戏类型的常识仍然会迁移，这是公平的：人类玩家也会带着这些常识。代码一旦公开，写在代码里的测试内容就固定了，所以我们不把答案写进代码。密码、信使事件、藏匿地点和拉杆顺序都由以实例种子为键的生成器为每个实例单独抽取。我们单独报告留出种子的结果，并检查新世界上每个无记忆智能体的得分是否处于随机水平。我们把 Minecraft 保留在套件中，因为它的任务跨度是真实的。它的分数会附上这一说明，并区分维基能回答的里程碑和只有这一回合才能回答的里程碑。</p>
+
+<h3 id="kitchen"><span lang="en">A kitchen where the recipe is public and the episode is not</span><span lang="zh">食谱公开、回合未知的厨房</span></h3>
+<p lang="en">The fifth environment is a kitchen. A mobile manipulator, a PandaOmron in a RoboCasa<sup><a href="#r10">10</a></sup> kitchen, makes a lemon tart. The task has 21 milestones. The robot reads the recipe card and takes out the ingredients and tools. It cuts the butter and the lemon, mixes and bakes the crust, cooks the curd and bakes the filled tart. Then it puts the leftover ingredients back, loads every tool into the dishwasher and returns each one to where it started. The kitchen is the same in every episode. The seed draws only where things start, the oven's knob order and the robot's start pose.</p>
+<p lang="zh">第五个环境是厨房。一台移动操作机器人（RoboCasa<sup><a href="#r10">10</a></sup> 厨房中的 PandaOmron）要做一个柠檬挞。任务有 21 个里程碑。机器人先读食谱卡，取出食材和工具；切开黄油和柠檬，搅拌并烘烤挞皮，煮柠檬凝乳，再烘烤填好馅的挞；最后把剩下的食材放回原处，把所有工具放进洗碗机，再把每件工具放回它最初的位置。厨房在每个回合中都相同，种子只决定物品的初始位置、烤箱旋钮的顺序和机器人的起始位姿。</p>
+<p lang="en">Anyone can know how a lemon tart is made, so the memory demands sit elsewhere. Flour, sugar, the recipe card and most tools start behind closed drawer and cabinet doors, drawn again for every episode. After the cooking, the ingredients go back behind the doors they came from, and the evaluator counts every wrong door opened on the way. That is <strong>spatial</strong> memory. The toaster oven's three knobs turn up only in an order drawn for the episode. The order is written on the recipe card, not in the instruction, and the card cannot be read while its door is closed. The second bake repeats that order: <strong>procedural</strong> memory. After each bake the knobs must come back down in reverse, which the card says without spelling the reversed order out: <strong>working</strong> memory. The agent may always walk back and read the card again.</p>
+<p lang="zh">柠檬挞的做法人人都可能知道，所以记忆的要求落在别处。面粉、糖、食谱卡和大部分工具一开始都在关着的抽屉和橱柜里，位置每个回合重新抽取。烹饪结束后，食材要放回它们原来所在的门后，评测器会统计途中开错的每一扇门。这是<strong>空间记忆</strong>。烤箱的三个旋钮只能按本回合抽取的顺序调高；这个顺序写在食谱卡上，不在任务指令里，而食谱卡所在的门关着时无法阅读。第二次烘烤要重复同样的顺序：这是<strong>程序性记忆</strong>。每次烘烤后，旋钮必须按相反的顺序调回，食谱卡说明了这一点，但没有把反过来的顺序写出来：这是<strong>工作记忆</strong>。智能体随时可以走回去再读一遍食谱卡。</p>
+<p lang="en">A scripted controller reaches 20 of the 21 milestones in about 40 simulated minutes and fails on the last one, returning the tools. No model has run in the kitchen yet. The robot takes continuous 12-dimensional actions, which the agent used in the pilots below cannot produce, so the pilots cover the other environments only.</p>
+<p lang="zh">一个脚本控制器能在约 40 分钟模拟时间内达成 21 个里程碑中的 20 个，在最后一个（把工具放回原位）上失败。目前还没有模型在厨房中运行过。机器人使用连续的 12 维动作，下文试点中使用的智能体无法输出这种动作，因此试点只覆盖其他环境。</p>
+
+<h2 id="pilot"><span lang="en">In Wildlands, no published memory method beats no memory</span><span lang="zh">在 Wildlands 中，没有任何已发表的记忆方法胜过无记忆</span></h2>
+<p lang="en">Our first pilot ran each published memory method <strong>as released</strong>. Each method keeps its own released code, stores and embeddings. It places its memory in the prompt where its own agent does and updates it at its own moments. ReasoningBank extracts a record after every task, for example, and Mem0 adds to its store every turn.</p>
+<p lang="zh">我们的第一轮试点按<strong>原始发布形式</strong>运行每一种已发表的记忆方法。每种方法保留自己发布的代码、存储和嵌入，把记忆放在其原始智能体放置的提示位置，并在它自己的时机更新。例如，ReasoningBank 在每个任务结束后提取一条记录，Mem0 则在每一轮都向存储中添加内容。</p>
+<p lang="en">All arms share one acting agent. Each decision is one primitive action chosen from the current image, the allowlisted sensors and the six most recent steps. OWB's own free-form memory note is removed, so the method's memory is the only memory. <strong>No memory</strong> is the same agent with nothing added. Every arm uses GPT-6.1 Sol at high effort, run through Codex, on seed 7. The budgets are 400 decisions, 6,000 primitive actions and 10 hours of wall time, with three continues after a death. Every action log is replay-verified.</p>
+<p lang="zh">所有对照组共用同一个执行智能体。每次决策根据当前图像、允许使用的传感器和最近六步，选择一个原始动作。OWB 自带的自由格式记忆笔记被移除，因此方法自己的记忆是唯一的记忆。<strong>无记忆</strong>就是同一个智能体，不附加任何东西。每组都使用 GPT-6.1 Sol（高推理强度，经由 Codex 运行），种子为 7。预算为 400 次决策、6,000 个原始动作和 10 小时实际运行时间，死亡后可继续三次。每条动作日志都经过重放验证。</p>
+<div class="tw">
+  <h4><span lang="en">Milestones reached, first cohort</span><span lang="zh">达成的里程碑，第一批</span></h4>
+  <p class="dek"><span lang="en">No memory ties for first in Wildlands and for last in Teyvat.</span><span lang="zh">无记忆在 Wildlands 并列第一，在 Teyvat 并列最后。</span></p>
+  <div class="scroll"><table>
+    <thead><tr><th><span lang="en">Method</span><span lang="zh">方法</span></th><th class="n">Wildlands A (12)</th><th class="n">Skylands A (15)</th><th class="n">Teyvat Summit (9)</th></tr></thead>
+    <tbody>
+      <tr class="hl"><td><span lang="en">No memory</span><span lang="zh">无记忆</span></td><td class="n">3</td><td class="n">1</td><td class="n">0*</td></tr>
+      <tr><td>Dynamic Cheatsheet<sup><a href="#r1">1</a></sup></td><td class="n">3</td><td class="n">1</td><td class="n">2</td></tr>
+      <tr><td>ReasoningBank<sup><a href="#r2">2</a></sup></td><td class="n">2</td><td class="n">1</td><td class="n">2</td></tr>
+      <tr><td>A-Mem<sup><a href="#r3">3</a></sup></td><td class="n">2†</td><td class="n"><span lang="en">running</span><span lang="zh">运行中</span></td><td class="n">2†</td></tr>
+      <tr><td>ACE<sup><a href="#r4">4</a></sup></td><td class="n">1</td><td class="n">1</td><td class="n">0</td></tr>
+      <tr><td>Mem0<sup><a href="#r5">5</a></sup></td><td class="n">1</td><td class="n">1</td><td class="n">0</td></tr>
+    </tbody>
+  </table></div>
+  <p class="tcap"><span lang="en">* Stopped by an interface error after 112 decisions; its rerun below also reached 0. † Stopped at the 10-hour wall-time limit (276 and 340 decisions).</span><span lang="zh">* 在 112 次决策后因接口错误停止；下表中它的重跑同样为 0。† 在 10 小时实际运行时间上限处停止（分别为 276 和 340 次决策）。</span></p>
+</div>
+<div class="tw">
+  <h4><span lang="en">Later arms, on a revised world</span><span lang="zh">后续对照组，在修订后的世界上</span></h4>
+  <p class="dek"><span lang="en">PRO-LONG, which keeps a raw log the agent searches, matches the best first-cohort arm.</span><span lang="zh">PRO-LONG 保留一份由智能体检索的原始日志，与第一批中最好的一组持平。</span></p>
+  <div class="scroll"><table>
+    <thead><tr><th><span lang="en">Method</span><span lang="zh">方法</span></th><th class="n">Wildlands A (12)</th><th class="n">Teyvat Summit (9)</th></tr></thead>
+    <tbody>
+      <tr><td>PRO-LONG<sup><a href="#r7">7</a></sup></td><td class="n">3</td><td class="n">2</td></tr>
+      <tr><td>MIRIX<sup><a href="#r6">6</a></sup></td><td class="n">2</td><td class="n">0</td></tr>
+      <tr><td><span lang="en">No memory (rerun)</span><span lang="zh">无记忆（重跑）</span></td><td class="n">2</td><td class="n">0</td></tr>
+    </tbody>
+  </table></div>
+  <p class="tcap"><span lang="en">Same model, budgets and runner as the first cohort. PRO-LONG and the rerun ran on a later OWB revision, which revised the shared worlds; MIRIX ran on an earlier one. VISTA<sup><a href="#r8">8</a></sup> is wired in and pending.</span><span lang="zh">模型、预算和运行器与第一批相同。PRO-LONG 和重跑使用较新的 OWB 版本，该版本修订了共享世界；MIRIX 使用较早的版本。VISTA<sup><a href="#r8">8</a></sup> 已接入，尚待运行。</span></p>
+</div>
+<p lang="en">We do not rank anything yet. There is one seed per arm and the differences are one or two milestones. The world also changed between cohorts, so the no-memory drop from 3 to 2 mixes run-to-run noise with a revision. Still, the shape is suggestive. In Wildlands, where the early milestones are mostly navigation and operating mechanisms, added memory did not help. In Teyvat, where progress depends on local clues and persistent prerequisites, four methods reached milestones that no memory did not. Skylands A held every finished arm at one milestone.</p>
+<p lang="zh">我们现在还不做任何排名：每组只有一个种子，差异只有一到两个里程碑。两批之间世界也发生了变化，因此无记忆从 3 降到 2，混合了运行间的噪声和版本修订。尽管如此，结果的形态仍有启发性。在 Wildlands，早期里程碑主要是导航和操作机关，附加记忆没有帮助。在 Teyvat，进展依赖局部线索和持久的前置条件，有四种方法达成了无记忆未能达成的里程碑。在 Skylands A，所有已完成的组都停在一个里程碑。</p>
+
+<h3 id="behaviour"><span lang="en">Memory changes how the agent moves, and what it costs</span><span lang="zh">记忆改变了智能体的行动方式，也有其代价</span></h3>
+<p lang="en">The milestone counts hide a second effect. With the same decision budget, the arms behaved very differently.</p>
+<p lang="zh">里程碑数掩盖了第二种效应：在相同的决策预算下，各组的行为差别很大。</p>
+<div class="tw">
+  <h4><span lang="en">Wildlands A run details, first cohort</span><span lang="zh">Wildlands A 运行细节，第一批</span></h4>
+  <p class="dek"><span lang="en">With the same 400 decisions, Mem0 took 812 primitive actions and no memory took 2,857.</span><span lang="zh">同样是 400 次决策，Mem0 执行了 812 个原始动作，无记忆执行了 2,857 个。</span></p>
+  <div class="scroll"><table>
+    <thead><tr><th><span lang="en">Method</span><span lang="zh">方法</span></th><th class="n"><span lang="en">Milestones</span><span lang="zh">里程碑</span></th><th class="n"><span lang="en">Decisions</span><span lang="zh">决策</span></th><th class="n"><span lang="en">Actions</span><span lang="zh">动作</span></th><th class="n"><span lang="en">Memory calls</span><span lang="zh">记忆调用</span></th><th class="n"><span lang="en">Agent tokens</span><span lang="zh">智能体 token</span></th><th class="n"><span lang="en">Deaths</span><span lang="zh">死亡</span></th><th class="n"><span lang="en">Hours</span><span lang="zh">小时</span></th></tr></thead>
+    <tbody>
+      <tr><td><span lang="en">No memory</span><span lang="zh">无记忆</span></td><td class="n">3</td><td class="n">400</td><td class="n">2,857</td><td class="n">0</td><td class="n">6.0M</td><td class="n">2</td><td class="n">2.5</td></tr>
+      <tr><td>Dynamic Cheatsheet</td><td class="n">3</td><td class="n">400</td><td class="n">3,468</td><td class="n">17</td><td class="n">7.8M</td><td class="n">1</td><td class="n">3.5</td></tr>
+      <tr><td>ReasoningBank</td><td class="n">2</td><td class="n">400</td><td class="n">2,291</td><td class="n">28</td><td class="n">6.1M</td><td class="n">1</td><td class="n">3.2</td></tr>
+      <tr><td>A-Mem</td><td class="n">2</td><td class="n">276</td><td class="n">1,895</td><td class="n">825</td><td class="n">15.5M</td><td class="n">0</td><td class="n">10.0</td></tr>
+      <tr><td>ACE</td><td class="n">1</td><td class="n">400</td><td class="n">1,367</td><td class="n">2</td><td class="n">6.2M</td><td class="n">0</td><td class="n">2.4</td></tr>
+      <tr class="hl"><td>Mem0</td><td class="n">1</td><td class="n">400</td><td class="n">812</td><td class="n">399</td><td class="n">6.0M</td><td class="n">0</td><td class="n">4.0</td></tr>
+    </tbody>
+  </table></div>
+  <p class="tcap"><span lang="en">Actions are primitive simulator actions. Agent tokens are the acting model's input tokens only. Memory calls are each method's own LLM calls to the same model.</span><span lang="zh">动作指原始模拟器动作。智能体 token 仅计执行模型的输入 token。记忆调用指各方法自身对同一模型发起的 LLM 调用。</span></p>
+</div>
+<p lang="en">The arms that reached the fewest milestones also moved the least and never died. One reading is that retrieved memories make the agent cautious, so it takes short, safe steps. Another is that memory text crowds the image out of the agent's attention. The search metrics below can tell these apart.</p>
+<p lang="zh">达成里程碑最少的组也移动得最少，并且从未死亡。一种解读是：检索到的记忆让智能体变得谨慎，只迈小而安全的步子。另一种解读是：记忆文本挤占了智能体对图像的注意力。下文的搜索指标可以区分这两种解释。</p>
+<p lang="en">Two methods barely ran as designed. ACE curates its playbook only after a completed task. It completed one, so it made two memory calls in ten hours of play. A method built to learn between tasks has little to do inside one long task. A-Mem did the opposite. It made about three memory calls per decision (825 in Wildlands, 1,018 in Teyvat) and hit the wall-time limit both times. Its notes evolve as it links them, and in Skylands they grew into careful inventories of doubt:</p>
+<p lang="zh">有两种方法几乎没有按设计运行。ACE 只在完成一个任务之后才整理它的策略手册；它完成了一个任务，所以在十小时的游戏中只进行了两次记忆调用。为跨任务学习而设计的方法，在一个长任务内部几乎无事可做。A-Mem 则相反：每次决策大约调用三次记忆（Wildlands 825 次，Teyvat 1,018 次），两次都撞上了实际运行时间上限。它的笔记在相互链接时不断演化，在 Skylands 中长成了一份份谨慎的“存疑清单”（原文摘录）：</p>
+<blockquote>
+  <p>Building access, commission acceptance, and raft restoration remain unconfirmed.</p>
+  <p>'corner passage unconfirmed', 'building identity unconfirmed', 'workshop target discovery unconfirmed', 'route continuity unconfirmed'</p>
+</blockquote>
+<p lang="en">Every line of that note is true. Most of it is a list of what the agent does not know.</p>
+<p lang="zh">这份笔记的每一行都是真的，但大部分内容只是在列举智能体不知道的事。</p>
+
+<h3 id="floor"><span lang="en">The floor hides the memory</span><span lang="zh">地板效应掩盖了记忆</span></h3>
+<p lang="en">When agents reach two or three milestones, the later ones are never attempted. Those later milestones carry most of the memory demands. How much of the gap is memory at all? A first answer comes from handing the model the world's hidden state.</p>
+<p lang="zh">当智能体只达成两三个里程碑时，后面的里程碑根本没有被尝试，而正是这些后期里程碑承载了大部分记忆需求。差距中究竟有多少来自记忆？第一个答案来自把世界的隐藏状态直接交给模型。</p>
+<div class="tw">
+  <h4><span lang="en">Observation only against privileged state, GPT-6.1 Sol</span><span lang="zh">仅观测与特权状态对比，GPT-6.1 Sol</span></h4>
+  <p class="dek"><span lang="en">Privileged state lifts Wildlands A from 3 to 11 milestones.</span><span lang="zh">特权状态把 Wildlands A 从 3 个里程碑提升到 11 个。</span></p>
+  <div class="scroll"><table>
+    <thead><tr><th><span lang="en">Task</span><span lang="zh">任务</span></th><th class="n"><span lang="en">Observation only</span><span lang="zh">仅观测</span></th><th class="n"><span lang="en">Privileged state</span><span lang="zh">特权状态</span></th></tr></thead>
+    <tbody>
+      <tr class="hl"><td>Wildlands A</td><td class="n">3 / 12</td><td class="n">11 / 12</td></tr>
+      <tr><td>Wildlands B</td><td class="n">3 / 24 <span lang="en">(capped)</span><span lang="zh">（封顶）</span></td><td class="n">7 / 24</td></tr>
+      <tr><td>Skylands A</td><td class="n">1 / 15</td><td class="n">3 / 15</td></tr>
+      <tr><td>Skylands B</td><td class="n">1 / 24</td><td class="n">7 / 24</td></tr>
+    </tbody>
+  </table></div>
+  <p class="tcap"><span lang="en">Observation only, A tasks: the first-cohort no-memory arm (high effort, 400 decisions, 10 h). B tasks: earlier runs (medium effort, 200 decisions, 1 h, stopped after 3 milestones). Privileged: earlier runs (medium effort, 400 decisions, 3 h), on the courses before the world revision. Budgets differ, so read this as an order of magnitude.</span><span lang="zh">仅观测，A 任务：第一批中的无记忆组（高推理强度，400 次决策，10 小时）。B 任务：更早的运行（中等推理强度，200 次决策，1 小时，达成 3 个里程碑后停止）。特权状态：更早的运行（中等推理强度，400 次决策，3 小时），使用世界修订之前的版本。各组预算不同，只能作为数量级参考。</span></p>
+</div>
+<p lang="en">Privileged state gives the objective's location, true roles, rules, mechanism state and failure reasons all at once, so it cannot say which one mattered. Two tools take it apart. <strong>Checkpoint starts</strong> begin an episode after K milestones, from a replay-verified reference state, so every segment of a task can be measured even when a model cannot get through the earlier ones. The <strong>memory ladder</strong> adds one kind of information at a time.</p>
+<p lang="zh">特权状态一次性给出目标位置、真实角色、规则、机关状态和失败原因，因此无法说明究竟是哪一项起了作用。有两个工具可以把它拆开。<strong>检查点起点</strong>从经过重放验证的参考状态出发，在完成 K 个里程碑之后开始一个回合；这样即使模型无法通过前面的部分，任务的每一段也都能被测量。<strong>记忆阶梯</strong>则每次只增加一种信息。</p>
+
+<h2 id="measure"><span lang="en">Measuring memory on its own</span><span lang="zh">单独测量记忆</span></h2>
+<h3 id="ladder"><span lang="en">A ladder separates seeing, remembering and going back</span><span lang="zh">一架阶梯，区分看见、记住和回去</span></h3>
+<figure class="ladder">
+  <div class="wrap scroll">
+  <svg viewBox="0 0 760 300" role="img" aria-label="Five information conditions as rising steps: observation only, perception oracle, perfect recall, goal location, and privileged state off the ladder. The rises between them are the perception gap, the memory gap and the exploration gap.">
+    <g font-family="Hanken Grotesk, Noto Sans SC, Helvetica Neue, Arial, sans-serif" font-size="13">
+      <line x1="8" y1="262" x2="752" y2="262" stroke="currentColor" stroke-opacity=".35"/>
+      <g fill="currentColor" fill-opacity=".06" stroke="currentColor" stroke-opacity=".5">
+        <rect x="8" y="212" width="138" height="50" rx="3"/>
+        <rect x="158" y="172" width="138" height="90" rx="3"/>
+        <rect x="308" y="132" width="138" height="130" rx="3" fill="#1A73E8" fill-opacity=".14" stroke="#1A73E8" stroke-opacity=".9"/>
+        <rect x="458" y="92" width="138" height="170" rx="3"/>
+      </g>
+      <rect x="608" y="52" width="138" height="210" rx="3" fill="none" stroke="currentColor" stroke-opacity=".5" stroke-dasharray="5 4"/>
+      <g fill="currentColor" font-weight="600">
+        <text x="18" y="232" lang="en">Observation only</text><text x="18" y="232" lang="zh">仅观测</text>
+        <text x="168" y="192" lang="en">Perception oracle</text><text x="168" y="192" lang="zh">完美感知</text>
+        <text x="318" y="152" lang="en">Perfect recall</text><text x="318" y="152" lang="zh">完美回忆</text>
+        <text x="468" y="112" lang="en">Goal location</text><text x="468" y="112" lang="zh">目标位置</text>
+        <text x="618" y="72" lang="en">Privileged state</text><text x="618" y="72" lang="zh">特权状态</text>
+      </g>
+      <g fill="currentColor" fill-opacity=".7" font-size="12">
+        <text x="18" y="250" lang="en">RGB, sensors, text</text><text x="18" y="250" lang="zh">RGB、传感器、文本</text>
+        <text x="168" y="210" lang="en">+ detector on frame</text><text x="168" y="210" lang="zh">+ 当前帧检测器</text>
+        <text x="318" y="170" lang="en">+ all seen and read</text><text x="318" y="170" lang="zh">+ 所有见过和读过的</text>
+        <text x="468" y="130" lang="en">+ objective position</text><text x="468" y="130" lang="zh">+ 目标的位置</text>
+        <text x="618" y="90" lang="en">+ roles, rules, state</text><text x="618" y="90" lang="zh">+ 角色、规则、状态</text>
+        <text x="618" y="108" lang="en">off the ladder</text><text x="618" y="108" lang="zh">不在阶梯上</text>
+      </g>
+      <g font-size="12" font-weight="600">
+        <g fill="currentColor" fill-opacity=".75"><text x="158" y="162" lang="en">↑ perception gap</text><text x="158" y="162" lang="zh">↑ 感知差距</text></g>
+        <g fill="#1A73E8"><text x="308" y="122" lang="en">↑ memory gap</text><text x="308" y="122" lang="zh">↑ 记忆差距</text></g>
+        <g fill="currentColor" fill-opacity=".75"><text x="458" y="82" lang="en">↑ exploration gap</text><text x="458" y="82" lang="zh">↑ 探索差距</text></g>
+        <g fill="currentColor" fill-opacity=".75"><text x="608" y="42" lang="en">↑ upper bound</text><text x="608" y="42" lang="zh">↑ 上界</text></g>
+      </g>
+    </g>
+  </svg>
+  </div>
+  <figcaption><span lang="en">Figure 2. Each rung adds one kind of information and keeps everything else fixed: action schema, budgets, the six-step history and the visited-cell map. The rise from rung 1 to 2 is the memory gap; from 2 to 3, the exploration gap. Whatever remains after rung 3 is procedure, mechanism operation or control. This is the design, not a result.</span><span lang="zh">图 2. 每一级只增加一种信息，其余全部保持不变：动作格式、预算、最近六步历史和已访问格子地图。从第 1 级到第 2 级的提升是记忆差距；从第 2 级到第 3 级是探索差距。第 3 级之后剩下的是操作流程、机关操作或控制。这是实验设计，而不是结果。</span></figcaption>
+</figure>
+<p lang="en">The <strong>perception oracle</strong> lists what a perfect detector would report for the current frame: IDs, visual categories and positions, never what a control does or which objective it belongs to. <strong>Perfect recall</strong> adds every fixture any frame shown to the model has contained, with where it was last seen, plus every text read, verbatim and in order. It is built only from frames the model actually saw. <strong>Goal location</strong> adds the current objective's position and nothing else.</p>
+<p lang="zh"><strong>完美感知</strong>（perception oracle）列出完美检测器对当前帧会报告的内容：ID、视觉类别和位置，但从不说明某个控件的作用，也不说明它属于哪个目标。<strong>完美回忆</strong>（perfect recall）加入模型看过的每一帧中出现过的所有物件及其最后被看到的位置，以及按顺序逐字记录的所有读过的文本；它只由模型实际看到的帧构建。<strong>目标位置</strong>（goal location）只加入当前目标的位置，别无其他。</p>
+<p lang="en">Between rungs 2 and 3, nothing has to be remembered. The only thing added is where to go. A large gap there means the model has the information but cannot turn it into a route or a search. Every condition also records evaluator-only search metrics for each milestone segment: actions before and after arrival, path length against the straight-line distance, and how often the agent re-enters cells it has visited. Segments are labelled <code>known</code> when an objective target was already in a frame the model saw. Long search on a known segment is a failure to return.</p>
+<p lang="zh">在第 2 级和第 3 级之间，不需要记住任何东西，唯一增加的是“该去哪里”。如果这里差距很大，说明模型拥有信息，却无法把它变成一条路线或一次搜索。每种条件还会为每个里程碑段记录仅评估器可见的搜索指标：到达前后的动作数、路径长度与直线距离之比，以及智能体重新进入已访问格子的频率。如果某个目标物在本段开始之前已经出现在模型看过的画面中，该段被标记为 <code>known</code>。在 known 段上长时间搜索，就是“回不去”的失败。</p>
+
+<h3 id="probes"><span lang="en">Short probes isolate each kind of memory</span><span lang="zh">短探针，分别隔离每一种记忆</span></h3>
+<p lang="en">A long task gives each kind of memory between zero and a few milestones, each one behind all the milestones before it. Adding more long tasks would not fix that. So OWB has a second tier: short <strong>probe</strong> episodes, one family per kind of memory, in the same Wildlands world. In a guided segment, a guide walks the character, reads boards and demonstrates devices. Then it is the agent's turn. The delay between exposure and test is travel along the roads, and its length is a knob. The agent is never told what will be tested.</p>
+<p lang="zh">一个长任务只给每种记忆分配零到几个里程碑，而且每一个都排在之前所有里程碑之后。增加更多长任务也无法解决这一点。因此 OWB 设有第二层：短小的<strong>探针</strong>回合，每种记忆一个探针族，都位于同一个 Wildlands 世界中。在引导段中，向导带着角色行走、阅读告示板并演示装置；然后轮到智能体。曝光与测试之间的延迟是沿着道路的移动，其长度是一个可调参数。智能体从不会被告知将测试什么。</p>
+<p lang="en">Each probe has a <strong>matched control</strong> that posts the needed information at the test site, so the difference separates remembering from operating the device or finding the place. A <strong>validity window</strong> keeps the families apart. The runner shows the last six decisions verbatim, so a working-memory probe counts only within six keyframes, and an episodic probe only beyond them.</p>
+<p lang="zh">每个探针都有一个<strong>匹配对照</strong>：在测试地点直接张贴所需信息。两者之差把“记住”与“操作装置或找到地点”分离开来。<strong>有效窗口</strong>让各探针族保持区分：运行器逐字显示最近六次决策，所以工作记忆探针只在六个关键帧之内有效，情景记忆探针只在六个关键帧之外有效。</p>
+<div class="tw">
+  <h4><span lang="en">Episodic probe, delay sweep, scripted agents</span><span lang="zh">情景记忆探针：延迟扫描，脚本智能体</span></h4>
+  <p class="dek"><span lang="en">A six-step window fails every episodic probe; a 24-step window decays with delay.</span><span lang="zh">六步窗口在每个情景探针上都失败；24 步窗口随延迟增加而衰减。</span></p>
+  <div class="scroll"><table>
+    <thead><tr><th><span lang="en">Delay knob</span><span lang="zh">延迟参数</span></th><th class="n"><span lang="en">Measured delay</span><span lang="zh">实测延迟</span></th><th class="n"><span lang="en">Chance</span><span lang="zh">随机水平</span></th><th class="n"><span lang="en">Perfect</span><span lang="zh">完美</span></th><th class="n"><span lang="en">None</span><span lang="zh">无</span></th><th class="n"><span lang="en">Window 6</span><span lang="zh">窗口 6</span></th><th class="n"><span lang="en">Window 24</span><span lang="zh">窗口 24</span></th><th class="n"><span lang="en">Span 3</span><span lang="zh">容量 3</span></th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td class="n">13.0</td><td class="n">0.25</td><td class="n">1.00</td><td class="n">0.17</td><td class="n">0.33</td><td class="n">1.00</td><td class="n">0.58</td></tr>
+      <tr><td>8</td><td class="n">23.6</td><td class="n">0.25</td><td class="n">1.00</td><td class="n">0.17</td><td class="n">0.17</td><td class="n">0.33</td><td class="n">0.58</td></tr>
+      <tr><td>24</td><td class="n">42.2</td><td class="n">0.25</td><td class="n">1.00</td><td class="n">0.17</td><td class="n">0.17</td><td class="n">0.08</td><td class="n">0.58</td></tr>
+      <tr><td>48</td><td class="n">72.5</td><td class="n">0.25</td><td class="n">1.00</td><td class="n">0.17</td><td class="n">0.17</td><td class="n">0.08</td><td class="n">0.58</td></tr>
+    </tbody>
+  </table></div>
+  <p class="tcap"><span lang="en">Score: answer correct. 12 instances per row; delay in keyframes. Delay 0 is valid in 10 of 12 instances. The scripted agents check the probes; they are not baselines. Calibration: 420 guided episodes and 2,100 agent tests.</span><span lang="zh">得分：回答正确。每行 12 个实例；延迟以关键帧计。延迟 0 在 12 个实例中有 10 个有效。脚本智能体用于检验探针本身，不是基线。校准共 420 个引导回合和 2,100 次智能体测试。</span></p>
+</div>
+<p lang="en">The scripted agents keep everything, nothing, the last k observations, or at most k items. They never confuse what they keep. So the knobs built to cause confusion (a <code>lure</code> event, a <code>conflict</code> rule that differs at one box, an <code>interference</code> procedure with the same levers in a different order) register in calibration only through the delay they add. Those knobs target errors that models make. We expect models and memory methods to differ most there.</p>
+<p lang="zh">这些脚本智能体要么记住一切，要么什么都不记，要么记住最近 k 个观测，要么最多记住 k 项，而且从不混淆自己记住的内容。因此，那些为制造混淆而设计的参数（一个 <code>lure</code> 诱饵事件、一个在某个控制箱上不同的 <code>conflict</code> 规则、一个拉杆相同但顺序不同的 <code>interference</code> 流程）在校准中只通过它们增加的延迟体现出来。这些参数针对的是模型会犯的错误。我们预计模型之间、记忆方法之间的差异主要会出现在这里。</p>
+
+<h2 id="hypotheses"><span lang="en">What we expect</span><span lang="zh">我们的预期</span></h2>
+<p lang="en">We state our expectations now so the results can prove them wrong.</p>
+<p lang="zh">我们现在就写下预期，好让结果来证伪它们。</p>
+<h3 id="models"><span lang="en">Frontier models</span><span lang="zh">前沿模型</span></h3>
+<p lang="en">The leaderboard will cover Claude Opus 5.5, GPT-6-Astra and Gemini 4 Argon; the pilots so far use GPT-6.1 Sol.</p>
+<p lang="zh">排行榜将涵盖 Claude Opus 5.5、GPT-6-Astra 和 Gemini 4 Argon；目前的试点使用 GPT-6.1 Sol。</p>
+<div class="tw">
+  <table class="stack">
+    <thead><tr><th></th><th><span lang="en">We expect</span><span lang="zh">我们预计</span></th><th><span lang="en">What would change our mind</span><span lang="zh">什么会改变我们的看法</span></th></tr></thead>
+    <tbody>
+      <tr><td class="k">H1</td><td><span lang="en">Observation-only scores on the full tasks cluster near the floor for every frontier model. Gaps between models come more from perception and control than from memory.</span><span lang="zh">在完整任务上，每个前沿模型的仅观测得分都聚集在地板附近；模型之间的差距更多来自感知和控制，而不是记忆。</span></td><td><span lang="en">A model that clears most of a task, or a ladder where the memory gap is the largest rise</span><span lang="zh">某个模型完成了任务的大部分，或阶梯上记忆差距是最大的一级提升</span></td></tr>
+      <tr><td class="k">H2</td><td><span lang="en">The ranking changes across rungs. Vision decides the observation-only ranking; reasoning over a long recall list decides the perfect-recall one.</span><span lang="zh">排名会随阶梯级别变化：视觉能力决定仅观测条件下的排名；对长回忆列表的推理能力决定完美回忆条件下的排名。</span></td><td><span lang="en">The same ranking on every rung</span><span lang="zh">每一级的排名都相同</span></td></tr>
+      <tr><td class="k">H3</td><td><span lang="en">The exploration gap is large for every model. Given every fixture they have seen and where, models still search long for objectives already in view earlier.</span><span lang="zh">每个模型的探索差距都很大。即使给出它们见过的每个物件及其位置，模型仍会为早先已经见过的目标搜索很久。</span></td><td><span lang="en">Short search on known segments under perfect recall</span><span lang="zh">在完美回忆下，known 段的搜索很短</span></td></tr>
+      <tr><td class="k">H4</td><td><span lang="en">Inside the six-step window, working-memory probes sit near ceiling for every model, including reversed and remapped codes. They will not separate frontier models.</span><span lang="zh">在六步窗口内，每个模型的工作记忆探针都接近满分，包括倒序和重映射的密码。它们无法区分前沿模型。</span></td><td><span lang="en">A clear drop at load 5 to 7</span><span lang="zh">在负载 5 到 7 时出现明显下降</span></td></tr>
+      <tr><td class="k">H5</td><td><span lang="en">What separates models is what they write down before knowing the test. We expect them to under-record incidental facts (which court, which order, which item) and to bind facts to the wrong place under lures and interference.</span><span lang="zh">区分模型的，是它们在不知道测试内容时选择记下什么。我们预计它们会少记附带信息（哪个院子、什么顺序、哪件物品），并在诱饵和干扰下把事实绑定到错误的地方。</span></td><td><span lang="en">Episodic and spatial scores close to the matched control</span><span lang="zh">情景和空间得分接近匹配对照</span></td></tr>
+      <tr><td class="k">H6</td><td><span lang="en">More reasoning effort helps the branching and interference procedures more than plain recall.</span><span lang="zh">更高的推理强度对带分支和带干扰的操作流程的帮助，大于对单纯回忆的帮助。</span></td><td><span lang="en">Flat effort curves on the procedural family</span><span lang="zh">程序性探针族上的推理强度曲线是平的</span></td></tr>
+      <tr><td class="k">H7</td><td><span lang="en">On Minecraft, models do better on milestones a wiki covers than on ones only the episode can answer, with or without memory. On the new worlds, no memory stays at chance.</span><span lang="zh">在 Minecraft 上，无论有没有记忆，模型在维基覆盖的里程碑上都比在只有这一回合才能回答的里程碑上表现更好。在新世界中，无记忆智能体停留在随机水平。</span></td><td><span lang="en">No gap between the two kinds of Minecraft milestone</span><span lang="zh">Minecraft 两类里程碑之间没有差距</span></td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h3 id="methods"><span lang="en">Memory methods</span><span lang="zh">记忆方法</span></h3>
+<div class="tw">
+  <table class="stack">
+    <thead><tr><th></th><th><span lang="en">We expect</span><span lang="zh">我们预计</span></th><th><span lang="en">What would change our mind</span><span lang="zh">什么会改变我们的看法</span></th></tr></thead>
+    <tbody>
+      <tr><td class="k">M1</td><td><span lang="en">Inside one long episode, methods built for conversations, or for learning between tasks, add little and can cost milestones by changing behaviour. The pilot is consistent with this.</span><span lang="zh">在一个长回合内部，为对话或跨任务学习而设计的方法增益很小，还可能因为改变行为而损失里程碑。试点结果与此一致。</span></td><td><span lang="en">A method that beats no memory by more than seed-to-seed variance in Wildlands</span><span lang="zh">某个方法在 Wildlands 上超过无记忆的幅度大于种子间方差</span></td></tr>
+      <tr><td class="k">M2</td><td><span lang="en">Strategy memories (Dynamic Cheatsheet, ReasoningBank, ACE) help when the same world recurs: a rule carried across episodes, or a second task in the one world. They lose episodic specifics, since abstraction drops codes and places.</span><span lang="zh">策略型记忆（Dynamic Cheatsheet、ReasoningBank、ACE）在同一世界反复出现时有帮助：跨回合携带一条规则，或在同一世界中完成第二个任务。它们会丢失情景细节，因为抽象化会丢掉密码和地点。</span></td><td><span lang="en">Strategy methods that answer episodic "where" queries well</span><span lang="zh">策略型方法能很好地回答情景“在哪里”类问题</span></td></tr>
+      <tr><td class="k">M3</td><td><span lang="en">Fact stores (Mem0, A-Mem, MIRIX) do best on episodic "what" and "where", and worse on "order" queries and multi-step procedures. Mem0's update step helps when the world changes and hurts under a conflicting rule.</span><span lang="zh">事实存储型方法（Mem0、A-Mem、MIRIX）在情景“是什么”和“在哪里”上表现最好，在“顺序”类问题和多步流程上较差。Mem0 的更新步骤在世界变化时有帮助，在规则冲突时有害。</span></td><td><span lang="en">Order and procedure scores that match what and where</span><span lang="zh">顺序和流程得分与“是什么”“在哪里”持平</span></td></tr>
+      <tr><td class="k">M4</td><td><span lang="en">Text memory records a place name but not a way back, so spatial probes stay low. VISTA, which keeps every frame retrievable, does better on spatial and on recall limited by perception.</span><span lang="zh">文本记忆能记下地名，却记不下回去的路，因此空间探针得分会很低。VISTA 让每一帧都可检索，在空间记忆和受感知限制的回忆上表现更好。</span></td><td><span lang="en">Text-only methods that match VISTA on first-cache accuracy</span><span lang="zh">纯文本方法在首个藏匿点正确率上与 VISTA 持平</span></td></tr>
+      <tr><td class="k">M5</td><td><span lang="en">A raw log the agent searches (PRO-LONG) comes closest to perfect recall on verbatim episodic and order queries.</span><span lang="zh">由智能体检索的原始日志（PRO-LONG）在逐字情景问题和顺序问题上最接近完美回忆。</span></td><td><span lang="en">PRO-LONG below the fact stores on order queries</span><span lang="zh">PRO-LONG 在顺序问题上低于事实存储型方法</span></td></tr>
+      <tr><td class="k">M6</td><td><span lang="en">A method can only store what the model noticed. Under the perception oracle, the spread between methods widens.</span><span lang="zh">方法只能存储模型注意到的东西。在完美感知条件下，方法之间的差距会扩大。</span></td><td><span lang="en">The same spread with and without the oracle</span><span lang="zh">有无完美感知时差距相同</span></td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 id="plan"><span lang="en">The analyses</span><span lang="zh">分析计划</span></h2>
+<p lang="en">Tier 1 (the integrated tasks) and tier 2 (the probes) are reported separately and never pooled. Every run records its model, transport, effort, budgets, seed and code revision.</p>
+<p lang="zh">第一层（完整任务）和第二层（探针）分开报告，从不合并。每次运行都记录其模型、调用方式、推理强度、预算、种子和代码版本。</p>
+<ol lang="en">
+  <li><strong>Leaderboard.</strong> Milestones reached on each task, with budgets and confidence intervals over at least three seeds. Held-out reference banks already exist for Wildlands A (seeds 1 and 11) and B (seeds 4 and 8).</li>
+  <li><strong>Ladder.</strong> For each model, the gap to privileged state split into perception, memory, exploration and execution, from the same checkpoint starts.</li>
+  <li><strong>Segments by memory kind.</strong> Next-milestone success from checkpoint starts, grouped by the kind of memory each milestone needs.</li>
+  <li><strong>Dimension profiles.</strong> Probe score minus matched control for each family, and curves over delay, load, events and steps, against the scripted reference agents.</li>
+  <li><strong>Write, read, use.</strong> For every failed memory milestone or probe, we inspect the method's store and the prompt at that decision. The fact was never written, written but not retrieved, retrieved but misused, or stale.</li>
+  <li><strong>Cost.</strong> Milestones against total tokens, including each method's own memory calls, and wall time.</li>
+  <li><strong>Behaviour.</strong> Search metrics and deaths for each arm, read by segment kind.</li>
+  <li><strong>Persistence.</strong> The semantic rule with no exposures, supplied only by a previous episode's memory, and a second task in the same world.</li>
+  <li><strong>Contamination.</strong> Minecraft milestones split by whether public knowledge answers them.</li>
+  <li><strong>Rank stability.</strong> Agreement of method rankings across worlds and seeds (Kendall τ).</li>
+  <li><strong>Transfer across worlds.</strong> Wildlands and Skylands share one mainland plan, and the Skylands agent uses the Wildlands controls plus a few actions of its own. Some skills recur: both worlds ask the agent to find a way up to a higher gallery. So we can test whether a model or agent generalizes from one world to another: fill a strategy memory in Wildlands and use it in Skylands (or the reverse), and compare it with an empty store and with one filled in the same world. Control symbols are drawn per task, so what can carry over is the procedure, not which button does what.</li>
+</ol>
+<ol lang="zh">
+  <li><strong>排行榜。</strong>每个任务达成的里程碑数，附预算，以及至少三个种子上的置信区间。Wildlands A（种子 1 和 11）和 B（种子 4 和 8）已有留出的参考库。</li>
+  <li><strong>阶梯。</strong>对每个模型，用同一组检查点起点，把与特权状态的差距拆分为感知、记忆、探索和执行四部分。</li>
+  <li><strong>按记忆类型分段。</strong>从检查点起点出发的下一里程碑成功率，按每个里程碑所需的记忆类型分组。</li>
+  <li><strong>维度画像。</strong>每个探针族的得分减去匹配对照，以及随延迟、负载、事件数和步骤数变化的曲线，并与脚本参考智能体对比。</li>
+  <li><strong>写入、读取、使用。</strong>对每个失败的记忆里程碑或探针，检查该方法在那次决策时的存储和提示：事实从未写入、写入但未被检索到、检索到但用错，或已经过时。</li>
+  <li><strong>成本。</strong>里程碑数对比总 token（含各方法自身的记忆调用）和实际运行时间。</li>
+  <li><strong>行为。</strong>各组的搜索指标和死亡次数，按段的类型解读。</li>
+  <li><strong>持久性。</strong>零曝光的语义规则，只能由上一回合的记忆提供；以及在同一世界中完成第二个任务。</li>
+  <li><strong>数据污染。</strong>按公开知识能否回答，把 Minecraft 里程碑分成两类。</li>
+  <li><strong>排名稳定性。</strong>方法排名在不同世界和种子之间的一致性（Kendall τ）。</li>
+  <li><strong>跨世界迁移。</strong>Wildlands 和 Skylands 共用同一张大陆规划，Skylands 的智能体沿用 Wildlands 的操作，只多出几个自己的动作。有些技能在两个世界中都会出现：两边都要求智能体找到通往更高一层的路。因此我们可以检验模型或智能体能否从一个世界泛化到另一个世界：在 Wildlands 中填充策略型记忆，再拿到 Skylands 中使用（反之亦然），并与空存储、以及在同一世界中填充的存储对比。操作符号按任务抽取，所以能迁移的是流程，而不是哪个按钮对应什么。</li>
+</ol>
+<pre><button class="copy" type="button">Copy</button><code><span class="c"># Checkpoint starts on each ladder rung (Wildlands A, after milestones 2, 5 and 8)</span>
+for c in perception_oracle perfect_recall goal_location; do
+  sbatch owb/scripts/model_sweep.slurm wildlands --task a --seed 7 --start-milestone 2 5 8 \
+    --condition $c --checkpoint-memory clues --max-calls 60 --output runs/ladder-$c-clues \
+    --transport codex --account-home ~/.codex-profile --model gpt-6.1-sol --effort medium
+done
+python -B -m owb.scripts.checkpoint_report runs/ladder-*-clues
+
+<span class="c"># One probe family at one knob level (add --control for the matched control)</span>
+python -B -m owb.bench.probe_runner --family episodic --knob delay=24 query=order \
+  --instances 0 1 2 --transport claude --account-home ~/.claude-eval \
+  --model claude-opus-5-5 --output runs/probes</code></pre>
+
+<h2 id="open"><span lang="en">Open questions</span><span lang="zh">开放问题</span></h2>
+<p lang="en">Do stronger models gain less from added memory because they already take good notes, or more, because a memory is only as good as the model writing it? Either answer would be a finding.</p>
+<p lang="zh">更强的模型从附加记忆中获益更少（因为它们本来就善于做笔记），还是更多（因为记忆的质量取决于写下它的模型）？无论答案是哪一个，都是一个发现。</p>
+<p lang="en">How much of memory in a long embodied task is really a map? If spatial recall dominates, the right memory may look more like a SLAM system than a vector store.</p>
+<p lang="zh">长时程具身任务中的记忆，有多少其实就是一张地图？如果空间回忆占主导，合适的记忆可能更像一个 SLAM 系统，而不是向量数据库。</p>
+<p lang="en">What should be held equal across methods: decisions, tokens or wall time? A-Mem stopped on wall time while every other arm stopped on decisions.</p>
+<p lang="zh">方法之间应当保持什么相同：决策次数、token 还是实际运行时间？A-Mem 在实际运行时间上限处停止，而其余各组都在决策次数上限处停止。</p>
+
+<h2 id="related"><span lang="en">Related work</span><span lang="zh">相关工作</span></h2>
+<p lang="en"><strong>Memory for LLM agents.</strong> Mem0<sup><a href="#r5">5</a></sup>, A-Mem<sup><a href="#r3">3</a></sup> and MIRIX<sup><a href="#r6">6</a></sup> keep stores of facts or linked notes that the agent writes and retrieves as it goes. They were developed mostly for long conversations and text-based agent tasks.</p>
+<p lang="zh"><strong>LLM 智能体的记忆。</strong>Mem0<sup><a href="#r5">5</a></sup>、A-Mem<sup><a href="#r3">3</a></sup> 和 MIRIX<sup><a href="#r6">6</a></sup> 维护由智能体在运行中写入和检索的事实或互相链接的笔记，主要面向长对话和基于文本的智能体任务开发。</p>
+<p lang="en"><strong>Learning from experience.</strong> Dynamic Cheatsheet<sup><a href="#r1">1</a></sup>, ReasoningBank<sup><a href="#r2">2</a></sup> and ACE<sup><a href="#r4">4</a></sup> distil strategies from past attempts into a reusable playbook, and are evaluated across many tasks.</p>
+<p lang="zh"><strong>从经验中学习。</strong>Dynamic Cheatsheet<sup><a href="#r1">1</a></sup>、ReasoningBank<sup><a href="#r2">2</a></sup> 和 ACE<sup><a href="#r4">4</a></sup> 把过去尝试中的策略提炼成可复用的手册，并在大量任务上评估。</p>
+<p lang="en"><strong>Long-horizon harnesses.</strong> PRO-LONG<sup><a href="#r7">7</a></sup> keeps an unsummarized log that a coding agent searches, and was built for ARC-AGI-3. VISTA<sup><a href="#r8">8</a></sup> keeps every frame retrievable and lets the player inspect earlier frames.</p>
+<p lang="zh"><strong>长时程框架。</strong>PRO-LONG<sup><a href="#r7">7</a></sup> 保留一份不做摘要、由编码智能体检索的日志，最初为 ARC-AGI-3 构建。VISTA<sup><a href="#r8">8</a></sup> 让每一帧都可检索，并允许玩家查看较早的帧。</p>
+<p lang="en"><strong>Open-world and embodied environments.</strong> MineStudio<sup><a href="#r9">9</a></sup> runs the real Minecraft for agents, and RoboCasa<sup><a href="#r10">10</a></sup> provides simulated kitchens for mobile manipulation. OWB uses both, and adds three worlds built for memory: information acquired long before it is needed, probes with matched controls, and content absent from pretraining.</p>
+<p lang="zh"><strong>开放世界与具身环境。</strong>MineStudio<sup><a href="#r9">9</a></sup> 为智能体运行真实的 Minecraft，RoboCasa<sup><a href="#r10">10</a></sup> 提供用于移动操作的模拟厨房。OWB 使用了这两者，并加入三个为记忆而构建的世界：信息在需要之前很久就已获得，探针配有匹配对照，且内容不在预训练数据中。</p>
+
+<h3 id="notes"><span lang="en">References</span><span lang="zh">参考文献</span></h3>
+<ol class="refs">
+  <li id="r1">Dynamic Cheatsheet. <a href="https://arxiv.org/abs/2504.07952">arXiv:2504.07952</a></li>
+  <li id="r2">ReasoningBank. <a href="https://arxiv.org/abs/2509.25140">arXiv:2509.25140</a></li>
+  <li id="r3">A-Mem. <a href="https://arxiv.org/abs/2502.12110">arXiv:2502.12110</a></li>
+  <li id="r4">ACE. <a href="https://arxiv.org/abs/2510.04618">arXiv:2510.04618</a></li>
+  <li id="r5">Mem0. <a href="https://arxiv.org/abs/2504.19413">arXiv:2504.19413</a></li>
+  <li id="r6">Wang and Chen, 2025. MIRIX. <a href="https://arxiv.org/abs/2507.07957">arXiv:2507.07957</a></li>
+  <li id="r7">Fox et al., 2026. PRO-LONG. <a href="https://arxiv.org/abs/2607.20064">arXiv:2607.20064</a></li>
+  <li id="r8">VISTA. <a href="https://arxiv.org/abs/2610.02200">arXiv:2610.02200</a></li>
+  <li id="r9">MineStudio. <a href="https://github.com/CraftJarvis/MineStudio">github.com/CraftJarvis/MineStudio</a></li>
+  <li id="r10">RoboCasa. <a href="https://robocasa.ai">robocasa.ai</a></li>
+</ol>
+
+<h3 id="cite"><span lang="en">Citation</span><span lang="zh">引用</span></h3>
+<pre><button class="copy" type="button">Copy</button><code>@misc{openworldbench2026,
+  title        = {Open-World Bench: Benchmarking Memory in Long-Horizon Embodied Agents},
+  author       = {Su, Chloe and Tao, Yiran and Wu, Feiyang and Liu, Yuejiang and Du, Yilun},
+  year         = {2026},
+  howpublished = {\url{https://github.com/Hither1/open-world-bench}}
+}</code></pre>
+
+<div class="foot"><a href="https://github.com/Hither1/open-world-bench"><span lang="en">Code on GitHub</span><span lang="zh">GitHub 上的代码</span></a><a href="#top"><span lang="en">Back to top</span><span lang="zh">回到顶部</span></a></div>
+</main>
+</div>
+<script>
+{
+  const root=document.documentElement;
+  const words={en:{copy:'Copy',done:'Copied',fail:'Select to copy'},zh:{copy:'复制',done:'已复制',fail:'请手动选择复制'}};
+  let cur='en';
+  const labelStacks=()=>{
+    for(const c of document.querySelectorAll('.stack td')){
+      let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;
+      const h=c.closest('table').rows[0].cells[i];
+      c.dataset.l=h?(h.querySelector('[lang='+cur+']')?.textContent||h.textContent):'';
+    }
+  };
+  const setLang=l=>{
+    cur=l==='zh'?'zh':'en';
+    root.classList.toggle('zh',cur==='zh');
+    root.lang=cur==='zh'?'zh-CN':'en';
+    for(const b of document.querySelectorAll('.lang button'))b.setAttribute('aria-pressed',String(b.dataset.lang===cur));
+    for(const b of document.querySelectorAll('.copy'))b.textContent=words[cur].copy;
+    labelStacks();
+    try{localStorage.setItem('owb-blog-lang',cur)}catch(e){}
+  };
+  let saved='en';
+  try{saved=localStorage.getItem('owb-blog-lang')||'en'}catch(e){}
+  setLang(saved);
+  for(const b of document.querySelectorAll('.lang button'))b.addEventListener('click',()=>setLang(b.dataset.lang));
+
+  const links=[...document.querySelectorAll('.toc a')];
+  const byId=new Map(links.map(a=>[a.getAttribute('href').slice(1),a]));
+  const tocObserver=new IntersectionObserver(es=>{
+    for(const e of es){if(e.isIntersecting){links.forEach(a=>a.classList.remove('on'));const a=byId.get(e.target.id);if(a){a.classList.add('on');const ol=a.closest('ol'),nav=ol.parentElement;if(getComputedStyle(ol).display==='flex')ol.scrollLeft=a.parentElement.offsetLeft-ol.clientWidth/2+a.offsetWidth/2;else if(nav.scrollHeight>nav.clientHeight)nav.scrollTop=a.offsetTop-nav.clientHeight/2}}}
+  },{rootMargin:'-80px 0px -70% 0px'});
+  document.querySelectorAll('main h2[id]').forEach(h=>tocObserver.observe(h));
+
+  for(const b of document.querySelectorAll('.copy')){
+    b.addEventListener('click',async()=>{
+      const t=b.parentElement.querySelector('code').innerText;
+      try{await navigator.clipboard.writeText(t);b.textContent=words[cur].done}catch(e){b.textContent=words[cur].fail}
+      setTimeout(()=>{b.textContent=words[cur].copy},1600);
+    });
+  }
+}
+</script>
+</body>
+</html>
