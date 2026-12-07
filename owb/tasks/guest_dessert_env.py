@@ -14,8 +14,10 @@ object, piece, grain, lump and contact), the mixing of crusts and fillings by
 the exact-recipe rule, the text channels in `info` (instruction, recipe card,
 name card, room, time of day), the break, and `evaluator_meta` /
 `evaluator_state`. The lemon tart's 21-milestone tracker and its Baker do not
-run here: the milestones and scores are phase 4's `GuestTracker`, which plugs
-in through `_make_tracker` and asks for the break through `break_due`.
+run here. Phase 4 (`owb/tasks/guest_dessert_flow.py`): the 30 milestones and
+the evaluator-only scores are `GuestTracker`, plugged in through
+`_make_tracker`, which asks for the break through `break_due`; `GuestBaker`
+draws the baked crusts and fillings.
 Importing this module needs robocasa. The spec is `docs/guest-dessert-task.md`.
 """
 from __future__ import annotations
@@ -24,6 +26,7 @@ import numpy as np
 from robocasa.environments.kitchen.kitchen import Kitchen
 from robocasa.models.fixtures import Counter, Floor
 
+from owb.tasks import guest_dessert_flow as gflow
 from owb.tasks import guest_dessert_mix as mix
 from owb.tasks import guest_dessert_prep as gprep
 from owb.tasks import guest_dessert_world as world
@@ -111,7 +114,8 @@ CARD_PARK = np.array([-9.6, -4.2, -3.2])  # where the break puts the name cards
 
 
 class SenseOnlyTracker:
-    """Stands in for phase 4's GuestTracker: keeps the last sensed state and latches nothing.
+    """Keeps the last sensed state and latches nothing (phase 3's stand-in for GuestTracker; kept
+    for sensing-only runs: `GuestDessert._make_tracker` returns a GuestTracker).
 
     The environment needs a tracker with this interface: `reset`, `update(state)`,
     `consume_reward`, `succeeded`, `public_state`, `evaluator_state` and
@@ -165,7 +169,12 @@ class GuestDessert(LemonTart):
         self.count_control = bool(kwargs.pop("count_control", False))
         if kwargs.pop("door_control", False):
             raise NotImplementedError("door_control (plaques beside the doors) is not built yet")
+        # the agent's declared recent-context window, for fruit_counts.wm_valid (evaluator only)
+        self.wm_window = kwargs.pop("wm_window", None)
+        # agent decisions so far, if the runner counts them (delays are also reported in decisions)
+        self.decision_count = None
         self.mixer = None
+        self.guest_baker = None
         self._sense_cache = None
         self.time_of_day = TIMES[0]
         self.consumed_units = set()  # (piece, unit) taken out of the scene by mixing
@@ -204,8 +213,9 @@ class GuestDessert(LemonTart):
         self.tracker = self._make_tracker()
 
     def _make_tracker(self):
-        """The milestone tracker (phase 4 overrides this)."""
-        return SenseOnlyTracker(self.homes, self.storage_ids)
+        """The 30-milestone tracker; the episode's guests and doors are given to it at every reset."""
+        return gflow.GuestTracker(self.homes, self.storage_ids, self.guests, self.room_by_door,
+                                  self.session_break, self.wm_window)
 
     def _flow_obj_cfgs(self):
         # The tart pan is sampled where the lemon tart samples it (a counter slot,
@@ -277,6 +287,12 @@ class GuestDessert(LemonTart):
             self.mixer = mix.Mixer(self)
         else:
             self.mixer.reset()
+        if self.guest_baker is None:
+            self.guest_baker = gflow.GuestBaker(self)
+        else:
+            self.guest_baker.reset()
+        if hasattr(self.tracker, "configure"):
+            self.tracker.configure(self.guests, self.room_by_door, self.session_break, self.wm_window)
         self._reset_watch()
 
     def update_state(self):
@@ -526,7 +542,8 @@ class GuestDessert(LemonTart):
         lumps[lump]         where it is: bowl, saucepan_j, tart_pan_k, or None; lump_kind[lump] the mixer's kind
         stirring            vessels the whisk is stirring (head down, head inside the cup)
         on_mat[tart_pan_k]  the seat whose placemat holds that pan (resting on the table), else None
-        cards[name_card_k]  pads (finger sides touching), lift (m above its start), room, z, cleared
+        cards[name_card_k]  pads (finger sides touching), lift (m above its start), moved (m from its start,
+                            in xy), upright, room, z, cleared
         doors               room-door hinge angles; base_xy; oven; knobs; step; time; time_of_day
         """
         if getattr(self, "_flow_state_at", None) == self.sim.data.time:
@@ -648,7 +665,8 @@ class GuestDessert(LemonTart):
             p = obj_pos[i]
             pads = {side for side in ("finger_1", "finger_2") if frozenset((card, side)) in touching}
             start = slots.get(card, p)
-            cards[card] = dict(pads=pads, lift=float(p[2] - start[2]), z=float(p[2]),
+            up = float(data.body_xmat[self.obj_body_id[card]][8])  # the card's z axis, world z component
+            cards[card] = dict(pads=pads, lift=float(p[2] - start[2]), z=float(p[2]), upright=up > 0.9,
                                moved=float(np.linalg.norm((p - start)[:2])),
                                room=world.room_at(p[:2], self.room_by_door), cleared=card in self.cleared_cards)
         lock = self.oven_lock.state()
@@ -710,8 +728,14 @@ class GuestDessert(LemonTart):
         self._dropped_seen = set()
 
     def _watch(self, state):
-        """Once per control step: rooms, door openings, the name-card and recipe channels, drops."""
+        """Once per control step: rooms, door openings, the name-card and recipe channels, drops.
+
+        Adds to `state`: room, doors_opened (doors opened on this step), name_card_shown,
+        card_read_now (the card whose text first showed on this step), recipe_visible,
+        recipe_read_now (the recipe text came into view on this step), decision. Safe to run
+        twice on one step: every event is reported once."""
         step, t = state["step"], state["time"]
+        state["decision"] = self.decision_count
         room = world.room_at(state["base_xy"], self.room_by_door, self.base_room)
         if room != self.base_room:
             self.log["rooms"].append({"room": room, "step": step, "time": t})
@@ -739,11 +763,13 @@ class GuestDessert(LemonTart):
             pickup = self._pickup = dict(card=card, time=t, step=step, shown=False, cleared=False)
             self.log["card_pickups"].append({"card": card, "step": step, "time": t, "room": room})
         text = None
+        state["card_read_now"] = None
         if pickup is not None and not pickup["cleared"]:
             if room == "living room" and t - pickup["time"] <= CARD_SECONDS + 1e-9:
                 text = self.name_card_text(card)
                 if not pickup["shown"]:
                     pickup["shown"] = True
+                    state["card_read_now"] = card
                     self.log["card_reads"].append({"card": card, "seat": f"seat_{card.rsplit('_', 1)[-1]}",
                                                    "step": step, "time": t})
             else:
@@ -757,6 +783,7 @@ class GuestDessert(LemonTart):
                     self.log["cards_left_room"].append({"card": c, "step": step, "time": t, "room": info["room"]})
         # ---- the recipe card ----
         visible = self._recipe_visible(state)
+        state["recipe_read_now"] = bool(visible and not self._recipe_seen)
         if visible and not self._recipe_seen:
             self.log["recipe_reads"].append({"step": step, "time": t, "room": room})
         self._recipe_seen = visible
@@ -823,7 +850,11 @@ class GuestDessert(LemonTart):
         return True
 
     # ---------------------------------------------------------------- the step
-    def _post_action(self, action):
+    def flow_update(self):
+        """Everything the environment does after the physics of a control step: fixture state,
+        cuts and grain sleep, the oven lock and knobs, sensing, mixing, the text channels, the
+        milestones, baking and the break. Posed checks run it without stepping the physics.
+        Returns the sensed state the tracker saw last."""
         self.update_state()
         self.prep.update()
         self.oven_lock.update()
@@ -834,11 +865,28 @@ class GuestDessert(LemonTart):
             state = self._sense_flow()
         self._watch(state)
         self.tracker.update(state)
+        changed = self.guest_baker.update(self.tracker) if self.guest_baker is not None else False
         if self.time_of_day == TIMES[0] and getattr(self.tracker, "break_due", False):
             self.trigger_break()
+            changed = True
+        if changed:
+            # the scene changed (lumps baked away, cards cleared, doors shut): sense it again, so
+            # that the state cached for this step is the one the tracker saw
+            self._flow_state_at = None
             state = self._sense_flow()
             self._watch(state)
             self.tracker.update(state)
+        return state
+
+    def reward(self, action=None):
+        # the tracker was updated in flow_update; robosuite asks for the reward after it
+        return float(self.tracker.consume_reward())
+
+    def _check_success(self):
+        return bool(self.tracker.succeeded)
+
+    def _post_action(self, action):
+        self.flow_update()
         # robosuite's base _post_action: the reward (self.reward) and the horizon; Kitchen's
         # own adds only a second update_state, already done above
         reward, done, info = super(Kitchen, self)._post_action(action)
@@ -880,6 +928,7 @@ class GuestDessert(LemonTart):
             "base_room": self.base_room,
             "log": {k: (list(v) if isinstance(v, list) else v) for k, v in self.log.items()},
             "mixer": self.mixer.state(),
+            "baker": self.guest_baker.state() if self.guest_baker is not None else None,
             "knobs": self.knob_state(),
             "lock": self.lock_state(),
         }
