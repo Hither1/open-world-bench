@@ -652,3 +652,141 @@ Only the parts named in the results table below have been run in the simulator. 
    - fruit, butter halves and the egg back to the fridge;
    - items back to their drawers and cabinets with indexed names;
    - the skills' fetch paths for `saucepan_j` and `tart_pan_k` from the pans drawer.
+
+### Phase 5 nav as built
+
+This is the navigation half of phase 5: doors, name cards and serving. The kitchen half is `guest_dessert_full.py` and `guest_dessert_skills.py`.
+
+Files:
+- `owb/scripts/guest_dessert_nav.py`: the planner, the chef mixin, the skills mixin and the checks.
+- `tests/test_guest_dessert_nav.py`: 11 tests.
+
+How it is built:
+
+- **Composition.** `GuestNav` is a mixin over the kitchen's `GuestChef` or the lemon tart's `FullChef`. `GuestNavSkills` is a mixin over the kitchen's `GuestSkills`: `class GuestSkillsFull(GuestNavSkills, GuestSkills)`.
+  - Through `GuestSkills`' `make_chef` / `make_targets` hooks, the chef becomes `GuestNav` over `GuestChef`, and the targets become `NavTargetsMixin` over `GuestTargets`.
+  - Over the lemon tart's own `Skills` (`nav_skills_class()`), it builds `GuestNav` over `FullChef` and a `GuestDriver`. That driver is the lemon Driver, which reads the milestones from `info["guest_dessert"]` and has per-step monitors. The checks below use this path.
+  - Both compositions were run in the simulator.
+  - `GuestNav.appliance_footprints` drops the parked coffee machine and paper towel (`REMOVED_APPLIANCES`).
+- **Planner** (`NavMap`). The configuration space is a 0.05 m grid × 16 yaw bins over the kitchen, the three rooms and the doorways. It is rebuilt from the scene as it is now at every `goto`, in 0.2 s.
+  - **Obstacles:** every static collision geom (walls, room shells, the doors at their current angle, furniture, fixtures with their doors and drawers where they are), projected into three height bands. Excluded: free bodies, the robot, the decorative chairs, planes and grains.
+  - **Footprint per band**, in metres, relative to the base's `center` site (measured from the collision geoms in the home, push and carry poses):
+
+    | Band | Height (m) | Forward extent | Width |
+    | --- | --- | --- | --- |
+    | Base | 0–0.40 | −0.55 to 0.15 | ±0.25 |
+    | Mid | 0.40–1.05 | −0.36 to 0.12 | ±0.17 |
+    | High | 1.05–2.0 | −0.38 to 0.30, or to 0.42 holding a pan | ±0.20 |
+
+  - **Margins:** 3 cm, plus half a cell.
+  - **The base turns about its yaw joint, 0.21 m behind `center`.** A pure yaw command swings the centre on that arc; the first plans, which assumed it turned in place, put the base into table legs at turns. So the grid cells are pivot positions, and a turn on the grid is a turn the base really makes.
+  - **Search:** A* over (yaw, cell), 8-connected moves plus ±1 bin turns at 0.06 m a bin. Legs are shortcut by line of sight. Plans take 0.01–0.17 s.
+  - A plan that fails says why: start blocked, goal blocked, or searched out.
+- **Path follower** (`nav_follow`, `nav_turn`). **Each base translation axis has a deadband**: a command c moves at about |c| − 0.26 m/s (0.27 → 0.01, 0.4 → 0.14, 0.9 → 0.65). So the driver's `base_goto` loses the small component of a diagonal move or a correction (5–17 cm off the planned line, wall and leg contacts).
+  - The follower commands world velocities with the deadband added per axis: along the leg, slowing to its end, plus a pull back onto the line.
+  - Turns are a yaw command only.
+  - Measured on the table circuit: at most 2–4 cm off the plan, with no contacts.
+  - Speeds are 0.55 m/s empty and 0.30 m/s holding.
+- **`pass(door)`** (`pass_door`):
+  - **A door open past 1.2 rad either way** is driven through: a planned path round the panel, to 1.55 m into the room or 1.80 m into the kitchen.
+  - **Otherwise the base pushes it:**
+    - The stance is on the door's axis 1.30 m out. If that is blocked, it tries 1.15–1.6 m (the storeroom stool blocks 1.30 on the room side). The panel itself is left out of the map.
+    - Then a straight drive at fixed yaw to the far end pose, with one back-off and retry if it stalls.
+    - Empty, the base faces the door, the arm folded back over the base (push pose: at most 0.10 m forward of the centre, so the base front meets the panel first).
+    - Holding, the base faces away and backs through, the load high (z 1.20) and 0.30 m in front of the centre.
+  - The doors swing both ways, so a door passed from the room side is left open into the kitchen. The next `goto(door)` takes the first free stance on the axis or to one side of it (`nav_door_stance`).
+  - The pass checks that it ends in the room the door leads to, and that a held item is still held.
+- **Name cards.** The stance for any seat is 0.38 m out from the table edge on the line through its placemat centre, facing the table (`table_stance`).
+  - `take` drives to the stance of the nearest seat. It pinches the card from above, fingers along the base's forward axis, and lifts it 10 cm.
+  - `read` returns `env.read_name_card()`. If the text has cleared while the card is held, it stands the card back and picks it up again.
+  - `put` stands the card back on its reset spot (`prep.slots`) at the named seat. It checks that the card is upright and within 8 cm of the spot.
+- **Tart pans.**
+  - `take` of a loose pan (on a worktop, the stove top or a placemat) picks it up by a **side wall**. It takes the left or right wall, whichever leaves the outer finger, opened 4.5 cm past the wall, further from other loose objects.
+    - The near wall is a last resort. At a seat, the standing name card is 2 cm outside that finger, and the first runs knocked it over. In a 2 × 2 group the near wall faces the next pan.
+    - The hand is turned the same way for either side wall; the other way the wrist runs out of range.
+    - The pan is then held in the carry pose.
+  - `put(pan, seat)` drives to that seat's stance. The release goes over the placemat centre at least 13 cm above it first, then straight down; a diagonal approach caught the card's top. It lowers in 2 mm steps until the pan stops going down, opens the hand and lifts.
+    - The target height is `living_room_seats()[seat]["top"]`, as phase 4 found (no ray cast).
+    - It checks that `on_mat` is that seat and the tilt is under 5°.
+- **Skills and feedback** (`GuestNavSkills`):
+  - **Feedback:**
+    - `pass` says `pass: done; now in the <room>`, which is all a wrong door shows.
+    - A serve at any seat says `put: done`, with no word on whether it was the right seat.
+    - Cards: `read: the card says "<text>"`, or `read: nothing could be read`.
+  - **While holding:** only goto, pass, put, read, rotate, move, wait and take are accepted; anything else is refused with "the hand is full".
+  - **`goto` targets:**
+    - A door: the free stance in front of it.
+    - A seat: its stance.
+    - Something in the living room: the stance of the nearest seat.
+    - Something in the kitchen: the lane, then the kitchen's own goto.
+  - `put(held pan, anything but a seat)` sets the pan down on its counter spot first, then hands over to the kitchen's put.
+  - **Visibility** (`NavTargetsMixin`):
+    - A target in another room is in view only through a door open past 0.6 rad, with the sight line through the doorway, and within 3.2 m. This is needed because the lemon tart's camera ray (`mj_ray`) does not see the world's alpha-0 geoms (phase 4, deviation 3), so it alone would look through walls.
+    - Seats are in view by room and range.
+    - Doors are in view from the kitchen or from their own room, within 3.2 m.
+    - Name cards whose text has cleared have no point.
+
+Measured on vector:
+
+- **Planner** (`guest_dessert_nav.py plan --seed S`, seeds 1–3):
+  - The map takes 0.2 s.
+  - Every kitchen-side door stance and, with the living-room door open, every seat stance has a path from the start: 10/10 per seed, 0.01–0.17 s each.
+  - The storeroom's room-side stance at 1.30 m is blocked (seeds 1 and 3); the pass uses its fallbacks.
+- **Isolated skills in the simulator** (`guest_dessert_nav.py check --seed S --repeat R`):
+  - **What ran:** seeds 1 (living room behind `door_right`), 2 (`door_left`) and 3 (`door_front`). Repeat 0 has the pans posed exactly and the cards taken in the order 0–3. Repeat 1 jitters the pans by up to 8 mm and takes the cards in the order 2, 0, 3, 1.
+  - **Totals:** six runs of 39 skill calls each, 234 of 234 passing their checks. Physics ran only inside the skills; doors and pans were posed between them.
+  - **End state:** in every run `cards_read` latched, and the four pans ended on seat_0–seat_3, tilt 0.00°.
+  - **Run cost:** 11.3k–13.0k control steps and 860–990 s wall per run, with six runs in parallel at 2 threads each (about 74 ms a step).
+  - **Per skill** (6 runs; steps and wall seconds as median and range):
+
+| Skill | OK | Steps | Wall s |
+| --- | --- | --- | --- |
+| pass, empty, push: kitchen → wrong room | 6/6 | 466 (425–508) | 36 (35–42) |
+| pass, empty, push: wrong room → kitchen | 6/6 | 421 (409–436) | 34 (32–37) |
+| pass, empty, push: kitchen → living room | 6/6 | 371 (371–372) | 28 (28–29) |
+| pass, empty, push: living room → kitchen | 6/6 | 588 (478–662) | 40 (37–53) |
+| pass, carrying, backward push: in | 6/6 | 551 (402–598) | 41 (33–49) |
+| pass, carrying, backward push: out | 6/6 | 377 (377–377) | 31 (21–33) |
+| pass, carrying, open door: in | 24/24 | 241 (208–607) | 18 (12–49) |
+| pass, empty, open door: out | 18/18 | 343 (301–468) | 26 (18–39) |
+| take card (includes the drive between seats) | 24/24 | 532 (130–781) | 41 (10–59) |
+| read card (text correct) | 24/24 | 0 | 0 |
+| put card (moved 0–0.3 mm from its spot) | 24/24 | 126 | 10 (8–10) |
+| take pan from the counter | 24/24 | 316 (228–520) | 23 (15–35) |
+| take pan from a placemat | 6/6 | 160 (159–161) | 12 (10–13) |
+| goto(door), carrying | 12/12 | 276 (179–320) | 18 (12–27) |
+| put pan at a seat (on that mat, level) | 30/30 | 586 (193–834) | 40 (13–68) |
+| refused: goto(seat) behind a shut door; put(pan, seat) from the kitchen | 12/12 | 0 | 0 |
+
+  - **Contacts:** robot contacts with static geoms other than the door being pushed: none, except one case. On 12 of 24 counter takes (the back-row pans), the arm's link6 brushed the wall cabinet above the counter.
+  - **Kitchen composition:** a short run of `GuestSkillsFull(GuestNavSkills, GuestSkills)` on seed 1 gave the refused goto, the pass in (366 steps), card take, read and put, and the pass out (349 steps).
+- **Tests:** `pytest tests/test_guest_dessert_nav.py`, 11 passed in 76 s. They cover:
+  - planner units;
+  - paths to the door stances, and none through a shut door;
+  - seat stances free, also with the carry footprint;
+  - the room rule and refusals;
+  - generic kinds;
+  - the full-hand refusal;
+  - one physics pass through a wrong door with its neutral feedback;
+  - the composition with `GuestSkills`.
+
+Deviations from the plan, each the closest feasible choice:
+
+1. **`goto` plans on a grid built from the scene's collision geoms,** not over fixed waypoints and room centres. Nothing has to be kept in step with the layout; any yaw works, and so do open doors at any angle. The door stances are the only fixed places, and they are internal.
+2. **No seat is in view from the kitchen.** It is behind the wall, or more than 3.2 m away through the open door (3.4 m from the nearest door stance). So `goto(seat)` and `put(pan, seat)` from the kitchen are refused with the ordinary "not in view", and the robot passes the door first. The routing through a doorway is used by `pass` through an open door and by in-room goto.
+3. **`take(tart pan)` of a loose pan picks it up and holds it** for carrying. The lemon tart has no holding take. A held pan blocks other skills until it is put down.
+4. **Thresholds:** a door is driven through, not pushed, past 1.2 rad; the room rule's see-through angle is the 0.6 rad opening threshold; the table stance gap is 0.38 m.
+5. **Pans are grasped by a side wall** and released from straight above, both because of the standing name card.
+6. **The base model was corrected:** the planner turns about the yaw pivot, and the follower adds the per-axis deadband. Neither is in the lemon tart's driver, whose `base_goto` the kitchen skills keep using.
+7. **`GuestNavSkills` over the lemon `Skills` does not call `Skills.__init__`,** which would build a FullChef. Over `GuestSkills` it calls `super().__init__`.
+
+Open problems:
+
+1. **Link6 brushes the wall cabinet** when a back-row pan is taken from the counter at FullChef's stance, y −0.95. The pick still succeeds every time. Pans placed in the front row, or the kitchen's back-row stance, would avoid it.
+2. **Untested cases:**
+   - a pass with a name card in the hand (allowed, but the flow keeps the cards in the living room);
+   - a door ajar towards the robot between 0.05 and 1.2 rad, which would be pushed;
+   - seeds other than 1–3.
+3. **The isolated check ran on the lemon-`Skills` composition** (FullChef). On `GuestSkills` only the short run above and the composition test have run.
+4. **`do_take` takes every loose tart pan** (worktop, stove top, placemat) before the kitchen's `do_take` sees it. If the kitchen's flow needs its own pick for pans on the worktop, the two have to agree on which skill owns that case.
+5. **Wall time:** a pushed pass is 28–53 s, and serving a pan from the kitchen is about 80–110 s (pass in plus put). Four serving trips and the door search are about 10–12 minutes of the reference trace.
