@@ -1,0 +1,57 @@
+{
+  "task": "lemon_tart",
+  "flow": "full",
+  "milestones_required": 21,
+  "seed": 1,
+  "policy": "scripted skill oracle (owb.scripts.lemon_tart_skill_oracle.full_sequence)",
+  "retries_per_skill": 2,
+  "target_visibility": "bypassed (execution only)",
+  "environment": {
+    "cls": "owb.tasks.lemon_tart_env.LemonTart",
+    "flow": "full",
+    "seed": 1,
+    "horizon": 200000,
+    "renderer": "mujoco",
+    "has_offscreen_renderer": false
+  },
+  "environment_horizon": 200000,
+  "world_seed": 1,
+  "homes": {
+    "butter": "fridge",
+    "egg": "fridge",
+    "lemon": "fridge",
+    "tart_pan": "dishwasher",
+    "bowl": "dishwasher",
+    "flour": "cab_main_main_group",
+    "sugar": "cab_1_main_group",
+    "recipe_card": "stack_4_main_group_2",
+    "knife": "stack_1_main_group_2",
+    "whisk": "stack_1_main_group_3",
+    "saucepan": "stack_1_main_group_4"
+  },
+  "knob_order": [
+    "function",
+    "time",
+    "temperature"
+  ],
+  "action_dim": 12,
+  "control_hz": 20.0,
+  "initial_digest": "7ba1489bb4ff1a0b219301248c6d62df61808642c9ae330155aaca1e21eb0ff7",
+  "code_commit": "62b707c44bce4312079780de115630e7cdf17c6f",
+  "code_dirty": false,
+  "sources": {
+    "owb/tasks/lemon_tart_env.py": "b420c056503d106304e3df1b456acb7255eb751fcb70b176975ae8d9030d2c8d",
+    "owb/tasks/lemon_tart_flow.py": "8f10dfc181b55d1f10b506d5c32a9e43daca72d77061ffc9b7bf875f672776d3",
+    "owb/tasks/lemon_tart_lock.py": "c96894eee86def9e052a6bc98b1b1eb69ae88eaa6ee5021ef30423cc7ba78653",
+    "owb/tasks/lemon_tart_prep.py": "eb6a68aee8d73007b8273af568cd85a0a3e8cd2fa739acb5525c7bd3d06a4cd8",
+    "owb/bench/baselines/lemon_tart_skills.py": "729ba4cdc64c44ab3bb881ee0cc10166e4044f2fc89e08d277f4a6b7c6a40570",
+    "owb/bench/baselines/lemon_tart_model.py": "5bdb54e9041077643246cfff4675b1ca53432d4e7e569e5bd1a439c5d4323ede",
+    "owb/scripts/lemon_tart_full.py": "cb2e766bd3013115131b39db24b76a70652f806f97e66e4b925ba740274d80de",
+    "owb/scripts/lemon_tart_mix.py": "943c13d41320ffb9925fcdfb2573290730a6925076a8e220e69530ec7a63ced2",
+    "owb/scripts/lemon_tart_oven_lock.py": "76c761b46efe9440e3f5cc31bf2f3622172f94aa0602474fc98405971b500151",
+    "owb/scripts/lemon_tart_reference.py": "68045db94833e5b99c5efa0605ce48d61bb509abb394ac94729b648c71648a6f",
+    "owb/scripts/lemon_tart_skill_oracle.py": "34089290060a11806d0e47e73a6ef477f33296b4abcd40dd03f9045f81756259"
+  },
+  "actions_file": "actions.jsonl.gz",
+  "recorded_utc": "2026-12-07T14:07:17.646337+00:00"
+}
