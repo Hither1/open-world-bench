@@ -625,9 +625,16 @@ class FullChef(MixChef, LockChef):
                 heading, grip = way()
             Chef.pick(self, name, pitch_deg=90, heading=heading, offset=tuple(grip - d.obj_pos(name)), lift=0.05, back=0.10, hold_tol=0.12)
         else:
-            heading = self.drawer_heading(drawer, d.obj_pos(name))
+            def way():
+                if name == "knife":
+                    # along the knife, so that the fingers straddle its handle (MixChef.drawer_heading
+                    # does this only while self.taking is set, which the skills never do)
+                    a = d.obj_R("knife")[:2, 1]
+                    return tuple(a if a[1] >= 0 else -a)
+                return self.drawer_heading(drawer, d.obj_pos(name))
+            heading = way()
             if self.make_room(drawer, name, d.obj_pos(name), (-heading[1], heading[0])):
-                heading = self.drawer_heading(drawer, d.obj_pos(name))
+                heading = way()
             self.pick(
                 name,
                 pitch_deg=90,
