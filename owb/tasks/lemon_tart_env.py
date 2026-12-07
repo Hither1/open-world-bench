@@ -91,10 +91,17 @@ TOOL_MODELS = {
     "whisk": ("lightwheel/whisk/Whisk006/model.xml", None),
     "saucepan": ("objaverse/pan/pan_22/model.xml", FLOW_SAUCEPAN_SCALE),
 }
-# Where a hand tool or the knife lies on a cabinet's bottom shelf: a region big
+# Where the saucepan or the bowl lies on a cabinet's bottom shelf: a region big
 # enough for the 0.30 m saucepan, long side across the cabinet.
 CABINET_TOOL_SIZE = (0.40, 0.22)
 CABINET_TOOL_Y = -0.3
+# The knife and the whisk lie front to back, handle towards the robot (yaw 0: the
+# knife's blade and the whisk's head run along their models' +y). Lying across,
+# neither can be taken from in front of the cabinet: the fingers would have to
+# straddle it top and bottom, one of them under it, and a hand from above does not
+# reach that far in at that height. The shelf is 0.29 m deep inside the margins;
+# the whisk is 0.273 m long.
+CABINET_LONG_SIZE = (0.20, 0.29)
 # The dishwasher door has a lot of joint friction and stays where it is left;
 # within three degrees of shut counts as shut.
 DISHWASHER_SHUT = 0.05
@@ -295,7 +302,12 @@ class LemonTart(Kitchen):
                 # bottom shelf, near the front, behind the left-hand door
                 wide = float(cabinet.size[0]) > 0.75
                 x = -0.5 if wide else 0.0
-                if name in flow.HAND_TOOLS or name == "knife":
+                if name in ("knife", "whisk"):
+                    cfg["placement"] = dict(
+                        fixture=cabinet, size=CABINET_LONG_SIZE, pos=(x, 0.0), rotation=(-0.1, 0.1),
+                        sample_region_kwargs=dict(z_range=(1.30, 1.60)),
+                    )
+                elif name in flow.HAND_TOOLS:
                     # long side across the cabinet (the models' long side is y)
                     cfg["placement"] = dict(
                         fixture=cabinet, size=CABINET_TOOL_SIZE, pos=(x, CABINET_TOOL_Y),
