@@ -2235,10 +2235,25 @@ class FullChef(MixChef, LockChef):
 
 
     # ---------- dishwasher ----------
-    def grab_tool(self, name, attempt=0, whisk_along=None, bowl_turn=0.0):
+    def bowl_wall(self, z, sgn=-1.0):
+        """x of the outside of the bowl's left (sgn -1) or right (+1) wall, in its own frame
+        relative to its origin, at height `z` over its origin, from its collision mesh; None
+        if the mesh has no points there."""
+        d = self.d
+        loc = (self.object_points("bowl") - d.obj_pos("bowl")) @ d.obj_R("bowl")
+        c = np.asarray(self.env.vessel_geometry("bowl")["centre"], float)
+        side = loc[(np.abs(loc[:, 2] - z) < 0.006) & (np.abs(loc[:, 1] - c[1]) < 0.012) & (sgn * (loc[:, 0] - c[0]) > 0)]
+        return float(sgn * np.max(sgn * side[:, 0])) if len(side) else None
+
+    def grab_tool(self, name, attempt=0, whisk_along=None, bowl_turn=0.0, rack_front=False):
         """Take hold of a tool wherever it lies, each in the way that works for it.
         (`whisk_along`: take the whisk at this point along its handle instead of choosing one;
-        `bowl_turn`: take the bowl's rim this many degrees round from its left towards the robot.)"""
+        `bowl_turn`: take the bowl's rim this many degrees round from its left towards the robot.)
+
+        `rack_front` (lift_off_rack): a saucepan with its handle pointing into the machine, on
+        the dishwasher rack, is taken by the front of its cup on the first two attempts, the
+        hand lying across the rack. (Not the bowl: hanging from its front rim it tips forward
+        over the rack's front wall.)"""
         d = self.d
         self.home()
         low = d.obj_pos(name)[2] < 0.9  # on the dishwasher rack, under the counter's edge
@@ -2263,6 +2278,20 @@ class FullChef(MixChef, LockChef):
             off = np.array([side[0], side[1], rim - 0.014])
             under(d.obj_pos("bowl") + off)
             Chef.pick(self, "bowl", pitch_deg=90, heading=(-np.sin(t), np.cos(t)), offset=tuple(off), lift=0.05, back=0.10, hold_tol=0.2)
+        elif name == "saucepan" and low and rack_front and attempt < 2 and -d.obj_R("saucepan")[1, 1] > 0.7:
+            # On the rack with its handle pointing into the machine (as onto_rack leaves it):
+            # by the front of the cup, the wall opposite the handle, the hand lying across
+            # the rack. That is the nearest the cup comes to the robot.
+            front = self.pan_cup()["front"]
+            Ro = d.obj_R("saucepan")
+            h = self.wrist_heading([Ro[:2, 0], -Ro[:2, 0]])[0]  # along the wall there (from home)
+            off = Ro @ front
+            grip = d.obj_pos("saucepan") + off
+            go(grip[0], min(self.STANCE_Y, grip[1] - 0.50 - 0.03 * attempt))
+            under(d.obj_pos("saucepan") + off)
+            Ro = d.obj_R("saucepan")
+            off = Ro @ front
+            Chef.pick(self, "saucepan", pitch_deg=90, heading=(h[0], h[1]), offset=tuple(off), lift=0.05, back=0.10, hold_tol=0.22)
         elif name == "saucepan":
             p = self.cup("saucepan")["centre"]
             # On the rack its handle lies across, and the wall has to be taken
@@ -2322,6 +2351,13 @@ class FullChef(MixChef, LockChef):
                 clear = [min([abs(p[0] + along[0] * o - t) for t in tines] or [1.0]) for o in options]
                 shift = float(options[int(np.argmax(clear))])
                 d.say(f"knife on the rack: taking the handle {1000 * shift:.0f} mm along, {1000 * max(clear):.0f} mm clear of the tines")
+            elif abs(d.obj_R("knife")[2, 2]) < 0.5:
+                # Lying on its side (knocked over while cooking): the blade between the
+                # fingers is too thin to hold. Take the handle, near its end (its end is
+                # the far end of the knife from where the blade points).
+                loc = (self.object_points("knife") - p) @ along
+                shift = float(loc.min()) + 0.035
+                d.say(f"knife on its side: taking the handle {1000 * shift:.0f} mm along")
             under(p + along * shift)
             self.pick("knife", pitch_deg=90, heading=tuple(self.knife_dir()), offset=tuple(along * shift), lift=0.05, back=0.10, hold_tol=0.08)
         else:
@@ -2468,11 +2504,21 @@ class FullChef(MixChef, LockChef):
     DW_HOOK_X = 2.02
     # a cup may stand this far in under the edge of the cutlery tray, which is above it
     RACK_TRAY_LIP = 0.01
-    # how far the saucepan's cup may stand out over the rack's front wall
+    # the knife lies this far left of the cutlery tray's middle: the fingers that take it out
+    # again close either side of it, the right one next to whatever cup stands beside the tray
+    RACK_KNIFE_LEFT = 0.012
+    # how far the saucepan's cup may stand out over the rack's front wall, when it is held
+    # by a side wall (the fallback grip: see pan_rack_grip)
     RACK_POT_OVERHANG = 0.06
-    # how deep under the counter's edge the hand gets with the saucepan turned (its hand
-    # then lies along y), from the stance in front of the open door
+    # how deep under the counter's edge the hand gets with the saucepan turned that way (its
+    # hand then lies along y, the wrist on its stops), from the stance in front of the open door
     RACK_POT_REACH_Y = -0.775
+    # Held by the wall opposite its handle, the saucepan goes in with its cup this far behind
+    # the inside of the rack's front wall: standing on the wall's top edge instead, it is
+    # pulled off by the hands that set its neighbours down, or by the next pull on the rack.
+    RACK_POT_INSET = 0.02
+    # its handle, higher up than the rack's walls, may reach this far out over the back one
+    RACK_POT_HANDLE_OVER = 0.03
     # room between things on the rack: the hand's outer finger goes down between them
     RACK_GAP = 0.025
     # a rack this far short of all the way out is still worked on, if pulling it would
@@ -2633,8 +2679,13 @@ class FullChef(MixChef, LockChef):
         d = self.d
         off = d.obj_pos(name) - d.eef_pos()
         top = self.env.objects[name].size[2]
+        r_spot = d.joint(self.DW_RACK)  # (as it was when `xy` was chosen)
         # in front of the rack, low enough to pass under the counter lip
         z_in = self.RACK_FLOOR + top + 0.10
+        path = None
+        if name == "saucepan" and reach_y is None:
+            z_in = self.rack_pot_z()
+            path = self.rack_pot_path(xy, z_in)
         if name in ("knife", "whisk"):
             # (the long thin ones, held at one end: the bowl and the saucepan go in as tuned,
             # lifted higher they come down harder on the rack and slide it in)
@@ -2648,8 +2699,13 @@ class FullChef(MixChef, LockChef):
         if reach_y is not None:
             goal[1] = min(goal[1], reach_y)
         for k in range(2):
-            d.arm_to(np.array([xy[0], -0.92, z_in + 0.10]) - off, max_steps=130, tol=0.02, quiet=True)
-            d.arm_line(np.array([xy[0], -0.92, z_in]) - off, speed=0.012, max_steps=40, tol=0.02, quiet=True)
+            if path is not None:
+                d.arm_to(path[0] - off, max_steps=130, tol=0.02, quiet=True)
+                for q in path[1:]:
+                    d.arm_line(q - off, speed=0.01, max_steps=50, tol=0.015, quiet=True)
+            else:
+                d.arm_to(np.array([xy[0], -0.92, z_in + 0.10]) - off, max_steps=130, tol=0.02, quiet=True)
+                d.arm_line(np.array([xy[0], -0.92, z_in]) - off, speed=0.012, max_steps=40, tol=0.02, quiet=True)
             d.arm_line(goal, speed=0.01, max_steps=50, tol=0.015, quiet=True)
             if d.eef_pos()[1] > self.rack_box()["front"] - 0.05 or k:
                 break
@@ -2660,6 +2716,13 @@ class FullChef(MixChef, LockChef):
             d.arm_line(np.array([d.eef_pos()[0], -0.95, z_in + 0.12]) - np.array([0.0, 0.0, off[2]]), speed=0.012, max_steps=50, tol=0.03, quiet=True)
             pb = d.base_pos()
             d.base_goto([pb[0], pb[1] - 0.07], d.base_yaw())
+        shift = d.joint(self.DW_RACK) - r_spot
+        if reach_y is None and abs(shift) > 0.005:
+            # going in pressed the rack in (or drew it out): `xy` is a spot on the rack, so
+            # it moved with it
+            goal[1] -= shift
+            d.say(f"the rack moved {shift:+.3f} m on the way in: following it")
+            d.arm_line(goal, speed=0.01, max_steps=40, tol=0.015, quiet=True)
         last = d.obj_pos(name)[2]
         still = 0
         r0 = d.joint(self.DW_RACK)
@@ -2669,7 +2732,10 @@ class FullChef(MixChef, LockChef):
             z = d.obj_pos(name)[2]
             still = still + 1 if z > last - 0.001 else 0
             last = z
-            if still >= 6 or (min_z is not None and z <= min_z) or abs(d.joint(self.DW_RACK) - r0) > 0.02:
+            # (stopped and resting on something: let go; pressing on for the full six steps
+            # pushes the rack in a few cm every time)
+            if (still >= 6 or (still >= 2 and self.resting(name)) or (min_z is not None and z <= min_z)
+                    or abs(d.joint(self.DW_RACK) - r0) > 0.02):
                 break
         d.hold_here()
         d.set_gripper(False)
@@ -2689,6 +2755,131 @@ class FullChef(MixChef, LockChef):
         c, h = np.asarray(m.geom_aabb[g][:3], float), np.asarray(m.geom_aabb[g][3:], float)
         local = c + h * np.array([[sx, sy, sz] for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)], float)
         return np.asarray(data.geom_xpos[g]) + local @ np.asarray(data.geom_xmat[g]).reshape(3, 3).T
+
+    def tub_ceiling(self):
+        """The underside of the dishwasher tub's roof over the pulled-out rack, and how far
+        forward (y) that roof reaches: the lowest of the dishwasher's own fixed boxes (not the
+        rack's or the door's) that span the rack's middle above the top of its walls.""" 
+        if getattr(self, "_tub_ceiling", None) is None:
+            d = self.d
+            m = d.sim.model
+            mm = m._model
+            rb = self.rack_box()
+            rack = m.body_name2id("dishwasher_main_group_rack1")
+            low, front = np.inf, np.inf
+            for g in range(mm.ngeom):
+                name = m.geom_id2name(g) or ""
+                b = int(mm.geom_bodyid[g])
+                while b > 0 and b != rack:
+                    b = int(mm.body_parentid[b])
+                if not name.startswith("dishwasher_") or "door" in name or b == rack or not mm.geom_contype[g] or mm.geom_type[g] != 6:
+                    continue
+                p, h = np.asarray(d.sim.data.geom_xpos[g], float), np.asarray(mm.geom_size[g], float)
+                R = np.asarray(d.sim.data.geom_xmat[g], float).reshape(3, 3)
+                if abs(R[2, 2]) < 0.99:
+                    continue
+                if p[2] - h[2] > rb["wall_top"] and abs(p[0] - rb["wall_x"]) < h[0] and p[2] - h[2] < low:
+                    low, front = float(p[2] - h[2]), float(p[1] - h[1])
+            self._tub_ceiling = (low, front)
+        return self._tub_ceiling
+
+    def rack_pot_z(self):
+        """Height for the held saucepan's origin as it goes in over the rack, handle first:
+        its bottom clear of the top of the rack's front wall, and its handle, which reaches
+        into the tub, under the tub's roof (going in higher, the handle catches the roof's
+        front edge and the pan is jammed up there)."""
+        d = self.d
+        pts = self.object_points("saucepan") - d.obj_pos("saucepan")
+        bottom, top = float(pts[:, 2].min()), float(pts[:, 2].max())
+        roof, _ = self.tub_ceiling()
+        wall = self.rack_box()["wall_top"]
+        z = wall + 0.02 - bottom
+        if np.isfinite(roof):
+            z = min(z, roof - 0.012 - top)
+        z = max(z, wall + 0.006 - bottom)
+        d.say(f"saucepan: going in over the rack at z {z:.3f} (wall top {wall:.3f}, roof {roof:.3f})")
+        return z
+
+    def resting(self, name):
+        """Item `name` touches something other than the robot (what it is being set down on)."""
+        d = self.d
+        m = d.sim.model
+        mm = m._model
+        cache = self.__dict__.setdefault("_resting_geoms", {})
+        if name not in cache:
+            root = mm.body_rootid[m.body_name2id(self.env.objects[name].root_body)]
+            robot = mm.body_rootid[m.body_name2id(self.env.robots[0].robot_model.root_body)]
+            cache[name] = ({g for g in range(mm.ngeom) if mm.body_rootid[mm.geom_bodyid[g]] == root},
+                           {g for g in range(mm.ngeom) if mm.body_rootid[mm.geom_bodyid[g]] == robot})
+        mine, robot = cache[name]
+        data = d.sim.data._data
+        for i in range(data.ncon):
+            g1, g2 = int(data.contact[i].geom1), int(data.contact[i].geom2)
+            if (g1 in mine and g2 not in robot and g2 not in mine) or (g2 in mine and g1 not in robot and g1 not in mine):
+                return True
+        return False
+
+    def door_points(self):
+        """Points through the boxes of the open dishwasher door (it leans out towards the
+        robot, under the pulled-out rack), world frame."""
+        d = self.d
+        m = d.sim.model
+        mm = m._model
+        grid = np.array([[sx, sy, sz] for sx in np.linspace(-1, 1, 3) for sy in np.linspace(-1, 1, 9) for sz in np.linspace(-1, 1, 9)])
+        out = [np.zeros((0, 3))]
+        for g in range(mm.ngeom):
+            name = m.geom_id2name(g) or ""
+            if not (name.startswith("dishwasher_") and "door" in name) or not mm.geom_contype[g] or mm.geom_type[g] != 6:
+                continue
+            c, h = np.asarray(d.sim.data.geom_xpos[g], float), np.asarray(mm.geom_size[g], float)
+            R = np.asarray(d.sim.data.geom_xmat[g], float).reshape(3, 3)
+            out.append(c + (h * grid) @ R.T)
+        return np.concatenate(out)
+
+    def rack_held_in(self, tol=0.015):
+        """With the door shut, the rack is inside the machine, held in by the door: the outer
+        face of its front wall is no further out than the inside of the shut door at that
+        height (and `tol`). (The shut door meets the rack's front wall with the rack still
+        about 7 cm out on seed 1; further in it goes only by sliding on from the push.)"""
+        d = self.d
+        if abs(d.joint(self.DW_DOOR)) > 0.05:  # (lemon_tart_env.DISHWASHER_SHUT)
+            return False
+        m = d.sim.model
+        wp = np.asarray(d.geom_pos("dishwasher_main_group_g64"), float)
+        wh = np.asarray(m.geom_size[m.geom_name2id("dishwasher_main_group_g64")], float)
+        door = self.door_points()
+        sel = door[(door[:, 2] > wp[2] - wh[2]) & (door[:, 2] < wp[2] + wh[2]) & (np.abs(door[:, 0] - wp[0]) < wh[0])]
+        if not len(sel):
+            return False
+        inner = float(sel[:, 1].max())
+        return bool(wp[1] - wh[1] >= inner - tol)
+
+    def rack_pot_path(self, xy, z_low):
+        """Waypoints for the held saucepan's origin (handle pointing in) on its way in over
+        the rack to above `xy`: over the top edge of the open door, which leans out under the
+        rack, then down to `z_low` (rack_pot_z) before the handle reaches the tub's roof, then
+        in. Going in at one height, the cup catches the door's edge or the handle the roof."""
+        d = self.d
+        pts = self.object_points("saucepan") - d.obj_pos("saucepan")
+        front, back, bottom = float(pts[:, 1].min()), float(pts[:, 1].max()), float(pts[:, 2].min())
+        door = self.door_points()
+        door_top = float(door[:, 2].max()) if len(door) else -np.inf
+        _, roof_y = self.tub_ceiling()
+        # in high enough to clear the door's top edge
+        z_high = max(z_low, door_top + 0.02 - bottom)
+        # down to z_low where the cup is past every part of the door higher than its bottom
+        # will be there, and the handle short of the roof
+        high = door[door[:, 2] > z_low + bottom - 0.01] if len(door) else door
+        y_lo = (float(high[:, 1].max()) if len(high) else -np.inf) + 0.015 - front
+        if not np.isfinite(y_lo):
+            y_lo = xy[1]
+        y_hi = roof_y - 0.015 - back
+        y_mid = y_lo if y_lo <= y_hi else 0.5 * (y_lo + y_hi)
+        y_mid = min(y_mid, xy[1])
+        y0 = y_mid - 0.03
+        d.say(f"saucepan: in over the door edge (z {door_top:.3f}) at z {z_high:.3f}, down at y {y_mid:.3f} (window {y_lo:.3f}..{y_hi:.3f})")
+        return [np.array([xy[0], y0, z_high + 0.05]), np.array([xy[0], y0, z_high]),
+                np.array([xy[0], y_mid, z_high]), np.array([xy[0], y_mid, z_low])]
 
     def rack_pass_z(self, name, xy, off, z_in):
         """Height for the held `name`'s origin as it goes in over the rack to `xy`: `z_in`, or
@@ -2711,6 +2902,13 @@ class FullChef(MixChef, LockChef):
                     top = max(top, float(q[sel, 2].max()))
             if top + 0.015 - carried[:, 2].min() > need:
                 need, high = top + 0.015 - carried[:, 2].min(), top
+        # and its lowest point over the top of the rack's front wall, which it passes on the
+        # way in (the whisk hangs head down from the hand: caught on the wall, it slides the
+        # whole rack in and drops into the tub)
+        wall = self.rack_box()["wall_top"]
+        low_in = float((self.object_points(name) - o)[:, 2].min())
+        if wall + 0.015 - low_in > need:
+            need, high = wall + 0.015 - low_in, wall
         if need <= z_in:
             return z_in
         low = float((self.object_points(name) - o)[:, 2].min())
@@ -2772,6 +2970,23 @@ class FullChef(MixChef, LockChef):
             x = self.rack_lane_x(self.DW_PUSH_X + self.dw_shift(), outside=True)
         return super().push_rack_in(x=x)
 
+    def pan_cup(self):
+        """The saucepan's cup in the pan's own frame, read from its collision mesh: centre
+        (vessel_geometry's), radius (how far the mesh reaches from that centre on the side
+        away from the handle, which runs along -y), and the grip point on the wall there,
+        just under the rim. (vessel_geometry's radius takes in more than the cup for some
+        pans: 0.215 m on a pan 0.18 m wide.)"""
+        cache = self.__dict__.setdefault("_pan_cup", {})
+        if not cache:
+            d = self.d
+            geo = self.env.vessel_geometry("saucepan")
+            c = np.asarray(geo["centre"], float)
+            loc = (self.object_points("saucepan") - d.obj_pos("saucepan")) @ d.obj_R("saucepan")
+            r = float(loc[:, 1].max() - c[1])
+            cache.update(centre=c, radius=r, rim=float(geo["rim"]),
+                         front=c + np.array([0.0, r - 0.004, float(geo["rim"]) - 0.014]))
+        return cache
+
     def footprint(self, name, R=None):
         """Discs (dx, dy, r), relative to `name`'s origin, covering its outline seen from above
         with the orientation R (its current one by default): one disc for a round thing,
@@ -2786,9 +3001,9 @@ class FullChef(MixChef, LockChef):
         L, w = float(size[k]), float(size[1 - k])
         if name == "saucepan":
             # the cup, and a thin handle out to the far end of the bounding box
-            geo = self.env.vessel_geometry(name)
-            r = max(float(geo["radius"]), 0.5 * float(size[0]))
-            c = (R @ np.asarray(geo["centre"], float))[:2]
+            cup = self.pan_cup()
+            r = max(cup["radius"], 0.5 * float(size[0]))
+            c = (R @ cup["centre"])[:2]
             ends = [R @ np.array([0.0, bo[1] + sgn * 0.5 * size[1], 0.0]) for sgn in (-1.0, 1.0)]
             end = max(ends, key=lambda e: np.linalg.norm(e[:2] - c))[:2]
             v = end - c
@@ -2849,15 +3064,40 @@ class FullChef(MixChef, LockChef):
         x, y = self.RACK_SPOT.get(name, self.RACK_SPOT["bowl"])
         return (x + self.dw_shift(), y + (rb["top"] - rb["out"]))
 
-    def rack_spot(self, name, R=None, skip=()):
-        """A free spot on the pulled-out rack for `name`'s origin, nearest its preferred one, or None."""
+    def grip_zone(self, vessel):
+        """Discs (x, y, r) on the rack that the hand needs clear to take `vessel` off it again
+        (grab_tool with rack_front): around where its fingers come down, the bowl's left rim
+        or the saucepan's cup front."""
+        d = self.d
+        if vessel == "bowl":
+            g = d.obj_pos("bowl") + np.array([-(self.cup("bowl")["radius"] - 0.004), 0.0, 0.0])
+        elif vessel == "saucepan":
+            g = d.obj_pos("saucepan") + d.obj_R("saucepan") @ self.pan_cup()["front"]
+        else:
+            return []
+        return [(float(g[0]), float(g[1]), self.GRIP_ZONE_R)]
+
+    # how far around the point where the fingers come down nothing may lie (they open 8 cm)
+    GRIP_ZONE_R = 0.055
+
+    def rack_spot(self, name, R=None, skip=(), overhang=False, keep=()):
+        """A free spot on the pulled-out rack for `name`'s origin, nearest its preferred one, or None.
+
+        The saucepan's cup stands RACK_POT_INSET behind the front wall; with `overhang` (held
+        by a side wall, the hand cannot take it that deep under the counter's edge) it may
+        stand out over the wall by RACK_POT_OVERHANG instead."""
         rb = self.rack_box()
-        # The saucepan's cup may stand out over the front wall: the hand cannot take it any
-        # deeper under the counter's edge, and the door squares it up when it shuts.
-        front = rb["front"] - (self.RACK_POT_OVERHANG if name == "saucepan" else 0.0)
-        bounds = (rb["tray_right"] - self.RACK_TRAY_LIP, rb["right"], front, rb["back"])
+        front, back = rb["front"], rb["back"]
+        if name == "saucepan":
+            front += -self.RACK_POT_OVERHANG if overhang else self.RACK_POT_INSET
+            back += self.RACK_POT_HANDLE_OVER
+        bounds = (rb["tray_right"] - self.RACK_TRAY_LIP, rb["right"], front, back)
         obstacles = self.items_in((rb["left"] - 0.03, rb["right"] + 0.03, rb["front"] - 0.03, rb["back"] + 0.03,
                                    rb["floor"] - 0.01, rb["floor"] + 0.35), skip=(name,) + tuple(skip))
+        # `keep`: discs (x, y, r) to leave free (where the hand will come down for something)
+        disc = np.array([[a * np.cos(t), a * np.sin(t)] for a in (0.0, 0.5, 1.0) for t in np.linspace(0, 2 * np.pi, 12, endpoint=False)])
+        for kx, ky, kr in keep:
+            obstacles = np.concatenate([obstacles, np.array([kx, ky]) + kr * disc])
         foot = self.footprint(name, R)
         lo_x = rb["wall_x"] - rb["wall_half"] + 0.088
         hi_x = rb["wall_x"] + rb["wall_half"] - 0.088
@@ -2883,12 +3123,23 @@ class FullChef(MixChef, LockChef):
         return xy
 
     def whisk_in(self, vessel):
-        """The whisk lies in `vessel` (its middle over the cup, or the two touching)."""
+        """The whisk lies in `vessel` (its middle over the cup, or the two touching, unless
+        its middle is over the other vessel's cup: lying in the bowl beside the saucepan, it
+        may touch the saucepan too)."""
         d = self.d
-        cup = self.cup(vessel)
         p = d.obj_pos("whisk")
-        over = np.linalg.norm((p - cup["centre"])[:2]) < cup["radius"] + 0.03 and p[2] > cup["bottom"] - 0.01
-        return bool(over or self.env.check_contact(self.env.objects["whisk"], self.env.objects[vessel]))
+
+        def over(v):
+            cup = self.cup(v)
+            r = self.pan_cup()["radius"] if v == "saucepan" else cup["radius"]  # (see pan_cup)
+            return bool(np.linalg.norm((p - cup["centre"])[:2]) < r + 0.03 and p[2] > cup["bottom"] - 0.01)
+
+        if over(vessel):
+            return True
+        other = {"bowl": "saucepan", "saucepan": "bowl"}.get(vessel)
+        if other is not None and over(other):
+            return False
+        return bool(self.env.check_contact(self.env.objects["whisk"], self.env.objects[vessel]))
 
     def clear_whisk_from(self, vessel):
         """If the whisk lies in `vessel` on the rack, move it flat onto a free spot of the rack
@@ -2907,6 +3158,22 @@ class FullChef(MixChef, LockChef):
             raise Failed(f"could not set the whisk aside (it is at {np.round(d.obj_pos('whisk'), 3)})")
         self.home()
 
+    def rack_lift(self, name):
+        """How far to raise `name`, just taken hold of on the rack, before drawing it out: its
+        lowest point to 1.5 cm over the top of the rack's front wall (at least 4 cm), but no
+        part that is under the tub's roof up to it."""
+        rb = self.rack_box()
+        pts = self.object_points(name)
+        rise = max(0.04, rb["wall_top"] + 0.015 - float(pts[:, 2].min()))
+        roof, roof_y = self.tub_ceiling()
+        under = pts[pts[:, 1] > roof_y - 0.01]
+        if len(under) and np.isfinite(roof):
+            # (not even the 4 cm: the knife's blade, pointing in under the roof, is already
+            # close to it once the pick has lifted it, and knocked against it the knife is
+            # pushed out of the fingers)
+            rise = min(rise, max(0.0, roof - 0.012 - float(under[:, 2].max())))
+        return float(rise)
+
     def lift_off_rack(self, name, attempts=4, clear_whisk=True, first_attempt=0):
         """Take `name` off the pulled-out rack: out from under the counter's edge, up, held in front of the base.
 
@@ -2919,16 +3186,26 @@ class FullChef(MixChef, LockChef):
             self.clear_whisk_from(name)
             self.ensure_rack_out()  # setting the whisk down pressed the rack in a little
         for attempt in range(first_attempt, first_attempt + attempts):
+            if attempt > first_attempt:
+                self.ensure_rack_out()  # (a missed grip presses the rack in)
             z0 = d.obj_pos(name)[2]
             try:
-                self.grab_tool(name, attempt)
+                self.grab_tool(name, attempt, rack_front=True)
             except Failed as exc:
                 d.say(f"{exc}; trying again from a different stance")
                 d.set_gripper(False)
                 self.carry(fwd=0.40, z=max(d.eef_pos()[2], 1.05))
                 continue
-            # out from under the counter's edge first, then up
-            d.arm_line([d.eef_pos()[0], -0.97, d.eef_pos()[2] + 0.04], speed=0.012, max_steps=60, tol=0.03, quiet=True)
+            # out from under the counter's edge first, then up; first straight up, if it
+            # hangs lower than the top of the rack's front wall (a shallow bowl does) and
+            # would be dragged into it, but not into the tub's roof
+            rise = self.rack_lift(name)
+            if (rise > 0.04 or name == "knife") and rise > 0.002:
+                # (the knife lies between the cutlery tray's rails: up out of them first)
+                d.arm_line(d.eef_pos() + np.array([0.0, 0.0, rise]), speed=0.008, max_steps=40, tol=0.01, quiet=True)
+            # drawn out rising 4 cm on the way, unless that would take it into the tub's roof
+            climb = 0.04 if rise >= 0.04 and name != "knife" else 0.0
+            d.arm_line([d.eef_pos()[0], -0.97, d.eef_pos()[2] + climb], speed=0.012, max_steps=60, tol=0.03, quiet=True)
             d.arm_line([d.eef_pos()[0], -0.97, 1.26], speed=0.012, max_steps=100, tol=0.03, quiet=True)
             d.wait(5)
             if d.obj_pos(name)[2] > z0 + 0.20 and self.held_now(name):
@@ -2943,16 +3220,186 @@ class FullChef(MixChef, LockChef):
             raise Failed(f"could not take the {name} off the rack")
         self.carry(fwd=0.40)
 
+    @staticmethod
+    def _wrap(a):
+        return float((a + np.pi) % (2 * np.pi) - np.pi)
+
+    WRIST_JOINT = "robot0_joint7"
+
+    def pan_rack_turn(self):
+        """The turn (rad, counter-clockwise) about the vertical that sets the saucepan's handle
+        pointing into the machine (+y). Pointing out of the front it keeps the door from shutting."""
+        handle = -self.d.obj_R("saucepan")[:2, 1]
+        return self._wrap(np.pi / 2 - np.arctan2(handle[1], handle[0]))
+
+    def wrist_heading(self, headings, turn=0.0):
+        """Of the top-down hand yaws `headings` (world xy), the one that keeps the last wrist
+        joint furthest inside its range, at the grip and after turning the held thing by
+        `turn` (rad, counter-clockwise) about the vertical; with the joint there and then.
+
+        That joint turns the hand about its approach (down): its value for a yaw is read off
+        from where it is now and the hand's yaw now (the yaw grows as the joint goes down)."""
+        d = self.d
+        m = d.sim.model
+        lo, hi = m.jnt_range[m.joint_name2id(self.WRIST_JOINT)]
+        q_now = d.joint(self.WRIST_JOINT)
+        Re = d.eef_R()
+        a_now = np.arctan2(Re[1, 1], Re[0, 1])  # (the hand's yaw: its second axis)
+        best = None
+        for h in headings:
+            q_grip = q_now - self._wrap(np.arctan2(h[1], h[0]) - a_now)
+            q_end = q_grip - turn
+            margin = min(q_grip - lo, hi - q_grip, q_end - lo, hi - q_end)
+            if best is None or margin > best[0]:
+                best = (margin, np.asarray(h, float), q_grip, q_end)
+        return best[1], best[2], best[3]
+
+    def pan_rack_grip(self, stance_back=0.50):
+        """Pinch the saucepan, standing on the counter or the stove, by the wall of its cup
+        opposite the handle, for the rack.
+
+        Turned so that the handle points into the machine, that wall is then the cup's front:
+        the hand lies across the rack, holds the cup from its front, and needs to reach no
+        deeper than the front wall for the whole cup to stand behind it. Of the two ways round
+        the hand can take the wall, the one for which the wrist has the range for the turn
+        (wrist_heading)."""
+        d = self.d
+        self.home()
+        Ro = d.obj_R("saucepan")
+        # the handle runs along the pan's -y: the wall opposite it is at its +y
+        off = Ro @ self.pan_cup()["front"]
+        turn = self.pan_rack_turn()
+        h, q_grip, q_end = self.wrist_heading([Ro[:2, 0], -Ro[:2, 0]], turn)
+        d.say(f"saucepan: wrist {d.joint(self.WRIST_JOINT):.2f} now, {q_grip:.2f} at the grip, {q_end:.2f} after the turn")
+        grip = d.obj_pos("saucepan") + off
+        self.drive(self.stand_x(grip[0]), min(self.STANCE_Y, grip[1] - stance_back))
+        Chef.pick(self, "saucepan", pitch_deg=90, heading=(h[0], h[1]), offset=tuple(off), lift=0.05, back=0.10, hold_tol=0.22)
+        d.say(f"saucepan held by the wall opposite its handle (turn {np.rad2deg(turn):.0f} deg to come)")
+
+    def leaning_on(self, name):
+        """Tools (knife, whisk) that touch `name` and would fall once it is taken away: their
+        centre of mass is not over the top of anything else they rest on (a knife knocked
+        to the counter's edge while cooking, held there by the saucepan beside it)."""
+        d = self.d
+        m = d.sim.model
+        mm, data = m._model, d.sim.data
+        root = lambda n: mm.body_rootid[m.body_name2id(self.env.objects[n].root_body)]
+        mine = root(name)
+        robot = mm.body_rootid[m.body_name2id(self.env.robots[0].robot_model.root_body)]
+        out = []
+        for n in ("knife", "whisk"):
+            if n == name or n not in self.env.objects or self.held_now(n):
+                continue
+            r = root(n)
+            bodies = [b for b in range(mm.nbody) if mm.body_rootid[b] == r]
+            mass = sum(float(mm.body_mass[b]) for b in bodies)
+            com = sum(float(mm.body_mass[b]) * np.asarray(data.xipos[b], float) for b in bodies) / max(mass, 1e-9)
+            touches, over = False, False
+            for i in range(data.ncon):
+                g1, g2 = int(data.contact[i].geom1), int(data.contact[i].geom2)
+                for a, b in ((g1, g2), (g2, g1)):
+                    if mm.body_rootid[mm.geom_bodyid[a]] != r:
+                        continue
+                    rb_ = mm.body_rootid[mm.geom_bodyid[b]]
+                    if rb_ == mine:
+                        touches = True
+                    elif rb_ != robot and rb_ != r and mm.geom_type[b] == 6:
+                        # a box it rests on: is the centre of mass over its top, 1 cm in?
+                        c = np.asarray(data.geom_xpos[b], float)
+                        R = np.asarray(data.geom_xmat[b], float).reshape(3, 3)
+                        h = np.asarray(mm.geom_size[b], float)
+                        q = R.T @ (com - c)
+                        if R[2, 2] > 0.99 and abs(q[0]) < h[0] - 0.01 and abs(q[1]) < h[1] - 0.01:
+                            over = True
+            if touches and not over:
+                out.append(n)
+        return out
+
+    def secure_neighbours(self, name):
+        """Before taking `name` (on the counter or the stove), set any tool that leans on it
+        (leaning_on) back on a counter top, clear of the edges, of everything on it and of the
+        appliances: taken away, `name` would let it drop to the floor, out of reach. (With
+        nowhere to put it, it is left where it is.)"""
+        d = self.d
+        m = d.sim.model
+        mm = m._model
+        for n in self.leaning_on(name):
+            p = d.obj_pos(n)
+            # the counter tops at the height it lies at, within a short drive
+            boxes = []
+            for g in range(mm.ngeom):
+                gname = m.geom_id2name(g) or ""
+                if not gname.startswith("counter") or mm.geom_type[g] != 6 or not mm.geom_contype[g]:
+                    continue
+                c, h = np.asarray(d.sim.data.geom_xpos[g], float), np.asarray(mm.geom_size[g], float)
+                R = np.asarray(d.sim.data.geom_xmat[g], float).reshape(3, 3)
+                top = float(c[2] + h[2])
+                if R[2, 2] < 0.99 or abs(top - p[2]) > 0.06 or h[1] < 0.10 or abs(c[0] - p[0]) > h[0] + 1.5:
+                    continue
+                boxes.append((top, (c[0] - h[0], c[0] + h[0], c[1] - h[1], c[1] + h[1])))
+            # one counter top is made of several boxes side by side: join them
+            boxes.sort(key=lambda tb: tb[1][0])
+            joined = []
+            for top, bx in boxes:
+                if joined:
+                    t0, b0 = joined[-1]
+                    if abs(t0 - top) < 0.005 and abs(bx[0] - b0[1]) < 0.01 and abs(bx[2] - b0[2]) < 0.01 and abs(bx[3] - b0[3]) < 0.01:
+                        joined[-1] = (t0, (b0[0], bx[1], b0[2], b0[3]))
+                        continue
+                joined.append((top, bx))
+            boxes = [tb for tb in joined if tb[1][1] - tb[1][0] > 0.25]
+            foot = self.footprint(n)
+            appliances = list(self.appliance_footprints().values())
+            half = self.item_half(n)
+            best = None
+            for top, box in boxes:
+                # near the front (easy to take again), 4 cm in from the edges, clear of the
+                # appliances standing there (a toaster's lever catches the fingers)
+                bounds = (box[0] + 0.04, box[1] - 0.04, box[2] + 0.04, min(box[3] - 0.04, box[2] + 0.24))
+                obstacles = self.items_in((box[0] - 0.05, box[1] + 0.05, box[2] - 0.05, box[3] + 0.05, top - 0.01, top + 0.40), skip=(n,))
+                prefer = (float(np.clip(p[0], bounds[0], bounds[1])), box[2] + 0.10)
+                spot = self.free_spot(foot, bounds, obstacles, prefer, gap=0.02,
+                                      ok=lambda x, y: not any(self.hits((x, y), half, bx, clear=0.03) for bx in appliances))
+                if spot is not None and (best is None or abs(spot[0] - p[0]) < abs(best[1][0] - p[0])):
+                    best = (top, spot)
+            if best is None:
+                d.say(f"the {n} leans on the {name} at the counter's edge, and there is no room on the counter for it; leaving it")
+                continue
+            d.say(f"the {n} leans on the {name} at the counter's edge: setting it down at {np.round(best[1], 3)} first")
+            self.grab_tool(n)
+            self.carry(fwd=0.40)
+            self.deliver(n, best[1], floor_z=best[0])
+            self.home()
+
     def to_rack(self, name):
         """Tool from wherever it lies onto the pulled-out dishwasher rack."""
         d = self.d
         self.ensure_rack_out()
+        if name in ("saucepan", "bowl") and d.obj_pos(name)[2] > 0.85:
+            self.secure_neighbours(name)
+        self.pan_front_grip = False
         for attempt in range(3):
             z0 = d.obj_pos(name)[2]
-            self.grab_tool(name, attempt)
-            if name == "bowl" and d.eef_pos()[1] - d.base_pos()[1] > 0.45:
+            try:
+                if name == "saucepan" and attempt < 2:
+                    self.pan_rack_grip(stance_back=0.50 + 0.04 * attempt)
+                    self.pan_front_grip = True
+                else:
+                    self.pan_front_grip = False
+                    self.grab_tool(name, attempt)
+            except Failed as exc:
+                # (Chef.pick tried four times already: a different stance or grip next)
+                d.say(f"{exc}; trying again a different way")
+                d.set_gripper(False)
+                self.carry(fwd=0.40, z=max(d.eef_pos()[2], 1.05))
+                if attempt == 2:
+                    raise
+                continue
+            if name in ("bowl", "saucepan") and d.eef_pos()[1] - d.base_pos()[1] > 0.45:
                 # The bowl hangs from its rim. Lifted straight up that far out, the
                 # wrist runs out of range and the bowl swings away: draw it in first.
+                # (So does the saucepan taken by its far wall, which may stand under a
+                # microwave over the stove besides.)
                 d.arm_line([d.eef_pos()[0], d.base_pos()[1] + 0.42, d.eef_pos()[2] + 0.02], speed=0.010, max_steps=80, tol=0.02, quiet=True)
             d.arm_line([d.eef_pos()[0], d.eef_pos()[1] - 0.03, 1.26], speed=0.012, max_steps=100, tol=0.02, quiet=True)
             d.wait(5)
@@ -2974,12 +3421,14 @@ class FullChef(MixChef, LockChef):
         whisk to lie in, and it slides off the side of the rack.)"""
         d = self.d
         vessel = None
+        # the saucepan held by the wall opposite its handle (pan_rack_grip), or by a side wall
+        front_grip = name == "saucepan" and getattr(self, "pan_front_grip", False)
         if name == "whisk":
             vessel = "bowl" if "bowl" not in avoid and self.on_rack("bowl") else None
         if name == "knife":
             # in the cutlery tray along the rack's left side, handle towards the robot
             tray = d.geom_pos("dishwasher_cutlery_0")
-            xy = (float(tray[0]), float(tray[1]) - 0.07)
+            xy = (float(tray[0]) - self.RACK_KNIFE_LEFT, float(tray[1]) - 0.07)
         elif vessel == "bowl":
             # into the bowl, its front end no further forward than the bowl's front rim
             # (sticking out over the rack's front wall it would be in the way of the hand
@@ -2995,11 +3444,19 @@ class FullChef(MixChef, LockChef):
         else:
             # the saucepan is turned below so that its handle points into the machine
             R = np.diag([-1.0, -1.0, 1.0]) if name == "saucepan" else None
-            xy = self.rack_spot(name, R=R)
+            # (set aside out of a vessel, the whisk stays clear of where the hand comes down for it)
+            keep = [z for v in avoid if self.on_rack(v) for z in self.grip_zone(v)] if name == "whisk" else []
+            xy = self.rack_spot(name, R=R, overhang=name == "saucepan" and not front_grip, keep=keep)
+            if xy is None and keep:
+                # (a crowded rack: anywhere it fits, then)
+                xy = self.rack_spot(name, R=R, overhang=name == "saucepan" and not front_grip)
             if xy is None:
                 raise Failed(f"no room for the {name} on the rack")
         d.say(f"{name} goes onto the rack at {np.round(xy, 3)}" + (f", into the {vessel}" if vessel else ""))
         off = d.obj_pos(name) - d.eef_pos()
+        if front_grip:
+            # where it will be from the hand once turned
+            off = axis_rot([0.0, 0.0, 1.0], self.pan_rack_turn()) @ off
         self.drive(xy[0] - off[0], -1.27)
         if name == "knife":
             # a quarter turn, so that the blade points away from the robot
@@ -3013,13 +3470,18 @@ class FullChef(MixChef, LockChef):
         steps = need = 0
         if name == "saucepan":
             # Turn it so that the handle points into the machine. Pointing out
-            # of the front it keeps the door from shutting. (Clockwise: the
-            # wrist has the range for that, not for the other way.)
+            # of the front it keeps the door from shutting. Held by a side wall:
+            # clockwise, the wrist has the range for that, not for the other way.
+            # Held by the wall opposite the handle: the short way round
+            # (pan_rack_grip chose the hand's yaw for that).
             R0 = d.goal_R.copy()
             p0 = d.eef_pos().copy()
             handle = -d.obj_R("saucepan")[:2, 1]
-            need = (np.arctan2(handle[1], handle[0]) - np.pi / 2) % (2 * np.pi)  # clockwise turn to +y
-            steps = int(np.ceil(need / np.deg2rad(30.0)))
+            if front_grip:
+                need = -self.pan_rack_turn()  # (clockwise positive, as below)
+            else:
+                need = (np.arctan2(handle[1], handle[0]) - np.pi / 2) % (2 * np.pi)  # clockwise turn to +y
+            steps = int(np.ceil(abs(need) / np.deg2rad(30.0)))
             for k in range(1, steps + 1):
                 d.arm_to(p0, axis_rot([0.0, 0.0, 1.0], -need * k / steps) @ R0, max_steps=40, tol=0.03, rot_tol=0.08, quiet=True)
             handle = -d.obj_R("saucepan")[:2, 1]
@@ -3034,7 +3496,7 @@ class FullChef(MixChef, LockChef):
             # rim until it stops, the press slides the whole rack back in.
             self.rack_lower(name, xy, min_z=self.cup("bowl")["rim"] + 0.02)
         else:
-            self.rack_lower(name, xy, reach_y=self.RACK_POT_REACH_Y if name == "saucepan" else None)
+            self.rack_lower(name, xy, reach_y=self.RACK_POT_REACH_Y if name == "saucepan" and not front_grip else None)
         # out from under the counter's edge and up, before the arm is drawn in
         d.arm_line([d.eef_pos()[0], -0.95, d.eef_pos()[2] + 0.04], speed=0.012, max_steps=50, tol=0.03, quiet=True)
         d.arm_line([d.eef_pos()[0], -0.95, 1.20], speed=0.012, max_steps=70, tol=0.03, quiet=True)
@@ -3086,8 +3548,19 @@ class FullChef(MixChef, LockChef):
         target = np.array([0.5 * (p0[0] + px[0]), handle[1] + 0.22, p0[2] - obj.bottom_offset[2] + 0.015])
         if name == "saucepan":
             target[1] = handle[1] + 0.16  # the cup near the front, the handle towards the back
+            if off[1] > 0.03:
+                # held by the front of its cup (pan_rack_grip / grab_tool): the hand where it
+                # would be holding a side wall, the pan that much further in
+                target[1] += off[1]
         if name == "knife":
             target[1] = handle[1] + 0.14  # the blade towards the back
+        # all of it inside the drawer's walls, as it hangs from the hand now
+        lo, hi, _, _ = self.drawer_box(drawer)
+        rel = self.object_points(name) - d.obj_pos(name)
+        for k in (0, 1):
+            a, b = lo[k] + 0.015 - rel[:, k].min(), hi[k] - 0.015 - rel[:, k].max()
+            if a <= b:
+                target[k] = float(np.clip(target[k], a, b))
         d.arm_to([target[0] - off[0], target[1] - off[1], d.eef_pos()[2]], max_steps=100, tol=0.02, quiet=True)
         last, still = d.obj_pos(name)[2], 0
         for _ in range(260):
