@@ -475,6 +475,84 @@ class FullChef(MixChef, LockChef):
         p0, px, py, pz = [np.asarray(q, float) for q in fixture.get_int_sites(relative=False)["int"]]
         return (np.array([p0[0], p0[1]]), np.array([px[0], py[1]]), float(p0[2]), float(pz[2]))
 
+    # How far drawers come out (the slide stops at 0.60). At 0.52 the back ten
+    # centimetres of a drawer stay under the counter top's front edge, and a hand
+    # coming down on something lying there lands on the counter.
+    DRAWER_PULL = 0.58
+    # The hand seen from above: this far either side of the fingers along their
+    # axis, and this far either side of them across it (with a margin).
+    HAND_HALF = 0.105
+    HAND_THICK = 0.03
+
+    def open_drawer(self, name, pull=None, **kw):
+        """Chef.open_drawer, out at least DRAWER_PULL."""
+        return super().open_drawer(name, pull=max(self.DRAWER_PULL, pull or 0.0), **kw)
+
+    def hand_shortfall(self, drawer, grip, finger, margin=0.006):
+        """How far (world xy) the hand, straight down at `grip` with its fingers along `finger`,
+        overlaps the drawer's walls: the push that would make it fit (zero if it fits)."""
+        lo, hi, _, _ = self.drawer_box(drawer)
+        f = np.abs(np.asarray(finger[:2], float))
+        f = f / max(np.linalg.norm(f), 1e-9)
+        ext = f * self.HAND_HALF + f[::-1] * self.HAND_THICK
+        g = np.asarray(grip[:2], float)
+        push = np.zeros(2)
+        for k in (0, 1):
+            short_lo = (lo[k] + margin) - (g[k] - ext[k])
+            short_hi = (g[k] + ext[k]) - (hi[k] - margin)
+            if short_lo > 0 and short_hi > 0:
+                continue  # wider than the drawer this way: no push helps
+            if short_lo > 0:
+                push[k] = short_lo
+            elif short_hi > 0:
+                push[k] = -short_hi
+        return push
+
+    def make_room(self, drawer, name, grip, finger):
+        """Before a top-down pick at `grip` (world) with the fingers along `finger` (world xy):
+        if the hand would not fit between the drawer's walls there, push `name` away from
+        the wall far enough that it does. True if it was pushed (the caller works out its
+        grip again: the item may also have turned)."""
+        push = self.hand_shortfall(drawer, grip, finger)
+        if not push.any():
+            return False
+        self.d.say(f"{name}: the hand would not fit beside the drawer wall there (short {np.round(push, 3)}): pushing it clear")
+        for k in (0, 1):
+            if push[k]:
+                delta = np.zeros(2)
+                delta[k] = push[k] + np.sign(push[k]) * 0.012
+                self.push_in_drawer(drawer, name, delta)
+        return True
+
+    def push_in_drawer(self, drawer, name, delta):
+        """Slide `name` along the drawer floor by `delta` (world xy): the closed fingertips go
+        down just behind it, the hand edge-on to the push, and move it along."""
+        d = self.d
+        lo, hi, floor, top = self.drawer_box(drawer)
+        dist = float(np.linalg.norm(delta))
+        u = np.asarray(delta, float) / dist
+        across = np.array([-u[1], u[0]])
+        pts = self.object_points(name)[:, :2]
+        behind = float((pts @ u).min())
+        mid = 0.5 * float((pts @ across).min() + (pts @ across).max())
+        wall = min(float(np.array([x, y]) @ u) for x in (lo[0], hi[0]) for y in (lo[1], hi[1]))
+        s = max(behind - 0.016, wall + 0.014)  # the fingertips' middle, along u
+        start = u * s + across * mid
+        R = grip_R([0.0, 0.0, -1.0], [-u[1], u[0], 0.0])  # fingers across the push: thin side first
+        before = d.obj_pos(name).copy()
+        d.set_gripper(True, steps=6)
+        d.arm_to([start[0], start[1], top + 0.08], R, max_steps=130, tol=0.02, quiet=True)
+        d.arm_line([start[0], start[1], floor + 0.022], R, speed=0.008, max_steps=60, tol=0.008, quiet=True)
+        if d.eef_pos()[2] > floor + 0.05:
+            d.say(f"{name}: the fingertips did not get down beside it (at {d.eef_pos()[2]:.3f}, floor {floor:.3f})")
+        else:
+            end = start + u * (behind - s + dist)
+            d.arm_line([end[0], end[1], floor + 0.022], R, speed=0.004, max_steps=int((dist + 0.04) / 0.004) + 25, tol=0.006, quiet=True)
+            d.arm_line(d.eef_pos() - np.array([u[0], u[1], 0.0]) * 0.01, R, speed=0.006, max_steps=10, tol=0.01, quiet=True)
+        d.arm_line([d.eef_pos()[0], d.eef_pos()[1], top + 0.10], R, speed=0.012, max_steps=50, tol=0.02, quiet=True)
+        d.set_gripper(False, steps=6)
+        d.say(f"{name}: pushed from {np.round(before[:2], 3)} to {np.round(d.obj_pos(name)[:2], 3)} (wanted {np.round(delta, 3)})")
+
     def held_tol(self, name):
         return self.HOLD_TOL.get(name, 0.09)
 
@@ -537,15 +615,23 @@ class FullChef(MixChef, LockChef):
             lo, hi, _, _ = self.drawer_box(drawer)
             self.pick_wall("bowl", lo, hi)
         elif name == "whisk":
-            Ro = d.obj_R(name)
-            axis = self.whisk_head()
-            heading = (axis[0], axis[1]) if axis[1] > 0 else (-axis[0], -axis[1])
-            Chef.pick(self, name, pitch_deg=90, heading=heading, offset=tuple(Ro @ self.whisk_grip()), lift=0.05, back=0.10, hold_tol=0.12)
+            def way():
+                axis = self.whisk_head()
+                heading = (axis[0], axis[1]) if axis[1] > 0 else (-axis[0], -axis[1])
+                return heading, d.obj_pos(name) + d.obj_R(name) @ self.whisk_grip()
+            heading, grip = way()
+            # the fingers straddle the handle, the hand across it: off a side wall first
+            if self.make_room(drawer, name, grip, (-heading[1], heading[0])):
+                heading, grip = way()
+            Chef.pick(self, name, pitch_deg=90, heading=heading, offset=tuple(grip - d.obj_pos(name)), lift=0.05, back=0.10, hold_tol=0.12)
         else:
+            heading = self.drawer_heading(drawer, d.obj_pos(name))
+            if self.make_room(drawer, name, d.obj_pos(name), (-heading[1], heading[0])):
+                heading = self.drawer_heading(drawer, d.obj_pos(name))
             self.pick(
                 name,
                 pitch_deg=90,
-                heading=self.drawer_heading(drawer, d.obj_pos(name)),
+                heading=heading,
                 # a container: just above its middle (MixChef.pick), well clear of the rim, since
                 # down in the lowest drawer the arm tends to stop a centimetre short
                 offset=(0, 0, 0) if name in ("flour", "sugar") or obj.size[2] <= 0.05 else (0, 0, 0.3 * obj.size[2]),
@@ -911,10 +997,14 @@ class FullChef(MixChef, LockChef):
         handle, _ = self.drawer_state(drawer)
         self.home()
         d.base_goto([handle[0], handle[1] - 0.20], np.pi / 2)
+        def heading():
+            # fingers across the card's thickness: the hand is turned along its width
+            Ro = d.obj_R("recipe_card")
+            return Ro[:2, 0] if Ro[1, 0] > 0 else -Ro[:2, 0]
+        h = heading()
+        if self.make_room(drawer, "recipe_card", d.obj_pos("recipe_card"), (-h[1], h[0])):
+            h = heading()
         start = d.obj_pos("recipe_card").copy()
-        Ro = d.obj_R("recipe_card")
-        # fingers across the card's thickness: the hand is turned along its width
-        h = Ro[:2, 0] if Ro[1, 0] > 0 else -Ro[:2, 0]
         Chef.pick(self, "recipe_card", pitch_deg=90, heading=(h[0], h[1]), offset=(0.0, 0.0, 0.015), lift=0.05, back=0.10, hold_tol=0.08)
         d.arm_line(d.eef_pos() + np.array([0, -0.06, 0.06]), speed=0.012, max_steps=30, tol=0.02, quiet=True)
         d.arm_line([d.eef_pos()[0], d.eef_pos()[1], 1.10], speed=0.015, max_steps=70, tol=0.02, quiet=True)
