@@ -692,6 +692,14 @@ class MixChef(Chef):
         """The point of the cutting edge (knife frame) to bring down onto the seam of `name`:
         the middle of the edge if the hand and wrist above it come down clear of what
         stands around, else the nearest point along the edge (well inside where it cuts) that does."""
+        deep, t, em = self.cut_edge_choice(name, hand_for)
+        if t != self.EDGE_TRIES[0]:
+            self.d.say(f"{name}: cutting with the edge at {t:.1f} from the heel, so that the hand stays clear ({1000 * deep:.0f} mm)")
+        return em
+
+    def cut_edge_choice(self, name, hand_for, knife_for=None):
+        """(depth, t, em): the first edge point (EDGE_TRIES) at which the hand, the
+        wrist and, given `knife_for`, the knife itself come down clear, else the clearest."""
         d = self.d
         pos = d.obj_pos(name)
         floor = pos[2] - 0.5 * self.env.objects[name].size[2]
@@ -707,14 +715,44 @@ class MixChef(Chef):
                 lo, hi = self.WRIST_BOX
                 depth = np.minimum(rel - lo, hi - rel).min(axis=1) if len(rel) else np.zeros(0)
                 deep = max(deep, float(depth.max()) if len(depth) else 0.0)
+            if knife_for is not None:
+                deep = max(deep, self.knife_hits(name, *knife_for(np.array([pos[0], pos[1], floor]), em)))
             if best is None or deep < best[0]:
                 best = (deep, t, em)
             if deep < self.GRAZE:
                 break
-        deep, t, em = best
-        if t != self.EDGE_TRIES[0]:
-            d.say(f"{name}: cutting with the edge at {t:.1f} from the heel, so that the hand stays clear ({1000 * deep:.0f} mm)")
-        return em
+        return best
+
+    def knife_points(self, knife_pos, Rk):
+        """World points over the knife's handle and blade, the knife at `knife_pos`, `Rk`."""
+        hh, bh = np.asarray(prep.HANDLE, float), np.asarray(prep.BLADE, float)
+        local = [np.array([x, y, z]) for x in (-hh[0], 0.0, hh[0]) for y in np.linspace(-hh[1], hh[1], 6)
+                 for z in (-hh[2], 0.0, hh[2])]
+        local += [np.array([0.0, prep.BLADE_Y + y, z]) for y in np.linspace(-bh[1], bh[1], 8)
+                  for z in (-bh[2], 0.0, bh[2])]
+        return knife_pos + np.array(local) @ Rk.T
+
+    def knife_hits(self, name, knife_pos, Rk):
+        """How deep (metres) the knife at `knife_pos`, `Rk` reaches into the bounding
+        box of anything standing near it, `name` and the knife aside."""
+        d = self.d
+        pts = self.knife_points(knife_pos, Rk)
+        deepest = 0.0
+        for n, obj in self.env.objects.items():
+            if n in (name, "knife") or np.linalg.norm(d.obj_pos(n)[:2] - knife_pos[:2]) > 0.45:
+                continue
+            R = d.obj_R(n)
+            centre = d.obj_pos(n) + R @ (0.5 * (np.asarray(obj.top_offset, float) + np.asarray(obj.bottom_offset, float)))
+            rel = (pts - centre) @ R
+            depth = (0.5 * np.asarray(obj.size, float) - np.abs(rel)).min(axis=1)
+            deepest = max(deepest, float(depth.max()))
+        return deepest
+
+    # When the knife itself would come down on a neighbour (the tart pan's rim behind
+    # the butter, seed 23), the blade is turned this far off the seam's own line
+    # (deg), well inside the cut rule's angle; joint 7 stops at +-2.897 rad.
+    CUT_TURNS = (15.0, -15.0, 30.0, -30.0)
+    CUT_WRIST7_MAX = 2.75
 
     def cut(self, name):
         """Bring the blade down through the seam of `name`, then push the far half aside."""
@@ -727,14 +765,23 @@ class MixChef(Chef):
         along /= np.linalg.norm(along)
         if along[:2] @ self.knife_dir() < 0:
             along = -along
-        def hand_for(edge_mid, em=None):
+        def turn_to(direction):
+            now = d.obj_R("knife")[:, 1]
+            yaw = np.arctan2(direction[1], direction[0]) - np.arctan2(now[1], now[0])
+            return (yaw + np.pi) % (2 * np.pi) - np.pi
+
+        def knife_for(edge_mid, em=None, direction=None):
+            """Knife pose that puts the point `em` of the cutting edge (knife frame) at `edge_mid`, blade along `direction`."""
+            em = edge_pt if em is None else em
+            Rk = d.obj_R("knife")
+            turn = axis_rot([0.0, 0.0, 1.0], turn_to(along if direction is None else direction))
+            return np.asarray(edge_mid, float) - turn @ Rk @ em, turn @ Rk
+
+        def hand_for(edge_mid, em=None, direction=None):
             """Hand pose that puts the point `em` of the cutting edge (knife frame) at `edge_mid`, blade along `along`."""
             em = edge_pt if em is None else em
             Rk = d.obj_R("knife")
-            now = Rk[:, 1]
-            yaw = np.arctan2(along[1], along[0]) - np.arctan2(now[1], now[0])
-            yaw = (yaw + np.pi) % (2 * np.pi) - np.pi
-            turn = axis_rot([0.0, 0.0, 1.0], yaw)
+            turn = axis_rot([0.0, 0.0, 1.0], turn_to(along if direction is None else direction))
             knife_pos = np.asarray(edge_mid, float) - turn @ Rk @ em
             return knife_pos + turn @ (d.eef_pos() - d.obj_pos("knife")), turn @ d.eef_R()
 
@@ -742,6 +789,26 @@ class MixChef(Chef):
         # behind it would come down on something standing next to the item (a
         # large saucepan on the stove beside the lemon); then nearer the heel or the tip
         edge_pt = self.cut_edge_point(name, along, hand_for)
+        # ...and if the knife's own heel or handle would then come down on a neighbour,
+        # turn the blade a little off the seam's line, keeping it within joint 7's range
+        pos0 = d.obj_pos(name)
+        floor0 = pos0[2] - 0.5 * env.objects[name].size[2]
+        if self.knife_hits(name, *knife_for(np.array([pos0[0], pos0[1], floor0]), edge_pt)) >= self.GRAZE:
+            j7 = float(d.joint("robot0_joint7"))
+            tried = []
+            for deg in self.CUT_TURNS:
+                direction = axis_rot([0.0, 0.0, 1.0], np.radians(deg)) @ along
+                if abs(j7 - turn_to(direction)) > self.CUT_WRIST7_MAX:
+                    continue
+                choice = self.cut_edge_choice(name, lambda e, m, v=direction: hand_for(e, m, v),
+                                              lambda e, m, v=direction: knife_for(e, m, v))
+                tried.append((choice, deg, direction))
+                if choice[0] < self.GRAZE:
+                    break
+            if tried:
+                (deep, t, edge_pt), deg, along = min(tried, key=lambda c: c[0][0])
+                d.say(f"{name}: blade turned {deg:+.0f} deg off the seam, edge at {t:.1f} from the heel, "
+                      f"so that the knife comes down clear ({1000 * deep:.0f} mm)")
         # stand so that the hand, which is behind the blade, is straight ahead
         hand_xy = pos[:2] - along[:2] * edge_pt[1]
         self.drive(hand_xy[0], self.STANCE_Y)
