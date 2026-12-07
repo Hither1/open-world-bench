@@ -1327,6 +1327,8 @@ class FullChef(MixChef, LockChef):
         self.home()
         self.lower_torso()  # grasp heights on the counter assume the torso down
         self.drive(p[0], max(-1.15, p[1] - 0.60))
+        if name in ("flour", "sugar") and self.square_up(name):
+            p = d.obj_pos(name)
         Ro = d.obj_R(name)
         heading = max((s * Ro[:2, i] for i in (0, 1) for s in (1.0, -1.0)), key=lambda v: v[1])
         steep = name == "egg"
@@ -1339,6 +1341,35 @@ class FullChef(MixChef, LockChef):
             # can be picked up again
             self.set_back_after_pour(name, R0, back)
             raise
+
+    SQUARE_TOL_DEG = 10.0
+
+    def square_up(self, name):
+        """Turn a square container that stands turned on the counter back square
+        to the robot, where it stands. Seed 19: the sugar, out of a drawer, stood
+        at -30 deg; a hand coming in straight had its palm on the near corner,
+        3 cm above the grasp, and one coming in along the box's own axis (base
+        turned) swept over the flour beside it. A grip that high is good enough
+        for a short lift and a turn of the wrist. Returns True if it turned it."""
+        from owb.scripts.lemon_tart_mix import MixChef, axis_rot
+        d = self.d
+        Ro = d.obj_R(name)
+        yaw = float(np.arctan2(Ro[1, 0], Ro[0, 0]))
+        off = (yaw + np.pi / 4) % (np.pi / 2) - np.pi / 4  # from the nearest square pose
+        if abs(off) < np.radians(self.SQUARE_TOL_DEG):
+            return False
+        p = d.obj_pos(name).copy()
+        d.say(f"{name} stands turned {np.degrees(off):.0f} deg; squaring it")
+        super(MixChef, self).pick(name, 30.0, (0.0, 1.0), offset=(0.0, 0.0, 0.012), lift=0.015)
+        p0, R0 = d.eef_pos().copy(), d.goal_R.copy()
+        n = int(abs(off) / 0.25) + 1
+        for k in range(1, n + 1):
+            d.arm_to(p0, axis_rot([0.0, 0.0, 1.0], -off * k / n) @ R0, max_steps=40, tol=0.03, rot_tol=0.08, quiet=True)
+        self.grasp_off = d.obj_pos(name) - d.eef_pos()
+        self.place(name, p + np.array([0.0, 0.0, 0.003]), R=d.goal_R.copy(), above=0.01)
+        self.carry(fwd=0.40, z=max(d.eef_pos()[2], 1.05))
+        self.home()
+        return True
 
     POUR_DWELL = 60  # steps to hold a container fully tipped while it still trickles
 
