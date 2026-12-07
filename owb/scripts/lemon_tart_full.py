@@ -692,6 +692,12 @@ class FullChef(MixChef, LockChef):
         d = self.d
         if name in ("flour", "sugar", "egg"):
             p = d.obj_pos(name)
+            if p[2] < self.COUNTER_Z - 0.05 or d.obj_R(name)[2, 2] < 0.8:
+                # on the floor, or on its side: the side grip cannot take it from there
+                raise Failed(f"the {name} is not standing on the counter: it is at {np.round(p, 3)}")
+            # a raised torso (left so by an earlier skill) puts the counter out of the
+            # hand's reach at these pitches: the grip ends up too near the rim
+            self.lower_torso()
             if into == "cabinet":
                 # from in front, a little from above, so that it goes in under the shelf
                 self.drive(self.stand_x(p[0]), max(-1.15, p[1] - 0.60))
@@ -1207,11 +1213,45 @@ class FullChef(MixChef, LockChef):
         d = self.d
         p = d.obj_pos(name)
         self.home()
+        self.lower_torso()  # grasp heights on the counter assume the torso down
         self.drive(p[0], max(-1.15, p[1] - 0.60))
         Ro = d.obj_R(name)
         heading = max((s * Ro[:2, i] for i in (0, 1) for s in (1.0, -1.0)), key=lambda v: v[1])
         steep = name == "egg"
         R0 = self.pick(name, pitch_deg=45 if steep else 30, heading=tuple(heading))
+        try:
+            self._pour_held(name, vessel, share, back, R0, steep)
+        except Failed:
+            # whatever went wrong, the container is not left hanging in the hand
+            # (or tipped over the vessel): upright, back on the counter, where it
+            # can be picked up again
+            self.set_back_after_pour(name, R0, back)
+            raise
+
+    POUR_DWELL = 60  # steps to hold a container fully tipped while it still trickles
+
+    def set_back_after_pour(self, name, R0, back):
+        """After a pour that did not work: if `name` is still in the hand, turn it upright
+        again and set it down at `back` (its spot)."""
+        d = self.d
+        if not self.held(name, 0.10):
+            return
+        try:
+            d.arm_to(d.eef_pos() + np.array([0.0, 0.0, 0.03]), R0, max_steps=80, tol=0.03, rot_tol=0.12, quiet=True)
+            self.grasp_R = R0
+            self.grasp_off = d.obj_pos(name) - d.eef_pos()
+            self.carry(fwd=0.42, z=1.18)
+            self.drive(back[0], -1.15)
+            z = self.COUNTER_Z - self.env.objects[name].bottom_offset[2] + 0.003
+            self.place(name, [back[0], back[1], z])
+            self.carry(z=1.15, fwd=0.40)
+            d.say(f"{name} set back down at {np.round(d.obj_pos(name), 3)} after the pour")
+        except Failed as e:
+            d.say(f"could not set the {name} back down: {e}")
+
+    def _pour_held(self, name, vessel, share, back, R0, steep):
+        """pour_part from the grasp on: over the vessel, tip, right it, set it down at `back`."""
+        d = self.d
         self.carry(fwd=0.42, z=1.18)
         cup = self.cup(vessel)
         self.drive(cup["centre"][0], self.STANCE_Y)
@@ -1241,7 +1281,10 @@ class FullChef(MixChef, LockChef):
         for Rk in level:
             d.arm_to(d.eef_pos(), Rk, max_steps=30, tol=0.02, rot_tol=0.12, quiet=True)
         before = self.share_in(name, vessel)
-        roll, top = 0.0, np.deg2rad(150.0)
+        # (rolled about the hand's axis, which points 30 degrees down, the container
+        # tilts less than the roll: 150 degrees of roll is about 95 of tilt; when the
+        # grains are slow to come, go on to 175)
+        roll, top = 0.0, np.deg2rad(175.0)
         # Nothing comes out until the container is past level; then the grains
         # start to slide, slowly at first. From 95 degrees on, go a degree at a
         # time and watch, so that the roll can be reversed while most of the
@@ -1265,7 +1308,16 @@ class FullChef(MixChef, LockChef):
                     d.step()
                     if poured() >= share:
                         break
+        if poured() < share:
+            # all the way over and still short (a slow trickle, or a vessel standing
+            # askew): hold it there a while before giving up
+            for _ in range(self.POUR_DWELL):
+                d.step()
+                if poured() >= share:
+                    break
         reached = roll
+        tilt = float(np.degrees(np.arccos(np.clip(d.obj_R(name)[2, 2], -1.0, 1.0))))
+        d.say(f"{name}: at the turn the container is tilted {tilt:.0f} deg from upright")
         back_to = max(reached - np.deg2rad(35.0), 0.0)  # past level again at once: what is still inside stays
         d.goal_pos, d.goal_R = pose(back_to)
         for _ in range(12):
@@ -1297,6 +1349,36 @@ class FullChef(MixChef, LockChef):
             return pa - ra @ prep.HALF_CENTRE[name], ra
         return pb + rb @ prep.HALF_CENTRE[name], rb
 
+    HOLD_HOP = 0.8  # along the counter, a hop this short goes straight there rather than by the lane
+    HOLD_VMAX = 0.5  # and gently: a half pinched by its ends swings out of the fingers on a hard start
+
+    def drive_holding(self, x, y):
+        """drive() for a base carrying something that sits loosely in the fingers (a lemon
+        half held by its cut face and its tip): a short hop along the counter goes there
+        directly, slowly, instead of backing out to the lane and in again at full speed.
+        By the lane as usual when it is far, or an open drawer or an appliance is in the way."""
+        d = self.d
+        pb = d.base_pos()
+        lo, hi = min(pb[0], x), max(pb[0], x)
+        drawer_in_way = any(lo - self.SIDE_GAP < float(self.drawer_state(n)[0][0]) < hi + self.SIDE_GAP
+                            for n in self.open_drawers())
+        # the hand sweeps sideways over the worktop at its own reach: an appliance
+        # there (or the toaster oven's door swept open) along that line is in the way
+        e = d.eef_pos()
+        ex = (float(e[0]), float(e[0] + (x - pb[0])))
+        sweep = (0.5 * (ex[0] + ex[1]), float(e[1]))
+        half = (0.5 * abs(ex[1] - ex[0]) + 0.08, 0.08)
+        appliance_in_way = [n for n, box in self.appliance_footprints().items() if self.hits(sweep, half, box)]
+        if appliance_in_way:
+            d.say(f"{appliance_in_way} along the hop: going by the lane")
+        if abs(pb[0] - x) > self.HOLD_HOP or drawer_in_way or appliance_in_way:
+            return self.drive(x, y)
+        return d.base_goto([x, y], np.pi / 2, vmax=self.HOLD_VMAX)
+
+    HALF_TURN_ABOVE = 0.05  # hand height over where the half lay while it is turned for the fridge
+    HALF_TURNED = 0.006  # fingers this much closer than the slack allows after the lift: it turned in the grip
+    HALF_HANG = 0.025  # hanging this far below the fingers' line after the lift: held by an edge
+
     def half_into(self, name, which, vessel, aside=(0.0, 0.0), turn=-1.0):
         """Pick up one half of a cut ingredient from above and let it go over the vessel, `aside` (x, y) from its middle."""
         d = self.d
@@ -1304,6 +1386,7 @@ class FullChef(MixChef, LockChef):
         # half a metre back from it: nearer than that the turned wrist cannot get down to the counter
         stand = lambda p: min(self.STANCE_Y, p[1] - 0.53)
         self.home()  # arm in before the base moves: left stretched out it runs into things on the way
+        self.lower_torso()  # the grasp heights assume the torso down
         self.drive(c[0], stand(c))
         for attempt in range(3):
             c, Rh = self.half_centre(name, which)
@@ -1341,19 +1424,32 @@ class FullChef(MixChef, LockChef):
             w = d.set_gripper(True)
             # a lemon half is seldom dead level, and the tip is then met a little
             # off its axis, where the half is shorter: allow for that
-            if w > width - (0.016 if name == "lemon" else 0.008):
+            slack = 0.016 if name == "lemon" else 0.008
+            if w <= width - slack:
+                failure = f"could not get a square grip on half of the {name}"
+                d.say(f"half of the {name} gripped askew (fingers {1000 * w:.0f} mm apart, expected {1000 * width:.0f}), letting go")
+                d.set_gripper(False)
+                d.arm_line(d.eef_pos() + np.array([0, 0, 0.10]), R, speed=0.012, max_steps=40, tol=0.02, quiet=True)
+                d.wait(10)
+                continue
+            d.arm_line(d.eef_pos() + np.array([0, 0, 0.20]), R, speed=0.010, max_steps=60, tol=0.015)
+            c2, _ = self.half_centre(name, which)
+            off = c2 - d.eef_pos()
+            w = d.finger_width()
+            # A grip that held through the lift can still be a poor one: the half
+            # turned in the fingers on the way up (they closed further, it hangs
+            # low), and it swings out on the drive. Set it down and take it again.
+            if c2[2] >= z0 + 0.10 and w > width - slack - self.HALF_TURNED and abs(off[2]) < self.HALF_HANG:
                 break
-            d.say(f"half of the {name} gripped askew (fingers {1000 * w:.0f} mm apart, expected {1000 * width:.0f}), letting go")
+            failure = f"could not lift half of the {name}" if c2[2] < z0 + 0.10 else f"could not get a square grip on half of the {name}"
+            d.say(f"half of the {name} turned in the fingers on the lift (fingers {1000 * w:.0f} mm, it hangs {np.round(off, 3)}), setting it down")
+            if c2[2] >= z0 + 0.10:
+                d.arm_line(d.eef_pos() - np.array([0, 0, 0.20 - 0.006]), R, speed=0.010, max_steps=60, tol=0.01, quiet=True)
             d.set_gripper(False)
             d.arm_line(d.eef_pos() + np.array([0, 0, 0.10]), R, speed=0.012, max_steps=40, tol=0.02, quiet=True)
             d.wait(10)
         else:
-            raise Failed(f"could not get a square grip on half of the {name}")
-        d.arm_line(d.eef_pos() + np.array([0, 0, 0.20]), R, speed=0.010, max_steps=60, tol=0.015)
-        c2, _ = self.half_centre(name, which)
-        if c2[2] < z0 + 0.10:
-            raise Failed(f"could not lift half of the {name}")
-        off = c2 - d.eef_pos()
+            raise Failed(failure)
         d.say(f"half {which} of the {name} in hand: fingers {1000 * d.finger_width():.0f} mm apart, it hangs {np.round(off, 3)} from the hand")
 
         def in_hand(where):
@@ -1368,9 +1464,20 @@ class FullChef(MixChef, LockChef):
             # lower one. Turn it a quarter turn, set it down and take it again.
             if turn == 0.0:
                 raise Failed(f"could not turn the {name} half to lie across")
+            # turn it just above the worktop, not up in the air: pinched by its ends it
+            # can swing out of the fingers as it turns (seed 1), and from there it only
+            # drops a couple of centimetres instead of bouncing off the counter
+            d.arm_line([d.eef_pos()[0], d.eef_pos()[1], z0 + self.HALF_TURN_ABOVE], R, speed=0.010, max_steps=60, tol=0.01, quiet=True)
             p0 = d.eef_pos().copy()
+            # as far as it takes to bring the fingers side by side: a quarter turn from
+            # front-to-back, less when the half already lies at a slant (a second turn
+            # after the first one only got it half way round)
+            ang = float(np.arctan2(finger[1], finger[0]))
+            delta = (np.pi / 2 - ang) % np.pi - np.pi / 2
+            if abs(abs(delta) - np.pi / 2) < np.deg2rad(10.0):
+                delta = turn * np.pi / 2
             for k in range(1, 4):
-                d.arm_to(p0, axis_rot([0.0, 0.0, 1.0], turn * np.deg2rad(30.0 * k)) @ R, max_steps=40, tol=0.03, rot_tol=0.08, quiet=True)
+                d.arm_to(p0, axis_rot([0.0, 0.0, 1.0], delta * k / 3) @ R, max_steps=40, tol=0.03, rot_tol=0.08, quiet=True)
             Rq = d.goal_R.copy()
             d.arm_line([p0[0], p0[1], z0 + 0.006], Rq, speed=0.010, max_steps=60, tol=0.008, quiet=True)
             d.set_gripper(False)
@@ -1412,7 +1519,7 @@ class FullChef(MixChef, LockChef):
                 d.arm_to(d.eef_pos(), axis_rot([1.0, 0.0, 0.0], lean * k / 5) @ R, max_steps=30, tol=0.03, rot_tol=0.08, quiet=True)
             return
         cup = self.cup(vessel)
-        self.drive(cup["centre"][0], self.STANCE_Y)
+        self.drive_holding(cup["centre"][0], self.STANCE_Y)
         in_hand("during the drive")
         cup = self.cup(vessel)
         over = np.array([cup["centre"][0] + aside[0], cup["centre"][1] + aside[1], cup["rim"] + 0.07]) - off

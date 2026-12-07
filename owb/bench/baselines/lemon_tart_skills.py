@@ -760,6 +760,8 @@ class Skills:
             if name != "egg":
                 raise Refused("it does not belong in there")
             p = d.obj_pos("egg")
+            chef.home()
+            chef.lower_torso()  # the grasp heights on the counter assume the torso down
             chef.drive(p[0], max(-1.15, p[1] - 0.60))
             chef.pick("egg", 45, heading="long")
             chef.carry(fwd=0.42, z=1.18)
@@ -807,15 +809,31 @@ class Skills:
         else:
             raise Refused("it does not go there")
 
+    def _check_upright_on_worktop(self, name):
+        """Failed (before anything moves) unless `name` stands upright on a worktop: what lies
+        on the floor or on its side cannot be poured from or into."""
+        p = self.driver.obj_pos(name)
+        if p[2] < 0.85 or self.driver.obj_R(name)[2, 2] < 0.8:
+            raise _failed(f"the {name} is not standing upright on the counter: it is at {np.round(p, 3)}, "
+                          f"tilted {np.degrees(np.arccos(np.clip(self.driver.obj_R(name)[2, 2], -1, 1))):.0f} deg")
+
     def do_pour(self, action):
         key = self._target(action["target"], "item")
         dest = self._target(action["destination"], "item")
-        if key[1] not in POUR_SHARE or dest[1] not in ("bowl", "saucepan", "tart_pan"):
+        name, vessel = key[1], dest[1]
+        if name not in POUR_SHARE or vessel not in ("bowl", "saucepan", "tart_pan"):
             raise Refused("nothing pours that way")
-        if self._where(key[1]) != "out":
+        # the container and the vessel both have to be out (a vessel still in a drawer,
+        # the dishwasher or the oven would have it poured onto the floor)
+        if self._where(name) != "out" or self._where(vessel) != "out":
             raise Refused("take it out first")
-        self.chef.pour_part(key[1], dest[1], POUR_SHARE[key[1]], self.chef.SPOTS[key[1]])
-        self._check_set_down(key[1], self.chef.SPOTS[key[1]])
+        self._check_upright_on_worktop(name)
+        self._check_upright_on_worktop(vessel)
+        spot = self.chef.SPOTS[name]
+        # pour_part raises unless the share went in; on any failure it sets the container back upright at its spot
+        self.chef.pour_part(name, vessel, POUR_SHARE[name], spot)
+        self._check_set_down(name, spot)
+        self._check_standing(vessel)
 
     def do_cut(self, action):
         key = self._target(action["target"], "item")
@@ -826,7 +844,12 @@ class Skills:
             raise Refused("it is already cut")
         if self._where("knife") != "out" or self._where(name) != "out":
             raise Refused("the knife and the item have to be out on the counter")
+        for n in ("knife", name):  # out, but fallen to the floor: nothing to cut on there
+            if self.driver.obj_pos(n)[2] < 0.85:
+                raise _failed(f"the {n} is not on the counter: it is at {np.round(self.driver.obj_pos(n), 3)}")
         chef, d = self.chef, self.driver
+        chef.home()
+        chef.lower_torso()  # the grasp heights on the counter assume the torso down
         p = d.obj_pos("knife")
         d.base_goto([p[0] + 0.30, chef.STANCE_Y], np.pi / 2)
         chef.pick("knife", pitch_deg=90, heading=tuple(chef.knife_dir()), lift=0.12, back=0.10)
@@ -847,8 +870,14 @@ class Skills:
         vessel = dest[1]
         if vessel not in ("bowl", "saucepan", "fridge"):
             raise Refused("it does not go there")
+        if not self.env.prep.state()["cut"].get(name):
+            raise Refused("not in view from here")  # no halves yet: what the target listing shows too
         if vessel == "fridge" and not self._is_open(("fixture", "fridge")):
             raise Refused("it is closed")
+        if vessel != "fridge":
+            if self._where(vessel) != "out":
+                raise Refused("take it out first")
+            self._check_upright_on_worktop(vessel)
         self.chef.half_into(name, int(which), vessel)
 
     def do_stir(self, action):

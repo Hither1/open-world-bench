@@ -274,7 +274,36 @@ class MixChef(Chef):
 
 
     # ---------- usable variant only ----------
-    def pick(self, name, pitch_deg=30.0, heading=(0.0, 1.0), **kw):
+    # The butter or the lemon held this far above or below the aim is put back and
+    # taken again (a good grip: 1..7 mm; seed 47, where the lemon rolled out of the
+    # fingers on the drive, 14 mm above). A lemon gripped above its middle also
+    # closes the fingers to less than its full width.
+    GRIP_HEIGHT_TOL = 0.011
+    GRIP_NARROWER = {"lemon": 0.003, "butter": 0.005}
+    GRIP_SETTLE = 12  # steps to hold still after the grasp
+    GRIP_CREEP = 0.0012  # the fingers closing in by this much meanwhile: it is being squeezed out
+    RIM_BACKOFF = (0.0, 0.008, 0.014)  # metres nearer the robot the container grasp is aimed, attempt by attempt
+
+    def put_back_along(self, name, pos, R, back=0.12):
+        """Set a badly gripped item back down at `pos` by the way the hand took it
+        out (along its approach line), not from above: on a fridge shelf the hand
+        coming down from above and backing off along its own axis sweeps over the
+        neighbours (seed 20: it knocked the egg cup over that way)."""
+        d = self.d
+        a = R[:, 2]
+        tgt = np.asarray(pos, float) + np.array([0.0, 0.0, 0.003]) - self.grasp_off
+        d.arm_to(tgt - a * back, R, max_steps=100, tol=0.02, quiet=True)
+        d.arm_line(tgt, R, speed=0.008, max_steps=50, tol=0.006, quiet=True)
+        d.set_gripper(False)
+        d.wait(3)
+        d.arm_line(tgt - a * back, R, speed=0.012, max_steps=40, tol=0.02, quiet=True)
+        d.say(f"put {name} back at {np.round(d.obj_pos(name), 3)}")
+
+    def pick(self, name, pitch_deg=30.0, heading=(0.0, 1.0), width=None, grip_tries=4, shelf=False, **kw):
+        """`width`: for the butter or the lemon taken across a diagonal (fridge_approach),
+        how far apart the fingers may end up on it (default: its narrow side).
+        `grip_tries`: grasps of the butter or the lemon before giving up.
+        `shelf`: it is on a fridge shelf; a bad grip is put back along the approach."""
         if name in ("lemon", "butter") and self.usable and "offset" not in kw:
             # The arm tends to arrive a centimetre or two low, which puts the
             # finger pads on the bottom edge of something this small. Aim a little high.
@@ -293,7 +322,15 @@ class MixChef(Chef):
             # the rim lets the container slip out later, so let go and try again.
             # high enough is fine as long as the fingers are a centimetre below the rim
             limit = 0.5 * float(self.env.objects[name].size[2]) - 0.010
-            for attempt in range(3):
+            # What holds the hand up is usually the near rim under the palm, which
+            # sits behind and above the fingertips: try again a little nearer the
+            # robot along the heading each time (the fingers still close on the
+            # round or square wall there), so that the palm clears the rim.
+            h = np.array([heading[0], heading[1], 0.0], float)
+            h = h / max(np.linalg.norm(h), 1e-9)
+            base_off = np.asarray(kw["offset"], float)
+            for attempt, back in enumerate(self.RIM_BACKOFF):
+                kw["offset"] = tuple(base_off - h * back)
                 start = self.d.obj_pos(name).copy()
                 R = super().pick(name, pitch_deg, heading, **kw)
                 above = self.d.eef_pos()[2] - self.d.obj_pos(name)[2]
@@ -308,19 +345,186 @@ class MixChef(Chef):
             # A square grip closes to the object's width. A narrower one has it
             # by a corner, and it will not survive the carry: put it back and retry.
             size = self.env.objects[name].size
-            width = float(min(size[0], size[1]))
-            for attempt in range(4):
+            narrow = float(min(size[0], size[1]))
+            wide = narrow if width is None else max(narrow, float(width))
+            aim = float(np.asarray(kw.get("offset", (0.0, 0.0, 0.0)), float)[2])
+            for attempt in range(grip_tries):
                 start = self.d.obj_pos(name).copy()
                 R = super().pick(name, pitch_deg, heading, **kw)
                 w = self.d.finger_width()
-                if width - 0.005 < w < width + 0.003:
+                # Held above its widest part, a lemon is squeezed out of the fingers
+                # bit by bit (seed 47: they closed from 55 to 48 mm on the way out of
+                # the fridge, then it fell): hold still a moment and see whether they close in.
+                self.d.wait(self.GRIP_SETTLE)
+                creep = w - self.d.finger_width()
+                w = self.d.finger_width()
+                # The arm can also arrive off the aimed height: the fingers then close
+                # above or below the lemon's middle, and it rolls out on the drive.
+                # How far below the aim it is held:
+                low = aim - (self.d.eef_pos()[2] - self.d.obj_pos(name)[2])
+                if (narrow - self.GRIP_NARROWER[name] < w < wide + 0.003 and abs(low) < self.GRIP_HEIGHT_TOL
+                        and creep < self.GRIP_CREEP):
                     return R
-                self.d.say(f"{name} gripped askew (fingers {1000 * w:.0f} mm apart, it is {1000 * width:.0f} mm wide); putting it back")
-                self.place(name, start + np.array([0, 0, 0.003]), above=0.03)
+                if not narrow - self.GRIP_NARROWER[name] < w < wide + 0.003:
+                    self.d.say(f"{name} gripped askew (fingers {1000 * w:.0f} mm apart, it is {1000 * narrow:.0f} mm wide); putting it back")
+                elif creep >= self.GRIP_CREEP:
+                    self.d.say(f"{name} slipping in the fingers ({1000 * creep:.1f} mm closer in {self.GRIP_SETTLE} steps); putting it back")
+                else:
+                    self.d.say(f"{name} gripped {1000 * low:+.0f} mm off the height aimed at; putting it back")
+                if w < 0.004 or not self.held(name, 0.06):
+                    # it has already dropped out of the fingers: nothing to put back
+                    self.d.set_gripper(False)
+                elif shelf:
+                    self.put_back_along(name, start, R)
+                else:
+                    self.place(name, start + np.array([0, 0, 0.003]), above=0.03)
                 self.carry(fwd=0.40, z=max(self.d.eef_pos()[2], 1.05))
                 self.home()
             raise Failed(f"could not get a square grip on the {name}")
         return super().pick(name, pitch_deg, heading, **kw)
+
+    # The open hand, in the gripper-site frame (x: across the fingers, z: the
+    # approach): the palm, 21 cm wide, behind the fingertips, and the two open
+    # fingers. Boxes (low corner, high corner), metres.
+    HAND_BOXES = (
+        (np.array([-0.100, -0.032, -0.123]), np.array([0.104, 0.032, -0.031])),
+        (np.array([0.039, -0.010, -0.044]), np.array([0.065, 0.010, 0.009])),
+        (np.array([-0.065, -0.010, -0.044]), np.array([-0.039, 0.010, 0.009])),
+    )
+    # the arm above the hand (link 7), in the gripper-site frame, as HAND_BOXES
+    WRIST_BOX = (np.array([-0.088, -0.044, -0.152]), np.array([0.054, 0.044, -0.097]))
+    GRAZE = 0.006  # a hand box corner reaching this far into a neighbour's box is a graze, not a knock (the hand is rounded)
+
+    # How far (deg) the approach may turn away from the item's own axis and still
+    # give a grip that holds: any way round the round egg cup, across a
+    # diagonal of the lemon (its width there stays well inside the open hand),
+    # but square on to the stick of butter.
+    FRIDGE_TURN = {"egg": 60.0, "lemon": 30.0, "butter": 0.0}
+
+    def box_points(self, name, margin=0.0, n=(5, 5, 3)):
+        """A grid of world points over the bounding box of `name` as it stands now."""
+        d = self.d
+        obj = self.env.objects[name]
+        R = d.obj_R(name)
+        centre = d.obj_pos(name) + R @ (0.5 * (np.asarray(obj.top_offset, float) + np.asarray(obj.bottom_offset, float)))
+        half = 0.5 * np.asarray(obj.size, float) + margin
+        axes = [np.linspace(-h, h, k) for h, k in zip(half, n)]
+        local = np.array([[x, y, z] for x in axes[0] for y in axes[1] for z in axes[2]])
+        return centre + local @ R.T
+
+    def hand_hits(self, points, poses):
+        """How deep (metres) the open hand reaches into `points` at any of `poses` (position, rotation)."""
+        deepest = 0.0
+        for p, R in poses:
+            rel = (points - p) @ R
+            for lo, hi in self.HAND_BOXES:
+                depth = np.minimum(rel - lo, hi - rel).min(axis=1)
+                if len(depth):
+                    deepest = max(deepest, float(depth.max()))
+        return deepest
+
+    FRIDGE_STEEP = (45.0, 60.0)  # steeper wrists to try when the usual one would knock something over
+    # On a shelf the butter and the lemon lie low and stay put when the hand brushes
+    # them (seed 1 takes the lemon with the palm 8 mm into the butter's box); the egg
+    # cup stands tall and tips. Only a deeper reach than this changes the approach.
+    FRIDGE_GRAZE = 0.015
+    FRIDGE_GRAZE_TALL = 0.008  # for the egg cup as a neighbour: a palm on its rim tips it, or lifts it out on the fingers (seed 6: 11 mm did)
+    # The arm does not run exactly along the line it is sent: it comes in up to a
+    # couple of centimetres low (pick() aims the lemon high for that). An egg cup
+    # standing straight in front of the item, under the palm's path (its middle
+    # within its radius plus FRIDGE_IN_PATH of the approach line), is therefore also
+    # checked with the hand FRIDGE_LOW lower, against the looser FRIDGE_GRAZE. Seed 20
+    # took the lemon square on with the palm only 5.5 mm into such a cup's box on
+    # paper (18 mm lower), landed on its rim, tilted it 22 deg and knocked it over
+    # putting the lemon back. A cup off to one side is only grazed by the palm's edge
+    # (seed 26 at 45 deg, 10 deg off square: 6 mm, and the take works).
+    FRIDGE_LOW = 0.015
+    FRIDGE_IN_PATH = 0.015
+    TALL = ("egg",)
+
+    def ceiling_above(self, name):
+        """Height of the underside of whatever is straight above `name` (the shelf over it)."""
+        import mujoco
+
+        d = self.d
+        model, data = self.env.sim.model._model, self.env.sim.data._data
+        top = d.obj_pos(name) + np.array([0.0, 0.0, 0.5 * float(self.env.objects[name].size[2]) + 0.005])
+        geom = np.zeros(1, np.int32)
+        body = d.sim.model.body_name2id(self.env.objects[name].root_body)
+        hit = mujoco.mj_ray(model, data, top, np.array([0.0, 0.0, 1.0]), None, 1, body, geom)
+        return float(top[2] + hit) if hit >= 0 else np.inf
+
+    def fridge_approach(self, name, pitch_deg, back=0.12):
+        """(pitch, heading, finger width) to take `name` off a fridge shelf with: the
+        usual wrist pitch, square on to the item, unless the hand (21 cm wide, its
+        palm behind and above the fingertips) would come down on or sweep over another
+        thing on the shelf (a lemon taken straight on knocks over an egg cup standing
+        in front of it and to one side). Then turned off square by as little as clears
+        it, or with a steeper wrist that keeps the palm above it, as long as the hand
+        and wrist stay under the shelf above. The width is how far apart the fingers
+        end up on the item (None: its narrow side)."""
+        d = self.d
+        obj = self.env.objects[name]
+        size = np.asarray(obj.size, float)
+        Ro = d.obj_R(name)
+        if name == "egg":
+            base = max((s * Ro[:2, i] for i in (0, 1) for s in (1.0, -1.0)), key=lambda v: v[1])
+        else:
+            base = Ro[:2, int(np.argmax(size[:2]))]
+            base = base if base[1] >= 0 else -base
+        base = np.asarray(base, float) / np.linalg.norm(base)
+        c = d.obj_pos(name)
+        others = [n for n in self.env.objects if n != name and np.linalg.norm(d.obj_pos(n)[:2] - c[:2]) < 0.35
+                  and abs(d.obj_pos(n)[2] - c[2]) < 0.15]
+        groups = []  # (points, graze) per kind of neighbour
+        for kind, graze in ((self.TALL, self.FRIDGE_GRAZE_TALL), (None, self.FRIDGE_GRAZE)):
+            names = [n for n in others if (n in self.TALL) == (kind is not None)]
+            if names:
+                groups.append((np.concatenate([self.box_points(n) for n in names]), graze))
+        talls = [(n, self.box_points(n)) for n in others if n in self.TALL]
+        ceiling = self.ceiling_above(name)
+        limit = self.FRIDGE_TURN.get(name, 0.0)
+        turns = sorted({0.0} | {s * t for t in np.arange(10.0, limit + 1e-6, 10.0) for s in (1.0, -1.0)}, key=abs)
+        corners = [np.array([x, y, z]) for lo, hi in self.HAND_BOXES[:1] + (self.WRIST_BOX,)
+                   for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])]
+        best = None
+        for pitch in (float(pitch_deg),) + tuple(p for p in self.FRIDGE_STEEP if p > pitch_deg):
+            a = np.deg2rad(pitch)
+            for t in turns:
+                h2 = axis_rot([0.0, 0.0, 1.0], np.deg2rad(t))[:2, :2] @ base
+                h = np.array([h2[0], h2[1], 0.0])
+                approach = h * np.cos(a) + np.array([0.0, 0.0, -np.sin(a)])
+                R = grip_R(approach, np.cross([0.0, 0.0, 1.0], h))
+                poses = [(c - approach * back * s, R) for s in np.linspace(0.0, 1.0, 7)]
+                # how far past its graze the hand reaches into each kind of neighbour
+                hits = max([self.hand_hits(p, poses) - g for p, g in groups] + [-1.0])
+                # and into an egg cup straight in front, with the hand come in lower
+                finger = np.array([-h[1], h[0]])
+                for n, pts in talls:
+                    off = d.obj_pos(n)[:2] - c[:2]
+                    r = 0.5 * float(max(self.env.objects[n].size[:2]))
+                    if off @ h[:2] < 0.0 and abs(off @ finger) < r + self.FRIDGE_IN_PATH:
+                        low = [(q - np.array([0.0, 0.0, self.FRIDGE_LOW]), Rq) for q, Rq in poses]
+                        hits = max(hits, self.hand_hits(pts, low) - self.FRIDGE_GRAZE)
+                # under the shelf above, at the grasp (the arm comes in from in front, lower down)
+                high = max(float((c + R @ q)[2]) for q in corners)
+                hits = max(hits, high - (ceiling - 0.01))
+                if best is None or hits < best[0]:
+                    best = (hits, pitch, t, tuple(h2))
+                if hits < 0.0:
+                    break
+            if best[0] < 0.0:
+                break
+        hits, pitch, t, h2 = best
+        width = None
+        if name == "lemon" and t != 0.0:
+            # across a diagonal of the ellipse its outline is wider
+            r = np.deg2rad(t)
+            width = 2.0 * float(np.hypot(0.5 * size[0] * np.cos(r), 0.5 * size[1] * np.sin(r)))
+        if t != 0.0 or pitch != pitch_deg or hits >= 0.0:
+            d.say(f"{name} in the fridge: wrist {pitch:.0f} deg down, {t:+.0f} deg off square "
+                  f"(the hand reaches {1000 * hits:+.0f} mm past a graze into {others} or the shelf above at {ceiling:.3f})")
+        return pitch, h2, width
 
     def fridge_take(self, name):
         if not self.usable:
@@ -329,25 +533,52 @@ class MixChef(Chef):
         # out of the fridge: a grip that slips there would otherwise go unnoticed.
         d = self.d
         high = d.obj_pos(name)[2] > 1.25  # top shelf, whatever is on it: go up for it
-        for attempt in range(3):
-            self.drive(min(4.48, d.obj_pos(name)[0] - 0.02), -1.12)
-            if high:
-                d.torso_to(0.2)
-            self.pick(name, self.FRIDGE_PITCH[name], heading="long")
-            self.carry(fwd=0.42)
-            if self.held(name, 0.08):
-                break
-            d.say(f"{name} slipped out on the way out of the fridge, going back for it")
-            d.set_gripper(False)
-        else:
-            raise Failed(f"could not bring the {name} out of the fridge")
-        if high:
-            # come down gently, so that the egg stays in the cup
+        start_pitch = float(self.FRIDGE_PITCH[name])
+        try:
+            for attempt in range(3):
+                self.drive(min(4.48, d.obj_pos(name)[0] - 0.02), -1.12)
+                if high:
+                    d.torso_to(0.2)
+                pitch, heading, width = self.fridge_approach(name, start_pitch)
+                if name in ("lemon", "butter"):
+                    # Two grasps at one wrist pitch; if neither holds (the arm keeps
+                    # arriving off the height, and the lemon is squeezed out of the
+                    # fingers), the next tries come in steeper, as long as that is clear.
+                    try:
+                        self.pick(name, pitch, heading=heading, width=width, grip_tries=2, shelf=True)
+                    except Failed as e:
+                        steeper = [p for p in self.FRIDGE_STEEP if p > pitch]
+                        if attempt == 2 or not steeper:
+                            raise
+                        d.say(f"{e}; coming in steeper")
+                        start_pitch = steeper[0]
+                        self.carry(fwd=0.40, z=max(d.eef_pos()[2], 1.05))
+                        continue
+                else:
+                    self.pick(name, pitch, heading=heading, width=width)
+                self.carry(fwd=0.42)
+                if self.held(name, 0.08):
+                    break
+                d.say(f"{name} slipped out on the way out of the fridge, going back for it")
+                d.set_gripper(False)
+            else:
+                raise Failed(f"could not bring the {name} out of the fridge")
+        finally:
+            # come down gently, so that the egg stays in the cup; also when the
+            # take failed, or the raised torso spoils every later grasp on the counter
             for height in (0.15, 0.10, 0.05, 0.0):
-                d.torso_to(height)
-                d.wait(4)
-        if name == "egg" and d.obj_R(name)[2, 2] < 0.9:
-            raise Failed("the egg cup tipped over in the hand")
+                if d.torso() > height + 0.01:
+                    d.torso_to(height)
+                    d.wait(4)
+        tipped = name == "egg" and d.obj_R(name)[2, 2] < 0.9
+        if tipped:
+            # It turned in the fingers (or lay on its side on the shelf). Leave it
+            # neither hanging in the hand nor reported as taken: turn the wrist
+            # until the cup stands up again (when the hand can still set it down
+            # like that) and set it down on its spot; only standing is it taken.
+            d.say(f"the egg cup tipped over in the hand (up {np.round(d.obj_R(name)[:, 2], 2)}); righting it")
+            self.grasp_R, self.grasp_off = d.eef_R(), d.obj_pos(name) - d.eef_pos()  # as it hangs now
+            self.right_in_hand(name)
         spot = self.SPOTS[name]
         self.drive(spot[0], -1.15)
         z = self.COUNTER_Z - self.env.objects[name].bottom_offset[2] + 0.002
@@ -355,6 +586,45 @@ class MixChef(Chef):
         self.carry(z=1.15, fwd=0.40)
         if abs(d.obj_pos(name)[2] - z) > 0.03:
             raise Failed(f"the {name} did not end up on the counter: {np.round(d.obj_pos(name), 3)}")
+        if tipped and d.obj_R(name)[2, 2] < 0.9:
+            raise Failed("the egg cup tipped over in the hand")
+
+    def right_in_hand(self, name, steps=4):
+        """Turn the hand about the held object until the object's own up axis is up
+        again. False when the hand could not set it down like that (it would point
+        upwards, the palm under the object)."""
+        d = self.d
+
+        def rot(axis, t):
+            axis = np.asarray(axis, float) / np.linalg.norm(axis)
+            K = np.array([[0.0, -axis[2], axis[1]], [axis[2], 0.0, -axis[0]], [-axis[1], axis[0], 0.0]])
+            return np.eye(3) + np.sin(t) * K + (1.0 - np.cos(t)) * (K @ K)
+
+        u = d.obj_R(name)[:, 2]
+        tilt_axis = np.cross(u, [0.0, 0.0, 1.0])
+        if np.linalg.norm(tilt_axis) < 1e-6:
+            return True
+        tilt = float(np.arctan2(np.linalg.norm(tilt_axis), u[2]))
+        p, R, e = d.obj_pos(name), d.eef_R(), d.eef_pos()
+        a = rot(tilt_axis, tilt) @ R[:, 2]
+        # Upright, the cup can still be turned freely about the vertical: turn the
+        # hand round with it until it points away from the robot again, so that it
+        # can reach down to the counter.
+        fwd = d.base_R()[:, 0]
+        spin = float(np.arctan2(a[0] * fwd[1] - a[1] * fwd[0], a[0] * fwd[0] + a[1] * fwd[1])) if np.linalg.norm(a[:2]) > 1e-3 else 0.0
+        turn = lambda k: rot([0.0, 0.0, 1.0], spin * k / steps) @ rot(tilt_axis, tilt * k / steps)
+        d.say(f"righting the {name} by {np.degrees(tilt):.0f} deg and {np.degrees(spin):+.0f} about the vertical: "
+              f"hand axis from {np.round(R[:, 2], 2)} to {np.round(turn(steps) @ R[:, 2], 2)}")
+        if (turn(steps) @ R)[2, 2] > 0.05:
+            d.say(f"cannot right the {name} from this grip; setting it down as it is")
+            return False
+        for k in range(1, steps + 1):
+            Rc = turn(k)
+            d.arm_to(p - Rc @ (p - e) + np.array([0.0, 0.0, 0.01 * k]), Rc @ R, max_steps=60, tol=0.02, rot_tol=0.1, quiet=True)
+        self.grasp_R = d.eef_R()
+        self.grasp_off = d.obj_pos(name) - d.eef_pos()
+        d.say(f"{name} up axis now {np.round(d.obj_R(name)[:, 2], 2)}")
+        return True
 
     def stage_fridge_out(self):
         """Egg cup, butter and lemon from the fridge to the right-hand counter."""
@@ -398,6 +668,54 @@ class MixChef(Chef):
         self.place("knife", [self.KNIFE_REST[0], self.KNIFE_REST[1], z], R=d.goal_R, retreat=(0, 0, 0.12))
         self.home()
 
+    EDGE_TRIES = (0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8)  # along the edge, 0 at the heel, 1 at the tip
+
+    def obstacle_points(self, skip=(), near=None, radius=0.45):
+        """Grid points over everything that stands about (items, and the appliances on the
+        worktop), but `skip`, within `radius` of `near` (xy)."""
+        d = self.d
+        pts = []
+        for n in self.env.objects:
+            if n in skip or (near is not None and np.linalg.norm(d.obj_pos(n)[:2] - near[:2]) > radius):
+                continue
+            pts.append(self.box_points(n))
+        boxes = self.appliance_footprints().values() if hasattr(self, "appliance_footprints") else ()
+        for x0, x1, y0, y1 in boxes:
+            if near is not None and (near[0] < x0 - radius or near[0] > x1 + radius):
+                continue
+            g = np.array([[x, y, z] for x in np.linspace(x0, x1, 6) for y in np.linspace(y0, y1, 6)
+                          for z in np.linspace(self.COUNTER_Z, self.COUNTER_Z + 0.25, 4)])
+            pts.append(g)
+        return np.concatenate(pts) if pts else np.zeros((0, 3))
+
+    def cut_edge_point(self, name, along, hand_for):
+        """The point of the cutting edge (knife frame) to bring down onto the seam of `name`:
+        the middle of the edge if the hand and wrist above it come down clear of what
+        stands around, else the nearest point along the edge (well inside where it cuts) that does."""
+        d = self.d
+        pos = d.obj_pos(name)
+        floor = pos[2] - 0.5 * self.env.objects[name].size[2]
+        heel, tip = np.asarray(prep.EDGE[0], float), np.asarray(prep.EDGE[1], float)
+        points = self.obstacle_points(skip=(name, "knife"), near=pos)
+        best = None
+        for t in self.EDGE_TRIES:
+            em = heel + t * (tip - heel)
+            poses = [hand_for(np.array([pos[0], pos[1], floor + h]), em) for h in (0.10, 0.05, 0.02, 0.0)]
+            deep = self.hand_hits(points, poses) if len(points) else 0.0
+            for p, R in poses:
+                rel = (points - p) @ R
+                lo, hi = self.WRIST_BOX
+                depth = np.minimum(rel - lo, hi - rel).min(axis=1) if len(rel) else np.zeros(0)
+                deep = max(deep, float(depth.max()) if len(depth) else 0.0)
+            if best is None or deep < best[0]:
+                best = (deep, t, em)
+            if deep < self.GRAZE:
+                break
+        deep, t, em = best
+        if t != self.EDGE_TRIES[0]:
+            d.say(f"{name}: cutting with the edge at {t:.1f} from the heel, so that the hand stays clear ({1000 * deep:.0f} mm)")
+        return em
+
     def cut(self, name):
         """Bring the blade down through the seam of `name`, then push the far half aside."""
         d = self.d
@@ -409,21 +727,26 @@ class MixChef(Chef):
         along /= np.linalg.norm(along)
         if along[:2] @ self.knife_dir() < 0:
             along = -along
-        # stand so that the hand, which is behind the blade, is straight ahead
-        hand_xy = pos[:2] - along[:2] * self.EDGE_MID[1]
-        self.drive(hand_xy[0], self.STANCE_Y)
-        if not self.held("knife", 0.05):
-            raise Failed(f"dropped the knife on the way to the {name}")
-
-        def hand_for(edge_mid):
-            """Hand pose that puts the middle of the cutting edge at `edge_mid`, blade along `along`."""
+        def hand_for(edge_mid, em=None):
+            """Hand pose that puts the point `em` of the cutting edge (knife frame) at `edge_mid`, blade along `along`."""
+            em = edge_pt if em is None else em
             Rk = d.obj_R("knife")
             now = Rk[:, 1]
             yaw = np.arctan2(along[1], along[0]) - np.arctan2(now[1], now[0])
             yaw = (yaw + np.pi) % (2 * np.pi) - np.pi
             turn = axis_rot([0.0, 0.0, 1.0], yaw)
-            knife_pos = np.asarray(edge_mid, float) - turn @ Rk @ self.EDGE_MID
+            knife_pos = np.asarray(edge_mid, float) - turn @ Rk @ em
             return knife_pos + turn @ (d.eef_pos() - d.obj_pos("knife")), turn @ d.eef_R()
+
+        # which point of the edge goes onto the seam: the middle, unless the hand
+        # behind it would come down on something standing next to the item (a
+        # large saucepan on the stove beside the lemon); then nearer the heel or the tip
+        edge_pt = self.cut_edge_point(name, along, hand_for)
+        # stand so that the hand, which is behind the blade, is straight ahead
+        hand_xy = pos[:2] - along[:2] * edge_pt[1]
+        self.drive(hand_xy[0], self.STANCE_Y)
+        if not self.held("knife", 0.05):
+            raise Failed(f"dropped the knife on the way to the {name}")
 
         for attempt in range(4):
             pos = d.obj_pos(name)
@@ -437,7 +760,7 @@ class MixChef(Chef):
             # straight down, steering the edge onto the seam, until the environment reports the cut
             seam2 = seam[:2] / np.linalg.norm(seam[:2])
             for _ in range(160):
-                edge = d.obj_pos("knife") + d.obj_R("knife") @ self.EDGE_MID
+                edge = d.obj_pos("knife") + d.obj_R("knife") @ edge_pt
                 if env.prep.cut[name] or edge[2] < floor + 0.003:
                     break
                 err = pos[:2] - edge[:2]
