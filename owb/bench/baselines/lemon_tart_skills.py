@@ -412,15 +412,19 @@ class Skills:
         from owb.scripts.lemon_tart_reference import Failed
         key = self._target(action["target"], "drawer", "cabinet", "fixture")
         c, name = key
-        if self._is_open(key):
-            raise Refused("it is already open")
         chef = self.chef
+        # a fridge door knocked ajar counts as open, but it is not open far enough to reach in: open it the rest of the way
+        ajar = name == "fridge" and chef.d.joint(chef.FRIDGE_HINGE) < chef.FRIDGE_OPEN_ENOUGH
+        if self._is_open(key) and not ajar:
+            raise Refused("it is already open")
         if c == "drawer":
             chef.open_drawer(name, pull=0.52)
         elif c == "cabinet":
             chef.open_cabinet(name)
         elif name == "fridge":
             chef.open_fridge()
+            if not self._is_open(key) or chef.d.joint(chef.FRIDGE_HINGE) < chef.FRIDGE_OPEN_ENOUGH:
+                raise Failed(f"fridge door did not open (it is at {np.rad2deg(chef.d.joint(chef.FRIDGE_HINGE)):.0f} deg)")
         elif name == "dishwasher":
             chef.open_dishwasher()
             if "dishwasher" not in self._state()["open"]:
@@ -576,10 +580,10 @@ class Skills:
         _, cur, top = chef.oven_tray()
         if cur < top - 0.02:
             raise Refused("the oven rack is pushed in")
+        chef.torso_down()
         p = d.obj_pos("tart_pan")
         d.base_goto([p[0], -1.20], np.pi / 2)
-        chef.pick_pan()
-        d.arm_line(d.eef_pos() + np.array([0, -0.06, 0.20]), speed=0.012, max_steps=60, tol=0.02, quiet=True)
+        chef.pan_off_tray()  # out from under the knob panel before it goes up
         chef.carry(fwd=0.42)
         chef.grasp_off = d.obj_pos("tart_pan") - d.eef_pos()
         spot = chef.SPOTS["tart_pan"]
@@ -652,6 +656,7 @@ class Skills:
             _, cur, top = chef.oven_tray()
             if cur < top - 0.02:
                 raise Refused("the oven rack is pushed in")
+            chef.torso_down()
             p = d.obj_pos("tart_pan")
             chef.drive(p[0], chef.STANCE_Y)
             chef.pick_pan()
@@ -660,10 +665,7 @@ class Skills:
             chef.grasp_off = d.obj_pos("tart_pan") - d.eef_pos()
             chef.drive(chef.PAN_ON_TRAY_X - chef.grasp_off[0], -1.20)
             chef.grasp_off = d.obj_pos("tart_pan") - d.eef_pos()
-            edge, _, _ = chef.oven_tray()
-            r = 0.5 * float(self.env.objects["tart_pan"].size[0])
-            z = edge[2] - self.env.objects["tart_pan"].bottom_offset[2] + 0.006
-            chef.place("tart_pan", [chef.PAN_ON_TRAY_X, edge[1] + r + 0.015, z], above=0.12, retreat=(0, -0.03, 0.12))
+            chef.pan_onto_tray()  # level in under the knob panel, not down past it
             # standing on the tray itself (not merely in front of the oven, e.g. on the open door), upright, let go
             if (not self._on_body_of("tart_pan", chef.OVEN_RACK) or chef.held("tart_pan", 0.05)
                     or d.obj_R("tart_pan")[2, 2] < 0.9):
@@ -802,7 +804,7 @@ class Skills:
         held = order is not None and not (order.free(key[1]) if up else order.free_down(key[1]))
         resets = order.resets if order is not None else 0
         # one grasp on a held knob: every new push would be another wrong turn
-        turned = chef.turn_knob(key[1], target, max_grasps=1 if held else 6)
+        turned = chef.turn_knob(key[1], target, max_grasps=1 if held else 6, up=up)
         if held and order.resets == resets:
             # the push did not register as against the stop; it is the same mistake
             order.trip(key[1])
