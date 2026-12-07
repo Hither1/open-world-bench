@@ -3706,6 +3706,30 @@ class FullChef(MixChef, LockChef):
         prefer = (float(cab.hinge[0] + 0.25 * side), front + 0.15)
         return self.free_spot(self.footprint(name), bounds, obstacles, prefer)
 
+    def turn_handle_across(self, name="saucepan"):
+        """The saucepan is in the hand, held from above: turn the hand about the vertical
+        until its handle runs across (along x). Off the rack its handle points into the
+        machine, and 0.30 m long that way it does not fit the cabinet floor (0.29 m deep
+        inside its margins; seed 7: no room for it in cab_2)."""
+        d = self.d
+        self.carry(fwd=0.40, z=max(d.eef_pos()[2], 1.15))
+        handle = -d.obj_R(name)[:2, 1]
+        ang = float(np.arctan2(handle[1], handle[0]))
+        turns = sorted(((t - ang + np.pi) % (2 * np.pi) - np.pi for t in (0.0, np.pi)), key=abs)
+        p0, R0 = d.eef_pos().copy(), d.goal_R.copy()
+        for turn in turns:  # the nearer way round first; the other if the wrist will not go
+            n = int(abs(turn) / 0.25) + 1
+            for k in range(1, n + 1):
+                d.arm_to(p0, axis_rot([0.0, 0.0, 1.0], turn * k / n) @ R0, max_steps=40, tol=0.03, rot_tol=0.08, quiet=True)
+            d.wait(5)
+            handle = -d.obj_R(name)[:2, 1]
+            if abs(handle[0]) > 0.9 * np.linalg.norm(handle):
+                break
+            d.arm_to(p0, R0, max_steps=80, tol=0.03, rot_tol=0.08, quiet=True)
+        d.say(f"{name}: handle along {np.round(handle / max(np.linalg.norm(handle), 1e-9), 2)}")
+        if not self.held(name, self.held_tol(name)):
+            raise Failed(f"dropped the {name} while turning it")
+
     def rack_to_cabinet(self, name, cab):
         """Fetch a tool from the pulled-out dishwasher rack and set it down in the open overhead cabinet `cab`.
 
@@ -3715,6 +3739,20 @@ class FullChef(MixChef, LockChef):
         d = self.d
         self.home()
         self.lift_off_rack(name)
+        if name in self.VESSELS:
+            # Held from above by its wall it hangs and swings, and with the hand pointing down
+            # the arm sags 12 cm at the reach into the cabinet: the bottom caught the front
+            # edge and the saucepan fell into the sink (seed 7). Set it down on its counter
+            # spot (the saucepan with its handle across, to fit the shelf) and put it in
+            # from there with the front grip that takes it out (put_in_cabinet).
+            if name == "saucepan":
+                self.turn_handle_across(name)
+            kw = dict(floor_z=0.919, stance_y=-0.98, drop=0.004, above=0.16) if name == "saucepan" \
+                else dict(stance_y=-0.98, drop=0.004, above=0.14)
+            self.deliver(name, self.counter_spot(name), **kw)
+            self.home()
+            self.put_in_cabinet(cab, name, self.cabinet_floor_spot(cab))  # checks that it is in
+            return
         xy = self.cabinet_spot(cab, name)
         if xy is None:
             raise Failed(f"no room for the {name} in {cab.name}")
