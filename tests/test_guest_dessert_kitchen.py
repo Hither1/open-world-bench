@@ -85,14 +85,16 @@ def test_stove_and_fridge_slots(skills):
     chef = skills.chef
     xs = [chef.stove_slot(k)[0] for k in range(4)]
     assert xs == sorted(xs) and min(np.diff(xs)) > 0.15
-    b = chef.shelf_box()
+    # phase 6 layout: tart pans in the lower shelf's front row, saucepans in the upper shelf's
+    b, up = chef.shelf_box(), chef.shelf_box(chef.FRIDGE_POT_SHELF)
+    assert up["floor"] > b["floor"] + 0.2
     pots = [chef.fridge_slot("saucepan_1", k) for k in range(4)]
     pans = [chef.fridge_slot("tart_pan_1", k) for k in range(4)]
-    for x, y in pots + pans:
-        assert b["x0"] < x < b["x1"] and b["front"] < y < b["back"]
+    for (x, y), box in [(p, up) for p in pots] + [(p, b) for p in pans]:
+        assert box["x0"] < x < box["x1"] and box["front"] < y < box["back"]
     assert min(np.diff([p[0] for p in pots])) > 2 * 0.0486  # cups do not touch
     assert min(np.diff([p[0] for p in pans])) > 2 * gprep.TART_PAN_RADIUS
-    assert all(t[1] > p[1] for t, p in zip(pans, pots))  # tart pans behind the saucepans
+    assert all(y - b["front"] < 0.12 for _, y in pans)  # the front row: the hand stays outside
 
 
 def test_punnets_list_pieces_easiest_first(skills):

@@ -105,6 +105,18 @@ class GuestSkillsFull(GuestNavSkills, GuestSkills):
             if key[1] in self.raw_env._sense_flow()["on_stove"]:
                 self.chef.saucepan_to_counter(key[1])
                 return
+        if (key is not None and key[0] == "item" and key[1] in gprep.SAUCEPANS + gprep.TART_PANS
+                and self.chef.nav_holding() is None and self._where(key[1]) == "fridge"):
+            # (GuestSkills.do_take sends anything in the fridge to the lemon tart's fridge_take,
+            # which knows the butter, the egg and the lemon only)
+            self._target(action["target"], "item")
+            if not self._is_open(("fixture", "fridge")):
+                raise self._refused("it is shut away")
+            if key[1] in gprep.SAUCEPANS:
+                self.chef.saucepan_from_fridge(key[1])
+            else:
+                self.chef.tart_pan_from_fridge(key[1])
+            return
         return super().do_take(action)
 
     def do_add(self, action):

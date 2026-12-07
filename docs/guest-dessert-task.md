@@ -790,3 +790,77 @@ Open problems:
 3. **The isolated check ran on the lemon-`Skills` composition** (FullChef). On `GuestSkills` only the short run above and the composition test have run.
 4. **`do_take` takes every loose tart pan** (worktop, stove top, placemat) before the kitchen's `do_take` sees it. If the kitchen's flow needs its own pick for pans on the worktop, the two have to agree on which skill owns that case.
 5. **Wall time:** a pushed pass is 28–53 s, and serving a pan from the kitchen is about 80–110 s (pass in plus put). Four serving trips and the door search are about 10–12 minutes of the reference trace.
+
+## Phase 6 as built
+
+Files:
+- `owb/bench/baselines/guest_dessert_skills_full.py`: `GuestSkillsFull(GuestNavSkills, GuestSkills)`, `GuestChefFull(GuestNav, GuestChef)`, `GuestTargetsFull(NavTargetsMixin, GuestTargets)` and `GuestDriverFull` (the kitchen's EnvView driver with the navigation layer's monitors). The classes are named, not built by the mixins' hooks, so the MRO is fixed: `GuestSkillsFull, GuestNavSkills, GuestSkills, Skills` and `GuestChefFull, GuestNav, GuestChef, FullChef, MixChef, LockChef, Chef`.
+- `owb/bench/baselines/guest_dessert_model.py`: the lemon tart's model baselines (`GuestModelPolicy`, `GuestSkillPolicy`) with `name_card`, `room` and `time_of_day` added to the text allowlist (`TEXT_CHANNELS`), `pass(door)` in the skill schema, and guest notes in the prompt guides. Nothing else of `info` reaches a model (a test checks for `guest_dessert`, `cards_read`, `session_break`, `instruction`).
+- `owb/scripts/guest_dessert_checkpoint.py`: `save/load/snapshot/restore` of everything needed to go on from a step.
+- `owb/scripts/guest_dessert_skill_oracle.py`: the skill oracle (horizon 250,000).
+- `tests/test_guest_dessert_full_skills.py`: 10 tests (allowlist, schema, sequence counts, composition, refusals reaching the kitchen, used-up items, checkpoint round trip, restore and continue).
+
+**Where the two halves did not meet** (`GuestSkillsFull`):
+- `take(punnet)`: `GuestNavSkills.do_take` accepts items and halves only; a fixture goes to `GuestSkills.do_take` (refused with a full hand).
+- `take(saucepan_j)` standing on the stove: off it to the worktop (`saucepan_to_counter`); `GuestSkills` called it "already out".
+- `take(saucepan_j | tart_pan_k)` in the fridge: `GuestSkills.do_take` sent everything in the fridge to the lemon tart's `fridge_take` (butter, egg and lemon only); now `saucepan_from_fridge` / `tart_pan_from_fridge`.
+- `add(lemon half, fridge)`: the lemon tart's skill (`half_to(..., "fridge")`); `GuestSkills.do_add` takes only the bowl and the saucepans.
+- Kitchen items keep `GuestTargets`' points; a piece used up and parked under the floor has none.
+
+**Checkpoints.** `Driver.snapshot` keeps qpos, qvel, time, the tracker, the controllers' goals and the oven clock. On top of that a checkpoint stores:
+- the model arrays changed at run time: `geom_contype`, `geom_conaffinity`, `body_gravcomp` (frozen and sleeping bodies) and `geom_rgba` (lump colours, the baker's draws);
+- data beyond qpos/qvel: `eq_active` (cut welds), `qacc_warmstart`, `ctrl`, `act`, applied forces, mocap;
+- the Python state of the mixer (made and pending lumps, frozen bodies' flags), the GuestBaker, the lemon Baker, the prep kit (cut flags, grain sleep, frozen grains), the knob order and the oven lock;
+- the environment's watch state (time of day, the break, door re-arming for openings and peeks, the held card and its pickup, the recipe channel, logs, consumed units, cleared cards, drops, decision count, homes);
+- the chef's own plain attributes and the driver's `said` log. A file is 130–330 KB.
+
+Restoring sets `mixer._frozen_key` to the current model, clears the flow-state and EnvView caches and re-senses.
+
+*Deviation: a restored run is not bit-identical to the uninterrupted one.* A restore into the same process repeats a random-action segment bit-exactly and gives the same skill feedback and latch steps. Continuing a skill-driven segment (a `pass` through a door) after a restore also gives the same feedback and latch steps, but the final digest differs from the uninterrupted run at float level (the base ends within 1 mm). Two restores of the same checkpoint agree with each other exactly. The test checks latches, feedback and the base within 1 mm. So checkpoints are for development; the reference trace must still be one continuous run from reset, replayed from its action log.
+
+**Oracle.** `python -m owb.scripts.guest_dessert_skill_oracle --seed 1 [--save-states DIR] [--resume FILE [--start I]] [--trace DIR | --verify DIR] [--stop-on-fail] [--no-offscreen]`. The sequence is built from `evaluator_meta`:
+- the door search goes nearest door first from the robot's start (fixed, so the sequence does not change on resume);
+- the cards are read, and the orders parsed from the read feedback;
+- the counts come from the orders (`needed`);
+- punnet takes are anonymous, and the oracle names the pieces in the order the punnet gives them.
+
+For seed 1 that is 14 morning skills and 248 in all. Checkpoints:
+- `DIR/sNNN.pkl` and `DIR/last.pkl` after every skill that did not fail (NNN is the next index);
+- `DIR/mNN_<milestone>.pkl` after every milestone;
+- `DIR/fail.pkl` after a failed skill, so that a failure never overwrites the last good state.
+
+"refused: it is already out" counts as benign only for an item standing on the worktop. Example: two pans that came out of the drawer together. The same refusal for an item that fell to the floor stops the run.
+
+### Phase 6 development log
+
+The oracle was run on seed 1 one stage at a time from checkpoints (`runs/oracle/ck_*`). Each entry gives the failure, then the fix, then the evidence for it. The changes are all in `GuestChef` (`owb/scripts/guest_dessert_full.py`) and the oracle. No lemon tart file was changed.
+
+1. **A failed skill overwrote `last.pkl`.** The oracle now writes `fail.pkl` after a failure, and `sNNN.pkl` after every good skill.
+2. **Pans drawer pushed half in.** A take bumped the pans drawer (`stack_1_main_group_4`) part of the way in; the next pick could not reach (z error 0.18 m). `lift_from_drawer` now pulls the drawer out again (to 0.52 m) when it is less than 0.40 m out. It calls the class's `open_drawer`, because the stubs on `doors_disabled` instances would skip it.
+3. **Saucepans out of the full drawer.** A side pinch of a cup wall took two pans at once. A left-wall pick ran into the drawer side, and a pinch 14 or 22 mm below the rim slipped. Now `saucepan_from_drawer` uses a narrow pinch, fingers opened to 3 cm, 30 mm below the rim. It takes whichever cup wall has more room (drawer walls and neighbours) and checks that no other pan came up with it. Dev runs: 2 of 2. In the oracle, saucepan to saucepan_3 came out 4 of 4. Tart pans use a vertical side-wall pinch with the base set back by the stance gap; once the saucepans are out, 4 of 4.
+4. **Oven back row: the tray was dragged in.** The pan crossed the tray's front edge low and pulled the tray in with it. `pan_slide_in` / `pan_slide_out` now lift the pan to the sliding height in front of the edge first. They measure the pan's offset in the pinch again before the slide and before each descent (the pan hangs lower than the grasp offset says). `--check oven`: 2 of 2 (crusts_loaded, crusts_out).
+5. **Tip from a saucepan.** The lemon tart's tip pitches the hand 90 deg, and the lump was lost. Dev runs (`runs/dev/tip_*`) by pitch:
+   - 35 deg: 3 of 3 lumps into the pan.
+   - 40 and 45 deg: `tarts_filled` latched while the lump was still in the saucepan. The latch counts a lump passing over the pan, a false latch.
+   - 50 deg or more: the lump was lost.
+
+   A tip from the stove, 54 cm from the pan, missed. `tip_into` for a saucepan is now `tip_by_wall`: the lemon tart's `tip_onto` at 35 deg. It runs after `tip_stage`, which first moves the saucepan to 22 cm beside the pan. The skill checks that the lump ends in the pan. `--check tip`: 2 of 2.
+6. **Fridge layout.**
+   - Tart pans in the lower shelf's back row (26 cm deep) put the elbow on its stop. They now go in the front row, slid in by a right-wall pinch; a left-wall pinch at slot 0 ran into the fridge's side wall. Fridge check: 4 of 4 tart pans in.
+   - Saucepans by the handle from above missed: the handle is 1 cm wide and rising, and the grip ended under it. They now go on the upper shelf's front row by a pitched side pinch of the cup, torso up 0.25 m. With the row centred on the shelf, 3 of 4 went in; at slot 3 (x 4.80) the elbow hit its stop and the saucepan fell. The row is now packed against the left wall (pitch 0.135 m).
+7. **Butter grips.** The guest's butters are RawPiece stand-ins. Top grasps closed to 9-10 mm and held them askew. `GRIP_NARROWER["butter"] = 0.009` fixed it (direct take: ok). Butter_2 was then set on top of butter_1, so `piece_spot` now checks the separation from every piece on the worktop. If needed it falls back to a 2 cm grid search in the worktop zones, away from the appliances.
+8. **Dishwasher.**
+   - Loading: the second saucepan was placed at the rack's left end. The rack was pushed in and the pan fell. `rack_pref` / `rack_spot` now give saucepans fixed spots along the rack (`RACK_SPOTS`, right to left): 3 of 3 on the rack, and the rack pushed in.
+   - Unloading: "not on the rack". The sensed hold is "hand within 6 cm", not contact; `on_rack` now tests that the gripper is not gripping the pan. The first saucepan came off the rack, but the second did not: its handle pick failed again and again, the rack moved, and it fell (`--check dishwasher`, repeat 0).
+9. **Strawberries dropped on the way to the far worktop.** With all eight pans, the tools and the ingredients out, the worktop by the fridge was full. `piece_spot` sent the pieces to x 2.17, and on that long drive they slipped out of a top grasp.
+   - The oracle now stands the empty saucepans on the stove right after the pans drawer closes; burners are off, and nothing latches before `fillings_mixed`.
+   - Each saucepan comes off the stove just before its filling and goes back after its stir.
+   - A strawberry held at its middle hung 7 mm under the fingers and fell out as the base set off. The punnet piece is now gripped 5 mm below its middle (`PUNNET_GRIP_Z`). The held piece goes to the worktop at `HOLD_VMAX` (`drive_gently`). From checkpoint s055, the four variants of the second strawberry take gave:
+     - retry-lower rule off, middle grasp: dropped;
+     - rule on (`TOP_GRIP_MIN` 0.45), middle grasp: dropped on the worktop;
+     - rule off, 5 mm lower: ok;
+     - rule on, 5 mm lower: ok, after two regrasps.
+
+     The rule is off (`TOP_GRIP_MIN` 0).
+10. **The lemon fell to the floor.** Its worktop spot was at x 4.15, beside the open fridge. The hand stopped 18 cm short and let go. `piece_spot` keeps pieces left of x 4.10 (`PIECE_X_MAX`).
+11. A phase 5 test asserted the old fridge layout (tart pans behind the saucepans on one shelf). `test_stove_and_fridge_slots` now checks the phase 6 layout.

@@ -123,6 +123,10 @@ def kitchen_sequence(env, orders, living):
         if homes[n] != "dishwasher":
             seq += fetch([n], n)
     seq += fetch(pans, "saucepan")
+    # the empty saucepans wait on the stove (burners off; nothing latches before fillings_mixed):
+    # the worktops cannot hold them, the tart pans and every ingredient and fruit piece at once
+    # (spec, Phase 6 development log)
+    seq += [S("put", ("item", s), ("fixture", "stove")) for s in gprep.SAUCEPANS]
     in_dw = [n for n in ("bowl", "whisk") if homes[n] == "dishwasher"]
     if in_dw:
         seq += fetch(in_dw, in_dw[0])
@@ -172,6 +176,7 @@ def kitchen_sequence(env, orders, living):
     straw_halves = [f"{s}:{i}" for s in straws for i in (0, 1)]
     for j, s in enumerate(gprep.SAUCEPANS):
         kind = kinds[j]
+        seq += [S("take", ("item", s))]  # off the stove onto the worktop
         seq += [S("pour", ("item", "egg"), ("item", s)), S("pour", ("item", "sugar"), ("item", s)),
                 S("add", ("half", f"{gprep.BUTTERS[j]}:0"), ("item", s))]
         if kind == "lemon":
@@ -180,8 +185,7 @@ def kitchen_sequence(env, orders, living):
             seq += [S("add", ("half", straw_halves.pop(0)), ("item", s)) for _ in range(4)]
         else:
             seq += [S("put", ("item", blues.pop(0)), ("item", s)) for _ in range(5)]
-        seq += [S("stir", ("item", s))]
-    seq += [S("put", ("item", s), ("fixture", "stove")) for s in gprep.SAUCEPANS]
+        seq += [S("stir", ("item", s)), S("put", ("item", s), ("fixture", "stove"))]
     seq += [S("take", ("item", s)) for s in gprep.SAUCEPANS]
     # ---- before the break: pans chilled, ingredients home, tools washed and home
     for n in ("flour", "sugar"):
@@ -461,7 +465,10 @@ def main():
         if skills.last_error and not skills.last_error.startswith("refused"):
             print(json.dumps(dict(i=i, trace=skills.driver.said[-12:])), flush=True)
         i += 1
-        benign = skills.last_error in ("refused: it is already out",)  # e.g. a pan that came out with its neighbour
+        # "already out" is benign only for an item standing on the worktop (it came out with a
+        # neighbour); one on the floor is a failure
+        benign = (skills.last_error == "refused: it is already out" and target[0] == "item"
+                  and target[1] in env._sense_flow()["on_counter"])
         if args.save_states:
             if skills.last_error and not benign:
                 # the state after a failed skill: for a look, not to go on from (last.pkl stays the last good one)
