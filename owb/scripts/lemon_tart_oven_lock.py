@@ -53,6 +53,7 @@ class LockChef(Chef):
         d = self.d
         hinge, top = self.oven_door_geom()
         self.home()
+        self.torso_down()
         self.drive(self.OVEN_X, -1.13)
         handle = d.geom_pos(self.HANDLE)
         R = self.hook_R(np.deg2rad(60))
@@ -119,6 +120,7 @@ class LockChef(Chef):
         """Push the button in with the closed fingertips."""
         d = self.d
         self.home()
+        self.torso_down()
         button = self.button_pos()
         self.drive(button[0], -1.08)
         pitch = np.deg2rad(20)
@@ -147,6 +149,7 @@ class LockChef(Chef):
         d = self.d
         hinge, top = self.oven_door_geom()
         self.home()
+        self.torso_down()
         self.drive(self.OVEN_X, -1.13)
         R = self.hook_R(np.deg2rad(60))
         d.set_gripper(True, steps=6)
