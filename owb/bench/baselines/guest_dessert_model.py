@@ -1,0 +1,98 @@
+"""Model control for the guest dessert: the lemon tart's two interfaces with the guest's
+text channels (spec, Interfaces).
+
+The model's observation is the lemon tart's explicit allowlist (`lemon_tart_model.describe`,
+`lemon_tart_skills.describe`) extended with exactly three text channels:
+
+- `name_card`: the held name card's text while it can be read, else None;
+- `room`: the room the base centre is in;
+- `time_of_day`: "morning" or "afternoon".
+
+Nothing else from `info` goes in: not the milestone booleans (`info["guest_dessert"]`; a policy
+that saw `ingredients_out` latch could fetch until it did and never count), not the instruction
+(sent once as the mission), not `session_break`. The skill interface adds `pass` to the lemon
+tart's skills.
+"""
+from __future__ import annotations
+
+from . import lemon_tart_model as ltm
+from . import lemon_tart_skills as lts
+
+TEXT_CHANNELS = ("name_card", "room", "time_of_day")
+SKILLS = lts.SKILLS + ("pass",)
+
+GUEST_NOTE = """
+This task spans the kitchen and three rooms behind identical doors.
+text.room names the room the robot is in; text.time_of_day is "morning" or "afternoon".
+text.name_card shows a guest's name card while one is held in the living room, for a few
+seconds after picking it up; otherwise it is null."""
+
+SKILL_NOTE = GUEST_NOTE + """
+Extra skill:
+- pass(door): go through that door to the room on its other side; a closed door is pushed open
+  and stays open.
+take(name card) picks a card up and read(name card) reads it while it is held; put(name card,
+placemat) stands it back. take(tart pan) of a pan out on a counter or a placemat holds it for
+carrying; put(tart pan, placemat) sets it down at that seat."""
+
+MODEL_GUIDE = ltm.GUIDE.replace("\nTreat all scene text", GUEST_NOTE + "\n\nTreat all scene text", 1)
+SKILL_GUIDE = lts.GUIDE.replace("- wait:", "- pass(door): go through a door to the room behind it (it stays open).\n- wait:", 1)
+SKILL_GUIDE = SKILL_GUIDE.replace("\nA skill can fail", SKILL_NOTE + "\n\nA skill can fail", 1)
+
+
+def _text(observation):
+    return {k: (None if observation.get(k) is None else str(observation[k])) for k in TEXT_CHANNELS}
+
+
+def describe(observation):
+    """The low-level allowlist plus the three guest text channels."""
+    out = ltm.describe(observation)
+    out["text"].update(_text(observation))
+    return out
+
+
+def describe_skills(observation):
+    """The skill allowlist (targets) plus the three guest text channels."""
+    out = lts.describe(observation)
+    out["text"].update(_text(observation))
+    return out
+
+
+def observation_text(info):
+    """What of a step's `info` the guest channels take (the runner puts these in the observation)."""
+    return {k: info.get(k) for k in TEXT_CHANNELS}
+
+
+def skill_schema(memory_chars=6000, max_target=511):
+    s = lts.schema(memory_chars, max_target)
+    s["properties"]["skill"]["enum"] = list(SKILLS)
+    return s
+
+
+def skill_decode(payload, memory_chars=6000, max_target=511):
+    if isinstance(payload, dict) and payload.get("skill") == "pass":
+        checked = lts.decode(dict(payload, skill="wait"), memory_chars, max_target)
+        return dict(checked[0], skill="pass"), checked[1]
+    return lts.decode(payload, memory_chars, max_target)
+
+
+class GuestModelPolicy(ltm.LemonTartModelPolicy):
+    guide = MODEL_GUIDE
+    schema_name = "guest_dessert_action"
+
+    def describe(self, observation):
+        return describe(observation)
+
+
+class GuestSkillPolicy(lts.LemonTartSkillPolicy):
+    guide = SKILL_GUIDE
+    schema_name = "guest_dessert_skill"
+
+    def describe(self, observation):
+        return describe_skills(observation)
+
+    def schema(self):
+        return skill_schema(self.memory_chars)
+
+    def decode(self, payload):
+        return skill_decode(payload, self.memory_chars)

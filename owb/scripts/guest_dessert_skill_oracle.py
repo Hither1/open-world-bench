@@ -1,0 +1,497 @@
+"""Run the guest dessert's assisted skills in a scripted order (no model) and check what
+they latch (spec, Phase 6; modelled on `lemon_tart_skill_oracle`).
+
+    MUJOCO_GL=egl PYTHONPATH=. python -m owb.scripts.guest_dessert_skill_oracle --seed 1 --no-offscreen \
+        --save-states runs/oracle/s1
+
+The sequence is built from the evaluator meta, the way an agent that knew the world's rules
+would act, but nothing it could not find out is given to the skills:
+
+- the door search tries the doors nearest first from the start pose, and stops at the
+  living room (the door mapping decides only when the search stops);
+- the orders are parsed from what `read(name card)` returned, not from the meta (the
+  meta is used only as a check, and as the fallback when resuming past the reading with a
+  checkpoint that has no orders);
+- the fruit counts follow from the orders and the recipe card's rule (half a lemon,
+  2 strawberries, 5 blueberries per tart);
+- homes and the knob order come from the meta, as in the lemon tart's oracle.
+
+Target visibility is bypassed (as in the lemon tart's oracle): only skill execution is tested.
+
+Checkpoints (`--save-states DIR`): after every skill that latched a milestone,
+DIR/mNN_<milestone>.pkl (NN the number of milestones latched); after every skill that did not
+fail, DIR/last.pkl and DIR/sNNN.pkl (NNN the next skill's index); after a failed one, DIR/fail.pkl
+(its index: to look at, last.pkl stays the last good state). Each holds everything `guest_dessert_checkpoint` saves, the index of the next skill and
+the orders. `--resume FILE` starts from one (with `--start I` to override the next index).
+
+`--trace DIR` records a reference trace from reset (every native 12-D action, one row per
+skill with the state digest after it, a manifest with the code commit and source hashes);
+`--verify DIR` replays it in a new environment and writes DIR/verification.json, as in
+the lemon tart.
+"""
+from __future__ import annotations
+
+import argparse
+import gzip
+import json
+import os
+import re
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+import numpy as np
+
+from owb.scripts import guest_dessert_checkpoint as ckpt
+from owb.scripts.lemon_tart_skill_oracle import ACTIONS, digest, git_commit, plain, sha, write_json
+
+ROOT = Path(__file__).resolve().parents[2]
+HORIZON = 250_000
+TRACE_SOURCES = ("owb/tasks/guest_dessert_env.py", "owb/tasks/guest_dessert_flow.py", "owb/tasks/guest_dessert_mix.py",
+                 "owb/tasks/guest_dessert_prep.py", "owb/tasks/guest_dessert_world.py",
+                 "owb/bench/baselines/guest_dessert_skills.py", "owb/bench/baselines/guest_dessert_skills_full.py",
+                 "owb/scripts/guest_dessert_full.py", "owb/scripts/guest_dessert_nav.py",
+                 "owb/scripts/guest_dessert_checkpoint.py", "owb/scripts/guest_dessert_skill_oracle.py",
+                 "owb/tasks/lemon_tart_env.py", "owb/tasks/lemon_tart_flow.py", "owb/bench/baselines/lemon_tart_skills.py",
+                 "owb/scripts/lemon_tart_full.py", "owb/scripts/lemon_tart_reference.py")
+PER_TART = {"lemon": 0.5, "strawberry": 2, "blueberry": 5}
+CARD = re.compile(r'"([^":]+): (lemon|strawberry|blueberry) tart"')
+
+
+def S(skill, target, dest=None, direction="none"):
+    return (skill, target, dest, direction)
+
+
+def needed(orders):
+    """Fruit to take for these orders (the recipe card's rule)."""
+    n = {k: sum(1 for v in orders.values() if v == k) for k in PER_TART}
+    return {"lemon": -(-n["lemon"] // 2), "strawberry": 2 * n["strawberry"], "blueberry": 5 * n["blueberry"]}
+
+
+def search_order(env):
+    """The doors, nearest first from where the robot started (its reset pose, so that the
+    sequence does not depend on where the robot is now)."""
+    from owb.tasks import guest_dessert_world as world
+
+    p = np.asarray(env.init_robot_base_pos, float)[:2]
+    return sorted(world.DOORS, key=lambda d: float(np.linalg.norm(world.door_geometry(d)["origin"] - p)))
+
+
+def morning_rooms(env):
+    """Door search, the four name cards, back to the kitchen."""
+    rooms = env.evaluator_meta()["guest_dessert_doors"]
+    seq = []
+    living = None
+    for door in search_order(env):
+        seq.append(S("pass", ("door", door)))
+        if rooms[door] == "living room":
+            living = door
+            break
+        seq.append(S("pass", ("door", door)))
+    for k in range(4):
+        card = f"name_card_{k}"
+        seq += [S("take", ("item", card)), S("read", ("item", card)), S("put", ("item", card), ("seat", f"seat_{k}"))]
+    seq.append(S("pass", ("door", living)))
+    return seq, living
+
+
+def kitchen_sequence(env, orders, living):
+    """Everything after the name cards: a correct order of skills for these orders."""
+    from owb.tasks import guest_dessert_prep as gprep
+
+    homes = dict(env.homes)
+    drawers = {x.name for x in env.drawers}
+    knobs = list(env.knob_state()["order"])
+    need = needed(orders)
+    kinds = [orders[f"seat_{j}"] for j in range(4)]  # saucepan_j and tart_pan_j make seat_j's tart
+
+    def box(name):
+        home = homes[name]
+        if home in ("fridge", "dishwasher"):
+            return ("fixture", home)
+        return ("drawer" if home in drawers else "cabinet", home)
+
+    def fetch(names, home_of):
+        b = box(home_of)
+        return [S("open", b)] + [S("take", ("item", n)) for n in names] + [S("close", b)]
+
+    fridge, dw, fdrawer = ("fixture", "fridge"), ("fixture", "dishwasher"), ("fixture", "fridge_drawer")
+    seq = [S("open", box("recipe_card")), S("read", ("item", "recipe_card")), S("close", box("recipe_card"))]
+    # ---- tools (tools_out), then the ingredients (ingredients_out)
+    pans = list(gprep.SAUCEPANS) + list(gprep.TART_PANS)
+    for n in ("knife", "whisk", "bowl"):
+        if homes[n] != "dishwasher":
+            seq += fetch([n], n)
+    seq += fetch(pans, "saucepan")
+    in_dw = [n for n in ("bowl", "whisk") if homes[n] == "dishwasher"]
+    if in_dw:
+        seq += fetch(in_dw, in_dw[0])
+    for n in ("flour", "sugar"):
+        seq += fetch([n], n)
+    lemons = list(gprep.LEMONS[:need["lemon"]])
+    seq += [S("open", fridge)] + [S("take", ("item", b)) for b in gprep.BUTTERS] + [S("take", ("item", "egg"))]
+    seq += [S("take", ("item", n)) for n in lemons]
+    if need["strawberry"] or need["blueberry"]:
+        seq += [S("open", fdrawer)]
+        seq += [S("take", ("fixture", "strawberry_punnet"))] * need["strawberry"]
+        seq += [S("take", ("fixture", "blueberry_punnet"))] * need["blueberry"]
+        seq += [S("close", fdrawer)]
+    seq += [S("close", fridge)]
+    # the punnet takes are anonymous: the oracle names the pieces in the order the punnet gives them
+    straws = [f"<strawberry:{i}>" for i in range(need["strawberry"])]
+    blues = [f"<blueberry:{i}>" for i in range(need["blueberry"])]
+    # ---- cuts
+    seq += [S("cut", ("item", b)) for b in gprep.BUTTERS]
+    seq += [S("cut", ("item", n)) for n in lemons] + [S("cut", ("item", s)) for s in straws]
+    # ---- four crusts, one at a time
+    for k, pan in enumerate(gprep.TART_PANS):
+        seq += [S("pour", ("item", "flour"), ("item", "bowl")), S("pour", ("item", "sugar"), ("item", "bowl")),
+                S("add", ("half", f"{gprep.BUTTERS[k]}:1"), ("item", "bowl")), S("stir", ("item", "bowl")),
+                S("tip", ("item", "bowl"), ("item", pan))]
+
+    def oven_in():
+        return ([S("press", ("fixture", "oven_button")), S("open", ("fixture", "oven_door")),
+                 S("slide", ("fixture", "oven_rack"), None, "out")]
+                + [S("put", ("item", p), ("fixture", "oven_door")) for p in gprep.TART_PANS]
+                + [S("close", ("fixture", "oven_door"))])
+
+    def oven_out():
+        # slots fill back row first (tart_pan, tart_pan_1), so the front row comes out first
+        order = list(gprep.TART_PANS[2:]) + list(gprep.TART_PANS[:2])
+        return ([S("press", ("fixture", "oven_button")), S("open", ("fixture", "oven_door")),
+                 S("slide", ("fixture", "oven_rack"), None, "out")]
+                + [S("take", ("item", p)) for p in order] + [S("close", ("fixture", "oven_door"))])
+
+    def bake():
+        return ([S("turn", ("knob", k), None, "up") for k in knobs]
+                + [S("turn", ("knob", k), None, "down") for k in reversed(knobs)])
+
+    seq += oven_in() + bake() + oven_out()
+    # ---- four fillings: saucepan_j for seat_j's kind
+    lemon_halves = [f"{n}:{i}" for n in lemons for i in (0, 1)]
+    straw_halves = [f"{s}:{i}" for s in straws for i in (0, 1)]
+    for j, s in enumerate(gprep.SAUCEPANS):
+        kind = kinds[j]
+        seq += [S("pour", ("item", "egg"), ("item", s)), S("pour", ("item", "sugar"), ("item", s)),
+                S("add", ("half", f"{gprep.BUTTERS[j]}:0"), ("item", s))]
+        if kind == "lemon":
+            seq += [S("add", ("half", lemon_halves.pop(0)), ("item", s))]
+        elif kind == "strawberry":
+            seq += [S("add", ("half", straw_halves.pop(0)), ("item", s)) for _ in range(4)]
+        else:
+            seq += [S("put", ("item", blues.pop(0)), ("item", s)) for _ in range(5)]
+        seq += [S("stir", ("item", s))]
+    seq += [S("put", ("item", s), ("fixture", "stove")) for s in gprep.SAUCEPANS]
+    seq += [S("take", ("item", s)) for s in gprep.SAUCEPANS]
+    # ---- before the break: pans chilled, ingredients home, tools washed and home
+    for n in ("flour", "sugar"):
+        seq += [S("open", box(n)), S("put", ("item", n), box(n)), S("close", box(n))]
+    seq += [S("open", fridge)]
+    seq += [S("put", ("item", p), fridge) for p in gprep.TART_PANS]
+    seq += [S("put", ("item", s), fridge) for s in gprep.SAUCEPANS]
+    seq += [S("put", ("item", "egg"), fridge)] + [S("add", ("half", h), fridge) for h in lemon_halves]
+    seq += [S("close", fridge)]
+    seq += [S("open", dw)] + [S("put", ("item", n), dw) for n in ("bowl", "whisk", "knife") if homes[n] != "dishwasher"]
+    seq += [S("put", ("item", n), dw) for n in ("bowl", "whisk") if homes[n] == "dishwasher"]
+    seq += [S("close", dw), S("open", dw)]
+    for n in ("whisk", "knife", "bowl"):
+        if homes[n] != "dishwasher":
+            seq += [S("open", box(n)), S("put", ("item", n), box(n)), S("close", box(n))]
+    seq += [S("close", dw)]
+    # ---- afternoon: out of the fridge, fill, bake again
+    seq += [S("open", fridge)] + [S("take", ("item", s)) for s in gprep.SAUCEPANS]
+    seq += [S("take", ("item", p)) for p in gprep.TART_PANS] + [S("close", fridge)]
+    seq += [S("tip", ("item", s), ("item", p)) for s, p in zip(gprep.SAUCEPANS, gprep.TART_PANS)]
+    seq += oven_in() + bake() + oven_out()
+    # ---- saucepans through the dishwasher (3 + 1) and home
+    pans_home = box("saucepan")
+    first, last = list(gprep.SAUCEPANS[:3]), gprep.SAUCEPANS[3]
+    seq += [S("open", dw)] + [S("put", ("item", s), dw) for s in first] + [S("close", dw), S("open", dw)]
+    seq += [S("open", pans_home)] + [S("put", ("item", s), pans_home) for s in first]
+    seq += [S("put", ("item", last), dw), S("close", dw), S("open", dw), S("put", ("item", last), pans_home),
+            S("close", pans_home), S("close", dw)]
+    # ---- serve: one tart per trip
+    for j, pan in enumerate(gprep.TART_PANS):
+        seq += [S("take", ("item", pan)), S("pass", ("door", living)), S("put", ("item", pan), ("seat", f"seat_{j}"))]
+        if j < 3:
+            seq += [S("pass", ("door", living))]
+    return seq
+
+
+def orders_from(said_rows):
+    """seat -> kind, from the read feedback of name_card_k (card k stands at seat_k)."""
+    out = {}
+    for card, said in said_rows:
+        for line in said:
+            m = CARD.search(line)
+            if m:
+                out[f"seat_{int(card.rsplit('_', 1)[-1])}"] = m.group(2)
+    return out
+
+
+def make_env(seed, offscreen=False, horizon=HORIZON):
+    from owb.tasks.guest_dessert_env import GuestDessert
+
+    env = GuestDessert(has_renderer=False, has_offscreen_renderer=offscreen, use_camera_obs=False, seed=seed,
+                       horizon=horizon, renderer="mujoco")
+    env.reset()
+    return env
+
+
+def milestones(env):
+    return dict(env.evaluator_state()["milestones"])
+
+
+def verify_trace(directory, offscreen=False):
+    directory = Path(directory)
+    manifest = json.loads((directory / "manifest.json").read_text())
+    summary = json.loads((directory / "summary.json").read_text())
+    if sha(directory / ACTIONS) != summary["actions_sha256"]:
+        raise RuntimeError("action log hash differs from the summary")
+    env = make_env(manifest["seed"], offscreen=offscreen, horizon=manifest["environment_horizon"])
+    result = dict(verified=False, seed=manifest["seed"], code_commit=manifest["code_commit"],
+                  actions_sha256=summary["actions_sha256"])
+    try:
+        if digest(env) != manifest["initial_digest"]:
+            raise RuntimeError("initial state differs on replay")
+        steps = rows = 0
+        latch_steps = {}
+        with gzip.open(directory / ACTIONS, "rt") as f:
+            for line in f:
+                row = json.loads(line)
+                for native in row["native"]:
+                    env.step(np.array(native, dtype=np.float64))
+                    steps += 1
+                    for k, v in milestones(env).items():
+                        if v and k not in latch_steps:
+                            latch_steps[k] = steps
+                rows += 1
+                if steps != row["control_step"]:
+                    raise RuntimeError(f"row {rows}: control step {steps}, recorded {row['control_step']}")
+                if digest(env) != row["digest"]:
+                    raise RuntimeError(f"replay diverged by the end of skill {row['i']} (row {rows}, step {steps})")
+                done = sorted(k for k, v in milestones(env).items() if v)
+                if done != sorted(row["milestones"]):
+                    raise RuntimeError(f"milestones differ after skill {row['i']}: {done} vs {row['milestones']}")
+        final = milestones(env)
+        if digest(env) != summary["final_digest"] or final != summary["milestones"]:
+            raise RuntimeError("final state differs on replay")
+        if summary.get("latch_steps") and latch_steps != summary["latch_steps"]:
+            raise RuntimeError("latch steps differ on replay")
+        result.update(verified=True, success=bool(env.evaluator_state()["success"]), checked_rows=rows,
+                      checked_control_steps=steps, checked_state_digests=True, checked_milestones_per_skill=True,
+                      latch_steps=latch_steps, final_digest=digest(env), milestones_completed=sum(final.values()),
+                      milestones_required=len(final), replayed_utc=datetime.now(timezone.utc).isoformat(),
+                      scope="Feasibility and deterministic replay of the scripted skill oracle; "
+                            "not evidence of learned planning or memory")
+    except RuntimeError as e:
+        result["error"] = str(e)
+    finally:
+        env.close()
+    write_json(directory / "verification.json", result)
+    return result
+
+
+class Oracle:
+    def __init__(self, env, skills, args):
+        self.env, self.skills, self.args = env, skills, args
+        self.orders = None
+        self.reads = []  # (card, feedback) of every name-card read
+        self.punnet = {"strawberry": [], "blueberry": []}  # pieces in the order the punnet gave them
+        self.living = None
+
+    def resolve(self, key):
+        """`<strawberry:i>`: the i-th strawberry the punnet gave."""
+        if key is None:
+            return None
+        cls, name = key
+        m = re.fullmatch(r"<(strawberry|blueberry):(\d+)>(.*)", name)
+        if m:
+            return (cls, self.punnet[m.group(1)][int(m.group(2))] + m.group(3))
+        return key
+
+    def sequence(self):
+        if self.living is None:
+            self.head, self.living = morning_rooms(self.env)
+        if self.orders is None:
+            return self.head, None
+        if getattr(self, "_full", None) is None:
+            self._full = self.head + kitchen_sequence(self.env, self.orders, self.living)
+        return self._full, True
+
+
+def main():
+    from owb.bench.baselines.guest_dessert_skills_full import GuestSkillsFull
+    from owb.bench.baselines import lemon_tart_model as ltm
+    from owb.tasks import guest_dessert_prep as gprep
+
+    p = argparse.ArgumentParser()
+    p.add_argument("--seed", type=int, default=1)
+    p.add_argument("--steps", type=int, default=None, help="Stop before this skill index")
+    p.add_argument("--retries", type=int, default=2, help="Retries of a skill that failed (not refused)")
+    p.add_argument("--save-states", default=None, help="Directory: checkpoints after each milestone and last.pkl")
+    p.add_argument("--resume", default=None, help="A checkpoint: start from it")
+    p.add_argument("--start", type=int, default=None, help="With --resume: index of the first skill to run")
+    p.add_argument("--stop-on-fail", action="store_true", help="Stop at the first skill that still fails after retries")
+    p.add_argument("--no-offscreen", action="store_true", help="Build without the offscreen renderer (no GPU)")
+    p.add_argument("--trace", default=None, help="Directory: record a reference trace from reset")
+    p.add_argument("--verify", default=None, help="Directory of a trace: replay it and write verification.json")
+    p.add_argument("--verbose", action="store_true")
+    args = p.parse_args()
+    if args.verify:
+        print(json.dumps(verify_trace(args.verify, offscreen=not args.no_offscreen), indent=2), flush=True)
+        return
+    if args.trace and args.resume:
+        p.error("--trace records a run from reset: no --resume")
+    env = make_env(args.seed, offscreen=not args.no_offscreen)
+    skills = GuestSkillsFull(env, verbose=args.verbose)
+    senses = ltm.Senses(skills.env, ltm.Control(env))
+    skills.targets.visible = lambda key: True  # execution only, as in the lemon tart's oracle
+    ids = skills.targets.ids
+    meta = env.evaluator_meta()
+    print("homes:", json.dumps(env.homes), "knobs:", env.knob_state()["order"], "doors:",
+          json.dumps(meta["guest_dessert_doors"]), flush=True)
+    oracle = Oracle(env, skills, args)
+    start = 0
+    if args.resume:
+        snap = ckpt.load(args.resume, env, skills)
+        extra = snap.get("extra", {})
+        oracle.orders = extra.get("orders")
+        oracle.punnet = extra.get("punnet", oracle.punnet)
+        oracle.reads = extra.get("reads", [])
+        start = extra.get("next", 0) if args.start is None else args.start
+        print(f"resumed {args.resume}: next skill {start}, milestones {sum(milestones(env).values())}", flush=True)
+    steps = 0
+    raw = env.step
+    natives = []
+    initial = digest(env)
+
+    def counted(a):
+        nonlocal steps
+        steps += 1
+        if args.trace:
+            natives.append(np.asarray(a, dtype=np.float64).tolist())
+        return raw(a)
+
+    env.step = counted
+    stream = out = None
+    if args.trace:
+        out = Path(args.trace)
+        out.mkdir(parents=True, exist_ok=True)
+        commit, dirty = git_commit()
+        manifest = dict(task="guest_dessert", milestones_required=len(milestones(env)), seed=args.seed,
+                        policy="scripted skill oracle (owb.scripts.guest_dessert_skill_oracle)",
+                        retries_per_skill=args.retries, target_visibility="bypassed (execution only)",
+                        environment=dict(cls="owb.tasks.guest_dessert_env.GuestDessert", seed=args.seed,
+                                         horizon=HORIZON, renderer="mujoco",
+                                         has_offscreen_renderer=not args.no_offscreen),
+                        environment_horizon=HORIZON, homes=dict(env.homes), knob_order=list(env.knob_state()["order"]),
+                        doors=meta["guest_dessert_doors"], guests=meta["guest_dessert_guests"],
+                        action_dim=int(np.asarray(env.action_spec[0]).shape[0]), control_hz=float(env.control_freq),
+                        initial_digest=initial, code_commit=commit, code_dirty=dirty,
+                        sources={q: sha(ROOT / q) for q in TRACE_SOURCES}, actions_file=ACTIONS,
+                        recorded_utc=datetime.now(timezone.utc).isoformat())
+        write_json(out / "manifest.json", manifest)
+        stream = gzip.open(out / ACTIONS, "wt")
+    if args.save_states:
+        os.makedirs(args.save_states, exist_ok=True)
+
+    def extra(nxt):
+        return dict(next=nxt, orders=oracle.orders, punnet=oracle.punnet, reads=oracle.reads, seed=args.seed)
+
+    def record(i, retry, skill, target, dest, direction, said):
+        if stream is None:
+            return
+        done = [k for k, v in milestones(env).items() if v]
+        stream.write(json.dumps(dict(i=i, retry=retry, skill=skill, target=list(target), destination=list(dest) if dest else None,
+                                     direction=direction, feedback=said, error=skills.last_error, control_step=steps,
+                                     native=natives, milestones=done, digest=digest(env)), allow_nan=False) + "\n")
+        natives.clear()
+
+    latch_steps = {}
+    i = start
+    failed = None
+    t_run = time.time()
+    while True:
+        seq, complete = oracle.sequence()
+        if args.steps is not None and i >= args.steps:
+            break
+        if i >= len(seq):
+            if complete:
+                break
+            oracle.orders = orders_from(oracle.reads)
+            want = {s: g["kind"] for s, g in meta["guest_dessert_guests"].items()}
+            print("orders read:", json.dumps(oracle.orders), "meta:", json.dumps(want), flush=True)
+            if oracle.orders != want:
+                print("WARNING: the orders read differ from the meta's; the meta's are used", flush=True)
+                oracle.orders = want
+            continue
+        skill, target, dest, direction = seq[i]
+        target, dest = oracle.resolve(target), oracle.resolve(dest)
+        before = set(k for k, v in milestones(env).items() if v)
+        is_punnet = skill == "take" and target[0] == "fixture" and target[1].endswith("_punnet")
+        punnet_before = ({n: skills.chef.in_fridge_drawer(n) for n in gprep.STRAWBERRIES + gprep.BLUEBERRIES}
+                         if is_punnet else {})
+        action = dict(skill=skill, target=ids[target], destination=ids[dest] if dest else 0, direction=direction)
+        t0, s0 = time.time(), steps
+        said = skills.run(action) + senses.update()
+        record(i, 0, skill, target, dest, direction, said)
+        for retry in range(args.retries):
+            if not skills.last_error or skills.last_error.startswith("refused"):
+                break
+            print(json.dumps(dict(i=i, retry=retry + 1, error=skills.last_error, trace=skills.driver.said[-6:])), flush=True)
+            said = skills.run(action) + senses.update()
+            record(i, retry + 1, skill, target, dest, direction, said)
+        if is_punnet:
+            kind = target[1].split("_")[0]
+            got = [n for n, was in punnet_before.items() if was and not skills.chef.in_fridge_drawer(n)
+                   and gprep.kind_of(n) == kind]
+            oracle.punnet[kind] += got[:1]
+        if skill == "read" and target[1].startswith("name_card"):
+            oracle.reads.append((target[1], said))
+        done = [k for k, v in milestones(env).items() if v]
+        for k in done:
+            if k not in latch_steps:
+                latch_steps[k] = steps
+        new = [k for k in done if k not in before]
+        print(json.dumps(dict(i=i, skill=skill, target=target[1], dest=dest[1] if dest else None, direction=direction,
+                              feedback=said, error=skills.last_error, control_steps=steps - s0,
+                              wall=round(time.time() - t0, 1), milestones=len(done), new=new,
+                              t=datetime.now().strftime("%H:%M:%S"))), flush=True)
+        if skills.last_error and not skills.last_error.startswith("refused"):
+            print(json.dumps(dict(i=i, trace=skills.driver.said[-12:])), flush=True)
+        i += 1
+        benign = skills.last_error in ("refused: it is already out",)  # e.g. a pan that came out with its neighbour
+        if args.save_states:
+            if skills.last_error and not benign:
+                # the state after a failed skill: for a look, not to go on from (last.pkl stays the last good one)
+                ckpt.save(os.path.join(args.save_states, "fail.pkl"), env, skills, extra(i - 1))
+            else:
+                ckpt.save(os.path.join(args.save_states, "last.pkl"), env, skills, extra(i))
+                ckpt.save(os.path.join(args.save_states, f"s{i:03d}.pkl"), env, skills, extra(i))
+            if new:
+                ckpt.save(os.path.join(args.save_states, f"m{len(done):02d}_{new[-1]}.pkl"), env, skills, extra(i))
+        if skills.last_error and not benign and (args.stop_on_fail or skills.last_error.startswith("refused")):
+            failed = dict(i=i - 1, skill=skill, target=target, error=skills.last_error)
+            if args.stop_on_fail:
+                break
+    ev = env.evaluator_state()
+    final = milestones(env)
+    print("final milestones:", sum(final.values()), "of", len(final), json.dumps(final), flush=True)
+    print("success:", ev["success"], "control steps:", steps, "wall:", round(time.time() - t_run), flush=True)
+    if failed:
+        print("stopped at:", json.dumps(plain(failed)), flush=True)
+    if stream is not None:
+        stream.close()
+        summary = dict(seed=args.seed, success=bool(ev["success"]), milestones=final,
+                       milestones_completed=sum(final.values()), milestones_required=len(final),
+                       control_steps=steps, simulated_seconds=float(env.sim.data.time), latch_steps=latch_steps,
+                       final_digest=digest(env), actions_sha256=sha(out / ACTIONS), orders=oracle.orders,
+                       scores={k: ev["guest_dessert"].get(k) for k in ("fruit_counts", "door_return", "seat_binding")}
+                       if "guest_dessert" in ev else None)
+        write_json(out / "summary.json", summary)
+        print("trace written to", out, flush=True)
+
+
+if __name__ == "__main__":
+    main()

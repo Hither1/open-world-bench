@@ -568,31 +568,320 @@ class GuestChef(FullChef):
         The door must be open.
 
         The back row lies under the knob panel with the tray all the way out: pinching the
-        pan's near wall from above with the lemon tart's hand yaw puts the wrist (5 cm
-        towards the oven from the fingers) into the panel, and the pans land ~5 cm short;
-        a pan pushed back along the tray drags the tray in with it. So back-row pans are
-        held with the hand yawed half a turn (BACK_ROW_HEADING, spec Phase 5)."""
+        pan's near wall from above puts the hand, 20 cm long across the wall, into the panel,
+        and the pans land ~5 cm short; a pan pushed back along the tray drags the tray in with
+        it (spec, Phase 5). So back-row pans are held by a side wall with the hand pitched in
+        from the robot's side (`pan_to_back_slot`, Phase 6): the hand's long axis lies along
+        the panel, and the hand stays in front of it."""
         d = self.d
         k = self.free_oven_slot() if k is None else k
         if k is None:
             raise Failed("the oven rack is full")
         _, _, top = self.oven_tray()
         self.tray_to(top)
-        with self.pan_heading(self.BACK_ROW_HEADING if k < 2 else (1.0, 0.0)):
-            self.tart_pan_up(name)
+        if k < 2:
+            return self.pan_to_back_slot(name, k)
+        self.tart_pan_up(name)
         with self.alias(tart_pan=name):
             xy = self.oven_slot(k)
             self.grasp_off = d.obj_pos("tart_pan") - d.eef_pos()
-            self.drive(xy[0] - self.grasp_off[0], self.BACK_ROW_STANCE_Y if k < 2 else -1.20)
+            self.drive(xy[0] - self.grasp_off[0], -1.20)
             self.grasp_off = d.obj_pos("tart_pan") - d.eef_pos()
         self.pan_onto_tray_at(name, self.oven_slot(k))
+        self.check_on_slot(name, k)
+        self.home()
+        return k
+
+    def check_on_slot(self, name, k):
+        d = self.d
         if (not self.skills_on_body(name, self.OVEN_RACK) or self.held(name, 0.05) or d.obj_R(name)[2, 2] < 0.9):
             raise Failed(f"the {name} is not on the oven rack: {np.round(d.obj_pos(name), 3)}")
         got = d.obj_pos(name)[:2]
         if np.linalg.norm(got - self.oven_slot(k)) > 0.03:
             raise Failed(f"the {name} is at {np.round(got, 3)}, not on oven slot {k} {np.round(self.oven_slot(k), 3)}")
+
+    # ---- tart pans out of the pans drawer (phase 6) ----
+    DRAWER_REPULL = 0.40  # a drawer out less than this is pulled out again before a take
+
+    DRAWER_POT_OPEN = 0.03  # finger opening for a saucepan's wall in the drawer
+    DRAWER_POT_INSET = 0.005  # the pinch this far inside the wall's middle (the outer finger nearer it)
+    DRAWER_POT_DEPTH = 0.030  # the fingers' middle this far under the rim (0.014, 0.022: the left wall slips)
+    DRAWER_POT_RISE = 0.010  # m per step lifting it out
+
+    def saucepan_from_drawer(self, drawer):
+        """FullChef.lift_from_drawer's saucepan, with a narrow pinch: in the pans drawer the
+        cups' walls are 2.3 cm from the next pan's (and from the drawer's side), so the lemon
+        tart's wide-open wall pinch took two pans at once, and from the left it met the drawer's
+        side. The fingers open only DRAWER_POT_OPEN, on the wall (left or right) with more room
+        outside it, the base in line with that wall (phase 6)."""
+        d = self.d
+        handle, _ = self.drawer_state(drawer)
+        lo, hi, _, _ = self.drawer_box(drawer)
+        real = self.view.real("saucepan")
+        geo = self.env.vessel_geometry("saucepan")
+        Ro = d.obj_R("saucepan")
+        c = d.obj_pos("saucepan") + Ro @ np.asarray(geo["centre"], float)
+        rad = float(geo["radius"])
+        others = [self._raw_pos(n) for n in gprep.SAUCEPANS + gprep.TART_PANS
+                  if n != real and self._raw_in_drawer(n, drawer)]
+
+        def room(sx):
+            wall = c[0] + sx * rad
+            gaps = [(hi[0] if sx > 0 else -lo[0]) - sx * wall]
+            for o in others:
+                if abs(o[1] - c[1]) < 0.10 and sx * (o[0] - c[0]) > 0:
+                    gaps.append(sx * (o[0] - c[0]) - rad - 0.049)  # their walls (cup or pan, ~5 cm)
+            return min(gaps)
+
+        sx = max((-1.0, 1.0), key=room)
+        h = Ro[:2, 1] if Ro[1, 1] > 0 else -Ro[:2, 1]
+        h = h / np.linalg.norm(h)
         self.home()
+        self.lower_torso()
+        d.base_goto([float(c[0] + sx * rad), handle[1] - self.drawer_stance_gap(drawer, "saucepan")], np.pi / 2)
+        d.say(f"{real} out of {drawer}: its {'left' if sx < 0 else 'right'} wall ({room(sx):.3f} m clear)")
+        approach = np.array([0.0, 0.0, -1.0])
+        R = grip_R(approach, np.cross([0, 0, 1.0], [h[0], h[1], 0.0]))
+        for attempt in range(3):
+            c = d.obj_pos("saucepan") + d.obj_R("saucepan") @ np.asarray(geo["centre"], float)
+            g = np.array([c[0] + sx * (rad - 0.004 - self.DRAWER_POT_INSET), c[1], c[2] + geo["rim"] - self.DRAWER_POT_DEPTH])
+            z0 = float(d.obj_pos("saucepan")[2])
+            pre = g + np.array([0, 0, 0.10])
+            d.set_gripper(False, steps=4)
+            d.arm_to(pre, R, max_steps=140, tol=0.02, quiet=True)
+            self.open_fingers_to(self.DRAWER_POT_OPEN, steps=20)
+            d.arm_line(g, R, speed=0.007, max_steps=60, tol=0.006, quiet=True)
+            w = d.set_gripper(True)
+            d.arm_line(d.eef_pos() + np.array([0, 0, 0.03]), R, speed=0.006, max_steps=30, tol=0.006, quiet=True)
+            if d.obj_pos("saucepan")[2] > z0 + 0.015 and w > 0.002:
+                d.say(f"{real} pinched (fingers {1000 * w:.0f} mm)")
+                self.grasp_R, self.grasp_off = R, d.obj_pos("saucepan") - d.eef_pos()
+                break
+            d.say(f"{real}: drawer pinch missed (fingers {1000 * w:.1f} mm, err {np.round(d.eef_pos() - g, 3)}), again")
+            d.set_gripper(False, steps=6)
+            d.arm_line(pre, R, speed=0.012, max_steps=40, tol=0.02, quiet=True)
+        else:
+            raise Failed(f"could not get hold of the {real} in the drawer")
+        d.arm_line(d.eef_pos() + np.array([0, -0.06, 0.06]), speed=0.008, max_steps=40, tol=0.02, quiet=True)
+        d.arm_line([d.eef_pos()[0], d.eef_pos()[1], 1.26], speed=self.DRAWER_POT_RISE, max_steps=140, tol=0.02, quiet=True)
+        if d.obj_pos("saucepan")[2] < 0.95:
+            raise Failed(f"lost the {real} while lifting it out of the drawer")
+        for n in gprep.SAUCEPANS + gprep.TART_PANS:
+            if n != real and self._raw_pos(n)[2] > 0.90 and np.linalg.norm(self._raw_pos(n)[:2] - d.obj_pos("saucepan")[:2]) < 0.25:
+                raise Failed(f"the {n} came up with the {real}")
+        self.carry(fwd=0.40)
+
+    def _raw_pos(self, name):
+        """World position of `name` by its real name (whatever the aliases)."""
+        env = self.env._env
+        return np.array(env.sim.data.body_xpos[env.obj_body_id[name]])
+
+    def _raw_in_drawer(self, name, drawer):
+        return drawer in self.env._env._sense_flow()["inside"].get(name, set())
+
+    DRAWER_PAN_REACH = None  # if set, the base at least this far behind a tart pan in the drawer
+    DRAWER_PAN_PITCH = 90.0
+
+    def lift_from_drawer(self, drawer, name):
+        """FullChef.lift_from_drawer, except for a tart pan: FullChef pinches "a container" at its
+        middle, and the mini pan has no wall there. It is pinched by a side wall from above (the
+        left one first: the saucepans stood there and are out by now), the base far enough back
+        for the arm to reach down to the drawer floor."""
+        d = self.d
+        handle, out = self.drawer_state(drawer)
+        if out < self.DRAWER_REPULL:
+            # bumped part of the way in by an earlier take (the skills' drawer stays "open"):
+            # pulled out again (the class's own open_drawer: the skills disable the instance's)
+            d.say(f"drawer {drawer}: only {out:.3f} m out, pulled out again")
+            type(self).open_drawer(self, drawer, pull=0.52)
+            handle, out = self.drawer_state(drawer)
+        if name == "saucepan":
+            return self.saucepan_from_drawer(drawer)
+        if name != "tart_pan":
+            return super().lift_from_drawer(drawer, name)
+        self.home()
+        self.lower_torso()
+        p = d.obj_pos(name)
+        r = self.pan_r(name)
+        y = handle[1] - self.drawer_stance_gap(drawer, name)
+        if self.DRAWER_PAN_REACH is not None:
+            y = min(y, p[1] - self.DRAWER_PAN_REACH)
+        d.say(f"{name} in the drawer at {np.round(p, 3)}, handle {np.round(handle, 3)}, base y {y:.3f}")
+        for sx in (-1.0, 1.0):
+            p = d.obj_pos(name)
+            z0 = float(p[2])
+            d.base_goto([p[0] + sx * r, y], np.pi / 2)
+            try:
+                Chef.pick(self, name, pitch_deg=self.DRAWER_PAN_PITCH, heading=(0.0, 1.0),
+                          offset=(sx * (r - 0.0035), 0.0, 0.004), lift=0.04, back=0.10, hold_tol=0.2, tries=2)
+            except Failed:
+                self.home()
+                continue
+            if d.obj_pos(name)[2] > z0 + 0.02:
+                break
+            d.set_gripper(False)
+            d.arm_line(d.eef_pos() + np.array([0, 0, 0.10]), speed=0.012, max_steps=40, tol=0.02, quiet=True)
+            self.home()
+        else:
+            raise Failed(f"could not get hold of the {self.view.real(name)} in the drawer")
+        d.arm_line(d.eef_pos() + np.array([0, -0.06, 0.06]), speed=0.012, max_steps=30, tol=0.02, quiet=True)
+        d.arm_line([d.eef_pos()[0], d.eef_pos()[1], 1.08], speed=0.015, max_steps=70, tol=0.02, quiet=True)
+        if not self.held(name, 0.12):
+            raise Failed(f"lost the {self.view.real(name)} while lifting it out of the drawer")
+        self.carry(fwd=0.40)
+
+    # ---- side-wall pinch, pitched (the oven's back row; phase 6) ----
+    SIDE_PITCH = 50.0  # deg below horizontal; the hand comes in from the robot's side (+y)
+    SIDE_OPEN = 0.03  # finger opening before the pinch (the outer finger stays near the wall)
+    SIDE_CLEAR = 0.03  # free worktop needed outside the pinched wall
+    BACK_SLIDE_Z = 0.035  # the pan's bottom this far over its resting height while it slides in
+
+    def pan_r(self, name):
+        return 0.5 * float(self.env.objects[name].size[0])
+
+    def side_free(self, name, sx):
+        """Is the worktop free for SIDE_CLEAR outside the pan's left (sx -1) or right (+1) wall?"""
+        d = self.d
+        p = d.obj_pos(name)
+        x0 = p[0] + sx * self.pan_r(name)
+        pts = self.worktop_points(skip=(name,))
+        u = (pts[:, 0] - x0) * sx
+        sel = (np.abs(pts[:, 1] - p[1]) < 0.045) & (u > -0.002) & (u < self.SIDE_CLEAR + 0.01)
+        return not bool(sel.any())
+
+    def side_R(self, pitch=None):
+        a = np.deg2rad(self.SIDE_PITCH if pitch is None else pitch)
+        approach = np.array([0.0, np.cos(a), -np.sin(a)])
+        return grip_R(approach, [-1.0, 0.0, 0.0])
+
+    def side_pick(self, name, sx, back=0.10, lift=0.012):
+        """Pinch pan `name`'s left (sx -1) or right (+1) wall, the hand pitched SIDE_PITCH down
+        and coming in along +y, the fingers opening along x; lift it `lift`."""
+        d = self.d
+        R = self.side_R()
+        approach = R[:, 2]
+        r = self.pan_r(name)
+        for attempt in range(2):
+            z0 = float(d.obj_pos(name)[2])
+            c = d.obj_pos(name) + np.array([sx * (r - 0.0035), 0.0, 0.004])
+            pre = c - approach * back
+            d.set_gripper(False, steps=4)
+            d.arm_to(pre, R, max_steps=140, tol=0.02, quiet=True)
+            self.open_fingers_to(self.SIDE_OPEN, steps=20)
+            d.arm_line(c + approach * 0.004, R, speed=0.007, max_steps=60, tol=0.006, quiet=True)
+            w = d.set_gripper(True)
+            d.arm_line(d.eef_pos() + np.array([0.0, 0.0, lift]), R, speed=0.005, max_steps=30, tol=0.004, quiet=True)
+            if d.obj_pos(name)[2] > z0 + 0.5 * lift and w > 0.0015:
+                self.grasp_R, self.grasp_off = R, d.obj_pos(name) - d.eef_pos()
+                d.say(f"{name} pinched by its {'left' if sx < 0 else 'right'} wall (fingers {1000 * w:.0f} mm)")
+                return R
+            d.say(f"{name}: side pinch missed (fingers {1000 * w:.1f} mm), again")
+            d.set_gripper(False, steps=6)
+            d.arm_line(pre, R, speed=0.012, max_steps=40, tol=0.02, quiet=True)
+        raise Failed(f"could not pinch the {name} by its side wall")
+
+    def pan_side_up(self, name, sx):
+        """Pan `name` from the worktop, pinched by its sx wall; if something stands too close
+        outside that wall, the pan is first moved to a roomier spot."""
+        d = self.d
+        if not self.side_free(name, sx):
+            d.say(f"{name}: no room outside its {'left' if sx < 0 else 'right'} wall; moving it first")
+            self.tart_pan_up(name)
+            with self.alias(tart_pan=name):
+                spot = self.counter_spot("tart_pan", prefer=(3.80, -0.50), gap=self.SIDE_CLEAR + 0.015)
+                self.grasp_off = d.obj_pos("tart_pan") - d.eef_pos()
+                self.drive(self.stand_x(spot[0] - self.grasp_off[0]), self.STANCE_Y)
+                self.grasp_off = d.obj_pos("tart_pan") - d.eef_pos()
+                z = self.COUNTER_Z - self.env.objects["tart_pan"].bottom_offset[2] + 0.005
+                self.place("tart_pan", [spot[0], spot[1], z], above=0.10, retreat=(0, -0.03, 0.12))
+                d.wait(8)
+        self.home()
+        self.torso_down()
+        p = d.obj_pos(name)
+        self.drive(self.stand_x(p[0] + sx * self.pan_r(name)), self.STANCE_Y)
+        R = self.side_pick(name, sx)
+        d.arm_line(d.eef_pos() + np.array([0.0, -0.06, 0.10]), R, speed=0.012, max_steps=60, tol=0.02, quiet=True)
+        if not self.held(name, 0.12):
+            raise Failed(f"lost the {name} on the way up")
+        return R
+
+    def pan_to_back_slot(self, name, k):
+        """Pan `name` onto back-row slot k (0 left, 1 right), pinched by its outer wall: lined up
+        in front of the oven a little above the tray, slid in level, set down."""
+        d = self.d
+        obj = self.env.objects[name]
+        r = self.pan_r(name)
+        sx = -1.0 if k % 2 == 0 else 1.0
+        R = self.pan_side_up(name, sx)
+        xy = self.oven_slot(k)
+        off = d.obj_pos(name) - d.eef_pos()
+        self.drive(xy[0] - off[0], self.BACK_ROW_STANCE_Y)
+        off = d.obj_pos(name) - d.eef_pos()
+        edge, _, _ = self.oven_tray()
+        xy = self.oven_slot(k)
+        target = np.array([xy[0], xy[1], edge[2] - obj.bottom_offset[2] + 0.006])
+        front = self.oven_front_y()
+        # the pan hangs lower in the pinch than the grasp offset says (it slips and rolls a
+        # little): the offset is measured again at each stage, and the pan slides in well clear
+        # of the tray's front edge (touching it drags the tray in; spec, Phase 6 log)
+        stage = target + np.array([0.0, min(0.0, (front - 0.02 - r) - target[1]), self.BACK_SLIDE_Z])
+        # up to the sliding height first, where it stands: a straight reach from the carry height
+        # crosses the pulled-out tray's front edge low and drags the tray in
+        e = d.eef_pos()
+        d.arm_line([e[0], min(e[1], edge[1] - r - 0.04 - off[1]), stage[2] - off[2]], R, speed=0.010,
+                   max_steps=60, tol=0.01, quiet=True)
+        for _ in range(2):
+            d.arm_to(stage - off, R, max_steps=160, tol=0.008, quiet=True)
+            off = d.obj_pos(name) - d.eef_pos()
+        d.arm_line(target + np.array([0, 0, self.BACK_SLIDE_Z]) - off, R, speed=0.006, max_steps=90, tol=0.006, quiet=True)
+        off = d.obj_pos(name) - d.eef_pos()
+        d.arm_line(target + np.array([0, 0, 0.012]) - off, R, speed=0.004, max_steps=40, tol=0.004, quiet=True)
+        off = d.obj_pos(name) - d.eef_pos()
+        d.arm_line(target + np.array([0, 0, 0.004]) - off, R, speed=0.004, max_steps=30, tol=0.004, quiet=True)
+        self.open_fingers_to(self.SIDE_OPEN, steps=12)
+        d.wait(4)
+        d.arm_line(d.eef_pos() - R[:, 2] * 0.08, R, speed=0.01, max_steps=40, tol=0.02, quiet=True)
+        d.arm_line(d.eef_pos() + np.array([0, -0.05, 0.05]), R, speed=0.012, max_steps=40, tol=0.02, quiet=True)
+        d.set_gripper(False, steps=4)
+        self.home()
+        self.check_on_slot(name, k)
         return k
+
+    def pan_from_back_slot(self, name, k, spot=None):
+        """Pan `name` off back-row slot k by its outer wall, drawn out level, onto the worktop."""
+        d = self.d
+        obj = self.env.objects[name]
+        r = self.pan_r(name)
+        sx = -1.0 if k % 2 == 0 else 1.0
+        self.home()
+        self.torso_down()
+        p = d.obj_pos(name)
+        d.base_goto([p[0] + sx * r, self.BACK_ROW_STANCE_Y], np.pi / 2)
+        R = self.side_pick(name, sx, back=0.08)
+        front = self.oven_front_y()
+        out = float(d.obj_pos(name)[1] + r - (front - 0.03))
+        if out > 0:
+            d.arm_line(d.eef_pos() + np.array([0.0, -out, 0.0]), R, speed=0.006, max_steps=80, tol=0.008, quiet=True)
+        d.arm_line(d.eef_pos() + np.array([0, -0.05, 0.12]), R, speed=0.012, max_steps=60, tol=0.02, quiet=True)
+        if not self.held(name, 0.12):
+            raise Failed(f"lost the {name} coming off the oven rack")
+        if spot is None:
+            with self.alias(tart_pan=name):
+                spot = self.counter_spot("tart_pan", prefer=(3.70, -0.52), zones=self.WORKTOP[1:] + self.WORKTOP[:1])
+        off = d.obj_pos(name) - d.eef_pos()
+        self.drive(self.stand_x(spot[0] - off[0]), self.STANCE_Y)
+        off = d.obj_pos(name) - d.eef_pos()
+        z = self.COUNTER_Z - obj.bottom_offset[2] + 0.005
+        tgt = np.array([spot[0], spot[1], z]) - off
+        d.arm_to(tgt + np.array([0, 0, 0.08]), R, max_steps=150, tol=0.015, quiet=True)
+        d.arm_line(tgt + np.array([0, 0, 0.004]), R, speed=0.006, max_steps=40, tol=0.006, quiet=True)
+        self.open_fingers_to(self.SIDE_OPEN, steps=12)
+        d.wait(4)
+        d.arm_line(d.eef_pos() - R[:, 2] * 0.08, R, speed=0.01, max_steps=40, tol=0.02, quiet=True)
+        d.set_gripper(False, steps=4)
+        self.home()
+        if name not in self.env._env._sense_flow()["on_counter"]:
+            raise Failed(f"the {name} is not on the counter: {np.round(d.obj_pos(name), 3)}")
 
     def tray_to(self, out, tol=0.012):
         """Slide the oven tray to `out` metres out (0 in, travel all the way out): FullChef.tray
@@ -668,7 +957,9 @@ class GuestChef(FullChef):
             if any(np.linalg.norm(d.obj_pos(q)[:2] - front) < 0.09 for q in gprep.TART_PANS if q != name):
                 raise Failed(f"oven slot {back[0] + 2} is taken: the front row comes out first")
         self.tray_to(top)
-        heading = self.BACK_ROW_HEADING if back else (1.0, 0.0)
+        if back:
+            return self.pan_from_back_slot(name, back[0], spot=spot)
+        heading = (1.0, 0.0)
         with self.alias(tart_pan=name):
             self.home()
             self.torso_down()
@@ -1348,7 +1639,7 @@ class GuestChef(FullChef):
         if lump is None:
             raise Failed(f"there is nothing to tip out of the {vessel}")
         if vessel != "bowl":
-            return self.tip_by_handle(vessel, pan, lump)
+            return self.tip_by_wall(vessel, pan, lump)
         bodies = self.view._bodies
         saved_b, saved_t = dict(bodies), dict(self.TIP_LUMP)
         bodies.update({"dough": lump, "curd": lump})
@@ -1363,6 +1654,66 @@ class GuestChef(FullChef):
         self.home()
         where = self.env._env._sense_flow()["lumps"].get(lump)
         self.d.say(f"{lump} is now in {where}; the {vessel} upright: {upright}")
+        if where != pan:
+            raise Failed(f"the {lump} did not land in the {pan} (it is in {where})")
+        return upright
+
+    TIP_FROM = (-0.22, -0.03)  # the saucepan's origin from the tart pan's centre when tipping
+
+    def tip_stage(self, saucepan, pan):
+        """Stand the saucepan at TIP_FROM from the tart pan (or mirrored, on its right) first:
+        tipped from there the filling landed in the pan 3 of 3 times; carried from the stove
+        top, 54 cm away, it fell 8 cm off the pan's middle (phase 6 log)."""
+        d = self.d
+        p = d.obj_pos(pan)[:2]
+        o = d.obj_pos(saucepan)[:2]
+        wants = [p + np.array([sx * -self.TIP_FROM[0], self.TIP_FROM[1]]) for sx in (-1.0, 1.0)]
+        if any(np.linalg.norm(o - w) < 0.04 for w in wants):
+            return
+        for w in wants:
+            try:
+                spot = self.counter_spot(saucepan, R=d.obj_R(saucepan), prefer=tuple(w))
+            except Failed:
+                continue
+            if np.linalg.norm(np.asarray(spot) - w) < 0.05:
+                d.say(f"{saucepan}: moved beside the {pan} to tip it ({np.round(spot, 3)})")
+                self.saucepan_to_counter(saucepan, self.cup_xy_of_origin(saucepan, spot))
+                return
+        d.say(f"{saucepan}: no room beside the {pan}; tipped from where it stands")
+
+    TIP_WALL_PITCH = 35.0  # deg below horizontal for the saucepan's wall pinch (90 in the lemon tart)
+
+    def tip_by_wall(self, saucepan, pan, lump):
+        """FullChef.tip_onto on saucepan_j, its cup's wall pinched with the hand pitched
+        TIP_WALL_PITCH down instead of straight down: from above, the hand lies over the small
+        cup's mouth and the filling falls onto the palm (phase 5); pitched, the palm is out of
+        the way. Measured on seed 1 (posed): 35 degrees 3/3 into the pan; 40 and 45 leave the lump
+        in the saucepan; 50 and more lose it (phase 6 log)."""
+        self.tip_stage(saucepan, pan)
+        bodies = self.view._bodies
+        saved_b, saved_t = dict(bodies), dict(self.TIP_LUMP)
+        bodies.update({"dough": lump, "curd": lump})
+        self.TIP_LUMP = {"bowl": lump, "saucepan": lump}
+        orig = Chef.pick
+        pitch = self.TIP_WALL_PITCH
+
+        def pick(chef, name, pitch_deg=30.0, heading=(0.0, 1.0), **kw):
+            if pitch_deg == 90 and name == "saucepan":
+                pitch_deg = pitch
+            return orig(chef, name, pitch_deg=pitch_deg, heading=heading, **kw)
+
+        Chef.pick = pick
+        try:
+            with self.alias(saucepan=saucepan, tart_pan=pan):
+                upright = self.tip_onto("saucepan", "tart_pan")
+        finally:
+            Chef.pick = orig
+            bodies.clear()
+            bodies.update(saved_b)
+            self.TIP_LUMP = saved_t
+        self.home()
+        where = self.env._env._sense_flow()["lumps"].get(lump)
+        self.d.say(f"{lump} is now in {where}; the {saucepan} upright: {upright}")
         if where != pan:
             raise Failed(f"the {lump} did not land in the {pan} (it is in {where})")
         return upright
