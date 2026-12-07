@@ -1536,6 +1536,8 @@ class FullChef(MixChef, LockChef):
     HALF_TURNED = 0.006  # fingers this much closer than the slack allows after the lift: it turned in the grip
     HALF_HANG = 0.025  # hanging this far below the fingers' line after the lift: held by an edge
 
+    WRIST7_MAX = 2.75  # joint 7 stops at +-2.897 rad
+
     def half_into(self, name, which, vessel, aside=(0.0, 0.0), turn=-1.0):
         """Pick up one half of a cut ingredient from above and let it go over the vessel, `aside` (x, y) from its middle."""
         d = self.d
@@ -1633,6 +1635,15 @@ class FullChef(MixChef, LockChef):
             delta = (np.pi / 2 - ang) % np.pi - np.pi / 2
             if abs(abs(delta) - np.pi / 2) < np.deg2rad(10.0):
                 delta = turn * np.pi / 2
+            # Either way round brings the fingers side by side: go the way joint 7 has
+            # the range for (it moves by about -delta). Run onto its stop, the arm swung
+            # the whole hand 28 cm sideways along the counter and swept the knife off it
+            # (seed 23; seed 1 before KNIFE_REST was moved).
+            j7 = float(d.joint("robot0_joint7"))
+            other = delta - np.sign(delta) * np.pi
+            if abs(j7 - delta) > self.WRIST7_MAX and abs(j7 - other) < abs(j7 - delta):
+                d.say(f"turning the {name} half the other way round: joint 7 at {j7:.2f}")
+                delta = other
             for k in range(1, 4):
                 d.arm_to(p0, axis_rot([0.0, 0.0, 1.0], delta * k / 3) @ R, max_steps=40, tol=0.03, rot_tol=0.08, quiet=True)
             Rq = d.goal_R.copy()
