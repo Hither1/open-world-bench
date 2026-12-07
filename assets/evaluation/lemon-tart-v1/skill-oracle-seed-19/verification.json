@@ -1,0 +1,16 @@
+{
+  "verified": true,
+  "seed": 19,
+  "code_commit": "21b535a9fee9d9ff0b671b400771f42419d6abaf",
+  "actions_sha256": "e49c662cfca451a037aa704f99652034eccfddb5843cb95be173ca150aafe359",
+  "success": true,
+  "checked_rows": 100,
+  "checked_control_steps": 61214,
+  "checked_state_digests": true,
+  "checked_milestones_per_skill": true,
+  "final_digest": "a7dcc744b042963b515b06f2abf139c43d974546297ba881636a9574f71d7c39",
+  "milestones_completed": 21,
+  "milestones_required": 21,
+  "replayed_utc": "2026-12-07T18:40:18.616415+00:00",
+  "scope": "Feasibility and deterministic replay of the scripted skill oracle; not evidence of learned planning or memory"
+}

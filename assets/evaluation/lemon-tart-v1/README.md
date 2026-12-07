@@ -8,6 +8,7 @@ homes, where each item lies in its home, the hidden knob order and the start pos
 |---|---|---|---|---|
 | `skill-oracle-seed-7/` | 7 (core) | 21/21 | 58377 | 44541d8 |
 | `skill-oracle-seed-1/` | 1 | 21/21 | 57918 | 62b707c |
+| `skill-oracle-seed-19/` | 19 (core) | 21/21 | 61214 | 21b535a |
 
 Each directory holds:
 
@@ -18,7 +19,10 @@ Each directory holds:
   (sha256 of time, qpos, qvel) after it;
 - `summary.json`: the result, the final digest and the actions hash;
 - `verification.json`: the replay check: the logged native actions alone, from reset, reach
-  the same state digest after every row and the same milestones.
+  the same state digest after every row and the same milestones;
+- `checkpoints.json`: the checkpoint-start index (state after K milestones, by replay;
+  `python -m owb.scripts.lemon_tart_checkpoints index DIR`, see
+  [mobile-manipulation-tasks.md](../../../docs/mobile-manipulation-tasks.md#checkpoint-starts)).
 
 Re-check one (about 50 minutes on one CPU core):
 
