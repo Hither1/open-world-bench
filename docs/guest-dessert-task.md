@@ -584,3 +584,71 @@ Checked on vector: the posed check (`guest_dessert_sensing_check.py --seeds S --
 9. **One-of-each assumptions in the lemon-tart code.** `Baker`, `FlowTracker.update`, `_sense_flow`, `add_tart` (fixed geom names), `_park_dishwasher_objects`, `do_put/take/tip/add/cut`, `pick_pan`, `pan_to_oven` and `pan_from_oven` all use single names. Generalising them is the main code cost. Doing it in subclasses keeps the lemon tart untouched, but it depends on the parallel session's signatures staying stable.
 10. **Episode length.** At 3+ hours per oracle episode, each controller fix costs a long rerun. Checkpointing per milestone and posed-state development are needed, not optional.
 11. **`WM-GD1` validity.** The trip from the living room to the fridge may take longer than a model's recent-context window, which would turn it into an episodic probe. Report the measured delay, and do not assume it is a working-memory probe.
+
+## Phase 5 kitchen as built
+
+Files: `owb/scripts/guest_dessert_full.py` (`GuestChef(FullChef)`, development checks), `owb/bench/baselines/guest_dessert_skills.py` (`GuestSkills(Skills)`, `GuestTargets`), `tests/test_guest_dessert_kitchen.py` (11 fast tests on one reset env). No lemon-tart file is edited.
+
+**How the one-of-each code runs on instance j (Open risk 9).** The chef's environment is an `EnvView` of the GuestDessert. `chef.alias(saucepan="saucepan_2")` swaps the two names both ways in everything the lemon-tart code reads: `objects`, `obj_body_id`, the sensed state (with the lemon tart's `halves` key added), `_vessel_frame`, `vessel_geometry`, `_in_vessel`, the cut kit. Raw bodies RoboCasa does not know (strawberries, blueberries, `lemon_1`, `butter_1`…) get a `RawPiece` stand-in in `objects`. Body lookups of the lemon tart's lump names (`dough`, `curd`) go to the guest lump being handled. `chef.sizes_of(butter="butter_2")` swaps `lemon_tart_prep`'s `BUTTER`, `LEMON` and `HALF_CENTRE` for the guest piece's sizes. It does this by patching the module global of `lemon_tart_full` and `lemon_tart_mix` while the block runs.
+
+**GuestSkills.** It keeps the lemon tart's skill names, refusal categories and neutral failure message ("the attempt did not work"). Targets are listed by kind only: "saucepan", "tart pan", "strawberry", "strawberry punnet", "fridge drawer", "butter half". There are no indices and no guest names, and the IDs are fixed for every episode. A test checks this. The constructor goes through `make_driver`, `make_chef` and `make_targets` and passes keyword arguments on, so `class GuestSkillsFull(GuestNavSkills, GuestSkills)` composes. A test builds such a mixin, swaps the chef class through `make_chef` and adds a skill.
+
+The skills work as follows:
+- `take(punnet)`: the next reachable piece of that kind goes to a free worktop spot.
+- `take(saucepan_j | tart_pan_k | butter_k | lemon_k)`: aliased onto FullChef's fetches.
+- `put(x, stove)`: the next free slot of four.
+- `put(tart_pan_k, oven)`: the next free slot.
+- `put(x, fridge)`: the fridge slots below.
+- `put(saucepan_j, dishwasher)`: at most 3 at a time.
+- `put(piece, saucepan_j | bowl)`.
+- `pour`: one dose.
+- `cut`: strawberry, lemon or butter; a blueberry is refused with "that does not need cutting".
+- `add` (a half).
+- `stir`.
+- `tip(bowl | saucepan_j, tart_pan_k)`.
+- `open` / `close(fridge drawer)`.
+
+Only the parts named in the results table below have been run in the simulator. The skill wrappers themselves are tested only for their refusals.
+
+**Decisions taken (user away; the recommended option).**
+1. *Doses.* `pour_dose` uses `FullChef.pour_part` with share = `DOSE` / count, and passes if at least `DOSE_MIN` grains land. The guest sensing keeps a count, so `share_kept` is overridden to return a share. Measured on seed 1: 17 grains of flour and 20 of sugar per dose. That is over, but the bowl recipe needs only ≥ 8 of each.
+2. *Oven columns.* `OVEN_COLS` is 0.14 m, not the posed 0.105, so that the closed fingertips fit between the columns. They drag and push the tray there (`TRAY_HOOK_X` = rack middle).
+3. *Stove row.* The four cups are at x 2.86, 3.04, 3.22 and 3.40 (y −0.56), as in step 9. `FullChef.grab_tool` (wall pinch) is aliased onto each saucepan.
+4. *Punnet picks.* The fingers close across the axis that keeps the open hand clearest of the bin and punnet walls. Next to a wall the hand opens less and comes down up to 6 mm off the piece's middle, away from the wall. It aims at the whole piece's centre, between its halves, not at half A's body. The fridge drawer is hooked behind its handle bar and the base backs off 0.40 m. This needs the door open ≥ 70°, and `FullChef.open_fridge` opens it to 80°.
+5. *Saucepan tip.* The lemon tart's wall pinch does not work on the guest saucepan. Its cup (r 4.9 cm) is narrower than the hand: the palm lies over the mouth, and the filling falls onto it and stays in the inverted pan (traced: the lump touches the robot at 150°). `tip_by_handle` instead takes the handle end, pitched 30° along the handle, and rolls about the hand's axis. The bowl keeps `FullChef.tip_onto`.
+6. *Fridge layout (planned, not working).* Saucepans in the front row with handles out, tart pans in the back row, pushed back with the fingertips. This is the opposite of the posed layout. The reason: a hand from above has to stay outside the shelf's front edge.
+
+**Results** (seed 1, real simulator, posed starts, CPU; wall time with 9–10 sims sharing the machine):
+
+| Check (`--check`) | What it does | Success | Control steps | Wall s |
+|---|---|---|---|---|
+| `stove` | 4 saucepans counter → stove slots 0–3 → counter; latches `fillings_cooking`, `fillings_off_stove` | 4/4 | 3713 | 187–339 |
+| `cut` | knife from the counter; cut strawberry_0, lemon_1 (on the stove top), butter; 3 butters and 3 strawberries posed cut; latches `butter_cut`, `fruit_cut` | 4/4 | 1347–1351 | 83–151 |
+| `crust` | a dose of flour and of sugar into the bowl, butter half A in, stir → dough_0, tip into tart_pan; the other 3 pans posed with crusts; latches `crusts_in_pans` | 4/4 | 4790 | 400–500 |
+| `punnet` | fridge door and drawer open; a strawberry to the counter; a blueberry and a strawberry into saucepan_1; drawer and door shut | 4/4 | 3034 | 237–316 |
+| `oven_front` | 2 pans onto front slots 2, 3, door shut, unlocked, off again (no milestone: needs 4 pans) | 1/2 (repeat 1: the tray would not slide back in after the unload) | 7087–7137 | 509–577 |
+| `oven` | 2 × 2 rack | 0/5 (back row) | | |
+| `tip` | saucepan_1 → tart_pan_2; latches `tarts_filled` | 0/3 | | |
+| `fridge_vessels` | 8 vessels onto the lower shelf and out | 0/2 | | |
+| `dishwasher` | 3 saucepans onto the rack and off | 0/2 | | |
+
+**Open problems (not done).**
+1. *Oven back row.* Each fix tried for the back row failed:
+   - A near-wall pinch from above leaves the pan 3–6 cm short of the back slot, which it then overlaps. The arm_to error is about −0.06 m in y.
+   - The hand opens across the wall, so its 20 cm width lies along y and runs into the knob panel over the oven's mouth. Yawing the hand half a turn (`BACK_ROW_HEADING`) and bringing the base 8 cm closer (`BACK_ROW_STANCE_Y`) did not help.
+   - Pushing a pan back along the tray drags the tray in with it. The tray slides freely until its inner stop, so pan and tray do not move relative to each other.
+   - A partly pulled tray moves the slots deeper, not shallower.
+
+   The spec's fallback, a fixed insert, does not address reach. What is left:
+   - (a) a pitched pinch, the fingers spread along (0, cos p, sin p) on the near wall;
+   - (b) loading the back row from the side, past the oven's side wall;
+   - (c) relaxing `crusts_loaded` / `tarts_loaded`, which is a task change.
+
+   The front row works.
+2. *Saucepan tip.* `tip_by_handle`'s pitched handle pinch misses: the fingers close to 2 mm. The grip point taken from the collision mesh (60% along the handle, 8 mm under its top) has not been checked against the handle's real thickness. Next step: measure the handle cross-section and grip it as the dishwasher code grips the pan.
+3. *Fridge shelf.* A tart pan held from above at the shelf's front edge cannot get down. The arm stops 19 cm above the shelf and the pan is let go overhanging, and it falls. This happens with either hand yaw, so the wrist or forearm meets the upper shelf (0.27 m clear). Open risk 4 holds. Next step: the spec's fallback, with four vessels per shelf on both shelves. If that also fails, use grasps pitched 30°, with the forearm nearly level.
+4. *Dishwasher batch.* The first saucepan goes onto the rack through `FullChef.to_rack`. The second is set down while the rack is 0.19 of 0.32 m out, so it lands off the rack's front and falls. This still happens after re-pulling, apparently because the first pan's handle stops the rack. Next step: fixed `RACK_SPOTS` (x −0.079, 0.051, 0.161 from rack1), placed from the back, and a rack-out check before each set-down.
+5. *Not run at all:*
+   - fruit, butter halves and the egg back to the fridge;
+   - items back to their drawers and cabinets with indexed names;
+   - the skills' fetch paths for `saucepan_j` and `tart_pan_k` from the pans drawer.
