@@ -1282,7 +1282,10 @@ class FullChef(MixChef, LockChef):
             raise Failed(f"everything is out but the milestones did not latch: {self.env._sense()['open']}")
 
 
-    KNIFE_REST = (3.56, -0.62)  # in front of the bowl, blade along +x
+    # in front of the bowl and the tart pan, blade along +x: the whole knife on the counter top
+    # right of the stove (it starts at x 3.515) and 5 cm from its front edge (y -0.65); at
+    # (3.56, -0.62) the handle hung over the end and a bump on the way to the fridge knocked it off (seed 1)
+    KNIFE_REST = (3.66, -0.60)
 
     def stage_flow_cut(self):
         """Cut the butter (on the counter) and the lemon (on the stove top) in half."""
