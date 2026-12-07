@@ -97,6 +97,21 @@ DOOR_LIMIT_SOLREF = "0.02 4"  # time constant, damping ratio of the stop: no reb
 HANDLE = dict(along=0.93, z=1.0, standoff=0.055, length=0.16, radius=0.011)
 DOOR_OPENED = 0.6  # rad, either way: counts as opened
 DOOR_REARMED = 0.1  # rad: back below this, the next opening counts again
+# A door ajar shows the room behind it long before it is opened: at 0.3 rad the free edge
+# has moved 0.31 m. The route scores therefore count a door when it is moved past DOOR_PEEK
+# (the free edge 5 cm off the jamb), and again only after it is back below DOOR_PEEK_REARMED.
+# Brushing a door moves it a few hundredths of a radian (0.08 N for 2 s: 0.04 rad).
+DOOR_PEEK = 0.05  # rad, either way
+DOOR_PEEK_REARMED = 0.02  # rad
+# Covers drawn on each panel so that a shut door shows nothing of the room behind it: the panel
+# (1.05 m in a 1.10 m opening, its axis 2.5 cm off the hinge jamb) leaves a 2.5 cm slit at both
+# jambs and 3 cm under the lintel. Drawn only (no contacts), each 1 mm into the wall so that no
+# hairline shows (a 2-3 mm gap still leaked a column of pixels at 1 m): a barrel round the hinge
+# axis (it turns with the panel, so what is inside the jamb stays inside), a strip along the free
+# edge, and a strip along the top. As the door turns, the strips leave the jamb and the lintel
+# while still inside the wall's thickness (test_door_covers_close_the_slits).
+DOOR_COVER = dict(barrel_radius=0.026, free_edge=0.026, top=0.031)
+BOTTOM_COVER_Z = 0.002  # and a strip under the panel, down to 2 mm above the floor
 
 
 def door_geometry(door: str) -> dict:
@@ -383,6 +398,18 @@ def add_doors(model):
                    m / 12 * (dims[0] ** 2 + dims[1] ** 2)]
         ET.SubElement(body, "inertial", pos=_fmt(centre), mass=str(m), diaginertia=_fmt(inertia))
         _box(body, f"{door}_panel", centre, half, "gd_door")
+        c = DOOR_COVER
+        top = p["bottom"] + p["height"]
+        reach = p["width"] + c["free_edge"]
+        z0, z1 = BOTTOM_COVER_Z, top + c["top"]
+        _cyl(body, f"{door}_cover_barrel", [0.0, 0.0, 0.5 * (z0 + z1)], c["barrel_radius"], 0.5 * (z1 - z0),
+             "gd_door", collide=False)
+        _box(body, f"{door}_cover_edge", [0.0, 0.5 * (p["width"] + reach), 0.5 * (z0 + z1)],
+             [half[0], 0.5 * c["free_edge"], 0.5 * (z1 - z0)], "gd_door", collide=False)
+        _box(body, f"{door}_cover_top", [0.0, 0.5 * reach, top + 0.5 * c["top"]],
+             [half[0], 0.5 * reach, 0.5 * c["top"]], "gd_door", collide=False)
+        _box(body, f"{door}_cover_bottom", [0.0, 0.5 * reach, 0.5 * (z0 + p["bottom"])],
+             [half[0], 0.5 * reach, 0.5 * (p["bottom"] - z0)], "gd_door", collide=False)
         h = HANDLE
         for face, sign in (("k", 1.0), ("r", -1.0)):
             x = sign * (half[0] + h["standoff"])

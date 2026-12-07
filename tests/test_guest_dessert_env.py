@@ -285,6 +285,21 @@ def test_room_channel_and_door_openings(env):
     assert opens[0]["room"] == world.draw_doors(1)[other] and opens[0]["time_of_day"] == "morning"
 
 
+def test_a_door_ajar_counts_as_a_door_move(env):
+    """The route scores count a door moved past DOOR_PEEK (0.05 rad), re-armed below 0.02."""
+    env.reset()
+    door = world.DOORS[0]
+    seen = []
+    for angle in (0.03, 0.06, 0.3, 0.04, 0.01, -0.07):
+        world.set_door(env, door, angle)
+        steps(env)
+        seen.append(len(env.log["door_moves"]))
+    assert seen == [0, 1, 1, 1, 1, 2]
+    assert env.log["door_opens"] == []  # never past 0.6 rad
+    assert [e["door"] for e in env.tracker.door_search] == [door, door]
+    world.set_door(env, door, 0.0)
+
+
 # ---------------------------------------------------------------- the name cards
 def _hold(env, card, on):
     """Pretend both finger pads touch `card` (contacts patched in) and lift it 5 cm, held in place."""

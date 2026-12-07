@@ -209,3 +209,25 @@ def test_a_5_newton_push_opens_a_door_to_90_degrees_and_it_stays(env, door):
     assert abs(final - released) < np.deg2rad(1.0)
     env.reset()
     assert env.door_angles()[door] == 0.0
+
+
+def test_door_covers_close_the_slits_and_stay_inside_the_wall():
+    """The drawn covers reach 1 mm into both jambs and the lintel, and what is inside stays hidden as the door turns."""
+    p, c = world.PANEL, world.DOOR_COVER
+    free_jamb = world.OPENING_WIDTH - world.HINGE_OFFSET  # from the axis
+    reach = p["width"] + c["free_edge"]
+    assert 0.0 < reach - free_jamb <= 0.002
+    assert 0.0 < c["barrel_radius"] - world.HINGE_OFFSET <= 0.002
+    assert c["barrel_radius"] > 0.5 * p["thickness"]  # covers the panel's corners at the axis
+    top = p["bottom"] + p["height"] + c["top"]
+    assert 0.0 < top - world.OPENING_HEIGHT <= 0.002
+    # while the free edge's corners are past the free jamb's face they are inside the wall's thickness
+    half_wall = 0.5 * world.WALL_DEPTH
+    for theta in np.linspace(0.0, world.HINGE_RANGE, 400):
+        for side in (-1.0, 1.0):
+            along = reach * np.cos(theta) - side * 0.5 * p["thickness"] * np.sin(theta)
+            across = reach * np.sin(theta) + side * 0.5 * p["thickness"] * np.cos(theta)
+            if along > free_jamb:
+                assert abs(across) < half_wall, (theta, side)
+    # the barrel inside the hinge jamb: within the wall's thickness
+    assert np.sqrt(c["barrel_radius"] ** 2 - world.HINGE_OFFSET ** 2) < half_wall

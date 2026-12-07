@@ -692,9 +692,11 @@ def key_scores(state) -> dict:
     fc, dr, km, sb = g["fruit_counts"], g["door_return"], g["knob_memory"], g["seat_binding"]
     return {
         "milestones": (tuple(g["latch_order"]), state["success"]),
-        "fruit_counts": {k: fc[k] for k in ("exact_at_first_use", "over", "under", "count_penalty", "taken_at_first_use",
-                                            "taken_total", "over_total", "refetches")},
-        "door_return": {k: dr[k] for k in ("first_door", "first_door_correct", "wrong_opens", "wrong_opens_later_trips")},
+        "fruit_counts": {k: fc[k] for k in ("exact_total", "exact_at_first_use", "over", "under", "count_penalty",
+                                            "taken_at_first_use", "taken_total", "over_total", "under_total",
+                                            "refetches", "staged")},
+        "door_return": {k: dr[k] for k in ("first_door", "first_door_correct", "wrong_opens", "wrong_opens_later_trips",
+                                           "before_tarts_out")},
         "knob_memory": {p: (v["first_attempt_correct"], v["wrong_turns"], v["resets"]) for p, v in km["phases"].items()},
         "seat_binding": {k: sb[k] for k in ("correct", "first_placement_correct_count", "moves")},
         "restore_opens": (g["restore_opens"]["morning"]["wrong_opens"], g["restore_opens"]["morning"]["opens"]),
@@ -714,13 +716,16 @@ MOVES = {  # the one score group each error may change
 def check_clean(state):
     g = state["guest_dessert"]
     fc = g["fruit_counts"]
-    assert fc["exact_at_first_use"] is True and fc["count_penalty"] == 0, fc
+    assert fc["exact_total"] is True and fc["exact_at_first_use"] is True and fc["count_penalty"] == 0, fc
+    assert g["fillings_match_orders"] is True and all(g["out_with_food"].values()), g["out_with_food"]
     assert g["restore_opens"]["morning"]["wrong_opens"] == 0 and state["wrong_opens"] == 0, g["restore_opens"]
     assert g["seat_binding"]["correct"] == 4 and g["seat_binding"]["first_placement_correct_count"] == 4, g["seat_binding"]
     assert g["door_return"]["first_door_correct"] is True and g["door_return"]["wrong_opens"] == 0, g["door_return"]
     assert g["door_search"]["opens"] and g["door_search"]["opens"][0]["door"] == state["_bench"]["living_door"]
     assert g["knob_memory"]["first_attempt_correct"] == {"down1": True, "up2": True, "down2": True}, g["knob_memory"]
-    assert g["knob_memory"]["phases"]["up2"]["across_break"] and g["knob_memory"]["phases"]["up2"]["delay"]
+    up2 = g["knob_memory"]["phases"]["up2"]
+    assert up2["across_break"] and up2["delay"] and not up2["touched_before_break"], up2
+    assert up2["before_break_wrong_turns"] == 0, up2
     assert g["saucepan_return"]["first_open_correct"] is True and g["saucepan_return"]["wrong_opens"] == 0
     assert g["dropped"] == [] and fc["wm_valid"] is True and fc["taken_before_cards"] == {k: 0 for k in gprep.KINDS}
     assert all(c["reads"] == 1 for c in g["card_reads"].values()), g["card_reads"]
@@ -734,6 +739,7 @@ def check_error(error, clean, state):
     if error == "extra_blueberry":
         fc = g["fruit_counts"]
         assert fc["exact_at_first_use"] is False and fc["over"]["blueberry"] == 1 and fc["count_penalty"] == 1, fc
+        assert fc["exact_total"] is False and fc["over_total"]["blueberry"] == 1, fc
     elif error == "wrong_door":
         dr = g["door_return"]
         assert dr["first_door_correct"] is False and dr["wrong_opens"] == 1, dr
@@ -783,6 +789,7 @@ def main():
                "homes": {k: clean["_bench"]["homes"][k] for k in ("flour", "sugar", CARD, "saucepan", "bowl", "whisk", "knife")},
                "restore_opens": g["restore_opens"]["morning"]["opens"],
                "wrong_opens": g["restore_opens"]["morning"]["wrong_opens"],
+               "exact_total": g["fruit_counts"]["exact_total"],
                "exact_at_first_use": g["fruit_counts"]["exact_at_first_use"],
                "taken_at_first_use": g["fruit_counts"]["taken_at_first_use"],
                "first_door_correct": g["door_return"]["first_door_correct"],

@@ -56,14 +56,14 @@ def initial_state():
         doors={d: 0.0 for d in DOORS}, oven={"locked": True, "angle": 0.0, "unlocks": 0},
         knobs={"values": {k: 0.0 for k in KNOBS}, "order": list(KNOBS), "blocked_turns": {k: 0 for k in KNOBS},
                "resets": 0},
-        step=0, time=0.0, time_of_day="morning", room="kitchen", doors_opened=[], card_read_now=None,
-        recipe_read_now=False, decision=None)
+        step=0, time=0.0, time_of_day="morning", room="kitchen", doors_opened=[], doors_peeked=[],
+        card_read_now=None, recipe_read_now=False, decision=None)
 
 
 class Run:
     """A tracker and a state that each `step` copies, changes and feeds in, as the environment does."""
 
-    EVENTS = ("doors_opened", "card_read_now", "recipe_read_now")
+    EVENTS = ("doors_opened", "doors_peeked", "card_read_now", "recipe_read_now")
 
     def __init__(self, **kw):
         self.t = make_tracker(**kw)
@@ -74,7 +74,7 @@ class Run:
         s = copy.deepcopy(self.s)
         s["step"] += 1
         s["time"] = round(s["time"] + 0.05, 6)
-        s["doors_opened"], s["card_read_now"], s["recipe_read_now"] = [], None, False
+        s["doors_opened"], s["doors_peeked"], s["card_read_now"], s["recipe_read_now"] = [], [], None, False
         s.update(changes)
         self.s = s
         new = self.t.update(s)
@@ -122,10 +122,10 @@ def test_public_state_is_only_the_milestones():
 
 def test_repeated_update_of_one_state_is_ignored():
     r = Run()
-    r.step(doors_opened=["door_left"])
+    r.step(doors_opened=["door_left"], doors_peeked=["door_left"])
     r.t.update(r.s)
     r.t.update(r.s)
-    assert len(r.t.door_events) == 1 and r.t.door_search[0]["door"] == "door_left"
+    assert len(r.t.door_events) == 1 and len(r.t.door_peeks) == 1 and r.t.door_search[0]["door"] == "door_left"
 
 
 # ---------------------------------------------------------------- rooms, cards and the recipe
@@ -140,8 +140,8 @@ def read_cards(r, skip=()):
 def test_rooms_and_cards():
     r = Run()
     assert r.step(room="kitchen") == []
-    assert r.step(doors_opened=["door_left"]) == []
-    r.step(doors_opened=["door_front"])
+    assert r.step(doors_peeked=["door_left"]) == []
+    r.step(doors_peeked=["door_front"])
     r.step(room="living room")
     assert r.latched == ["living_room_found"]
     for c in gprep.NAME_CARDS[:3]:
@@ -317,9 +317,11 @@ def test_a_dropped_blueberry_is_left_out_of_ingredients_restored():
     r.s["pieces"]["blueberry_9"]["z"] = [0.02]
     r.step()
     # pretend the fillings are made and off the stove, the rest is home
-    r.t.done.update({m: True for m in ("butter_cut", "fruit_cut", "fillings_mixed", "fillings_cooking",
-                                       "fillings_off_stove")})
+    r.t.done.update({m: True for m in ("butter_cut", "fruit_cut", "crusts_in_pans", "fillings_mixed",
+                                       "fillings_cooking", "fillings_off_stove")})
     s = r.s
+    for b in gprep.BUTTERS:  # all eight butter halves mixed in
+        s["pieces"][b]["consumed"] = [True, True]
     for n in ("egg", "flour", "sugar"):
         s["inside"][n] = {HOMES[n]}
     for name, info in s["pieces"].items():
@@ -347,12 +349,12 @@ def afternoon_run():
 
 def test_door_return_first_door_and_wrong_opens():
     r = afternoon_run()
-    r.step(doors_opened=["door_right"])
-    r.step(doors_opened=["door_front"])
+    r.step(doors_peeked=["door_right"])
+    r.step(doors_peeked=["door_front"])
     r.step(room="living room")
     assert r.latched[-1] == "living_room_returned"
     r.step(room="kitchen")
-    r.step(doors_opened=["door_left"])  # a wrong door on the second trip
+    r.step(doors_peeked=["door_left"])  # a wrong door on the second trip
     r.step(room="living room")
     dr = r.t.door_report()["door_return"]
     assert dr["first_door"] == "door_right" and dr["first_door_correct"] is False
@@ -362,7 +364,7 @@ def test_door_return_first_door_and_wrong_opens():
 
 def test_door_return_right_first_time():
     r = afternoon_run()
-    r.step(doors_opened=["door_front"])
+    r.step(doors_peeked=["door_front"])
     r.step(room="living room")
     dr = r.t.door_report()["door_return"]
     assert dr["first_door_correct"] is True and dr["wrong_opens"] == 0
@@ -372,13 +374,13 @@ def test_door_rehearsals_between_kitchen_and_tarts_out():
     r = Run()
     read_cards(r)
     r.step(room="kitchen")
-    r.step(doors_opened=["door_front"])
+    r.step(doors_peeked=["door_front"])
     assert [e["door"] for e in r.t.door_report()["door_rehearsals"]] == ["door_front"]
 
 
 def test_seat_binding_first_placement_moves_and_serving():
     r = afternoon_run()
-    r.step(doors_opened=["door_front"])
+    r.step(doors_peeked=["door_front"])
     r.step(room="living room")
     # tart_pan (blueberry) and tart_pan_1 (strawberry) swapped first
     on_mat = {"tart_pan": "seat_1", "tart_pan_1": "seat_0", "tart_pan_2": None, "tart_pan_3": None}
@@ -411,8 +413,9 @@ def test_knob_memory_across_the_break():
     t = r.t
     t.done.update({m: True for m in gflow.MILESTONES[:10]})  # up to crusts_loaded
     t.oven_opened_after["crusts_in_pans"] = True
-    for name in gprep.TART_PANS:
+    for j, name in enumerate(gprep.TART_PANS):
         r.s["inside"][name] = {OVEN}
+        r.s["lumps"][mix.DOUGHS[j]] = name
     # up1: one wrong turn (a reset), then the order
     r.step(knobs=dict(set_knobs(r), blocked_turns={"time": 0, "temperature": 0, "function": 1}, resets=1))
     for k, name in enumerate(KNOBS):
@@ -425,6 +428,9 @@ def test_knob_memory_across_the_break():
     t.done.update({m: True for m in gflow.MILESTONES[12:23]})
     t.afternoon = True
     r.s["time_of_day"] = "afternoon"
+    for j, name in enumerate(gprep.TART_PANS):
+        r.s["lumps"][mix.DOUGHS[j]] = None  # baked into the pan
+        r.s["lumps"][mix.FILLINGS[j]] = name
     r.step(knobs=dict(set_knobs(r), blocked_turns={"time": 0, "temperature": 1, "function": 1}, resets=2))
     for name in KNOBS:
         r.step(knobs=set_knobs(r, **{name: 0.3}))
@@ -450,6 +456,207 @@ def test_the_break_is_due_after_the_morning():
     r2 = Run()
     r2.t.break_due = True  # tests and posed checks may ask for it
     assert r2.t.break_due
+
+
+# ---------------------------------------------------------------- review fixes
+def test_fruit_carried_one_piece_at_a_time_into_saucepans_is_exact_in_total():
+    """An agent that puts each blueberry into a saucepan as it brings it out is not short."""
+    r = Run()
+    read_cards(r)
+    for k in range(5):
+        piece_out(r.s, f"blueberry_{k}")
+        r.s["pieces"][f"blueberry_{k}"]["vessel"][0] = "saucepan"
+        r.step()
+    fc = r.t.fruit_counts()
+    assert fc["taken_at_first_use"]["blueberry"] == 1 and fc["refetches"]["blueberry"] == 4
+    assert fc["staged"]["blueberry"] is False
+    # the total is fixed when fillings_mixed latches
+    r.t.taken_total = {"lemon": 1, "strawberry": 4, "blueberry": 5}
+    fc = r.t.fruit_counts()
+    assert fc["exact_total"] is True and fc["over_total"]["blueberry"] == 0 and fc["under_total"]["blueberry"] == 0
+
+
+def test_ingredients_restored_waits_for_the_crusts():
+    """Fillings first: flour, sugar and the crust butter halves are still needed."""
+    r = Run()
+    take_ingredients(r)
+    r.t.done.update({m: True for m in ("butter_cut", "fruit_cut", "fillings_mixed", "fillings_cooking",
+                                       "fillings_off_stove")})
+    s = r.s
+    for n in ("egg", "flour", "sugar"):
+        s["inside"][n] = {HOMES[n]}
+    for name, info in s["pieces"].items():
+        for k, st in enumerate(info["storage"]):
+            if info["kind"] == "butter" and k == 0:
+                info["consumed"][k] = True  # the filling halves
+                continue
+            st.clear()
+            st.add(FRIDGE)  # the crust halves back in the fridge too
+    assert "ingredients_restored" not in r.step()
+    r.t.done["crusts_in_pans"] = True
+    # the crust butter halves count as ingredients: in the fridge (as here) or mixed in
+    assert r.step() == ["ingredients_restored"]
+    # a butter half left on the counter blocks it
+    r2 = Run()
+    r2.t.done.update({m: True for m in ("butter_cut", "fruit_cut", "crusts_in_pans", "fillings_mixed",
+                                        "fillings_cooking", "fillings_off_stove")})
+    for n in ("egg", "flour", "sugar"):
+        r2.s["inside"][n] = {HOMES[n]}
+    piece_out(r2.s, "butter_2")
+    r2.s["pieces"]["butter_2"]["consumed"] = [True, False]
+    assert "ingredients_restored" not in r2.step()
+
+
+def afternoon_with_food(r):
+    """Afternoon, every food milestone before food_out done, the eight vessels in the fridge with their food."""
+    r.t.done.update({m: True for m in gflow.MILESTONES[:20]})
+    r.t.afternoon = True
+    r.s["time_of_day"] = "afternoon"
+    r.t.baked_crusts = {p: mix.DOUGHS[j] for j, p in enumerate(gprep.TART_PANS)}
+    for j, (s_, p) in enumerate(zip(gprep.SAUCEPANS, gprep.TART_PANS)):
+        r.s["lumps"][mix.FILLINGS[j]] = s_
+        r.s["lump_kind"][mix.FILLINGS[j]] = GUESTS[f"seat_{j}"]["kind"]
+        r.s["inside"][s_] = {FRIDGE}
+        r.s["inside"][p] = {FRIDGE}
+
+
+def test_food_out_after_tipping_one_pair_before_fetching_the_rest():
+    r = Run()
+    afternoon_with_food(r)
+    r.step()
+    # saucepan and tart_pan out; tipped at once
+    r.s["inside"]["saucepan"], r.s["inside"]["tart_pan"] = set(), set()
+    r.step()
+    r.s["lumps"][mix.FILLINGS[0]] = "tart_pan"
+    r.step()
+    assert "food_out" not in r.latched  # the others are still in the fridge
+    for v in gflow.FOOD_VESSELS:
+        r.s["inside"][v] = set()
+    assert r.step() == ["food_out"]
+    for j, p in enumerate(gprep.TART_PANS):
+        r.s["lumps"][mix.FILLINGS[j]] = p
+    assert r.step() == ["tarts_filled"]
+
+
+def test_a_saucepan_emptied_before_it_left_the_fridge_blocks_food_out():
+    r = Run()
+    afternoon_with_food(r)
+    r.s["lumps"][mix.FILLINGS[2]] = None  # filling_2 lost (spilled) while saucepan_2 was in the fridge
+    r.step()
+    for v in gflow.FOOD_VESSELS:
+        r.s["inside"][v] = set()
+    assert "food_out" not in r.step()
+    assert r.t.out_with_food["saucepan_2"] is False
+
+
+def test_tarts_baked_needs_a_filling_in_every_pan():
+    r = Run()
+    t = r.t
+    t.done.update({m: True for m in gflow.MILESTONES[:23]})  # through tarts_loaded
+    t.afternoon = True
+    t.baked_crusts = {p: mix.DOUGHS[j] for j, p in enumerate(gprep.TART_PANS)}
+    t.pan_kind = {p: GUESTS[f"seat_{j}"]["kind"] for j, p in enumerate(gprep.TART_PANS)}
+    t.sequences_ok = {}
+    r.s["time_of_day"] = "afternoon"
+    for j, p in enumerate(gprep.TART_PANS):
+        r.s["inside"][p] = {OVEN}
+        r.s["lumps"][mix.FILLINGS[j]] = p if j != 1 else "counter_spill"
+        r.s["lump_kind"][mix.FILLINGS[j]] = GUESTS[f"seat_{j}"]["kind"]
+    for name in KNOBS:
+        r.step(knobs=set_knobs(r, **{name: 0.3}))
+    assert "tarts_baked" not in r.latched  # tart_pan_1 lost its filling
+    r.s["lumps"][mix.FILLINGS[1]] = "tart_pan_1"
+    assert r.step() == ["tarts_baked"]
+    assert t.pan_kind == {p: GUESTS[f"seat_{j}"]["kind"] for j, p in enumerate(gprep.TART_PANS)}
+
+
+def test_crusts_baked_needs_a_dough_in_every_pan():
+    r = Run()
+    t = r.t
+    t.done.update({m: True for m in gflow.MILESTONES[:10]})  # through crusts_loaded
+    for j, p in enumerate(gprep.TART_PANS):
+        r.s["inside"][p] = {OVEN}
+        r.s["lumps"][mix.DOUGHS[j]] = p if j != 3 else None
+    for name in KNOBS:
+        r.step(knobs=set_knobs(r, **{name: 0.3}))
+    assert "crusts_baked" not in r.latched
+    r.s["lumps"][mix.DOUGHS[3]] = "tart_pan_3"
+    assert r.step() == ["crusts_baked"] and len(t.baked_crusts) == 4
+
+
+def test_a_filling_of_the_wrong_kind_still_latches_fillings_mixed_but_not_the_match():
+    r = Run()
+    r.t.done.update({m: True for m in ("ingredients_out", "butter_cut", "fruit_cut")})
+    wrong = {"seat_0": "lemon", "seat_1": "strawberry", "seat_2": "lemon", "seat_3": "strawberry"}  # no blueberry
+    for j, s_ in enumerate(gprep.SAUCEPANS):
+        r.s["lumps"][mix.FILLINGS[j]] = s_
+        r.s["lump_kind"][mix.FILLINGS[j]] = wrong[f"seat_{j}"]
+    assert r.step() == ["fillings_mixed"]
+    assert r.t.scores()["fillings_match_orders"] is False
+
+
+def test_morning_knob_bumps_after_knobs_zeroed_are_not_up2():
+    r = Run()
+    t = r.t
+    t.done.update({m: True for m in gflow.MILESTONES[:12]})  # through knobs_zeroed
+    t._close_knob_phases(r.s)
+    t.latched_at["knobs_zeroed"] = {"step": 0, "time": 0.0, "decision": None}
+    # unloading the crusts: a knob bumped (out of turn: blocked, reset)
+    r.step(knobs=dict(set_knobs(r), blocked_turns={"time": 0, "temperature": 1, "function": 0}, resets=1))
+    r.step(knobs=set_knobs(r, time=0.1))
+    r.step(knobs=set_knobs(r, time=0.0))
+    up2 = t.knob_memory["up2"]
+    assert up2["wrong_turns"] == 0 and up2["resets"] == 0
+    assert up2["before_break_wrong_turns"] == 1 and up2["before_break_resets"] == 1 and up2["touched_before_break"]
+    assert t.up2_first_touch is None
+    # the afternoon: the first touch is the first knob moved
+    t.afternoon = True
+    r.s["time_of_day"] = "afternoon"
+    r.step()
+    r.step()
+    r.step(knobs=set_knobs(r, **{KNOBS[0]: 0.3}))
+    km = t.knob_memory_summary()
+    assert km["phases"]["up2"]["delay"]["steps"] == r.s["step"]
+    assert km["phases"]["up2"]["wrong_turns"] == 0
+
+
+def test_door_search_again_in_the_afternoon_is_the_route_answer():
+    """Doors are shut at the break: the first door moved in the afternoon is the answer, even before tarts_out."""
+    r = Run()
+    read_cards(r)
+    r.step(room="kitchen")
+    r.t.done.update({m: True for m in gflow.MILESTONES[:20]})
+    r.t.afternoon = True
+    r.s["time_of_day"] = "afternoon"
+    r.step(doors_peeked=["door_left"])  # forgotten: searches again
+    r.step(doors_peeked=["door_front"])
+    r.step(room="living room")
+    r.step(room="kitchen")
+    dr = r.t.door_report()["door_return"]
+    assert dr["first_door"] == "door_left" and dr["first_door_correct"] is False and dr["wrong_opens"] == 1
+    assert dr["before_tarts_out"] is True
+    assert r.t.door_report()["door_rehearsals"] == []
+    # later trips after the living room was found again
+    r.t.done.update({m: True for m in gflow.MILESTONES[20:26]})
+    r.step(doors_peeked=["door_right"])
+    assert r.t.door_report()["door_return"]["wrong_opens_later_trips"] == 1
+
+
+def test_a_door_ajar_before_the_break_is_an_exposure_not_the_answer():
+    r = Run()
+    read_cards(r)
+    r.step(room="kitchen")
+    r.step(doors_peeked=["door_right"])  # a morning peek: rehearsal, exposure
+    exposure = r.s["step"]
+    r.t.done.update({m: True for m in gflow.MILESTONES[:26]})
+    r.t.afternoon = True
+    r.s["time_of_day"] = "afternoon"
+    r.step()
+    r.step(doors_peeked=["door_front"])
+    dr = r.t.door_report()["door_return"]
+    assert dr["first_door_correct"] is True and dr["wrong_opens"] == 0
+    assert dr["delay"]["steps"] == r.s["step"] - exposure
+    assert [e["door"] for e in r.t.door_report()["door_rehearsals"]] == ["door_right"]
 
 
 # ---------------------------------------------------------------- the posed check, in the simulator

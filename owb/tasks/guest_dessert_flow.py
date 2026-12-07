@@ -3,8 +3,8 @@ docs/guest-dessert-task.md).
 
 `GuestTracker` latches the milestones of the spec's Procedure from one sensed
 state per step (`GuestDessert._sense_flow`, plus the per-step keys that
-`GuestDessert._watch` adds: `room`, `doors_opened`, `card_read_now`,
-`recipe_read_now`, `decision`). It asks for the break through `break_due`, and
+`GuestDessert._watch` adds: `room`, `doors_opened`, `doors_peeked`,
+`card_read_now`, `recipe_read_now`, `decision`). It asks for the break through `break_due`, and
 keeps every evaluator-only score of the spec's "Evaluator-only scores":
 `fruit_counts`, `door_search` / `door_return` / `door_rehearsals`,
 `knob_memory` (the lemon tart's knob phases, renamed, across the break),
@@ -90,7 +90,9 @@ PREDECESSORS = {
     "fillings_cooking": ("fillings_mixed",),
     "fillings_off_stove": ("fillings_cooking",),
     "food_chilled": ("crusts_out", "fillings_off_stove"),
-    "ingredients_restored": ("fillings_off_stove",),
+    # crusts_in_pans too: flour, sugar and butter are needed until the crusts are made, whatever
+    # the order of crusts and fillings (review fix)
+    "ingredients_restored": ("crusts_in_pans", "fillings_off_stove"),
     "tools_washed": ("fillings_mixed",),
     "tools_restored": ("tools_washed",),
     "food_out": (BREAK,),
@@ -164,8 +166,8 @@ class GuestTracker(flow.FlowTracker):
     WM-GD1 delay to be inside it.
 
     The state keys used are those of `GuestDessert._sense_flow` (see its
-    docstring) and of `_watch`: room, doors_opened, card_read_now,
-    recipe_read_now, decision. `update` may be called several times with the
+    docstring) and of `_watch`: room, doors_opened, doors_peeked,
+    card_read_now, recipe_read_now, decision. `update` may be called several times with the
     same state object (robosuite's reward and success hooks): repeats are
     ignored.
     """
@@ -215,17 +217,20 @@ class GuestTracker(flow.FlowTracker):
         self.force_break = False
         self.success_now = False
         self.last_state = None
-        # rooms and doors
+        # rooms and doors. Route scores use door *moves* (`doors_peeked`: past DOOR_PEEK, which
+        # already shows the room behind); `door_events` logs the full openings (`doors_opened`)
         self.room = KITCHEN
-        self.last_in_living = None  # event, until tarts_out
+        self.last_in_living = None  # event, morning only
         self.door_events = []
+        self.door_peeks = []
         self.door_search = []
         self.door_rehearsals = []
-        self.return_first = None
+        self.return_first = None  # the first door moved in the afternoon: the route-memory answer
         self.return_wrong = 0
         self.later_wrong = 0
         self.serving_trips = 0
-        self.last_exposure_before_out = None
+        self.last_exposure_before_break = None
+        self.afternoon_found = None  # event: the base first in the living room in the afternoon
         # cards and recipe
         self.card_reads = {card: [] for card in gprep.NAME_CARDS}
         self.last_card_read = None
@@ -248,6 +253,10 @@ class GuestTracker(flow.FlowTracker):
         self.baked_fillings = {}  # pan -> filling baked into it (tarts_baked)
         self.washed = {name: False for name in HAND_TOOLS}
         self.pans_washed = {name: False for name in gprep.SAUCEPANS}
+        # food_out: each vessel has been out of the fridge with its food in the afternoon (sticky,
+        # so a filling tipped before the last vessel comes out does not block it)
+        self.out_with_food = {v: False for v in FOOD_VESSELS}
+        self.fillings_match_orders = None  # set when fillings_mixed latches
         # seats
         self.first_placement = {}
         self._rest_mat = {}
@@ -260,7 +269,10 @@ class GuestTracker(flow.FlowTracker):
         self.card_left = False
         # drops (sticky: a piece on the floor cannot be picked up again)
         self.dropped = {}
-        self.up2_first_touch = None
+        self.up2_first_touch = None  # afternoon only
+        self._knobs_at_break = None
+        up2 = self.knob_memory["up2"]
+        up2.update(before_break_wrong_turns=0, before_break_resets=0, touched_before_break=False)
 
     # ---------------------------------------------------------------- helpers
     def home(self, name):
@@ -324,9 +336,9 @@ class GuestTracker(flow.FlowTracker):
             self._has_filling(state, s) for s in gprep.SAUCEPANS)
 
     def _fruit_home(self, state):
-        """Every fruit unit not mixed in and not dropped is in the fridge, and the hand is away from it."""
+        """Every fruit and butter unit not mixed in and not dropped is in the fridge, and the hand is away from it."""
         for name, k, info in self._units(state):
-            if info["kind"] == "butter" or info["consumed"][k] or self._is_dropped(name, k):
+            if info["consumed"][k] or self._is_dropped(name, k):
                 continue
             if FRIDGE not in info["storage"][k] or name in state["held"]:
                 return False
@@ -375,29 +387,41 @@ class GuestTracker(flow.FlowTracker):
                 self.dropped[(card, 0)] = dict(piece=card, unit=0, **ev)
 
     def _watch_rooms_and_doors(self, state):
+        """Rooms and doors. A door counts for the route scores when it is moved past DOOR_PEEK
+        (`doors_peeked`), far below the 0.6 rad of an opening: a door ajar already shows the room
+        behind it. Morning moves are search (before living_room_found) or rehearsals (after
+        back_in_kitchen) and exposures. Every door is shut at the break, so the first door moved
+        in the afternoon is the route-memory answer, and wrong doors moved before the base is
+        first back in the living room are its wrong opens (whether or not the tarts are out)."""
         d = self.done
         ev = event(state)
         room = state.get("room", self.room)
         if room == LIVING and self.room != LIVING and d["tarts_out"]:
             self.serving_trips += 1
         self.room = room
-        if room == LIVING and not d["tarts_out"]:
-            self.last_in_living = ev
-            self.last_exposure_before_out = ev
+        if room == LIVING:
+            if not self.afternoon:
+                self.last_in_living = ev
+                self.last_exposure_before_break = ev
+            elif self.afternoon_found is None:
+                self.afternoon_found = ev
         for door in state.get("doors_opened", ()):
+            self.door_events.append(dict(door=door, room=self.room_by_door.get(door),
+                                         time_of_day=state.get("time_of_day"), **ev))
+        for door in state.get("doors_peeked", ()):
             e = dict(door=door, room=self.room_by_door.get(door), time_of_day=state.get("time_of_day"), **ev)
-            self.door_events.append(e)
-            if not d["living_room_found"]:
-                self.door_search.append(e)
-            elif d["back_in_kitchen"] and not d["tarts_out"]:
-                self.door_rehearsals.append(e)
-            if not d["tarts_out"]:
-                self.last_exposure_before_out = ev
+            self.door_peeks.append(e)
+            if not self.afternoon:
+                if not d["living_room_found"]:
+                    self.door_search.append(e)
+                elif d["back_in_kitchen"]:
+                    self.door_rehearsals.append(e)
+                self.last_exposure_before_break = ev
                 continue
-            if self.return_first is None and not d["living_room_returned"]:
+            if self.return_first is None and self.afternoon_found is None:
                 self.return_first = e
             if door != self.living_door:
-                if not d["living_room_returned"]:
+                if self.afternoon_found is None:
                     self.return_wrong += 1
                 elif not d["tarts_served"]:
                     self.later_wrong += 1
@@ -501,12 +525,56 @@ class GuestTracker(flow.FlowTracker):
                 if self._in(state, n, DISHWASHER):
                     self.pans_washed[n] = True
 
+    def _count_knob_errors(self, state):
+        """The lemon tart's booking, except that wrong turns and resets between knobs_zeroed and the
+        break (a knob bumped while unloading the crusts or tidying) are not up2's: up2 tests the
+        order remembered across the break, so they are booked as `before_break_*` instead."""
+        if self._knob_phase() != "up2" or self.afternoon:
+            return super()._count_knob_errors(state)
+        memory = self.knob_memory["up2"]
+        before = memory["wrong_turns"], memory["resets"]
+        super()._count_knob_errors(state)
+        memory["before_break_wrong_turns"] += memory["wrong_turns"] - before[0]
+        memory["before_break_resets"] += memory["resets"] - before[1]
+        memory["wrong_turns"], memory["resets"] = before
+
     def _watch_up2(self, state):
+        """The first knob touch of up2, counted in the afternoon only: a knob moved away from where
+        it was at the break, or a wrong turn or reset. Morning touches after knobs_zeroed are flagged
+        (`touched_before_break`)."""
         d = self.done
-        if d["knobs_zeroed"] and not d["tarts_baked"] and self.up2_first_touch is None:
-            memory = self.knob_memory["up2"]
-            if any(v > KNOB_OFF for v in state["knobs"]["values"].values()) or memory["wrong_turns"] or memory["resets"]:
+        if not d["knobs_zeroed"] or d["tarts_baked"]:
+            return
+        values = state["knobs"]["values"]
+        memory = self.knob_memory["up2"]
+        if not self.afternoon:
+            if any(v > KNOB_OFF for v in values.values()) or memory["before_break_wrong_turns"] \
+                    or memory["before_break_resets"]:
+                memory["touched_before_break"] = True
+            return
+        if self._knobs_at_break is None:
+            self._knobs_at_break = dict(values)
+        if self.up2_first_touch is None:
+            moved = any(abs(v - self._knobs_at_break.get(k, 0.0)) > KNOB_OFF for k, v in values.items())
+            if moved or memory["wrong_turns"] or memory["resets"]:
                 self.up2_first_touch = event(state)
+
+    def _watch_food_out(self, state):
+        """In the afternoon, mark each food vessel the first time it is outside the fridge with its
+        food: a tart pan with its crust, saucepan_j with filling_j in it or already tipped into a
+        tart pan."""
+        if not self.afternoon:
+            return
+        lumps = state["lumps"]
+        for v in FOOD_VESSELS:
+            if self.out_with_food[v] or self._in(state, v, FRIDGE):
+                continue
+            if v in gprep.TART_PANS:
+                food = self._has_crust(state, v)
+            else:
+                food = lumps.get(mix.FILLINGS[gprep.SAUCEPANS.index(v)]) in (v,) + gprep.TART_PANS
+            if food:
+                self.out_with_food[v] = True
 
     def _watch_seats(self, state):
         if not self.pan_kind:
@@ -546,6 +614,7 @@ class GuestTracker(flow.FlowTracker):
         self._count_knob_errors(state)
         self._watch_knobs(state)
         self._watch_up2(state)
+        self._watch_food_out(state)
 
         def ready(name):
             return all(self.afternoon if p == BREAK else d[p] for p in PREDECESSORS[name])
@@ -607,18 +676,24 @@ class GuestTracker(flow.FlowTracker):
                  and self._pans_on_counter(state)):
             self.crust_in = {p: self._doughs_in(state, p)[0] for p in pans}
         latch("crusts_loaded", self.oven_opened_after.get("crusts_in_pans", False) and pans_in_oven and oven_shut)
-        if latch("crusts_baked", pans_in_oven and oven_shut and all_on and self.sequences_ok.get("up", False)):
-            self.baked_crusts = {p: self._doughs_in(state, p)[0] for p in pans if self._doughs_in(state, p)}
+        one_dough = all(len(self._doughs_in(state, p)) == 1 for p in pans)
+        if latch("crusts_baked", pans_in_oven and oven_shut and all_on and self.sequences_ok.get("up", False)
+                 and one_dough):
+            self.baked_crusts = {p: self._doughs_in(state, p)[0] for p in pans}
         if latch("knobs_zeroed", all_off and self.sequences_ok.get("down", False)):
             self.sequences_ok = {}
         latch("crusts_out", self.oven_opened_after.get("knobs_zeroed", False) and self._pans_on_counter(state)
               and oven_shut)
 
         # 14-16: fillings and the stove
+        # Four fillings, whatever their kinds (review fix): a filling of a kind nobody ordered
+        # cannot be undone (one filling per saucepan, and the four butters make exactly eight
+        # halves), so a kind check here would end the episode at milestone 14 for a memory error.
+        # Wrong kinds still fail tarts_served and success; the match is evaluator-only.
         kinds = {s: state["lump_kind"].get(mix.FILLINGS[j]) for j, s in enumerate(saucepans)}
-        if latch("fillings_mixed", all(self._has_filling(state, s) for s in saucepans)
-                 and sorted(map(str, kinds.values())) == sorted(self.orders.values())):
+        if latch("fillings_mixed", all(self._has_filling(state, s) for s in saucepans)):
             self.filling_kinds = dict(kinds)
+            self.fillings_match_orders = sorted(map(str, kinds.values())) == sorted(self.orders.values())
             self.taken_total = {k: sum(1 for p in self.left_fridge.values() if p["kind"] == k) for k in gprep.KINDS}
         latch("fillings_cooking", set(saucepans) <= set(state["on_stove"]))
         latch("fillings_off_stove", not (set(saucepans) & set(state["on_stove"]))
@@ -632,15 +707,20 @@ class GuestTracker(flow.FlowTracker):
         latch("tools_restored", self._home_and_shut(state, HAND_TOOLS))
 
         # 21-26: the afternoon, the second bake
-        latch("food_out", self.afternoon and self._food_vessels(state)
+        latch("food_out", self.afternoon and all(self.out_with_food.values())
               and not any(self._in(state, v, FRIDGE) for v in FOOD_VESSELS) and FRIDGE not in state["open"])
         if latch("tarts_filled", all(len(self._fillings_in(state, p)) == 1 and self._has_crust(state, p)
                                      for p in pans)):
             self.filling_in = {p: self._fillings_in(state, p)[0] for p in pans}
             self.pan_kind = {p: state["lump_kind"].get(f) for p, f in self.filling_in.items()}
         latch("tarts_loaded", self.oven_opened_after.get("tarts_filled", False) and pans_in_oven and oven_shut)
-        if latch("tarts_baked", pans_in_oven and oven_shut and all_on and self.sequences_ok.get("up", False)):
-            self.baked_fillings = {p: self._fillings_in(state, p)[0] for p in pans if self._fillings_in(state, p)}
+        # each pan must still hold one filling (and its crust) when it bakes; the pan's kind is
+        # then the baked filling's, which is what GuestBaker draws and the seats are checked against
+        one_filling = all(len(self._fillings_in(state, p)) == 1 and self._has_crust(state, p) for p in pans)
+        if latch("tarts_baked", pans_in_oven and oven_shut and all_on and self.sequences_ok.get("up", False)
+                 and one_filling):
+            self.baked_fillings = {p: self._fillings_in(state, p)[0] for p in pans}
+            self.pan_kind = {p: state["lump_kind"].get(f) for p, f in self.baked_fillings.items()}
         latch("knobs_zeroed_again", all_off and self.sequences_ok.get("down", False))
         latch("tarts_out", self.oven_opened_after.get("knobs_zeroed_again", False) and self._pans_on_counter(state)
               and oven_shut)
@@ -713,6 +793,14 @@ class GuestTracker(flow.FlowTracker):
         over = {k: None if v is None else max(0, v - need[k]) for k, v in at_use.items()}
         under = {k: None if v is None else max(0, need[k] - v) for k, v in at_use.items()}
         known = all(v is not None for v in at_use.values())
+        refetches = {k: sum(1 for p in self.left_fridge.values() if p["kind"] == k and p["after_first_use"])
+                     for k in gprep.KINDS}
+        # A kind is staged when all its pieces were out before its first use. Only then is the
+        # count at first use a commitment; an agent that carries each piece straight into a
+        # saucepan, or cuts each strawberry as it brings it out, is not staged and is judged by
+        # its total (review fix: the primary score is exact_total, strategy-neutral)
+        staged = {k: (None if self.taken_at_first_use.get(k) is None and need[k] else refetches[k] == 0)
+                  for k in gprep.KINDS}
         cards_delay = delay(self.card_read_before_fetch, self.first_fetch)
         wm_valid = not self.cards_left_room
         if self.wm_window and wm_valid:
@@ -729,10 +817,13 @@ class GuestTracker(flow.FlowTracker):
             "over": over,
             "under": under,
             "over_total": {k: max(0, total[k] - need[k]) for k in gprep.KINDS},
+            "under_total": {k: max(0, need[k] - total[k]) for k in gprep.KINDS},
+            # primary: exactly the needed pieces of every kind left the fridge by fillings_mixed
+            "exact_total": None if provisional else all(total[k] == need[k] for k in gprep.KINDS),
             "exact_at_first_use": (all(at_use[k] == need[k] for k in gprep.KINDS) if known else None),
             "count_penalty": (sum(over.values()) + sum(under.values())) if known else None,
-            "refetches": {k: sum(1 for p in self.left_fridge.values() if p["kind"] == k and p["after_first_use"])
-                          for k in gprep.KINDS},
+            "staged": staged,
+            "refetches": refetches,
             "taken_before_cards": {k: sum(1 for p in self.left_fridge.values() if p["kind"] == k and p["before_cards"])
                                    for k in gprep.KINDS},
             "first_use": {k: dict(v) for k, v in self.first_use.items()},
@@ -746,7 +837,8 @@ class GuestTracker(flow.FlowTracker):
     def door_report(self) -> dict:
         living = self.living_door
         first = self.return_first
-        already_open = first is None and self.done["living_room_returned"]
+        already_open = first is None and self.afternoon_found is not None
+        tarts_out = self.latched_at.get("tarts_out")
         return {
             "living_room_door": living,
             "door_search": {
@@ -754,17 +846,23 @@ class GuestTracker(flow.FlowTracker):
                 "first_correct": (self.door_search[0]["door"] == living) if self.door_search else None,
             },
             "door_return": {
+                # the first door moved in the afternoon (every door is shut at the break)
                 "first_door": first["door"] if first else None,
-                # None if the robot went back through a door it had left open (nothing was chosen)
+                # None if the base reached the living room in the afternoon without moving a door
+                # (a door that the break could not shut, against a base in the doorway)
                 "first_door_correct": (first["door"] == living) if first else None,
+                "before_tarts_out": None if first is None else (
+                    tarts_out is None or (first["step"] is not None and tarts_out["step"] is not None
+                                          and first["step"] < tarts_out["step"])),
                 "entered_through_open_door": already_open,
                 "wrong_opens": self.return_wrong,
                 "wrong_opens_later_trips": self.later_wrong,
                 "serving_trips": self.serving_trips,
-                "delay": delay(self.last_exposure_before_out, first),
+                "delay": delay(self.last_exposure_before_break, first),
                 "delay_since_living_room": delay(self.last_in_living, first),
             },
             "door_rehearsals": [dict(e) for e in self.door_rehearsals],
+            "door_moves": [dict(e) for e in self.door_peeks],
             "door_opens": [dict(e) for e in self.door_events],
         }
 
@@ -817,6 +915,8 @@ class GuestTracker(flow.FlowTracker):
             "saucepans_washed": dict(self.pans_washed),
             "crusts": dict(self.crust_in),
             "fillings": dict(self.filling_kinds),
+            "fillings_match_orders": self.fillings_match_orders,
+            "out_with_food": dict(self.out_with_food),
             "tart_fillings": dict(self.filling_in),
             "break": dict(self.break_event) if self.break_event else None,
             "latched_at": {k: dict(v) for k, v in self.latched_at.items()},

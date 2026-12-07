@@ -711,12 +711,14 @@ class GuestDessert(LemonTart):
         self._break_now = False
         self._flow_state_at = None
         self._door_armed = {d: True for d in world.DOORS}
+        self._peek_armed = {d: True for d in world.DOORS}
         self.base_room = world.room_at(self.base_xy(), self.room_by_door, world.KITCHEN)
         self._pickup = None  # the name card held now: dict(card, time, step, shown, cleared)
         self._card_text = None
         self._recipe_seen = False
         self.log = {
-            "door_opens": [],  # every opening of a room door
+            "door_opens": [],  # every opening of a room door (past DOOR_OPENED)
+            "door_moves": [],  # every move of a room door past DOOR_PEEK (the route scores)
             "rooms": [{"room": self.base_room, "step": int(self.timestep), "time": float(self.sim.data.time)}],
             "card_pickups": [],  # every pickup of a name card
             "card_reads": [],  # pickups whose text was shown (held in the living room)
@@ -730,7 +732,8 @@ class GuestDessert(LemonTart):
     def _watch(self, state):
         """Once per control step: rooms, door openings, the name-card and recipe channels, drops.
 
-        Adds to `state`: room, doors_opened (doors opened on this step), name_card_shown,
+        Adds to `state`: room, doors_opened (doors opened on this step, past DOOR_OPENED),
+        doors_peeked (doors moved past DOOR_PEEK on this step), name_card_shown,
         card_read_now (the card whose text first showed on this step), recipe_visible,
         recipe_read_now (the recipe text came into view on this step), decision. Safe to run
         twice on one step: every event is reported once."""
@@ -741,8 +744,17 @@ class GuestDessert(LemonTart):
             self.log["rooms"].append({"room": room, "step": step, "time": t})
         self.base_room = room
         state["room"] = room
-        opened = []
+        opened, peeked = [], []
         for door, angle in state["doors"].items():
+            # a door moved past DOOR_PEEK already shows the room behind it: the route scores use
+            # these moves; the 0.6 rad opening below is logged as before
+            if self._peek_armed[door] and abs(angle) > world.DOOR_PEEK:
+                self._peek_armed[door] = False
+                self.log["door_moves"].append({"door": door, "room": self.room_by_door[door], "step": step,
+                                               "time": t, "time_of_day": self.time_of_day, "base_room": room})
+                peeked.append(door)
+            elif not self._peek_armed[door] and abs(angle) < world.DOOR_PEEK_REARMED:
+                self._peek_armed[door] = True
             if self._door_armed[door] and abs(angle) > world.DOOR_OPENED:
                 self._door_armed[door] = False
                 event = {"door": door, "room": self.room_by_door[door], "step": step, "time": t,
@@ -752,6 +764,7 @@ class GuestDessert(LemonTart):
             elif not self._door_armed[door] and abs(angle) < world.DOOR_REARMED:
                 self._door_armed[door] = True
         state["doors_opened"] = opened
+        state["doors_peeked"] = peeked
         # ---- name cards: held between both finger pads, lifted 2 cm ----
         held = [c for c, info in state["cards"].items()
                 if len(info["pads"]) == 2 and info["lift"] >= CARD_LIFT and not info["cleared"]]
