@@ -306,7 +306,7 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
                        # evaluator-only counts: never shown to the model
                        evaluator=dict(opens_during_restore=state.get("opens_during_restore"),
                                       wrong_opens=state.get("wrong_opens"), oven_lock=env.lock_state(),
-                                      knobs=env.knob_state()),
+                                      knobs=env.knob_state(), knob_memory=state.get("knob_memory")),
                        score_available=counts["control"] > 0)
         save(directory / "summary.json", summary)
         save(directory / "status.json", summary)

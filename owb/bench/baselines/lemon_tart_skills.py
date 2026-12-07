@@ -12,7 +12,9 @@ What the skills do not give away:
   and within range), and take/put/read refuse a closed container. Bundled
   scripted routines that would open or close a door on their own run with the
   door actions disabled, so which door to open stays the model's choice.
-- The knob order. turn(knob, up) on the wrong knob is simply refused by the oven.
+- The knob order. turn(knob, up) on a knob out of turn does not move it, and the
+  oven sets all three knobs back (off, or on when they were coming down); the
+  feedback says so and nothing more.
 
 Skill coverage was tuned on seed 1's layout. The toaster oven's stances and
 tray points follow the oven wherever the layout puts it, and counter spots that
@@ -794,13 +796,20 @@ class Skills:
         chef.home()
         chef.drive(*chef.KNOB_STANCE)
         up = action["direction"] == "up"
-        target = chef.KNOB_ON + (0.25 if key[1] == "time" else 0.0) if up else chef.KNOB_OFF
+        target = (chef.KNOB_UP_TIME if key[1] == "time" else chef.KNOB_UP) if up else chef.KNOB_OFF
         order = getattr(self.env, "knob_order", None)
         # the oven's order rule, as it stands before the attempt
         held = order is not None and not (order.free(key[1]) if up else order.free_down(key[1]))
-        if not chef.turn_knob(key[1], target):
-            if held:
-                raise Refused("the knob will not turn that way")
+        resets = order.resets if order is not None else 0
+        # one grasp on a held knob: every new push would be another wrong turn
+        turned = chef.turn_knob(key[1], target, max_grasps=1 if held else 6)
+        if held and order.resets == resets:
+            # the push did not register as against the stop; it is the same mistake
+            order.trip(key[1])
+        if order is not None and order.resets > resets:
+            back = "back to off" if order.last_reset == "off" else "back on"
+            return [f"turn: the knob would not turn {action['direction']}, and all three knobs went {back}"]
+        if not turned:
             raise _failed(f"knob {key[1]} stopped at {chef.knob_value(key[1]):.3f}, wanted {target:.2f}")
 
     def do_slide(self, action):

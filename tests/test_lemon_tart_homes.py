@@ -52,9 +52,17 @@ def test_assign_homes_keeps_the_rules_and_is_deterministic():
             assert homes == flow.assign_homes(DRAWERS, CABINETS, np.random.default_rng([seed, k]))
 
 
-def test_assign_homes_needs_enough_drawers():
+def test_assign_homes_needs_six_places():
     with pytest.raises(ValueError):
-        flow.assign_homes(DRAWERS[:2], CABINETS + ("cab_x", "cab_y"), np.random.default_rng(0))
+        flow.assign_homes(DRAWERS[:2], CABINETS, np.random.default_rng(0))
+
+
+def test_tools_can_be_homed_in_a_cabinet():
+    homed = set()
+    for seed in range(200):
+        homes = flow.assign_homes(DRAWERS, CABINETS, np.random.default_rng([seed, 0]))
+        homed |= {n for n in (*flow.HAND_TOOLS, "knife") if homes[n] in CABINETS}
+    assert homed == {*flow.HAND_TOOLS, "knife"}
 
 
 def _build(seed):

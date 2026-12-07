@@ -33,13 +33,15 @@ and the exact model checked on every response.
 - The fixed instruction from `LemonTart.instruction()`. It names no procedure and no knob order.
 - `text.recipe`: the card's text while `read_recipe()` says the card is legible (in the
   gripper, or inside its home with that door open), otherwise `null`. The card itself
-  says how to unlock the oven, the knob order, and that knobs only turn up in that order
-  and down in reverse.
+  says how to unlock the oven, that the knobs only turn up in one order the agent has to
+  find by trying (never which), that a wrong turn sets all three back, and that they come
+  down in reverse.
 - `text.feedback`: what the robot felt, heard or saw happen during its last decision,
   generated automatically by `Senses` from the environment's own state and the fingers:
   the gripper closes on something / on nothing, the gripper opens, something slips out,
   a click as the oven unlocks, a click with no change, the oven door is locked, the oven
-  door shuts with a click, a knob will not turn further, the blade cuts through, and the
+  door shuts with a click, a knob will not turn and all three oven knobs go back to off (or
+  back on), the blade cuts through, and the
   fridge, dishwasher or oven door, a drawer or an overhead cabinet door opening or closing.
   Drawers and cabinets are not named. No phrase names a home, a milestone, the knob order
   or a threshold.
@@ -72,7 +74,9 @@ Skills (`owb/bench/baselines/lemon_tart_skills.py`): `rotate` and `move` (free b
 Each does one thing. A skill refuses a target that is not visible, and take, put and read
 refuse a closed container. Scripted routines that would open or close a door on their own
 run with those actions disabled, so the model still chooses which door to open and when to
-close it. The knob order is not built in: `turn` on the wrong knob is refused by the oven.
+close it. The knob order is not built in: `turn` on a knob out of turn does not move it, and
+the oven sets all three knobs back ("the knob would not turn up, and all three knobs went
+back to off"); that is a wrong turn in `knob_memory`.
 Refusals and failures come back in the feedback line as categories ("it is shut away",
 "not in view from here", "the attempt did not work"). The scripted error is kept in the
 run log only (`skill_error`).
@@ -120,7 +124,9 @@ controller's own weak spots: `lemon_tart_full.py` run from reset reaches 20 of 2
 skills can complete the cooking, and the cleanup stages are not yet reliable. Whether an
 item is on the oven or dishwasher rack is decided by contact with the rack. Sliding the
 oven rack and turning knobs can brush a knob or the door, so the feedback line sometimes
-says a knob will not turn, or the door is locked, when that was not the action.
+said a knob will not turn, or the door is locked, when that was not the action. Since a
+wrong turn resets all three knobs, only a knob held between both fingers and twisted
+against its stop counts as one; a brush does not.
 A 12-decision `claude-fable-5-2` smoke run
 (`runs/fable52-lemon-tart-skills-smoke-01`) opened the visible drawer, read the recipe,
 put the card back and closed it (`recipe_stowed`), then took the fridge items and went to

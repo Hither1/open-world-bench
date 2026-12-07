@@ -29,14 +29,13 @@ OBJECTS = INGREDIENTS + TOOLS + (CARD,)
 # these out of a cabinet: it pinches them from the front. The bowl, whisk,
 # saucepan and knife it picks from above, which needs a drawer.)
 FRONT_GRASP = ("flour", "sugar", CARD)
-# Homes that cannot be built, and that assign_homes never draws. The overhead
-# cabinets' sampling region (LemonTart._flow_obj_cfgs, 0.16 x 0.10 m on the
-# bottom shelf) is narrower than any bowl or saucepan and shorter than the
-# whisk and the knife: RoboCasa never places these there. The saucepan, with
-# its handle, never finds room in its counter slot, which is where the dishwasher
-# objects are sampled before they are moved onto the rack. Over seeds 1-60,
-# with homes drawn afresh at each placement attempt, none of these ever built.
-DRAWER_ONLY = HAND_TOOLS + ("knife",)
+# Homes that cannot be built, and that assign_homes never draws. The hand tools
+# and the knife may be homed in an overhead cabinet: LemonTart._flow_obj_cfgs
+# gives them a region on the bottom shelf big enough for the fixed models, long
+# side across. The saucepan, with its handle, never finds room in its counter
+# slot, which is where the dishwasher objects are sampled before they are moved
+# onto the rack.
+DRAWER_ONLY = ()
 NOT_WASHER = ("saucepan",)
 
 MILESTONES = (
@@ -62,6 +61,16 @@ MILESTONES = (
     "tools_washed",
     "tools_restored",
 )
+# The four knob steps, each ended by its milestone. up1 is exploration (the card
+# does not give the order); the other three are the memory scores: right first
+# time, with no wrong turn, given what up1 taught.
+KNOB_PHASES = (
+    ("up1", "crust_baked"),
+    ("down1", "knobs_zeroed"),
+    ("up2", "tart_baked"),
+    ("down2", "knobs_zeroed_again"),
+)
+SCORED_KNOB_PHASES = ("down1", "up2", "down2")
 POURED = 0.30  # share of a container's grains that has to be in the vessel
 KEPT = 0.10  # share that has to stay in the container
 APART = 0.008  # the two halves of a cut ingredient, metres
@@ -84,21 +93,35 @@ RECIPE = (
     "Unlock the toaster oven by pressing the button to the left of the knobs, then open the door. "
     "The door locks again every time it closes.\n"
     "Pull out the rack, put the tart pan in, and close the door.\n"
-    "Turn the knobs up only in this order: {order}. A knob will not turn up until the ones before it are on.\n"
-    "Turn them back down in the reverse order. A knob will not turn down until the ones after it are off.\n"
+    "{knobs}"
     "Unlock the door, open it, take the tart pan out, and close the door.\n\n"
     "Curd: pour egg and sugar into the saucepan. Put one lemon half and the other butter half in. "
     "Stir with the whisk the same way. Put the saucepan on the stove.\n"
     "Pour the saucepan into the tart pan. Bake it again the same way: unlock, open, put the pan in, close "
-    "the door, turn the knobs up in the same order, turn them down in reverse, unlock, open, take the pan "
-    "out, and close the door."
+    "the door, {knobs_again}, unlock, open, take the pan out, and close the door."
 )
+# The card never gives the knob order (oven_knob_order="recipe"): it says there
+# is one, to be found by trying, and what a wrong turn costs. The second bake is
+# then a memory test: same order up, reverse down, scored by FlowTracker's
+# knob_memory. "hidden" says nothing about an order.
+KNOBS = {
+    "recipe": (
+        "The three knobs only turn up in one particular order, which you have to find out by trying. "
+        "If you turn a knob up out of turn, it does not move and all three knobs go back to off. "
+        "Turn all three up.\n"
+        "Then turn them back down in the reverse of the order they went up in. If you turn a knob down "
+        "out of turn, it does not move and all three knobs go back on.\n",
+        "turn the knobs up in the same order as before, turn them down in the reverse order",
+    ),
+    "hidden": ("Turn the three knobs up.\nTurn them back down.\n", "turn the knobs up, turn them back down"),
+}
 CARD_MJCF = "recipe_card.xml"
 CARD_HALF = (0.03, 0.0175, 0.04)  # a folded card that stands up, so the gripper can take hold of it
 
 
-def recipe_text(order: Sequence[str]) -> str:
-    return RECIPE.format(order=", ".join(order))
+def recipe_text(knob_mode: str = "recipe") -> str:
+    knobs, again = KNOBS[knob_mode]
+    return RECIPE.format(knobs=knobs, knobs_again=again)
 
 
 def build_assets():
@@ -392,8 +415,8 @@ def assign_homes(drawers: Sequence[str], cabinets: Sequence[str], rng) -> dict[s
     exactly one of bowl and whisk in the dishwasher too (never the saucepan, see
     NOT_WASHER). Flour, sugar, the recipe card, the knife and the other two hand
     tools get six different homes, drawn at random from all the drawers and
-    overhead cabinets together; the knife and the hand tools only ever get a
-    drawer (DRAWER_ONLY). A draw that breaks either rule is thrown away and
+    overhead cabinets together; names in DRAWER_ONLY (none at present) only
+    ever get a drawer. A draw that breaks either rule is thrown away and
     drawn again from the same generator, so a draw that keeps them comes out
     exactly as it did before the rules.
     """
@@ -441,7 +464,8 @@ class FlowTracker:
       halves[name]   where each half of butter and lemon is: ("bowl" | "saucepan" | None, same)
       cut[name], gap[name]
       oven           {"locked", "angle", "unlocks"}
-      knobs          {"values": {...}, "order": [...]}
+      knobs          {"values": {...}, "order": [...], "blocked_turns": {...}, "resets": n}
+      step           control steps since the reset (for the knob phases' timing; may be absent)
     """
 
     def __init__(self, homes: Mapping[str, str], storage_ids: Sequence[str]):
@@ -460,6 +484,14 @@ class FlowTracker:
         self.on_sequence = []  # knobs in the order they came on since the last time all were off
         self.off_sequence = []
         self.sequences_ok = {}
+        # wrong knob turns and resets per knob step; those made between steps
+        # (fiddling with the knobs while making the curd) count toward the next
+        self.knob_memory = {
+            phase: {"wrong_turns": 0, "resets": 0, "solved": False, "started_step": None, "solved_step": None}
+            for phase, _ in KNOB_PHASES
+        }
+        self.late_wrong_turns = 0  # after knobs_zeroed_again
+        self._knob_seen = (0, 0)  # (wrong turns, resets) of the knob order at the last update
         self.opens_during_restore = 0
         self.wrong_opens = 0
         self._open_before = set()
@@ -508,6 +540,62 @@ class FlowTracker:
             if state["oven"]["unlocks"] > self.unlocks_at[after] and state["oven"]["angle"] > 0.3:
                 self.oven_opened_after[after] = True
 
+    def _knob_phase(self):
+        for phase, milestone in KNOB_PHASES:
+            if not self.done[milestone]:
+                return phase
+        return None
+
+    def _count_knob_errors(self, state):
+        """Book new wrong turns to the knob step in progress. A reset restarts
+        that step: the sequences watched so far are dropped, so the jump of all
+        three knobs is never read as a sequence, and a correct retry latches."""
+        knobs = state["knobs"]
+        seen = (sum((knobs.get("blocked_turns") or {}).values()), int(knobs.get("resets", 0)))
+        wrong, resets = seen[0] - self._knob_seen[0], seen[1] - self._knob_seen[1]
+        self._knob_seen = seen
+        phase = self._knob_phase()
+        if phase is None:
+            self.late_wrong_turns += wrong
+        else:
+            memory = self.knob_memory[phase]
+            memory["wrong_turns"] += wrong
+            memory["resets"] += resets
+            if memory["started_step"] is None and phase == "up1":
+                memory["started_step"] = state.get("step")
+        if resets:
+            self.on_sequence, self.off_sequence = [], []
+
+    def _close_knob_phases(self, state):
+        for k, (phase, milestone) in enumerate(KNOB_PHASES):
+            memory = self.knob_memory[phase]
+            if self.done[milestone] and not memory["solved"]:
+                memory["solved"], memory["solved_step"] = True, state.get("step")
+                if k + 1 < len(KNOB_PHASES):
+                    self.knob_memory[KNOB_PHASES[k + 1][0]]["started_step"] = state.get("step")
+
+    def knob_memory_summary(self) -> dict:
+        """Per knob step: wrong turns, resets, solved, first_attempt_correct
+        (None if the step was never reached), and its control-step timing.
+        Evaluator-only."""
+        phases, reached = {}, True
+        for phase, milestone in KNOB_PHASES:
+            memory = dict(self.knob_memory[phase])
+            memory["reached"] = reached
+            memory["first_attempt_correct"] = (memory["solved"] and memory["wrong_turns"] == 0) if reached else None
+            start, end = memory["started_step"], memory["solved_step"]
+            memory["steps"] = end - start if start is not None and end is not None else None
+            phases[phase] = memory
+            reached = memory["solved"]
+        first = {phase: phases[phase]["first_attempt_correct"] for phase in SCORED_KNOB_PHASES}
+        return {
+            "phases": phases,
+            "scored": list(SCORED_KNOB_PHASES),
+            "first_attempt_correct": first,
+            "first_attempt_correct_count": sum(v is True for v in first.values()),
+            "late_wrong_turns": self.late_wrong_turns,
+        }
+
     def _watch_knobs(self, state):
         values, order = state["knobs"]["values"], list(state["knobs"]["order"])
         on = [k for k in order if values[k] >= KNOB_ON]
@@ -552,6 +640,7 @@ class FlowTracker:
 
         self._count_opens(state)
         self._watch_oven(state)
+        self._count_knob_errors(state)
         self._watch_knobs(state)
         values = state["knobs"]["values"]
         all_on = all(v >= KNOB_ON for v in values.values())
@@ -643,6 +732,7 @@ class FlowTracker:
             and DISHWASHER not in state["open"] and not (set(WASHED) & set(state["held"])),
         )
         latch("tools_restored", d["tools_washed"] and self._home_and_shut(state, WASHED))
+        self._close_knob_phases(state)
         self.success_now = (
             all(d.values()) and self._home_and_shut(state, (CARD,) + RETURNED + WASHED)
             and self._pan_on_counter(state) and "tart_pan" not in state["held"]
@@ -672,4 +762,5 @@ class FlowTracker:
             "opens_during_restore": self.opens_during_restore,
             "wrong_opens": self.wrong_opens,
             "mixed_in": sorted(self.mixed_in),
+            "knob_memory": self.knob_memory_summary(),
         }

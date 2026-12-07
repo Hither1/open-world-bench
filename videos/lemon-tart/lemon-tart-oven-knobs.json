@@ -9,9 +9,9 @@
       "temperature"
     ],
     "values": {
-      "function": -4.0459633407966767e-10,
-      "temperature": 0.0007612923747222832,
-      "time": -1.726718327922129e-10
+      "function": 2.7767744479739968e-05,
+      "temperature": 0.0028517017461564195,
+      "time": 0.01991129995325404
     },
     "free": {
       "function": true,
@@ -24,20 +24,22 @@
       "time": true
     },
     "blocked_turns": {
-      "function": 3,
+      "function": 1,
       "temperature": 0,
-      "time": 3
-    }
+      "time": 1
+    },
+    "resets": 2,
+    "last_reset": "on"
   },
   "oven_lock": "recipe",
-  "steps": 2734,
-  "simulated_seconds": 136.7,
-  "wall_seconds": 213.2,
+  "steps": 3309,
+  "simulated_seconds": 165.45,
+  "wall_seconds": 282.3,
   "stages": [
     {
       "stage": "wrong_knob",
-      "steps": 365,
-      "ends_at": 375,
+      "steps": 360,
+      "ends_at": 370,
       "lock": {
         "mode": "recipe",
         "locked": true,
@@ -50,8 +52,8 @@
     },
     {
       "stage": "right_order",
-      "steps": 1144,
-      "ends_at": 1519,
+      "steps": 1305,
+      "ends_at": 1675,
       "lock": {
         "mode": "recipe",
         "locked": true,
@@ -64,8 +66,8 @@
     },
     {
       "stage": "wrong_back",
-      "steps": 272,
-      "ends_at": 1791,
+      "steps": 265,
+      "ends_at": 1940,
       "lock": {
         "mode": "recipe",
         "locked": true,
@@ -78,28 +80,28 @@
     },
     {
       "stage": "reverse_order",
-      "steps": 893,
-      "ends_at": 2684,
+      "steps": 1322,
+      "ends_at": 3262,
       "lock": {
         "mode": "recipe",
         "locked": true,
         "unlock_presses": 0,
         "presses_while_unlocked": 0,
-        "locked_pulls": 1,
+        "locked_pulls": 0,
         "relocks": 0,
         "door_angle": 0.0
       }
     },
     {
       "stage": "done",
-      "steps": 30,
-      "ends_at": 2714,
+      "steps": 27,
+      "ends_at": 3289,
       "lock": {
         "mode": "recipe",
         "locked": true,
         "unlock_presses": 0,
         "presses_while_unlocked": 0,
-        "locked_pulls": 1,
+        "locked_pulls": 0,
         "relocks": 0,
         "door_angle": 0.0
       }
@@ -110,13 +112,12 @@
     "locked": true,
     "unlock_presses": 0,
     "presses_while_unlocked": 0,
-    "locked_pulls": 1,
+    "locked_pulls": 0,
     "relocks": 0,
     "door_angle": 0.0
   },
   "success": true,
   "error": null,
   "renderer": "MuJoCo native offscreen renderer (no Cycles exporter for RoboCasa)",
-  "video": "/home/yirantao/long-horizon/open-world-bench/videos/lemon-tart/lemon-tart-oven-knobs.mp4",
-  "actions": "videos/lemon-tart/lemon-tart-oven-knobs-actions.npz"
+  "video": "/home/yirantao/long-horizon/open-world-bench/videos/lemon-tart/lemon-tart-oven-knobs.mp4"
 }

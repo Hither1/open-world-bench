@@ -15,14 +15,25 @@ A second, independent option, `LemonTart(oven_knob_order="recipe" | "hidden")`,
 makes the three knobs the recipe uses turn up only in a particular order:
 
 - The order is a permutation of function, temperature and time, drawn afresh
-  at every reset. It is not fixed in the code.
+  at every reset. It is not fixed in the code, and no text ever gives it.
 - A knob can be turned up only while every knob before it in the order is on,
   and turned back down only while every knob after it is off. So the knobs go
   up in the order and come back down in the reverse order; a knob out of turn
   is held where it is.
+- A wrong turn (the robot, fingers on a knob, twisting it against its stop) sets all
+  three knobs back to the start of the step: all off while they are going
+  up, all on while they are coming down. The step, not the direction of the
+  wrong twist, decides: on the way up a knob twisted down out of turn also
+  sets all three off (all on would finish the step for the agent), and the
+  step changes only once all three are off or all three are on. One push
+  is one wrong turn: the next one counts only after the fingers have let go
+  of every knob for a second. A memory task in the sense of
+  docs/memory-dimensions.md: a wrong step trips the machine, and what is
+  scored is getting each later step right first time.
 - The time knob runs down by itself. It does not while it is held.
-- `"recipe"`: the recipe text gives the order. `"hidden"`: it does not, and the
-  agent has to work it out and remember it for the second bake.
+- `"recipe"`: the recipe text says that the knobs have an order the agent has
+  to find out by trying, what a wrong turn does, and that they come down in
+  reverse. `"hidden"`: it says nothing about an order.
 
 Both are off by default; the scored milestones are unchanged.
 """
@@ -62,18 +73,29 @@ KNOB_JOINTS = {
 }
 KNOB_BODIES = {name: joint[: -len("_joint")] for name, joint in KNOB_JOINTS.items()}
 KNOB_SLACK = 0.02  # a held knob can still be wiggled this far, rad
+# the Panda gripper's two sides: finger body and its pad, by name suffix
+FINGERS = {"left": ("leftfinger", "finger_joint1_tip"), "right": ("rightfinger", "finger_joint2_tip")}
 
 
-def knob_hint(order):
-    return (
-        f" The toaster oven's knobs only turn up in this order: {order[0]}, then {order[1]}, "
-        f"then {order[2]}. A knob stays stuck until the ones before it are on. They only turn back "
-        f"down in the reverse order: {order[2]}, then {order[1]}, then {order[0]}."
-    )
+KNOB_HINT = (
+    " The toaster oven's three knobs only turn up in one particular order, which you have to find out "
+    "by trying. A knob turned up out of turn does not move, and all three go back to off. They come back "
+    "down in the reverse of that order; a knob turned down out of turn does not move, and all three go "
+    "back on. The order is the same every time."
+)
+# The matched control, LemonTart(knob_control=True): the same task with the up
+# order in the instruction, so that knob errors without the memory demand can be
+# measured (like wm_control in docs/working-memory-probes.md). Never the default.
+KNOB_CONTROL = " The toaster oven's knobs turn up in this order: {}, then {}, then {}."
+RESET_ON = 0.5  # a wrong down-turn puts every knob here: well above KNOB_ON, short of full
+# a new blocked attempt on a knob starts after this many control steps without one;
+# after a reset, after this many steps with no finger on any knob
+QUIET_STEPS = 20
 
 
 class KnobOrder:
-    """Knobs that turn up only in an order drawn at every reset."""
+    """Knobs that turn up only in an order drawn at every reset. A wrong turn
+    sets all three back to the start of the step."""
 
     def __init__(self, env, mode):
         if mode not in MODES:
@@ -95,8 +117,15 @@ class KnobOrder:
         self.caps = {}  # upper stops of knobs that may not go up
         self.floors = {}  # lower stops of knobs that may not come down
         self.blocked_turns = {name: 0 for name in KNOB_JOINTS}
+        self.resets = 0  # wrong turns that set the knobs back; the flow tracker restarts its step on a change
+        self.last_reset = None  # "off" or "on": where the last one put them
+        # going up (since all were last off) or coming down (since all were last on):
+        # which start a wrong turn goes back to
+        self.rising = True
         self._was_touching = {name: False for name in KNOB_JOINTS}
         self._quiet = {name: 0 for name in KNOB_JOINTS}
+        self._settling = False  # just reset: waiting for the fingers to let go
+        self._let_go = 0  # control steps since a finger last touched a knob
 
     def _ids(self, name):
         model = self.env.sim.model
@@ -129,19 +158,40 @@ class KnobOrder:
         after = self.order[self.order.index(name) + 1 :]
         return all(self.value(other) <= self.off_level for other in after)
 
-    def _robot_on(self, name):
+    def _finger_contacts(self):
+        """{knob: the sides of the gripper ("left", "right") touching it}."""
         sim = self.env.sim
         model, data = sim.model._model, sim.data._data
+        knob_of = {body: name for name, body in KNOB_BODIES.items()}
+        sides = {}
         for i in range(data.ncon):
             con = data.contact[i]
             names = [sim.model.body_id2name(model.geom_bodyid[g]) or "" for g in (con.geom1, con.geom2)]
-            if KNOB_BODIES[name] in names and any(n.startswith(("gripper0", "robot0")) for n in names):
-                return True
-        return False
+            knobs = [knob_of[n] for n in names if n in knob_of]
+            if not knobs:
+                continue
+            for n in names:
+                for side, parts in FINGERS.items():
+                    if n.startswith("gripper0") and n.endswith(parts):
+                        sides.setdefault(knobs[0], set()).add(side)
+        return sides
 
-    def update(self):
+    def _gripped(self, name):
+        """Is the knob between the robot's two fingers? A turn is a pinch and a
+        twist; a finger or the hand brushing a neighbouring knob while turning
+        another is not an attempt, and must not reset anything."""
+        return len(self._finger_contacts().get(name, ())) == 2
+
+    def _touched(self):
+        """Is a finger on any knob?"""
+        return bool(self._finger_contacts())
+
+    def _stops(self, count=True):
+        """Set each knob's joint range from the order; with `count`, return the
+        knob a new blocked attempt has just started on, if any."""
         sim = self.env.sim
         model = sim.model._model
+        tripped = None
         for name in KNOB_JOINTS:
             jid, adr = self._ids(name)
             lo, hi = self.full[name]
@@ -169,15 +219,66 @@ class KnobOrder:
                     self.env.toaster_oven._last_time_update = float(sim.data.time)
             model.jnt_range[jid][0] = lower
             model.jnt_range[jid][1] = max(upper, lower + 1e-3)
-            # a blocked attempt: the robot is on the knob and has it against a stop
+            if not count:
+                continue
+            # a blocked attempt: the robot has the knob in its fingers and against a stop
             # ... counted once per attempt: a new one starts after a second of quiet
-            touching = pushed and self._robot_on(name)
+            touching = pushed and self._gripped(name)
             self._quiet[name] = 0 if touching else self._quiet[name] + 1
-            if touching and not self._was_touching[name]:
+            if touching and not self._was_touching[name] and tripped is None:
                 self.blocked_turns[name] += 1
                 self._was_touching[name] = True
-            elif self._quiet[name] > 20:
+                tripped = name
+            elif self._quiet[name] > QUIET_STEPS:
                 self._was_touching[name] = False
+        return tripped
+
+    def _set_all(self, level):
+        sim = self.env.sim
+        for name in KNOB_JOINTS:
+            _, adr = self._ids(name)
+            lo, hi = self.full[name]
+            sim.data.qpos[adr] = lo + level * (hi - lo)
+            sim.data.qvel[sim.model.get_joint_qvel_addr(KNOB_JOINTS[name])] = 0.0
+        # the oven's timer counts from now, not from before the jump
+        self.env.toaster_oven._last_time_update = float(sim.data.time) if level > 0 else None
+
+    def _trip(self):
+        """Set all three knobs back to the start of the step they were in."""
+        self.last_reset = "off" if self.rising else "on"
+        self._set_all(0.0 if self.rising else RESET_ON)
+        self.resets += 1
+        # the old stops belong to the old positions: a floor left at a knob's
+        # former height would yank it back up
+        self.caps, self.floors = {}, {}
+        # the hand is likely still twisting, and the jump moves the knob under its
+        # fingers: they lose the fin and catch it again against the new stop, often
+        # more than a second later. That is still the same push, so nothing counts
+        # as a new attempt until the fingers have let go of every knob.
+        self._was_touching = {name: False for name in KNOB_JOINTS}
+        self._quiet = {name: 0 for name in KNOB_JOINTS}
+        self._settling, self._let_go = True, 0
+        self._stops(count=False)
+        self.env.sim.forward()
+
+    def trip(self, name):
+        """A wrong turn of `name` that the contacts did not register (the
+        assisted turn skill on a knob that may not move): count it and reset."""
+        self.blocked_turns[name] += 1
+        self._trip()
+
+    def update(self):
+        values = [self.value(name) for name in KNOB_JOINTS]
+        if all(v <= self.off_level for v in values):
+            self.rising = True
+        elif all(v >= self.on_level for v in values):
+            self.rising = False
+        if self._settling:
+            self._stops(count=False)
+            self._let_go = 0 if self._touched() else self._let_go + 1
+            self._settling = self._let_go <= QUIET_STEPS
+        elif self._stops() is not None:
+            self._trip()
 
     def state(self):
         return {
@@ -187,6 +288,8 @@ class KnobOrder:
             "free": {name: self.free(name) for name in KNOB_JOINTS},
             "free_down": {name: self.free_down(name) for name in KNOB_JOINTS},
             "blocked_turns": dict(self.blocked_turns),
+            "resets": self.resets,
+            "last_reset": self.last_reset,
         }
 
 

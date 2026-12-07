@@ -2829,6 +2829,7 @@ def run(seed=1, video=None, every=6, verbose=True, actions_path=None, horizon=80
         "success": bool(state["success"]),
         "homes": state["homes"],
         "knob_order": env.knob_state()["order"],
+        "knob_memory": state["knob_memory"],
         "opens_during_restore": state["opens_during_restore"],
         "wrong_opens": state["wrong_opens"],
         "oven_lock": env.lock_state(),

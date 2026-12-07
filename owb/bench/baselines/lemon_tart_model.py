@@ -3,7 +3,7 @@
 The model sees camera images, the robot's own proprioception, the fixed task
 instruction, the recipe text while the card is legible, and a feedback line
 about what the robot could feel or hear during its last decision. It never
-sees object poses, fixture names of homes, the knob order (except on the card),
+sees object poses, fixture names of homes, the knob order,
 milestones, evaluator counters, or the simulator.
 
 Actions are low-level: gripper deltas in the robot base frame, torso, base
@@ -68,8 +68,8 @@ base's position (m) and heading (rad) relative to where it started. gripper_open
 finger gap in metres; holding is true when the gripper is closed on something.
 text.feedback reports what the robot felt, heard or saw happen during the last decision:
 the gripper closing on something or nothing, something slipping out, a click from the
-oven's button, a door that will not move, a knob that will not turn further, a blade
-cutting through, a door or drawer opening or closing.
+oven's button, a door that will not move, a knob that will not turn (and the oven's knobs
+going back), a blade cutting through, a door or drawer opening or closing.
 text.recipe is the recipe card's text while the card is legible: in the gripper, or inside
 its open drawer or cabinet. Otherwise it is null.
 
@@ -254,7 +254,7 @@ class Senses:
         return dict(holding=self.control.holding(), grip=self.control.grip, doors=doors,
                     presses=lock.get("unlock_presses", 0), idle=lock.get("presses_while_unlocked", 0),
                     locked_pulls=lock.get("locked_pulls", 0), relocks=lock.get("relocks", 0),
-                    blocked=sum((knobs.get("blocked_turns") or {}).values()),
+                    resets=knobs.get("resets", 0), last_reset=knobs.get("last_reset"),
                     cut=tuple(sorted(k for k, v in (cut or {}).items() if v)))
 
     def update(self):
@@ -275,8 +275,11 @@ class Senses:
             said.append("the oven door is locked and does not move")
         if now["relocks"] > before["relocks"]:
             said.append("the oven door shuts with a click")
-        if now["blocked"] > before["blocked"]:
-            said.append("the knob will not turn any further that way")
+        if now["resets"] > before["resets"]:
+            # a wrong turn: the knob is held and the oven sets all three back;
+            # which knob should have turned is never said
+            back = "back to off" if now["last_reset"] == "off" else "back on"
+            said.append(f"the knob will not turn that way, and all three oven knobs go {back}")
         if len(now["cut"]) > len(before["cut"]):
             said.append("the blade cuts through; it falls apart in two halves")
         b, n = before["doors"], now["doors"]

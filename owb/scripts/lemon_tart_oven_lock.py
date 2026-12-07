@@ -15,9 +15,11 @@ Only the robot's own 12-dim actions are used.
 
 `--demo knobs` shows the other oven option, `oven_knob_order`: the three knobs
 turn up only in an order drawn at reset, and back down only in the reverse
-order. The robot first tries the knob that comes second, which does not move,
-then turns all three up in order; then it tries to turn the first one back,
-which does not move either, and turns all three down in reverse order.
+order; a knob turned out of turn does not move, and all three are set back
+(off on the way up, on on the way down). The robot first tries the knob that
+comes second, which does not move, then turns all three up in order; then it
+tries to turn the first one back, which does not move either and sets all
+three back on, and turns all three down in reverse order.
 
     python -m owb.scripts.lemon_tart_oven_lock --seed 1 --demo knobs
 """
@@ -37,6 +39,11 @@ from owb.tasks.lemon_tart_env import LemonTart
 
 class LockChef(Chef):
     HANDLE = "toaster_oven_main_group_door_handle_main"
+    # Up-targets with the knob order on. Twisting the next knob drags its
+    # neighbour back, by 0.13 on seed 3; a knob that has to stay on is turned
+    # well past the level, or the next twist is a wrong turn that resets all three.
+    KNOB_UP = Chef.KNOB_ON + 0.15
+    KNOB_UP_TIME = Chef.KNOB_ON + 0.25  # the time knob also runs down by itself
 
     def lock_state(self):
         return self.env.lock_state()
@@ -225,20 +232,48 @@ class LockChef(Chef):
         if state["values"][knob] >= self.env.knob_order.on_level:
             raise Failed(f"the {knob} knob turned although it is not its turn")
 
+    def knob_sequence(self, up, passes=4):
+        """Turn the three knobs up in this episode's order, or down in reverse.
+
+        Should a neighbour still be dragged back past its level (KNOB_UP), the
+        twist is a wrong turn that sets all three back: then, or when the drag
+        is seen before the next twist, the sequence starts again from the first
+        knob that is not where it should be."""
+        knobs = self.env.knob_order
+        order = knobs.order if up else knobs.order[::-1]
+
+        def there(knob):
+            return knobs.value(knob) >= knobs.on_level if up else knobs.value(knob) <= knobs.off_level
+
+        for _ in range(passes):
+            resets = knobs.resets
+            for i, knob in enumerate(order):
+                if not up:
+                    target = self.KNOB_OFF
+                else:
+                    target = self.KNOB_UP_TIME if knob == "time" and i < 2 else self.KNOB_UP
+                if there(knob) and (not up or knobs.value(knob) >= target - 0.1):
+                    continue
+                if not (knobs.free(knob) if up else knobs.free_down(knob)):
+                    break  # a knob before it was nudged back: start again
+                self.turn_knob(knob, target)
+                if knobs.resets != resets:
+                    self.d.say(f"knobs: {knob} was a wrong turn, all three went back; starting again")
+                    break
+            if all(there(knob) for knob in order):
+                return True
+        return False
+
     def stage_right_order(self):
-        d = self.d
-        order = self.knob_state()["order"]
         self.home()
         self.drive(*self.KNOB_STANCE)
-        for i, knob in enumerate(order):
-            # the time knob runs down by itself: give it a head start unless it is last
-            target = self.KNOB_ON + (0.25 if knob == "time" and i < 2 else 0.0)
-            if not self.turn_knob(knob, target):
-                raise Failed(f"knob {knob} did not turn in its turn: {self.knob_state()}")
-        d.say(f"knobs: all three up, {self.knob_state()}")
+        if not self.knob_sequence(up=True):
+            raise Failed(f"the knobs did not all come up in their order: {self.knob_state()}")
+        self.d.say(f"knobs: all three up, {self.knob_state()}")
 
     def stage_wrong_back(self):
-        """Try to turn the first knob back while the others are still up: it must not move."""
+        """Try to turn the first knob back while the others are still up: it must not
+        move, and the wrong turn sets all three back on."""
         d = self.d
         knob = self.knob_state()["order"][0]
         self.turn_knob(knob, self.KNOB_OFF, max_grasps=1)
@@ -248,11 +283,9 @@ class LockChef(Chef):
             raise Failed(f"the {knob} knob turned back although the later knobs are still on")
 
     def stage_reverse_order(self):
-        d = self.d
-        for knob in reversed(self.knob_state()["order"]):
-            if not self.turn_knob(knob, self.KNOB_OFF):
-                raise Failed(f"knob {knob} did not turn back in its turn: {self.knob_state()}")
-        d.say(f"knobs: all three back down, {self.knob_state()}")
+        if not self.knob_sequence(up=False):
+            raise Failed(f"the knobs did not all come back down in reverse order: {self.knob_state()}")
+        self.d.say(f"knobs: all three back down, {self.knob_state()}")
 
 
 STAGES = (
@@ -266,9 +299,9 @@ STAGES = (
 
 
 KNOB_STAGES = (
-    ("wrong_knob", "Turn the second knob first: it does not move", "stage_wrong_knob"),
+    ("wrong_knob", "Turn the second knob first: it does not move, all three stay off", "stage_wrong_knob"),
     ("right_order", "Turn them in this episode's order: all three come on", "stage_right_order"),
-    ("wrong_back", "Try to turn the first one back first: it does not move", "stage_wrong_back"),
+    ("wrong_back", "Try to turn the first one back first: it does not move, all three go back on", "stage_wrong_back"),
     ("reverse_order", "Turn them back in reverse order: all three off", "stage_reverse_order"),
     ("done", "Done", "stage_done"),
 )
@@ -301,7 +334,7 @@ def run(seed=1, video=None, every=2, verbose=True, actions_path=None, mode="reci
                 parts = "  ".join(f"{KNOB_WORDS[n]} {k['values'][n]:.2f}{mark(n)}" for n in k["order"])
                 return (
                     f"order: {' -> '.join(KNOB_WORDS[n] for n in k['order'])}   {parts}"
-                    f"   blocked turns {sum(k['blocked_turns'].values())}   step {drv.steps}"
+                    f"   wrong turns {sum(k['blocked_turns'].values())}   resets {k['resets']}   step {drv.steps}"
                 )
             return (
                 f"lock: {'locked' if s['locked'] else 'unlocked'}   door {np.degrees(s['door_angle']):.0f} deg"

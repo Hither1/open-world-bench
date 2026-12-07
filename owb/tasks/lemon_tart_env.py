@@ -6,7 +6,11 @@ milestone tests run without the kitchen assets. The spec is
 """
 from __future__ import annotations
 
+import os
+
 import numpy as np
+import robocasa
+import robocasa.models
 import robocasa.utils.object_utils as OU
 import robosuite.utils.transform_utils as T
 from robocasa.environments.kitchen.kitchen import *
@@ -72,6 +76,25 @@ FLAT_DISH_OVERHANG = 0.035
 RACK_WALL_HEIGHT = 0.048
 
 FLOW_SAUCEPAN_SCALE = 0.85
+# One kitchen for every seed. RoboCasa draws the layout, the textures, the
+# countertop appliances (toaster oven, coffee machine, paper towel) and the
+# registry object models from the environment's generator; LemonTart draws all
+# of that from this fixed seed instead. Seed 1 is the kitchen the skills were
+# tuned on. The run seed only draws the homes, where each object lies inside
+# its home, the knob order, and the robot's start pose.
+WORLD_SEED = 1
+# The 21-milestone flow's hand tools are fixed models: seed 1's, small enough
+# for a drawer or the bottom shelf of an overhead cabinet. Paths are under
+# robocasa's objects/; None keeps the model's own scale.
+TOOL_MODELS = {
+    "bowl": ("objaverse/bowl/bowl_12/model.xml", 0.75),
+    "whisk": ("lightwheel/whisk/Whisk006/model.xml", None),
+    "saucepan": ("objaverse/pan/pan_22/model.xml", FLOW_SAUCEPAN_SCALE),
+}
+# Where a hand tool or the knife lies on a cabinet's bottom shelf: a region big
+# enough for the 0.30 m saucepan, long side across the cabinet.
+CABINET_TOOL_SIZE = (0.40, 0.22)
+CABINET_TOOL_Y = -0.3
 # The dishwasher door has a lot of joint friction and stays where it is left;
 # within three degrees of shut counts as shut.
 DISHWASHER_SHUT = 0.05
@@ -136,6 +159,11 @@ class LemonTart(Kitchen):
         knob_mode = kwargs.pop("oven_knob_order", None)
         self._knob_mode = knob_mode
         self.knob_order = None
+        # Diagnostic only: the matched control that states the knob order in the
+        # instruction (lemon_tart_lock.KNOB_CONTROL). Off by default.
+        self.knob_control = bool(kwargs.pop("knob_control", False))
+        if self.knob_control and not knob_mode:
+            raise ValueError("knob_control needs the knob order (oven_knob_order or flow='full')")
         self.expose_object_state = kwargs.pop("expose_object_state", False)
         self.expose_bindings = kwargs.pop("expose_bindings", False)
         super().__init__(robots=robots, enable_fixtures=enabled, **kwargs)
@@ -196,9 +224,23 @@ class LemonTart(Kitchen):
             self.knife_home = self.drawers[int(pick.integers(len(self.drawers)))].name
 
     def _load_model(self, attempt_num=1):
-        # Kitchen._load_model calls itself again, through here, on every retry
+        """Build the kitchen from WORLD_SEED; the run's generator is kept for the objects.
+
+        Kitchen._load_model calls itself again, through here, on every retry,
+        and every attempt starts the world generator afresh, so a retry
+        rebuilds the same kitchen. _create_objects hands the run's generator
+        back once the fixtures and object models are in, so where objects lie
+        in their homes and the robot's start pose still follow the run seed.
+        """
         self._load_attempt = attempt_num
-        super()._load_model(attempt_num=attempt_num)
+        if attempt_num == 1 or getattr(self, "_run_rng", None) is None:
+            self._run_rng = self.rng
+        run_rng = self._run_rng
+        self.rng = np.random.default_rng(WORLD_SEED)
+        try:
+            super()._load_model(attempt_num=attempt_num)
+        finally:
+            self.rng = run_rng
 
     def _homes_draw(self) -> int:
         """Which draw of the flow's homes this placement attempt uses: 0, then 1, 2, ... after failed attempts."""
@@ -226,6 +268,11 @@ class LemonTart(Kitchen):
             home = self.homes[name]
             if name in sources:
                 cfg = dict(name=name, obj_groups=sources[name])
+            elif name in TOOL_MODELS:
+                path, scale = TOOL_MODELS[name]
+                cfg = dict(name=name, obj_groups=os.path.join(robocasa.models.assets_root, "objects", path))
+                if scale is not None:
+                    cfg["object_scale"] = scale
             else:
                 cfg = dict(name=name, obj_groups=OBJECT_GROUPS[name])
                 if name in OBJECT_SCALES:
@@ -247,10 +294,19 @@ class LemonTart(Kitchen):
                 cabinet = self._storage(home)
                 # bottom shelf, near the front, behind the left-hand door
                 wide = float(cabinet.size[0]) > 0.75
-                cfg["placement"] = dict(
-                    fixture=cabinet, size=(0.16, 0.10), pos=(-0.5 if wide else 0.0, -0.6), rotation=(-0.1, 0.1),
-                    sample_region_kwargs=dict(z_range=(1.30, 1.60)),
-                )
+                x = -0.5 if wide else 0.0
+                if name in flow.HAND_TOOLS or name == "knife":
+                    # long side across the cabinet (the models' long side is y)
+                    cfg["placement"] = dict(
+                        fixture=cabinet, size=CABINET_TOOL_SIZE, pos=(x, CABINET_TOOL_Y),
+                        rotation=(np.pi / 2 - 0.1, np.pi / 2 + 0.1),
+                        sample_region_kwargs=dict(z_range=(1.30, 1.60)),
+                    )
+                else:
+                    cfg["placement"] = dict(
+                        fixture=cabinet, size=(0.16, 0.10), pos=(x, -0.6), rotation=(-0.1, 0.1),
+                        sample_region_kwargs=dict(z_range=(1.30, 1.60)),
+                    )
             elif name == "knife":
                 cfg["placement"] = dict(
                     fixture=self._storage(home), size=(0.30, 0.16), pos=(0.0, -0.4),
@@ -347,6 +403,9 @@ class LemonTart(Kitchen):
 
     def _create_objects(self):
         super()._create_objects()
+        # the world is built; where objects lie in their homes, and the robot's
+        # start pose, come from the run's generator
+        self.rng = self._run_rng
         if self.usable:
             self.prep.add_bodies()
         if self.oven_lock is not None:
@@ -367,7 +426,8 @@ class LemonTart(Kitchen):
         return self.baker.state() if self.flow else {}
 
     def knob_state(self):
-        """Knob order drawn at this reset, which knobs are free, blocked attempts. Empty without the option."""
+        """Knob order drawn at this reset, which knobs are free, blocked attempts (wrong turns) and the
+        resets they caused. Privileged: never in the policy's observation. Empty without the option."""
         return self.knob_order.state() if self.knob_order is not None else {}
 
     def lock_state(self):
@@ -492,18 +552,21 @@ class LemonTart(Kitchen):
         return observables
 
     def instruction(self) -> str:
+        knobs = getattr(self, "knob_order", None)
+        control = ""
+        if getattr(self, "knob_control", False) and knobs is not None:
+            control = lemon_tart_lock.KNOB_CONTROL.format(*knobs.order)
         if getattr(self, "flow", False):
-            return flow.INSTRUCTION  # no method and no knob order: those are on the recipe card
+            return flow.INSTRUCTION + control  # no method: that is on the recipe card
         if not hasattr(self, "tracker") or self.tracker.recipe_visible:
-            # the hint is part of the recipe only: once the recipe is gone the
-            # agent has to remember it
+            # the hints are part of the recipe only: once the recipe is gone the
+            # agent has to remember them. Neither gives the knob order.
             hint = getattr(self, "oven_lock", None) is not None and self.oven_lock.mode == "recipe"
             text = RECIPE_INSTRUCTION + (lemon_tart_lock.HINT if hint else "")
-            knobs = getattr(self, "knob_order", None)
             if knobs is not None and knobs.mode == "recipe":
-                text += lemon_tart_lock.knob_hint(knobs.order)
-            return text
-        return SHORT_INSTRUCTION
+                text += lemon_tart_lock.KNOB_HINT
+            return text + control
+        return SHORT_INSTRUCTION + control
 
     def get_ep_meta(self):
         ep_meta = super().get_ep_meta()
@@ -520,6 +583,8 @@ class LemonTart(Kitchen):
         ep_meta = super().get_ep_meta()
         ep_meta["lang"] = self.instruction()
         ep_meta["lemon_tart_homes"] = dict(self.homes)
+        ep_meta["oven_knob_order"] = self._knob_mode
+        ep_meta["knob_control"] = self.knob_control
         return ep_meta
 
     def evaluator_state(self):
@@ -560,7 +625,7 @@ class LemonTart(Kitchen):
         state = self._sense_flow()
         home = self.homes[flow.CARD]
         visible = flow.CARD in state["held"] or (home in state["inside"][flow.CARD] and home in state["open"])
-        return flow.recipe_text(self.knob_order.order) if visible else None
+        return flow.recipe_text(self.knob_order.mode) if visible else None
 
     def vessel_geometry(self, name):
         """The cup of the bowl or the saucepan, in the object's own frame, read
@@ -759,7 +824,8 @@ class LemonTart(Kitchen):
             "cut": prep_state["cut"],
             "gap": prep_state["half_gap"],
             "oven": {"locked": lock["locked"], "angle": lock["door_angle"], "unlocks": lock["unlock_presses"]},
-            "knobs": {"values": knobs["values"], "order": knobs["order"]},
+            "knobs": {k: knobs[k] for k in ("values", "order", "blocked_turns", "resets")},
+            "step": int(self.timestep),
         }
         self._flow_state_at = self.sim.data.time
         return self._flow_state

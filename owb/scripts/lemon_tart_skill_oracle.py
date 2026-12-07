@@ -15,7 +15,7 @@ import time
 
 def full_sequence(homes, order, drawers):
     """A correct skill sequence for this episode's homes and knob order (the oracle knows
-    both; a model has to find the homes and read the order on the card)."""
+    both; a model has to find the homes, and the order by trying)."""
     def box(name):
         home = homes[name]
         if home in ("fridge", "dishwasher"):
@@ -149,6 +149,7 @@ def main():
                               control_steps=steps - s0, wall=round(time.time() - t0, 1),
                               milestones=len(done), latest=done[-1] if done else None)), flush=True)
     print("final milestones:", {k: v for k, v in milestones(env).items()}, flush=True)
+    print("knob_memory:", json.dumps(env.evaluator_state()["knob_memory"]), flush=True)
 
 
 if __name__ == "__main__":
