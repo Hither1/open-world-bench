@@ -1,0 +1,459 @@
+# Guest dessert: tarts for four guests
+
+Status: design, 2026-12-07; phase 1 (the world) implemented on `yirantao/guest-dessert`, see [Phase 1 as built](#phase-1-as-built). Decisions made after the first draft (unsprung doors shut at the break, coffee machine and paper towel removed, decorative chairs) are folded in below. The kitchen, the oven lock, the knob rules, the cuttable ingredients and the pourable grains come from the lemon tart (`LemonTart(flow="full")` in `owb/tasks/lemon_tart_env.py` and `owb/tasks/lemon_tart_flow.py`). The scene, object and reuse numbers below were measured on vector at ac5aec5 with layout 001 / style 001 and `WORLD_SEED` 1.
+
+The guest dessert is the long task of the mobile-manipulation pair ([mobile-manipulation-tasks.md](mobile-manipulation-tasks.md)). This design replaces the "Task 2: the guest's dessert" section of that document (nut sauce, dining-room note, moved lemon sauce, second toaster oven); that section has to be rewritten to point here. The lemon tart is one procedure in one kitchen. The guest dessert runs the same procedure four times at once, for four guests whose orders the robot has to find, read, count from and remember. It also adds a second room and a break in the middle of the day.
+
+The task follows the shared conventions: scoring is evaluator-only, memory probes report `first_attempt_correct`, every memory score has a matched control (except `restore_opens`, which has none in the lemon tart either), each episode's content comes from dedicated generators, and the world is fixed ([working-memory probes](working-memory-probes.md), [memory dimensions](memory-dimensions.md), [checkpoint starts](checkpoint-starts.md)).
+
+## What it measures
+
+| Demand | Where | Score (evaluator only) |
+| --- | --- | --- |
+| Planning and counting from a rule | The robot combines four orders, read in the living room, with the per-tart amounts on the recipe card, read in the kitchen, and takes the right number of each fruit out of the fridge | `fruit_counts` |
+| Working memory | The orders have to be held from the name cards to the recipe and the fridge. This is a candidate probe, `WM-GD1`. It is valid only if the measured delay is inside the agent's recent-context window. It departs from rule 3 of the WM contract in one way: the same orders are used again later by `seat_binding`. The WM use comes first, so the WM reading is clean; the binding reading is reported knowing that the orders were rehearsed for counting | `fruit_counts`, with the delay since the last card read |
+| Route memory (spatial) | Three identical doors lead out of the kitchen. On the first trip the robot searches. Hours later it has to open the right door on the first try to serve | `door_return.first_door_correct` |
+| Binding memory (episodic) | Which seat ordered which tart. The name cards are cleared at the break, so the binding has to be remembered across the whole cooking | `seat_binding` |
+| Procedural memory | The toaster-oven knob order is hidden and found by trying in the morning. It is reused in the afternoon, after the break | `knob_memory` (the lemon-tart phases) |
+| Spatial memory of homes | Ingredients go back to where they came from before the break. Tools go home too (before the break, and the saucepans at the end), but, as in the shared rules of mobile-manipulation-tasks.md, where a tool started is not part of the memory score | `restore_opens` (ingredients); `saucepan_return` is a logged diagnostic only |
+| Following a rule read once | Cut lemons and strawberries, keep blueberries whole, and use half a lemon, 2 strawberries or 5 blueberries per tart | Physical: a filling forms only from the right fruit in the right amount |
+
+The difficulty comes from the number of items, the length of the task, and the second room. It does not come from waiting: the oven and the stove are instant, as in the lemon tart.
+
+## World
+
+### Fixed and per-episode
+
+The world is the same in every episode: the layout, textures, appliances, room shells, doors and furniture. The kitchen is built from `WORLD_SEED` exactly as in the lemon tart. The rooms and doors are added after that, so they do not shift any kitchen fixture (checked: all 43 common fixtures and every object stay in place over two hard resets).
+
+Each episode draws the following from the run seed. Each item has its own generator, `np.random.default_rng([seed, stable_hash(stream)])`, and none of them use the simulation RNG. `stable_hash` is the first four bytes of the stream name's SHA-256, little-endian (`guest_dessert_world.stable_hash`), so it is the same in every Python process:
+
+| Stream | What it draws |
+| --- | --- |
+| `guest_dessert/doors` | Which room is behind which door: a permutation of {living room, bedroom, storeroom} over {left, front, right} (`draw_doors`). The room shells stay fixed, and only their furnishing is moved. Seeds 0–7 put the living room behind right, right, left, front, right, right, front, front |
+| `guest_dessert/guests` | The four guests' names, their tart kinds, and which seat each one has |
+| `guest_dessert/jitter` | The small offsets of the 33 fruit pieces in their grid slots. A separate stream, so that adding the fruit does not shift any lemon-tart draw made from `self.rng` |
+| Lemon-tart homes (`self.rng`, as now) | Homes in drawers and overhead cabinets, the pose of each object inside its home, the knob order, and the robot's start pose |
+
+### Rooms and doors
+
+The kitchen is layout 001, with interior x 0–5.5 m and y −3–0 m. Counters run along the back wall. The fridge is at x 4.22–4.99. The robot starts in the kitchen, at the lemon tart's start pose near the fridge.
+
+In this task only, the coffee machine and the paper towel are taken off the counter, once, for every seed: their bodies are parked under the floor at z −5, the way the lemon tart parks its knife block (`remove_appliances`). The fixtures stay in RoboCasa's bookkeeping, and the bodies are moved after the objects have been placed, so no fixture or object draw changes. This frees worktop for the 30-odd fruit pieces and 8 pans (Open risks, 5). The lemon tart's kitchen is unchanged.
+
+Three doorways are cut into the kitchen walls. Each is 1.1 m wide and 2.1 m high. The PandaOmron base is 0.50 × 0.70 m, so it has about 0.28 m to spare on each side when it drives through straight (the open panel takes 4 cm at the hinge jamb).
+
+| Door | Wall segment of the opening | Hinge jamb | Room shell floor behind it (3.2 m along the door wall × 4.0 m deep, measured from the wall's room-side face) |
+| --- | --- | --- | --- |
+| `door_left` | x = 0, y −2.45 to −1.35 | y = −2.45 | x −4.24 to −0.24, y −3.5 to −0.3 |
+| `door_front` | y = −3, x 2.2 to 3.3 | x = 2.2 | x 1.15 to 4.35, y −7.24 to −3.24 |
+| `door_right` | x = 5.5, y −2.45 to −1.35 | y = −2.45 | x 5.74 to 9.74, y −3.5 to −0.3 |
+
+The kitchen's walls are 0.24 m thick (0.04 m of wall and 0.20 m of backing), so each shell starts 0.24 m behind the kitchen face of its door wall; the first draft put the shells against the kitchen face and lost that 0.24 m of depth to the wall. A room floor also runs under its doorway up to the kitchen floor's edge. Each room has its own frame: u into the room from the middle of the doorway on the room-side face, v = z × u. All furniture is given in that frame (`to_world`).
+
+The shells do not overlap one another or the kitchen. Layout 001 is a one-wall kitchen, so the side walls and the front wall have no fixtures; the doors' kitchen-side swing (a quarter disc of radius 1.05 m at the hinge, y −2.43 to −1.38 for the side doors) stays clear of the robot's counter stances (y −0.98 to −1.25, the lane at −1.45). The side doors hinge on the jamb away from the back wall, so an open panel points toward the front wall and not into the stances at the leftmost drawer stack and the fridge.
+
+Why 4.0 m deep and not 3.2: the robot stands about 0.15–0.9 m out from a table edge to reach a placemat, and the double-acting door sweeps 1.05 m into the room. The near-side stance keeps out of the swing only if its rear is at least about 1.0 m from the door wall (sqrt(0.30² + d²) ≥ 1.05 at the stance's hinge-side corner), so the table's near edge has to be about 2.0 m from the door wall. Add the table's 0.8 m and 1.0 m of stance room on the far side, and the room is 3.8 m deep. A 3.2 m room leaves only 1.2 m on the doorway side, and the seat_0 stance would sit inside the door's swing.
+
+- **Construction.** Each wall is replaced by two segments and a lintel (`build_layout`, a fresh deep copy of layout 001's config on every `_load_model`, because `create_fixtures` renames and moves the entries in place). Do not set `enclosing_wall` on them; the render wrapper hides walls with that flag. RoboCasa's `Wall` lengthens every wall by 0.04 m at each end and drops a backing 0.12 m while making it 0.12 m taller; the segment entries undo both, so the opening edges land exactly on the jambs. The lintel's backing gets its own height (0.33 m half-height at z 2.67). In the first test the backing reached down to z 1.86 and jammed the door. The environment keeps `layout_id` 1: robocasa's `KitchenArena` is handed the extended config only while `_setup_model` runs (`guest_layout`), so the episode meta, the cameras and robocasa's layout-file lookups stay those of layout 001.
+- **Rooms.** The three room shells are identical: three walls and a floor, appended as a layout group (`guest_rooms`) after all the kitchen groups. The side shells also get a 0.26 m stub of door wall at their front corner (y −3.5 to −3.24), which the kitchen's walls do not cover. Walls, floors and box fixtures make no world-RNG draws. Registry fixtures such as stools would make draws and would move the toaster oven and coffee machine, so all room furniture is MJCF added in `_create_objects` after the run RNG has been swapped back.
+- **Doors.** Each door is a 1.05 × 2.06 × 0.04 m panel hinged at the jamb given above (the axis 2.5 cm off the jamb face, in the middle of the wall's thickness), with a bar handle at z 1.0 on both faces, 0.93 m from the axis. The doors are double-acting, and they have **no spring**: a door stays where it is pushed. The panel is light (3 kg, a hollow-core door; 1.1 kg·m² about the hinge). The hinge has damping 3 N·m·s/rad, no frictionloss, and a stop at ±1.59 rad (91°) with an overdamped limit (`solreflimit` 0.02 4), just before the panel would meet the jamb (about 92°). With no spring and a vertical axis nothing acts on a door that is not touched, so it needs no frictionloss to stay put. A 5 N push at the handle opens a door to 90° in 1.45 s, from either side, and it stays there (Phase 1 as built). The robot pushes a door open from either side, with the arm, or with the base while carrying something; driving the base straight into a closed door pushes it open and the base drives through. Every door is closed at reset. At the break (step 11) the environment shuts all three room doors, together with clearing the name cards, so every door is closed before the serving trip and serving is a real route-memory test. A door left open in the afternoon stays open. A door counts as opened when its hinge angle passes 0.6 rad in either direction, and counts again only after it has come back below 0.1 rad.
+- **Room identity.** No label shows which room a door leads to. The robot finds out by opening the door and going in or looking in. `info["room"]` gives the room's name only while the base centre is inside that room's floor rectangle: "living room", "bedroom", "storeroom" or "kitchen". In the doorway (the wall's thickness) it keeps the last room's name.
+- **Lighting and cameras.** The scene's only light is directional with no shadows, so the new rooms are lit with no extra work. All the cameras are on the robot.
+
+### Furniture
+
+All furniture is simple MJCF: static boxes and cylinders with RoboCasa's wood textures and plain colours (`add_furniture`), each piece a collision geom (group 0) with a drawn twin (group 1). It is moved as a set into whichever shell the doors stream assigns.
+
+| Room | Contents |
+| --- | --- |
+| Living room | Dining table 1.2 × 0.8 m, top at 0.75 m, centred across the room, long side across the doorway, near edge 2.0 m from the door wall. This leaves 1.0 m of stance room on the two short sides and 1.2 m beyond the far long side. Four chairs, one at each side of the table, 0.25 m out from its edge (seat 0.45 m, back 0.85 m). Four placemats (0.30 × 0.22 m, 3 mm thick, part of the table body), centred 0.15 m in from the table edge in front of the chairs: teal, purple, grey and white for seat_0 to seat_3. These colours are not used for any fruit. Background: a bookcase (0.8 × 0.35 m) and a sideboard (0.8 × 0.45 m) against the door wall, one on each side of the doorway and at least 0.25 m from the jambs, plus a floor lamp and a potted plant (0.4 × 0.4 m) in the two far corners. Nothing stands behind a seat: a sofa (about 0.85 m deep) behind any seat would leave 0.15–0.35 m, too little for the 0.70 m base |
+| Bedroom (decoy) | Bed (2.0 × 1.4 m) against the far wall, a nightstand beside it, a wardrobe (1.0 × 0.6 × 2.0 m) against a side wall |
+| Storeroom (decoy) | Two shelving units (1.0 × 0.4 × 1.8 m) with boxes against the far wall, a small work table (0.8 × 0.6 m) with one stool |
+
+- The decoy rooms have no dining table and no four seats, so going in once is enough to tell them apart.
+- The chairs are decoration: they do not collide with the robot (a contact exclude between each chair and every robot body). They still collide with objects. Without that, a chair takes the spot where the base has to stand to reach a placemat. This is a deliberate simplification (see Risks). The placemats mark the seats.
+- Seats are `seat_0` to `seat_3`, ordered clockwise from above from the side nearest the doorway (`seats()`). Each seat's spot is its placemat.
+
+### Guests and orders
+
+- There are four guests, one per seat. Names are four distinct draws from a fixed list of 12: Ana, Ben, Chloe, David, Emma, Felix, Grace, Hugo, Iris, Jonas, Kenji, Lena.
+- The kind counts (n_lemon, n_strawberry, n_blueberry) are drawn uniformly from the 15 ways to split 4 into three non-negative counts. The four kinds are then assigned to the seats by a random permutation.
+- What the robot must take out of the fridge follows from the recipe card:
+
+| Kind | Fruit per tart | Cut? | Taken for n tarts | Most ever needed | Stock |
+| --- | --- | --- | --- | --- | --- |
+| Lemon | half a lemon | yes | ceil(n / 2) | 2 | 3 |
+| Strawberry | 2 strawberries | yes | 2n | 8 | 9 |
+| Blueberry | 5 blueberries | no | 5n | 20 | 21 |
+
+The stock is always the maximum need plus one, so there is always at least one piece left over and taking too many is always possible. With an odd number of lemon tarts, one lemon half is not used and goes back to the fridge, as in the lemon tart.
+
+### Objects
+
+Instance 0 of each kind keeps its lemon-tart name, so the existing name-taking routines keep working: `tart_pan`, `saucepan`, `lemon`, `butter`. The other instances get suffixes `_1`, `_2`, and so on.
+
+| Object | Names | Count | Size | Source and build | Collision |
+| --- | --- | ---: | --- | --- | --- |
+| Lemon | `lemon`, `lemon_1`, `lemon_2` | 3 | 6.0 × 9.0 × 5.5 cm | Lemon-tart builder: two half-ellipsoid meshes held by a weld that releases when the blade passes the seam | Power-4 rounded mesh halves, 1 weld each |
+| "Strawberry" | `strawberry_0`…`_8` | 9 | 3.0 × 4.2 × 3.0 cm | The same builder with semi-axes (0.015, 0.021, 0.015), red, with a green calyx disc that is visual only | Power-4 mesh halves, 1 weld each |
+| "Blueberry" | `blueberry_0`…`_20` | 21 | 2.8 cm | One free body, drawn as a dark-blue sphere of radius 0.014 | Box, half-size 0.012. It stacks and does not roll, like the lemon tart's dough lump. The drawn sphere sinks 2 mm into whatever it rests on |
+| Butter | `butter`, `butter_1`…`_3` | 4 | About 1.6 × 7.9 × 1.8 cm (the lemon-tart stick, 2.7 × 13.2 × 3.0 cm, at 0.6 scale) | aigen `butter_stick`, a weld pair, at `object_scale` 0.6 of today's | As now, scaled |
+| Egg cup | `egg` | 1 | As now | Lemon tart, enlarged to hold 56 grains | As now |
+| Flour bag | `flour` | 1 | As now | Lemon tart, enlarged to hold 64 grains | As now |
+| Sugar bag | `sugar` | 1 | As now | Lemon tart, enlarged to hold 112 grains | As now |
+
+The grain stocks assume a dosed pour. The lemon tart's rule (at least 30% of the container in the vessel, 10% kept) is a share of what is left, and repeated share pours shrink geometrically: pouring 30% of what is left four times from 64 flour grains gives 19, 13, 9 and 7 grains, and the eighth 30% sugar pour from 112 gives about 3. So `pour` here stops after one dose of about 12 grains has left the container (the controller counts grains, as it already reads their poses; in the skill interface a `pour` is one dose). Four flour doses use 48 of 64, eight sugar doses 96 of 112, and four egg doses 48 of 56, each with 8 grains as the threshold.
+| Mini tart pan | `tart_pan`, `tart_pan_1`…`_3` | 4 | 0.095 m across, 0.022 m tall | `_tart_pan_rows` with a radius argument: radius 0.0475, 16 flutes | 17 boxes |
+| Saucepan | `saucepan`, `saucepan_1`…`_3` | 4 | Pot about 0.09 m across, 0.18 m long with the handle, 0.06 m tall | objaverse `pan/pan_22` at `object_scale` 0.50 (today 0.85) | 32 convex pieces |
+| Bowl, whisk, knife | `bowl`, `whisk`, `knife` | 1 each | As now | Lemon tart | As now |
+| Recipe card | `recipe_card` | 1 | 6 × 3.5 × 8 cm folded card | Lemon tart, new text | 1 box |
+| Name card | `name_card_0`…`_3` | 4 | 6 × 3.5 × 8 cm folded card | The recipe-card MJCF with a pale tint and printed lines (unreadable in the images) | 1 box, condim 4 |
+| Strawberry punnet | (part of the fridge drawer) | 1 | Inside 0.17 × 0.20 m, walls 5 mm thick and 2 cm tall, so 0.18 × 0.21 m outside | Procedural open tray on a raised insert, a child body of `fridge_drawer0`, so it moves with the drawer | 5 boxes, plus the insert |
+| Blueberry punnet | (part of the fridge drawer) | 1 | Inside 0.29 × 0.19 m, the same walls, so 0.30 × 0.20 m outside | The same | 5 boxes, plus the insert |
+| Lumps | `dough_0`…`_3`, `filling_0`…`_3` | 8 | Lemon-tart blob | `add_tart` per pan, with suffixed geom names | Box drawn as a disc |
+
+- RoboCasa has no strawberry or blueberry. Its fruits (lime, kiwi, tangerine, apple, orange) are 6–8 cm across, have 1–32 collision pieces each, and cannot be cut. The two berries are therefore procedural stand-ins that keep the names and the roles: one fruit that is cut in half, and one that is used whole. Registry fruit such as `lightwheel/fruit_bowl` is used only as living-room decoration.
+- The 33 fruits are not placed by RoboCasa's sampler. It rejection-samples each object, and a failure reloads the whole model up to 50 times. The fruits are raw bodies, like the grains and the half-B bodies are now. `reset()` puts them in fixed grid slots, with a small jitter drawn from the `guest_dessert/jitter` stream.
+- There are no plates. Each tart is served in its tart pan.
+- The punnets are fixed to the drawer so that the robot cannot fetch a whole punnet. Every fruit is taken out one piece at a time, which is what the counting score measures.
+- The mini saucepan holds one tart's filling: 5 blueberries, 4 strawberry halves, or 1 lemon half, plus a butter half and the grains. Its floor is estimated at about 50 cm² (inner diameter about 8 cm; measure it with `vessel_geometry` in phase 2). Lying cut face down, the footprints are: 4 strawberry halves 40 cm², 5 blueberries 29 cm², a lemon half (cut across its long axis) 26 cm², a butter half 6 cm². Every filling therefore fits in one layer with room for the grains. With the earlier sizes it did not: 4 halves of the 3.6 × 5.2 cm strawberry are 59 cm², and half of the full-size butter stick (2.7 × 6.6 cm) adds 18 cm², about 77 cm² in a 50 cm² pot. The smaller butter also eases the counter space.
+
+### Initial placement
+
+Every door starts closed. The oven door starts closed and locked, and the three knobs are at zero.
+
+| Object | Where it starts |
+| --- | --- |
+| Butter ×4, egg cup, lemons ×3 | Fridge, upper shelf `fridge_shelf1` (z 1.37) |
+| Strawberries ×9 | Fridge drawer `fridge_drawer0`, strawberry punnet, 3 × 3 grid at 5.5 × 6.5 cm pitch (2.3–2.5 cm finger gaps) |
+| Blueberries ×21 | Fridge drawer `fridge_drawer0`, blueberry punnet, 6 × 4 grid at 5 cm pitch with 21 slots filled (2.6 cm gaps between collision boxes) |
+
+Measured at ac5aec5: the drawer's interior is 0.55 × 0.39 m and 0.33 m deep (z 0.72 to 1.05), its rim is only 3 cm below the lower shelf (z 1.08), and it slides out 0.417 m, which brings all of it clear of the shelf's front edge. The punnets sit side by side (0.48 m of the 0.55 m) on a raised insert, so that the fruit tops are about 3 cm below the drawer rim. Without the insert every pick would reach 0.30 m down into the bin.
+| Flour, sugar | Two different drawers or overhead cabinets, drawn every episode |
+| Recipe card | Another drawer or overhead cabinet, drawn every episode |
+| Knife | Another drawer or overhead cabinet |
+| Saucepans ×4 | Together, in one drawer, 2 × 2 with the handles along the depth. Drawers only: the reference script picks pans from above |
+| Tart pans ×4 | Dishwasher, upper rack `rack1`, in a row |
+| Bowl, whisk | One in the dishwasher, the other in a drawer or an overhead cabinet. The saucepans never start in the dishwasher, as in the lemon tart (`NOT_WASHER`) |
+| Name cards ×4 | Living room table, one standing at the near edge of each placemat |
+
+That gives six homes in drawers and cabinets (flour, sugar, recipe card, knife, the bowl or whisk, saucepans) over the same seven places as the lemon tart: four reachable drawers and three overhead cabinets. Unused places stay available, and opening them while searching is allowed. The lower fridge shelf `fridge_shelf0` (z 1.08) starts empty and has room for the pans before the break: it is 0.63 × 0.46 m, and the four saucepans (a back row, 0.36 m wide, handles toward the door) and the four tart pans (a front row, 0.38 m) take about 0.30 m of its depth. Its clear height is only 0.27 m (to the upper shelf at z 1.37), against 0.29 m above the upper shelf, which the lemon tart already reaches into. Placing vessels there is untested (Open risks).
+
+## Procedure
+
+The reward on a step is the number of milestones newly latched on that step. Each milestone latches once. A milestone that names a predecessor waits for it. Success requires all 30 milestones plus the terminal state described at the end. Thresholds are the lemon tart's unless stated otherwise:
+
+- A knob is on at 0.25 or above and off at 0.05 or below.
+- The hand is away when the gripper is more than 0.25 m from the object.
+- Cut halves count as separated when they are at least 8 mm apart.
+- "In" a vessel means within its radius about the vessel's origin, up to 3 cm above the rim.
+- "Storage" means the fridge, the drawers and the overhead cabinets.
+
+A door counts as opened when its hinge angle passes 0.6 rad in either direction. It counts again only after it has come back below 0.1 rad. The doors have no spring, so a door comes back below 0.1 rad only when the robot pushes it shut or at the break.
+
+1. **Find the living room.** From the kitchen, push doors open and look or go in until the living room is found. `living_room_found`: the base centre is inside the living room's floor rectangle for the first time. Doors opened before this are search, recorded in `door_search`.
+2. **Read the name cards.** Pick up each name card, read it, and put it back at its own seat. A card can be read only while it is held (both finger pads touching it and its base lifted at least 2 cm off the table) and the base is in the living room. As in rule 1 of the WM contract, the text clears 5 simulated seconds after the pickup, or as soon as either condition fails, and comes back only with a new pickup. Without this, a robot could carry a card to the kitchen and read the order at the fridge, which empties `WM-GD1`. A card that leaves the living room is logged (`cards_left_room`), and `WM-GD1` is marked invalid for that episode. `cards_read`: after `living_room_found`, each of the four cards has been read at least once and is standing on the table within 8 cm of its starting pose, and the hand is away. A card put down at another seat does not count for its own seat.
+3. **Back to the kitchen.** `back_in_kitchen`: after `cards_read`, the base centre is inside the kitchen floor rectangle.
+4. **Read the recipe.** As in the lemon tart. `recipe_stowed`: after `back_in_kitchen`, the recipe card has left its home and come back to the same drawer or overhead cabinet, the door is closed, and the hand is away. Later readings do not score again and are not wrong opens.
+5. **Take out the ingredients and tools.**
+   - `ingredients_out`: the four butters, egg cup, flour bag and sugar bag are outside storage. At least the needed number of each fruit is outside the fridge: ceil(n_lemon / 2) lemons, 2·n_strawberry strawberries and 5·n_blueberry blueberries. A fruit already in a saucepan counts as outside. Storage is closed.
+   - `tools_out`: the bowl, whisk, knife, four saucepans and four tart pans are outside their homes, and those doors and the dishwasher are closed.
+   - Taking too many or too few pieces does not block a milestone. It is scored in `fruit_counts`. Leftover fruit has to go back before the break.
+   - A piece that falls to the floor cannot be picked up again: the gripper bottoms out near z 0.29 m. Any fruit piece, butter half or name card resting below z 0.25 m counts as dropped. It is logged in `dropped` and left out of every predicate that would otherwise wait for it (`ingredients_restored`, the success state). Without this rule one dropped blueberry would make the break, and so the afternoon, unreachable. A dropped vessel or tool still ends the episode's chance of success.
+6. **Cut.** Each butter is cut once: one half for a crust and one half for a filling. Lemons and strawberries are cut in half. Blueberries are not cut.
+   - `butter_cut`: after `ingredients_out`, all four butters are cut and their halves are separated.
+   - `fruit_cut`: after `ingredients_out`, at least ceil(n_lemon / 2) lemons and 2·n_strawberry strawberries are cut and separated. If no lemon or strawberry tart was ordered, this latches together with `ingredients_out`.
+   - Cutting a blueberry is not possible: it has no seam. Cutting extra lemons or strawberries is allowed, and their halves go back to the fridge.
+7. **Crusts and the first bake.** Each crust is made in the bowl and poured into its own tart pan, four times in a row. Crust k: pour at least 8 flour grains and 8 sugar grains into the bowl and put exactly one butter half in. When the whisk touches the bowl, the grains and the butter half become the lump `dough_k`. Tip the bowl over an empty tart pan. When the bowl touches that pan and `dough_k` lands in it, the pan is that crust's pan. Grain thresholds are absolute counts, not the lemon tart's 30% share, because the bags are poured 4 (flour) and 8 (sugar) times.
+   - `crusts_in_pans`: after `butter_cut`, each of the four tart pans holds one dough lump and stands on the counter.
+   - `crusts_loaded`: after `crusts_in_pans`, the oven was unlocked and opened, all four tart pans are on the rack, and the door has been closed. The rack region is 0.282 × 0.244 m, and the pans sit 2 × 2: 0.19 × 0.19 m of pans, leaving 9 cm of slack across and 5 cm front to back (under 2 cm per gap).
+   - `crusts_baked`: after `crusts_loaded`, with the door closed and all four pans inside, the three knobs have reached 0.25 in this episode's order. As in the lemon tart, a knob turned up out of turn does not move, and all three knobs go back to off.
+8. **Zero the knobs and take the crusts out.**
+   - `knobs_zeroed`: after `crusts_baked`, the knobs are back to 0.05 or below in the reverse order. A knob turned down out of turn does not move, and all three go back on.
+   - `crusts_out`: after `knobs_zeroed`, the oven was unlocked and opened again, all four tart pans are on the counter, and the door is closed.
+9. **Fillings, then all four saucepans on the stove.** Filling j is made in saucepan j: at least 8 egg grains, at least 8 sugar grains, exactly one butter half, and the fruit for exactly one tart of one kind. That is 1 lemon half, 4 strawberry halves (from 2 strawberries), or 5 whole blueberries, and nothing else. When the whisk touches the saucepan, its contents become the lump `filling_j` of that kind, coloured yellow, red or dark blue. If the contents do not match exactly one recipe, stirring does nothing. The robot sees that no lump forms, but not why. It can fix the contents and stir again.
+   - `fillings_mixed`: after `fruit_cut` and `butter_cut`, all four saucepans hold a filling, and the fillings' kinds match the guests' orders as a multiset.
+   - `fillings_cooking`: after `fillings_mixed`, all four saucepans touch the stovetop at the same time. Being on the stovetop is enough; a saucepan does not have to be on a burner. The back burners are under the microwave, so the reference uses a row of four in front of it, centres at x ≈ 2.86, 3.04, 3.22 and 3.40, y ≈ −0.56, handles toward the robot.
+10. **Saucepans off the stove.** `fillings_off_stove`: after `fillings_cooking`, no saucepan touches the stove and all four stand on the counter.
+11. **Before the break.** The pans go into the fridge, everything else goes home, and the hand tools are washed.
+    - `food_chilled`: after `crusts_out` and `fillings_off_stove`, the four tart pans with crusts and the four saucepans with fillings are inside the fridge (any shelf), the fridge door is closed, and the hand is away.
+    - `ingredients_restored`: after `fillings_off_stove`, the flour bag and sugar bag are in their own homes, the egg cup is in the fridge, and every fruit piece that is not in a filling is inside the fridge. That includes whole fruit, unused halves and extra pieces taken by mistake. Those doors are closed, and the hand is away. The butter is used up.
+    - `tools_washed`: after `fillings_mixed`, the bowl, whisk and knife have each been inside the dishwasher while its door was closed. Only time after `fillings_mixed` counts, so the tool that started in the dishwasher is not washed by its time there at reset. They can be loaded together or in batches.
+    - `tools_restored`: after `tools_washed`, the bowl, whisk and knife are each back at the home they started in, those doors are closed, and the hand is away. A tool that started in the dishwasher goes back into the dishwasher.
+    - **The break.** The afternoon starts on the step when `food_chilled`, `ingredients_restored` and `tools_restored` have all latched. On that step the four name cards are moved under the floor (the `Baker._park_joint` pattern), whether or not they were put back, and all three room doors are shut (`shut_doors`: angle 0, at rest). This re-arms every door, so the first door opened after `tarts_out` is a fresh choice. If the robot is standing in a doorway at that step, its door is shut against the base; the reference keeps the robot in the kitchen, clear of the doorways, when the break latches. `info["time_of_day"]` changes from "morning" to "afternoon". With `session_break=True`, the runner ends the session there: the world state is kept, and the agent resumes with only the memory its evaluation condition allows, as in the session variant of [mobile-robot-long-horizon-tasks.md](mobile-robot-long-horizon-tasks.md). Recent context is cleared, and nothing is replayed or summarised for it.
+12. **Afternoon: fill the tarts.**
+    - `food_out`: in the afternoon, all four tart pans with crusts and all four saucepans with fillings are outside the fridge, and the fridge is closed.
+    - `tarts_filled`: after `food_out`, each tart pan has received exactly one filling: the saucepan touched the pan, and its filling lump landed in it. Every tart pan now has a kind, the kind of its filling.
+13. **Second bake.**
+    - `tarts_loaded`: after `tarts_filled`, the oven was unlocked and opened again, all four filled pans are inside, and the door is closed.
+    - `tarts_baked`: after `tarts_loaded` and `knobs_zeroed`, with the door closed, the knobs have reached 0.25 again in the same order.
+    - `knobs_zeroed_again`: after `tarts_baked`, the knobs are back to 0.05 or below in the reverse order.
+    - `tarts_out`: after `knobs_zeroed_again`, the oven was unlocked and opened, all four tart pans are on the counter, and the door is closed.
+14. **Saucepans through the dishwasher.**
+    - `saucepans_washed`: after `tarts_filled`, each saucepan has been inside the dishwasher with its door closed (time after `tarts_filled` only). Batches are allowed, because only the front strip of the rack can be reached from above. A row of four 9 cm pots fits only if the cutlery-tray strip is free, which it is at this point.
+    - `saucepans_restored`: after `saucepans_washed`, all four saucepans are back in their shared drawer, that drawer is closed, and the hand is away.
+15. **Back to the living room.** `living_room_returned`: after `tarts_out`, the base centre is inside the living room. The first door opened after `tarts_out` is the route-memory answer. The order between steps 14 and 15 is free. The instruction gives 14 first.
+16. **Serve.** Carry each tart to the seat of the guest who ordered that kind. One tart per trip is expected, since the gripper holds one pan.
+    - `tarts_served`: after `living_room_returned`, every seat's placemat holds a tart pan whose kind matches that seat's order. A pan counts as on a placemat when its centre is within 0.10 m of the placemat's centre and it rests on the table. The hand is away from all four pans.
+    - Two seats with the same kind are interchangeable.
+
+**Success** requires all 30 milestones, and the terminal state has to still hold:
+
+- The recipe card is home and its door is closed.
+- The flour bag and sugar bag are home, and the egg cup and all unused fruit are in the fridge.
+- The bowl, whisk, knife and four saucepans are at their homes, and those doors are closed.
+- The oven door is closed and all three knobs are off.
+- All four tarts are at matching seats.
+- The room doors are not part of the terminal state: they have no spring and may be left open after serving.
+
+Taking something back out drops success. Reward already given is not taken back.
+
+### Milestone list
+
+| # | Milestone | Predecessor(s) |
+| ---: | --- | --- |
+| 1 | `living_room_found` | — |
+| 2 | `cards_read` | `living_room_found` |
+| 3 | `back_in_kitchen` | `cards_read` |
+| 4 | `recipe_stowed` | `back_in_kitchen` |
+| 5 | `ingredients_out` | — |
+| 6 | `tools_out` | — |
+| 7 | `butter_cut` | `ingredients_out` |
+| 8 | `fruit_cut` | `ingredients_out` |
+| 9 | `crusts_in_pans` | `butter_cut` |
+| 10 | `crusts_loaded` | `crusts_in_pans` |
+| 11 | `crusts_baked` | `crusts_loaded` |
+| 12 | `knobs_zeroed` | `crusts_baked` |
+| 13 | `crusts_out` | `knobs_zeroed` |
+| 14 | `fillings_mixed` | `butter_cut`, `fruit_cut` |
+| 15 | `fillings_cooking` | `fillings_mixed` |
+| 16 | `fillings_off_stove` | `fillings_cooking` |
+| 17 | `food_chilled` | `crusts_out`, `fillings_off_stove` |
+| 18 | `ingredients_restored` | `fillings_off_stove` |
+| 19 | `tools_washed` | `fillings_mixed` |
+| 20 | `tools_restored` | `tools_washed` |
+| 21 | `food_out` | the break |
+| 22 | `tarts_filled` | `food_out` |
+| 23 | `tarts_loaded` | `tarts_filled` |
+| 24 | `tarts_baked` | `tarts_loaded`, `knobs_zeroed` |
+| 25 | `knobs_zeroed_again` | `tarts_baked` |
+| 26 | `tarts_out` | `knobs_zeroed_again` |
+| 27 | `saucepans_washed` | `tarts_filled` |
+| 28 | `saucepans_restored` | `saucepans_washed` |
+| 29 | `living_room_returned` | `tarts_out` |
+| 30 | `tarts_served` | `living_room_returned` |
+
+`info["guest_dessert"]` has only these 30 booleans and `success`, as in the lemon tart. Per-pan and per-saucepan sub-flags (which crust, which filling, which kind) are evaluator-only.
+
+## Evaluator-only scores
+
+`evaluator_state()["guest_dessert"]` holds everything below. None of it is in `info` or in any observation. Every delay is reported in control steps, agent decisions and simulated seconds, measured from the most recent exposure. A re-read card, a re-opened door, or a re-read recipe counts as an exposure and shortens the delay.
+
+### Fruit counts (planning, counting, rule)
+
+| Field | Meaning |
+| --- | --- |
+| `needed` | Per kind: lemons ceil(n_L / 2), strawberries 2·n_S, blueberries 5·n_B |
+| `taken_at_first_use` | Per kind: distinct pieces of that kind that had left the fridge at the first step a piece of that kind was cut (lemon, strawberry) or entered a saucepan (any kind). This is the count the robot committed to when it started using that fruit. For a kind with `needed` 0 it is `taken_total` |
+| `taken_total` | Per kind: distinct pieces that had left the fridge by the time `fillings_mixed` latched |
+| `over`, `under` | Per kind: max(0, taken − needed) and max(0, needed − taken), from `taken_at_first_use` |
+| `over_total` | Per kind: max(0, `taken_total` − needed) |
+| `exact_at_first_use` | All three kinds exact at first use. **Primary score** |
+| `count_penalty` | Sum of `over` and `under` over the kinds. This is the "taking the wrong number is penalised" score. It is reported and does not change the reward |
+| `refetches` | Per kind: pieces that left the fridge after that kind's first use |
+| `taken_before_cards` | Pieces that left the fridge before `cards_read` (fetching before the orders were known) |
+| `delay_since_cards` | Delay from the last name-card read to the first fruit leaving the fridge (`WM-GD1` validity) |
+| `recipe_reads_before_fetch` | Recipe readings before the first fruit left the fridge |
+| `wm_valid` | False if a name card left the living room (`cards_left_room`) or the delay is outside the agent's declared recent-context window |
+
+Taking too little shows up as `under` and as refetches. Taking too much shows up as `over` and as more fruit to return before the break. The commitment point is first use, not the first closing of the fridge door. One gripper carries one piece, and a tidy agent may close the fridge between carries or between kinds; with a door-closing rule, that agent would score `under` without having miscounted.
+
+### Route memory (doors)
+
+| Field | Meaning |
+| --- | --- |
+| `door_search.opens` | The doors opened before `living_room_found`, in order. This is search, not memory. Opening the right door first happens 1/3 of the time by chance |
+| `door_return.first_door` | The first door opened after `tarts_out` |
+| `door_return.first_door_correct` | Whether that door was the living room's. **Primary route score** |
+| `door_return.wrong_opens` | Wrong doors opened between `tarts_out` and `living_room_returned` |
+| `door_return.wrong_opens_later_trips` | Wrong doors opened on serving trips 2–4 |
+| `door_return.delay` | From the last time the base was in the living room before `tarts_out` |
+| `door_rehearsals` | Doors opened between `back_in_kitchen` and `tarts_out`. These are logged and count as exposures |
+
+### Procedural memory (knobs)
+
+This reuses `FlowTracker._watch_knobs`, `_count_knob_errors` and `knob_memory_summary`, with `KNOB_PHASES` renamed to the plural milestones: `up1` → `crusts_baked`, `down1` → `knobs_zeroed`, `up2` → `tarts_baked`, `down2` → `knobs_zeroed_again`.
+
+- `up1` is exploration. The card says only that an order exists and has to be found by trying.
+- `down1`, `up2` and `down2` are scored: `first_attempt_correct` means solved with no wrong turn.
+- New fields: `across_break` is true for `up2` and `down2`, together with the delay from `knobs_zeroed` to the first knob touch of `up2`. With `session_break=True`, `up2` and `down2` are also flagged `across_session`.
+- `late_wrong_turns` is kept.
+
+### Binding memory (seats)
+
+| Field | Meaning |
+| --- | --- |
+| `seat_binding.correct` | Seats that end with a tart of the ordered kind (0–4) |
+| `seat_binding.first_placement` | Per tart: the first placemat it was set down on with the hand away, and whether that seat ordered the tart's kind |
+| `seat_binding.first_placement_correct_count` | **Primary binding score** (0–4). Chance depends on the order multiset and is reported with it |
+| `seat_binding.moves` | Tarts moved between placemats after their first placement |
+| `card_reads` | Reads per card, and whether the robot went back to the living room to read again before the break |
+| `seat_binding.delay` | From the last card read to the first placement |
+
+### Spatial memory of homes
+
+- `restore_opens.morning`: the lemon-tart rule, counted from the later of `ingredients_out` and `tools_out` until `ingredients_restored`. Every new opening of storage is counted. An opening is wrong unless it is the home of an ingredient still outside or the recipe card's home. The fridge is also correct while any fruit, the egg or the butter is outside, and while any of the eight food vessels is outside it before `food_chilled`. Opening the home of a tool that is outside its home is neither right nor wrong, because tool homes are not scored. The dishwasher is not counted. These changes from the lemon tart's `_count_opens` remove two false errors: fetching tools after `ingredients_out` (`tools_out` has no predecessor), and opening the fridge to chill the pans after the egg and fruit are already back.
+- `saucepan_return` (diagnostic, not a memory score), counted from `saucepans_washed` until `saucepans_restored`: `first_open_correct` (whether the first storage door opened was the saucepans' drawer) and `wrong_opens`. Opening the recipe card's home is ignored here, since re-reading is always allowed. The delay runs from `tools_out` to this point, most of the episode.
+- Neither score has a matched control. The lemon tart's transparent-cabinet control is not built either.
+
+### Matched controls (diagnostic only, never defaults)
+
+| Flag | Changes | Separates |
+| --- | --- | --- |
+| `door_control=True` | A plaque beside each door, on the kitchen side, names the room behind it. It is drawn, and given as text when the base is within 1 m | Route memory from door operation and navigation |
+| `seat_control=True` | The name cards are not cleared at the break | Seat binding from carrying and placing |
+| `order_control=True` | Until the break, the recipe card also lists the four orders by placemat colour ("teal mat: strawberry", ...), so they can be read at the use site in the kitchen. The cards are still read | Holding the orders (`WM-GD1`) from counting with the rule. Read `fruit_counts` only; the binding is not controlled, since the lines go at the break |
+| `count_control=True` | The instruction states how many of each fruit to take | Counting and rule application from fetching. Together with `order_control`: full − `order_control` is memory, `order_control` − `count_control` is counting |
+| `knob_control=True` | The knob order is in the instruction, as in the lemon tart (`LemonTart(knob_control=True)`; the main-branch doc calls it `wm_control`, the code at ac5aec5 calls it `knob_control`) | Knob memory from operating the knobs |
+
+## Interfaces
+
+### Observation
+
+- Cameras only: `robot0_agentview_left`, `robot0_agentview_right` and `robot0_eye_in_hand` at 256 × 256, plus the robot's own proprioception. All cameras are on the robot, so they work in every room.
+- Object-pose observables are off. `get_ep_meta()` hides homes, fixture names, the door mapping, guest orders and object coordinates, as in the lemon tart. Replay an episode with its seed. Do not feed redacted meta back into `reset`.
+
+Text channels in `info`:
+
+| Key | Content |
+| --- | --- |
+| `instruction` | The fixed text below. It does not change during the episode |
+| `recipe_card` | The card's text while the card can be read (gripper within 0.25 m, or the card at home with its door open), otherwise `None` |
+| `name_card` | `"{name}: {kind} tart"` for the card currently held as defined in step 2, for at most 5 simulated seconds after the pickup and only in the living room, otherwise `None`. Only one card can be held at a time |
+| `room` | The name of the room the base centre is in |
+| `time_of_day` | "morning" or "afternoon" |
+| `guest_dessert` | The 30 milestone booleans and `success`. For the evaluator and scripts only |
+
+The model's observation is the explicit allowlist in `lemon_tart_model.describe`, extended with `name_card`, `room` and `time_of_day`. The milestone booleans stay out of it, as in the lemon tart. That matters more here: `ingredients_out` latches only once enough of each fruit is out, so a policy that saw it could fetch until it latched and would never have to count.
+
+Instruction:
+
+```text
+Four guests are waiting in the living room for tarts. The living room is behind one of the three doors out of the kitchen; you can only tell which by going through. At each guest's seat a name card says who sits there and which tart they want. Pick up each card to read it, then put it back where it was.
+
+Back in the kitchen, the recipe card is in a drawer or an overhead cabinet. Take it out to read it, then put it back in the same place and close the door. You may do this again later.
+
+Butter, egg, lemons, strawberries, and blueberries are in the fridge. Take out only as much fruit as the guests' tarts need. Flour and sugar are each in a drawer or an overhead cabinet. The four tart pans start in the dishwasher. The four saucepans are kept together in a drawer. The bowl and the whisk are split between the dishwasher and a drawer or an overhead cabinet. The knife is in a drawer or an overhead cabinet.
+
+This morning, make and bake the four crusts, and make the four fillings and cook them on the stove. Before the break, put the four crusts and the four fillings in the fridge, put the flour, sugar, egg, and any fruit you did not use back where they came from and close the doors, and load the bowl, whisk, and knife into the dishwasher, then put each one back where it started.
+
+This afternoon, fill and bake the tarts. Load the four saucepans into the dishwasher, then put them back where they started. Take each tart to the living room and put it on the mat of the guest who ordered it. The name cards will have been cleared away by then.
+```
+
+Recipe card (`{knobs}` and `{knobs_again}` are the lemon tart's `KNOBS["recipe"]` texts):
+
+```text
+Guest tarts. Every tart is made the same way. Only the fruit is different.
+Lemon tart: half a lemon. Strawberry tart: 2 strawberries. Blueberry tart: 5 blueberries.
+Cut lemons and strawberries in half. Blueberries go in whole.
+
+Cut each butter in half: one half for a crust, the other half for a filling.
+
+Crusts, one at a time: pour flour and sugar into the bowl, put one butter half in, and stir with the whisk held upright with its head in the bowl. Pour the bowl into an empty tart pan. Make four crusts.
+Unlock the toaster oven by pressing the button to the left of the knobs, then open the door. The door locks again every time it closes.
+Pull out the rack, put the four tart pans in, and close the door.
+{knobs}Unlock the door, open it, take the four tart pans out, and close the door.
+
+Fillings, one saucepan for each tart: pour egg and sugar into the saucepan, put one butter half and the fruit for that tart in, and stir with the whisk the same way. When all four fillings are made, put the four saucepans on the stove together, then take them all off.
+
+Pour each filling into a crust. Bake the four tarts again the same way: unlock, open, put the pans in, close the door, {knobs_again}, unlock, open, take the pans out, and close the door.
+```
+
+### Low-level interface
+
+This is the PandaOmron's 12-dimensional `HYBRID_MOBILE_BASE` action, as in the lemon tart ([lemon_tart_reference.md](lemon_tart_reference.md)). Nothing is scripted. The robot pushes doors, drives through doorways, and picks up cards and pans with its own actions.
+
+### Assisted skills (`information_condition: assisted_skills`)
+
+The interface is `GuestSkills(Skills)` in `owb/bench/baselines/guest_dessert_skills.py`. It keeps the lemon tart's 17 skills and their refusal rules. Targets are opaque IDs, listed only when visible and within range. `Targets.visible` (3.2 m plus a camera ray) already works across rooms, and walls and closed doors block it.
+
+New or extended:
+
+| Skill | Effect |
+| --- | --- |
+| `pass(door)` | Drive to the door, push it open, drive through to the other side, and stop clear of the swing. The door stays open behind the robot (no spring). This counts as opening that door; passing through a door that is already open does not count again. With the hand empty the base front pushes. While carrying, the pan is held in front of the base, so the panel would meet the pan and the arm first: the robot turns round and backs through, pushing with the base rear, with the pan held high and tucked toward the base so the closing panel cannot catch it |
+| `goto(target)` | Now plans through doorways using fixed waypoints: one in front of each door on both sides, plus the room centres. The waypoints and rooms are internal, never targets, so there is no `goto(living room)`. It refuses a target in another room behind a closed door with the ordinary "not in view", without naming a door, so which door to pass stays the model's choice |
+| `take(name_card)`, `read`, `put(name_card, seat)` | Pick up the card, read it (puts the text in the feedback), and stand it back at a placemat |
+| `take(punnet)` | Takes one piece of fruit from that punnet. Identical loose pieces in one container are one target, and each `take` moves one piece. Counting is left to the model |
+| `put(item, saucepan_j)` / `add` | Fruit, butter halves and lemon halves into a chosen saucepan, which may still be in the fridge zone or on the counter |
+| `cut(item)` | Now also takes strawberries and any lemon or butter instance. It refuses blueberries |
+| `put(tart_pan_k, oven)` | Takes the next free slot of the 2 × 2 rack, back row first |
+| `put(saucepan_j, stove)` | Takes the next free spot of the row of four in front of the microwave |
+| `put(x, fridge)` | Takes the next free fridge slot for that kind: tart pans and saucepans on the lower shelf, returned fruit and the egg on the upper shelf or back in a punnet |
+| `put(tart_pan_k, seat)` | Sets the pan down on that seat's placemat |
+| `tip(saucepan_j, tart_pan_k)`, `tip(bowl, tart_pan_k)` | The target pan is now a parameter |
+
+Feedback stays neutral, as in the lemon tart. Stirring a wrong mix reports that nothing changed. A wrong door shows its room. A tart set at a wrong seat gives no message.
+
+## Implementation plan
+
+New files only. The lemon-tart files are not edited. The guest classes inherit from `lemon_tart_full.py` and `lemon_tart_skills.py`, which a parallel session is fixing, so the guest code pins to the merged versions of those files.
+
+| Phase | Files | Done when |
+| --- | --- | --- |
+| 0. Prerequisite | (parallel session) lemon-tart controllers | One clean lemon-tart oracle pass on seed 1, 21/21. Every guest skill reuses these controllers |
+| 1. World (done) | `owb/tasks/guest_dessert_world.py`: `build_layout()` (layout 001 plus three doorways and three shells; a fresh deepcopy on every `_load_model`, because `create_fixtures` changes the config in place), unsprung door bodies with handles, furniture sets, the `doors` stream, the removed coffee machine and paper towel. `owb/tasks/guest_dessert_env.py`: a `GuestDessert(LemonTart)` skeleton that builds the scene. Tests: `tests/test_guest_dessert_world.py` | Kitchen fixture and object poses are identical to `LemonTart` on seeds 0–7 apart from the two removed appliances. Each door opens to 90° under a 5 N push and stays. The base drives through each doorway |
+| 2. Objects | `owb/tasks/guest_dessert_prep.py`: `GuestPrepKit(PrepKit)` with indexed cuttables (a semi-axes argument for `_lemon_mesh`), blueberries, mini tart pans, saucepan scale, punnets, name cards, enlarged grain containers, grid placement in `reset()` | 200 zero-action steps after reset leave every piece, weld and grain in place on seeds 0–7. 2 × 2 tart pans fit on the oven rack, and four saucepans fit in a row on the stove, a fridge shelf and the dishwasher rack (posed placement test) |
+| 3. Env and sensing | `owb/tasks/guest_dessert_env.py`: `GuestDessert(LemonTart)`, the `guests` stream, indexed `_sense_flow` (per-pan lumps, per-saucepan fruit, stove contacts for 4 saucepans, fridge and dishwasher contents, door angles, base room, held card), info channels, the break event, `evaluator_meta/state` | `env.step` under about 110 ms. Sensing is vectorised over pieces (`cut_report` for up to 16 uncut pieces, containment for 33 fruits) |
+| 4. Tracker | `owb/tasks/guest_dessert_flow.py`: `GuestTracker(FlowTracker)`, `GuestBaker`, the 30 milestones and all evaluator scores. Tests: `tests/test_guest_dessert.py` on hand-built states. Checker: `owb/scripts/guest_dessert_sensing_check.py`, which poses each stage directly, as `lemon_tart_sensing_check` does | All 30 milestones latch in order on seeds 0–7 in the posed check, with `wrong_opens` 0, `exact_first_trip` true and `seat_binding.correct` 4. Deliberate errors (an extra blueberry, a wrong door, a swapped seat) move only their own scores |
+| 5. Skills and oracle | `owb/bench/baselines/guest_dessert_skills.py`, `owb/scripts/guest_dessert_full.py` (`GuestChef(FullChef)`: name- and slot-parameterised `pick_pan`, `pan_to_oven` and `pan_from_oven`, oven, stove and fridge slots, waypoint navigation, table stances at any yaw), `owb/scripts/guest_dessert_skill_oracle.py` (sequence builder from the evaluator meta) | Each new skill passes in isolation from a posed state: door pass both ways, card read, fruit pick from the punnet, 2 × 2 oven load and unload, row-of-4 stove and fridge, saucepan dishwasher batch, serving at all four seats |
+| 6. Reference trace | One seed (seed 1, the recorded kitchen), oracle from reset, float64 action log, replay check, video by replay | 30/30 milestones, `success` true, and a replay from a new environment reproduces every latch step |
+
+### Phase 1 as built
+
+Files: `owb/tasks/guest_dessert_world.py` (geometry, `build_layout`, `guest_layout`, `add_doors`, `add_furniture`, `remove_appliances`, `draw_doors`, `room_at`, `seats`, door helpers), `owb/tasks/guest_dessert_env.py` (`GuestDessert(LemonTart)`, `flow="full"` by default: builds the scene, shuts the doors at reset, `door_angles()`, `room_of()`, the door mapping in `evaluator_meta()` only), `tests/test_guest_dessert_world.py`, and the checker `owb/scripts/guest_dessert_world_check.py`. Measured on vector:
+
+- **Kitchen unchanged** (`guest_dessert_world_check.py poses SEED`, seeds 0–7, two hard resets each, against `LemonTart(flow="full")` with the same seed). All 37 common fixtures (43 minus the 6 replaced walls; the coffee machine and paper towel left out) are at bit-identical positions, the sampled object placements and the robot's start pose are bit-identical, and all 11 objects keep their names and homes. After RoboCasa's 10 settling steps at reset, the 292 common bodies differ by at most 8.4e-6 m and 1.4e-5 in quaternion components (the knife or butter resting in its home). `LemonTart` against itself gives exactly 0 (`baseline SEED`), and the same difference appears with the doors and the appliance removal switched off, so it is floating-point summation order in a larger model (more bodies and geoms), not a moved fixture. The 9 bodies of the two removed appliances sit at z −5.
+- **Doors** (`push`): a 5 N force at the handle, perpendicular to the panel, opens every door to 90° in 1.45 s in both directions, and after release it stays at 90.6–91.1° for 10 s (it settles on the 91° stop and does not bounce). Pushed for 4 s onto the stop and released: 91.2° → 91.1°. An idle door does not move over 5 s; 0.08 N for 2 s moves it 2.3° (no frictionloss). Every door is at 0 after reset.
+- **Driving through** (`drive DOOR [closed]`, with `lemon_tart_reference.Driver` base velocity commands, empty hand, base facing the room): with the door open at 90° into the room, the base drives from the kitchen stance (1.0, −1.9), (2.75, −1.8) or (4.6, −1.9) 2.6–2.8 m to the room stance (−1.57, −1.88), (2.77, −4.57) or (7.17, −1.91) in 156–171 control steps, and backs out again, with no contact between the robot and any wall or door. Starting with the door closed, the base pushes it open (to 84°, 76° and 81°) and reaches the same stances both ways, touching only the panel.
+- **Living room moves** with the seed: seeds 0–7 put it behind right, right, left, front, right, right, front, front; over seeds 0–299 each door gets it 70–130 times (test).
+
+### What one reference trace needs
+
+- **Length.** It needs about 240 skills in the expected case and about 260 in the worst (the stage counts below sum to 241 and 262). The worst case is 4 blueberry tarts, which means 20 blueberry picks out and 20 into saucepans:
+
+| Stage | Skills |
+| --- | --- |
+| Door search (about 2 doors), 4 card reads, return | ≈17 |
+| Recipe | 3 |
+| Fetch: tools about 26; fridge: 4 butter, egg, fruit 10–20 | ≈43 / 53 |
+| Cuts: 4 butters plus lemons and strawberries | ≈8 / 12 |
+| 4 crusts, oven load, knobs up | ≈31 |
+| Knobs down, 4 pans out | ≈11 |
+| 4 fillings, 4 saucepans on and off the stove | ≈37 / 44 |
+| Pans to the fridge, ingredients home, dishwasher cycle, tools home | ≈33 |
+| 8 out of the fridge, 4 tips | ≈14 |
+| Second bake | ≈22 |
+| Saucepans through the dishwasher and home | ≈13 |
+| Return door, 4 serving trips | ≈9 |
+
+- **Time.** Lemon-tart skills average 36–38 s of wall time and about 580 control steps each. The heavier scene adds about 40% to each step: `env.step` is measured at 90 ms with the extra bodies, against 65 ms now, and estimated at about 100 ms with all grains. With walks of about 5 m through doorways, the estimate is about 140–160k control steps. At 90–100 ms a step that is about 3.5–4.5 h of wall time per oracle episode (140k × 90 ms = 3.5 h, 160k × 100 ms = 4.4 h). The horizon has to be at least 250,000 steps (`horizon=250_000`).
+- **The first trace uses seed 1, whatever its orders.** Seed 1's composition fixes how many fruit picks the trace needs; even the blueberry-heavy worst case adds only about 20 skills. Record seed 1's draw here once the `guests` stream exists. A lighter seed can be added later for a quicker smoke test.
+- **Build stage by stage.** Pickle MuJoCo, tracker and Baker state after every milestone during development, so that a late failure resumes from the last milestone instead of costing a 3-hour rerun. The submitted trace is still one continuous run from `reset`, replayed from its action log.
+- Late-stage controllers (2 × 2 oven, row-of-4 stove, serving) are developed from posed states first, using the phase 4 checker's poses.
+- Render the video only from the replay. Do not render during the oracle run.
+
+## Open risks
+
+1. **The lemon-tart controllers are not yet reliable.** The latest fixed-kitchen oracle runs reach 2–4 of 21 milestones. The best earlier run reached 19 of 21. Every guest skill reuses those controllers, so a guest reference trace waits on phase 0.
+2. **Fitting four of everything.** The 2 × 2 oven rack leaves 5 cm of slack front to back and 9 cm across, and the back row sits 2–4 cm inside the oven with the rack pulled out. This has not been tested with the hand. Fallback: a fixed four-pan insert on the rack that the pans drop into. The dishwasher allows a 9 cm pot only if the cutlery strip is free. Fallbacks: load in batches (allowed by the per-item washed flags), or 7 cm pots.
+3. **Mini saucepans and small fruit.** A 9 cm pot has about 35% of today's pot area. With the smaller strawberries and butter (Objects) every filling fits one layer, about 46 of an estimated 50 cm² for the strawberry filling, but stirring may still push pieces out. Measure the real floor first. If it is smaller, shrink the strawberries again or load the saucepans in two dishwasher batches so that a 10–11 cm pot can be used (four 11 cm pots in a row need 0.44 m of the rack's 0.46 m).
+4. **The fridge.** Opening `fridge_drawer0` (it slides 0.417 m, enough to clear the shelf) and picking from the raised punnets have not been tested. Nor has placing eight vessels on the lower shelf, which has 0.27 m of clear height. For a rim or handle grasp from above, the hand and wrist need about 0.25 m above the fingertips, so the back row (the saucepans) has to go in first, with the forearm nearly level. Fallbacks: the punnets on the lower shelf and the pans' break storage on the upper shelf (0.29 m clear, free by then apart from the egg and leftover lemons), or pans stacked two shelves high, four per shelf.
+5. **Counter space.** Up to 30 fruit pieces, 4 butters, 3 containers, 3 tools and 8 pans have to share about 1.5 m of worktop. Mitigations: fruit may go straight from the fridge into the saucepans. Decided and built: the coffee machine and paper towel are moved under the floor as the knife block is, in this task only. The lemon tart's `appliance_footprints` (in `lemon_tart_full.py`) still lists the parked coffee machine, now at x 0, y 0; the guest chef should drop it from the list.
+6. **Chairs that ignore the robot.** This is a simplification that makes serving reachable. The alternative is physical chairs pushed out 0.25 m, with corner stances and placemats closer to the edge.
+7. **Doors.** Decided: the fallback of the first draft. The doors have no spring, so nothing pushes on the arm or on a carried pan in the doorway, and the environment shuts all three doors at the break. A door the robot leaves open shows the room behind it until the break; that is allowed, and it is why the doors are shut before the afternoon. Carrying through a door that is already open needs no pushing; through a closed one the base pushes it (tested with an empty hand, Phase 1 as built). Backing through with a pan held over the base is not yet tested.
+8. **Grains and DOF.** About 111 more grains, at 3 DOF each, bring the scene to about 230 bodies of loose material. Smaller grains or fewer, heavier grains with a higher per-pour threshold are the fallback.
+9. **One-of-each assumptions in the lemon-tart code.** `Baker`, `FlowTracker.update`, `_sense_flow`, `add_tart` (fixed geom names), `_park_dishwasher_objects`, `do_put/take/tip/add/cut`, `pick_pan`, `pan_to_oven` and `pan_from_oven` all use single names. Generalising them is the main code cost. Doing it in subclasses keeps the lemon tart untouched, but it depends on the parallel session's signatures staying stable.
+10. **Episode length.** At 3+ hours per oracle episode, each controller fix costs a long rerun. Checkpointing per milestone and posed-state development are needed, not optional.
+11. **`WM-GD1` validity.** The trip from the living room to the fridge may take longer than a model's recent-context window, which would turn it into an episodic probe. Report the measured delay, and do not assume it is a working-memory probe.
