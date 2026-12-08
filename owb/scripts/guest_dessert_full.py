@@ -487,12 +487,13 @@ class GuestChef(FullChef):
             raise Failed(f"the {name} is not on the stove")
         return k
 
-    def saucepan_to_counter(self, name, spot=None):
-        """Saucepan `name` from the stove (or wherever it stands) to a free place on the counter."""
+    def saucepan_to_counter(self, name, spot=None, gap=0.015, zones=None):
+        """Saucepan `name` from the stove (or wherever it stands) to a free place on the counter
+        (`gap` clear around it, in `zones` if given)."""
         self.saucepan_up(name)
         if spot is None:
             R = self.d.obj_R(name)
-            spot = self.counter_spot(name, R=R, prefer=(3.70, -0.50))
+            spot = self.counter_spot(name, R=R, prefer=(3.70, -0.50), gap=gap, zones=zones)
             spot = self.cup_xy_of_origin(name, spot)
         self.saucepan_down(name, spot, self.COUNTER_Z, above=0.12)
         self.home()
@@ -812,6 +813,9 @@ class GuestChef(FullChef):
     SIDE_PITCH = 50.0  # deg below horizontal; the hand comes in from the robot's side (+y)
     SIDE_OPEN = 0.03  # finger opening before the pinch (the outer finger stays near the wall)
     SIDE_CLEAR = 0.03  # free worktop needed outside the pinched wall
+    SIDE_POT_X_MAX = 4.00  # a saucepan's pinched wall left of this (the open fridge door is 10 cm right of the hand)
+    SIDE_POT_CLEAR = 0.09  # free worktop needed outside a saucepan's pinched wall (the hand is 20 cm across)
+    SIDE_POT_W_MAX = 0.0085  # a saucepan's side pinch closing wider than this holds more than its wall
     SIDE_ALONG = 0.018  # a tart pan's side pinch retried this far along its wall (away from the dough)
     SIDE_POT_DEPTH = 0.016  # a saucepan's side pinch this far under the rim
     SIDE_POT_PITCH = 60.0  # and pitched this much (into the upper shelf: 2 of 2 at 60/16 mm; 40-50 deg, 12-16 mm dropped the first)
@@ -829,14 +833,16 @@ class GuestChef(FullChef):
             return d.obj_pos(name) + d.obj_R(name) @ np.asarray(self.env._env.vessel_geometry(name)["centre"], float)
         return d.obj_pos(name)
 
-    def side_free(self, name, sx):
-        """Is the worktop free for SIDE_CLEAR outside the pan's left (sx -1) or right (+1) wall?"""
+    def side_free(self, name, sx, clear=None, band=0.045):
+        """Is the worktop free for `clear` (SIDE_CLEAR) outside the pan's left (sx -1) or right
+        (+1) wall, within `band` of its middle in y?"""
         d = self.d
-        p = d.obj_pos(name)
+        clear = self.SIDE_CLEAR if clear is None else clear
+        p = self.pan_mid(name)  # (a tart pan's origin; a saucepan's cup centre)
         x0 = p[0] + sx * self.pan_r(name)
         pts = self.worktop_points(skip=(name,))
         u = (pts[:, 0] - x0) * sx
-        sel = (np.abs(pts[:, 1] - p[1]) < 0.045) & (u > -0.002) & (u < self.SIDE_CLEAR + 0.01)
+        sel = (np.abs(pts[:, 1] - p[1]) < band) & (u > -0.002) & (u < clear + 0.01)
         return not bool(sel.any())
 
     # the open hand of a side pinch, 20 cm long across its fingers, reaches this far out from the
@@ -878,11 +884,12 @@ class GuestChef(FullChef):
         for attempt in range(3):
             if attempt >= len(shifts):
                 break
-            if attempt == 1 and name not in gprep.SAUCEPANS:
+            if attempt == 1:
                 # a tart pan with its crust: the inner finger came down on the dough lump lying
                 # near the pinched wall (scout, oven load after a real crust tip: the hand stopped
-                # 13 mm high and missed twice). After a miss, pinch the wall further along, away
-                # from the lump (toward the robot first); the first try is unchanged
+                # 13 mm high and missed twice); a saucepan with its filling likewise (pinched at
+                # 11 mm, it fell on the way to the fridge). After a miss, pinch the wall further
+                # along, away from the lump (toward the robot first); the first try is unchanged
                 lump = self.lump_of(name)
                 sim = self.env.sim
                 ly = (float(sim.data.body_xpos[sim.model.body_name2id(lump)][1] - d.obj_pos(name)[1])
@@ -906,11 +913,18 @@ class GuestChef(FullChef):
             d.arm_line(c + approach * 0.004, R, speed=0.007, max_steps=60, tol=0.006, quiet=True)
             w = d.set_gripper(True)
             d.arm_line(d.eef_pos() + np.array([0.0, 0.0, lift]), R, speed=0.005, max_steps=30, tol=0.004, quiet=True)
-            if d.obj_pos(name)[2] > z0 + 0.5 * lift and w > 0.0015:
+            wide = name in gprep.SAUCEPANS and w > self.SIDE_POT_W_MAX
+            if d.obj_pos(name)[2] > z0 + 0.5 * lift and w > 0.0015 and not wide:
                 self.grasp_R, self.grasp_off = R, d.obj_pos(name) - d.eef_pos()
                 d.say(f"{name} pinched by its {'left' if sx < 0 else 'right'} wall (fingers {1000 * w:.0f} mm)")
                 return R
-            d.say(f"{name}: side pinch missed (fingers {1000 * w:.1f} mm), again")
+            if wide:
+                # its cup wall alone closes the fingers to 5-6 mm; wider, they hold the filling too
+                d.say(f"{name}: side pinch too wide (fingers {1000 * w:.1f} mm: on the filling?); putting it down")
+                d.arm_line(d.eef_pos() - np.array([0.0, 0.0, lift]), R, speed=0.005, max_steps=30, tol=0.004,
+                           quiet=True)
+            else:
+                d.say(f"{name}: side pinch missed (fingers {1000 * w:.1f} mm), again")
             d.set_gripper(False, steps=6)
             d.arm_line(pre, R, speed=0.012, max_steps=40, tol=0.02, quiet=True)
         raise Failed(f"could not pinch the {name} by its side wall")
@@ -930,6 +944,20 @@ class GuestChef(FullChef):
                 z = self.COUNTER_Z - self.env.objects["tart_pan"].bottom_offset[2] + 0.005
                 self.place("tart_pan", [spot[0], spot[1], z], above=0.10, retreat=(0, -0.03, 0.12))
                 d.wait(8)
+        if name in gprep.SAUCEPANS:
+            # (the fridge's saucepans) the four with their fillings stand 1.5 cm apart on worktop
+            # zone 3 after coming off the stove (counter_spot's gap), and the right-wall pinch met
+            # the next saucepan's cup and missed every time; the rightmost one (x 4.08) was out of
+            # reach: the hand, 20 cm across, met the open fridge door (scout, fridge puts from a
+            # posed restore). Such a saucepan is first set down where its wall has room outside
+            # it, with the hand left of SIDE_POT_X_MAX
+            wall_x = float(self.pan_mid(name)[0]) + sx * self.pan_r(name)
+            # The hand's far side reaches ~10 cm past the wall: set down 4.5 cm from saucepan_1, the
+            # pinch met saucepan_1's cup and filling and closed to 11-13 mm on every try (scout G2)
+            if not self.side_free(name, sx, clear=self.SIDE_POT_CLEAR, band=0.07) or wall_x > self.SIDE_POT_X_MAX:
+                d.say(f"{name}: no room for the hand at its {'left' if sx < 0 else 'right'} wall; moving it first")
+                zones = [(x0, min(x1, self.SIDE_POT_X_MAX), y0, y1) for x0, x1, y0, y1 in self.WORKTOP]
+                self.saucepan_to_counter(name, gap=self.SIDE_POT_CLEAR + 0.005, zones=zones)
         self.home()
         self.torso_down()
         p = self.pan_mid(name)
@@ -960,17 +988,29 @@ class GuestChef(FullChef):
         self.check_on_slot(name, k)
         return k
 
-    def pan_slide_in(self, name, slot, floor_z, front_y, edge_y, stance_y, sx, stance_x=None, torso=None):
+    def pan_slide_in(self, name, slot, floor_z, front_y, edge_y, stance_y, sx, stance_x=None, torso=None,
+                     lift_first=False):
         """Pan `name` from the worktop, pinched by its sx wall (pitched side pinch), slid in
         level under whatever is above (the oven's knob panel, the fridge's upper shelf) and
         set down at slot() (x, y) on the floor at floor_z. front_y: the opening's front, edge_y:
-        the floor's front edge (the pan stays in front of it until it is high enough)."""
+        the floor's front edge (the pan stays in front of it until it is high enough).
+        lift_first: up to the sliding height before the drive to the stance (the fridge)."""
         d = self.d
         obj = self.env.objects[name]
         r = self.pan_r(name)
         R = self.pan_side_up(name, sx)
         if torso:
             self.torso_up_to(torso)
+        if lift_first:
+            # (the fridge) up to the sliding height before the drive: carried at the worktop's
+            # carry height, a saucepan picked at the back of the worktop (y -0.42) and a tart pan
+            # for slot 3 ran into the fridge drawer's handles (z 1.03-1.06, y -0.69-0.71) as the
+            # base drove up, and fell (scout, fridge puts from posed restores)
+            off = d.obj_pos(name) - d.eef_pos()
+            z = floor_z - obj.bottom_offset[2] + 0.006 + self.BACK_SLIDE_Z - off[2]
+            if d.eef_pos()[2] < z:
+                e = d.eef_pos()
+                d.arm_line([e[0], e[1], z], R, speed=0.006, max_steps=80, tol=0.01, quiet=True)
         xy = slot()
         off = d.obj_pos(name) - d.eef_pos()
         bx = xy[0] - off[0]
@@ -1773,7 +1813,7 @@ class GuestChef(FullChef):
         b = self.shelf_box(self.FRIDGE_POT_SHELF)
         self.pan_slide_in(name, lambda: self.origin_for_cup(name, self.fridge_slot(name, k)), b["floor"], b["front"],
                           b["front"], self.FRIDGE_STANCE_Y, self.fridge_pot_side(self.fridge_slot(name, k)[0]),
-                          stance_x=self.FRIDGE_POT_STANCE_X, torso=self.FRIDGE_POT_TORSO)
+                          stance_x=self.FRIDGE_POT_STANCE_X, torso=self.FRIDGE_POT_TORSO, lift_first=True)
         if "fridge" not in self.env._env._sense_flow()["inside"].get(name, set()) or d.obj_R(name)[2, 2] < 0.9:
             raise Failed(f"the {name} is not in the fridge: {np.round(d.obj_pos(name), 3)}")
 
@@ -1821,7 +1861,7 @@ class GuestChef(FullChef):
         b = self.shelf_box()
         sx = 1.0
         self.pan_slide_in(name, lambda: self.fridge_slot(name, k), b["floor"], b["front"], b["front"],
-                          self.FRIDGE_STANCE_Y, sx, stance_x=self.FRIDGE_PAN_STANCE_X)
+                          self.FRIDGE_STANCE_Y, sx, stance_x=self.FRIDGE_PAN_STANCE_X, lift_first=True)
         got = d.obj_pos(name)
         if "fridge" not in self.env._env._sense_flow()["inside"].get(name, set()) or d.obj_R(name)[2, 2] < 0.9:
             raise Failed(f"the {name} is not in the fridge: {np.round(got, 3)}")
@@ -2117,9 +2157,13 @@ class GuestChef(FullChef):
     # Back into the fridge, on the upper shelf's back row, at the home of the lemon that was
     # taken (lemon_1 and lemon_2 stay at the other two): FullChef.half_into's fridge slot
     # (4.56, -0.57) lies where the guest saucepans' front row goes (slot 2), and the lemon
-    # tart's egg slot (4.74, -0.50) on lemon_2. The egg goes to the left of the half.
+    # tart's egg slot (4.74, -0.50) on lemon_2. The egg goes to the right of the half, behind
+    # the tart pans' slots 1-2: at x 4.345 the hand (20 cm across, finger axis along x) met the
+    # fridge's left wall (inside from x 4.27, front y -0.75) with the egg 4 cm short of the
+    # shelf, and let go there: the egg fell onto the freezer door's handle and the fridge would
+    # not shut (scout F1, F8, F9). At x 4.62 the hand is clear of the wall and, 4 cm, of the half.
     HALF_FRIDGE_SLOT = (4.455, -0.50)
-    EGG_FRIDGE_SLOT = (4.345, -0.50)
+    EGG_FRIDGE_SLOT = (4.62, -0.50)
 
     @contextmanager
     def _half_fridge_slot(self):
