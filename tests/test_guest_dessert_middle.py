@@ -90,6 +90,43 @@ def test_room_door_opens_away_and_a_card_is_read_only_when_pinched(bench):
     assert c["upright"] and c["moved"] < 0.08 and not info["name_card"]
 
 
+@pytest.mark.parametrize("name", ["flour", "egg"])
+def test_a_carried_container_keeps_its_grains_through_grain_sleep(name):
+    """Grains asleep in a container (no contacts, gravity compensated) are woken by the take, stay
+    awake in the hand, and are live again after the put: none falls through the world."""
+    from owb.tasks.guest_dessert_bench import GuestDessertBenchEnv, GuestDessertConfig
+    b = GuestDessertBenchEnv(GuestDessertConfig(seed=1, width=32, height=24))
+    try:
+        b.reset()
+        ui, prep = b.middle, b.env.prep
+        mm = b.env.sim.model._model
+        ids = prep.ids()
+        count = len(ids["grain_geom"][name])
+        inside = lambda: int(ui.bench.in_container(prep.grain_positions()[name], name).sum())
+        for _ in range(5):  # let the grains settle and fall asleep
+            if name in prep._sleep:
+                break
+            _step(b)
+        assert name in prep._sleep and inside() == count
+        joint = prep._free_joint(name)
+        body = ui._jbody(joint)
+        home = ui.pose(body)
+        ui.attach(("item", name), name, joint, body)
+        assert len(ui.held["grains"]) == count and name not in prep._sleep
+        _step(b, base=(0.0, 0.0, 0.3))  # carried: the container moves with the hand
+        assert name not in prep._sleep and inside() == count
+        ui.release(*home)
+        live = ids["grain_contact"]
+        assert all((int(mm.geom_contype[gg]), int(mm.geom_conaffinity[gg])) == live for gg in ids["grain_geom"][name])
+        for _ in range(10):
+            _step(b)
+        assert inside() == count and name in prep._sleep  # settled, and asleep again
+        ui.attach(("item", name), name, joint, body)
+        assert len(ui.held["grains"]) == count
+    finally:
+        b.close()
+
+
 # ---- the reference trace and budgets ----
 
 @pytest.mark.skipif(not TRACE.exists(), reason="the seed-1 guest middle trace is not recorded yet")

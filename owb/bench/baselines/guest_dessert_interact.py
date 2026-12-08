@@ -194,6 +194,10 @@ class GuestMiddleInterface(MiddleInterface):
         driver = GuestDriverFull(self.env, None, verbose=False)
         self.view = driver.env if isinstance(driver.env, EnvView) else EnvView(self.env)
         self.pinch = None  # a pinched name card: dict(name, joint, rel_p, rel_R)
+        # a carried flour, sugar or egg container's grains stay awake (live contacts, no
+        # gravity compensation) while the hand writes them: grain sleep would otherwise
+        # switch them off or on under the carry, and the release would restore stale flags
+        self.env.prep.keep_awake = self._held_containers
         return GuestBench(self.env), GuestChefFull(driver)
 
     def _make_targets(self):
@@ -352,8 +356,17 @@ class GuestMiddleInterface(MiddleInterface):
         self.env._flow_state_at = None
 
     # ------------------------------------------------------------------ carrying
+    def _held_containers(self):
+        h = self.held
+        return (h["name"],) if h is not None and h["name"] in CONTAINERS else ()
+
     def attach(self, key, name, joint, body_id):
         g = _g()
+        if name in CONTAINERS:
+            # its grains may sleep (no contacts, gravity compensated): wake them where they
+            # are, so the carry saves (and the release restores) their live contact flags
+            self.env.prep._wake_grains(name)
+            self.sim.forward()
         super().attach(key, name, joint, body_id) if name not in g.NAME_CARDS else self._pinch(key, name, joint, body_id)
         if kind_of(name) in CUTTABLE and name in g.CUT_PIECES and not self.env.prep.cut[name] and "weld" not in self.held:
             self._weld(name, False)

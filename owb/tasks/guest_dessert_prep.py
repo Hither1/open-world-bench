@@ -459,6 +459,9 @@ class GuestPrepKit(prep.PrepKit):
         self._sleep = {}  # container -> dict(idx, local, pos, rot) while its grains sleep
         self._still = {name: 0 for name in GRAINS}
         self.sleep_count = 0  # times a container's grains went to sleep (diagnostic)
+        # containers whose grains never sleep right now (a carry that writes them itself:
+        # the middle interface's hand); a callable, so it follows the carry without state
+        self.keep_awake = lambda: ()
         # grains taken out of the scene by mixing (guest_dessert_mix): parked
         # under the floor with no contacts and no gravity until the next reset
         self.frozen = {name: np.zeros(spec["count"], bool) for name, spec in GRAINS.items()}
@@ -1093,7 +1096,11 @@ class GuestPrepKit(prep.PrepKit):
         ids = self.ids()
         data = self.env.sim.data
         woke = False
+        awake = set(self.keep_awake())
         for name in GRAINS:
+            if name in awake:
+                self._still[name] = 0
+                continue
             pos, rot, v, w = self._container(name)
             rec = self._sleep.get(name)
             if rec is not None:
