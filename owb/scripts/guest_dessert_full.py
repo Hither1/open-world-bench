@@ -2115,7 +2115,10 @@ class GuestChef(FullChef):
     # (2 x prep.BUTTER[0], 16 mm) less 8 mm; on the guest butter half they close to 7 mm every
     # time (phase 6 trace: ten tries, all refused as askew), as the whole guest butter closes to
     # 9-10 mm (GRIP_NARROWER). The check is given a 13 mm width for the halves: 5 mm and up.
-    HALF_GRIP_SEMI_X = 0.0065
+    # A strawberry half (aliased as the butter, 30 mm across) closed to 9-10 mm in the top grasp,
+    # twelve times in a row (seed-1 segment G3, add(strawberry_1:0, saucepan_1)), and was let go
+    # as askew every time: the check is given a 15 mm width for it (7 mm and up).
+    HALF_GRIP_SEMI_X = {"butter": 0.0065, "strawberry": 0.0075}
 
     @contextmanager
     def _half_grip_width(self, kind):
@@ -2123,11 +2126,11 @@ class GuestChef(FullChef):
 
         view = ltf.prep
         over = getattr(view, "_over", None)
-        if kind != "butter" or over is None or "BUTTER" not in over:
+        if kind not in self.HALF_GRIP_SEMI_X or over is None or "BUTTER" not in over:
             yield
             return
         saved = over["BUTTER"]
-        over["BUTTER"] = (self.HALF_GRIP_SEMI_X,) + tuple(saved[1:])
+        over["BUTTER"] = (self.HALF_GRIP_SEMI_X[kind],) + tuple(saved[1:])
         try:
             yield
         finally:
