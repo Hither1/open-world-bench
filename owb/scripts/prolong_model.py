@@ -12,14 +12,18 @@ import json
 from pathlib import Path
 import time
 
+from owb.bench import checkpoints
 from owb.bench.baselines.prolong import ClaudeCodeBackend, CodexBackend, ProLongError, ProLongPolicy
+from owb.bench.local_eval import LocalActionEvaluator, env_health
+from owb.bench.milestones import MilestoneTracker, extract_usage, reference_segments_from_bank
 from owb.env.wildlands_reference import plain
 from owb.scripts.skylands_model import SKYLANDS
 from owb.scripts.wildlands_model import WILDLANDS, save, verify_run
 from owb.scripts.wildlands_reference import ROOT, sha
 
 COURSES = {"wildlands": WILDLANDS, "skylands": SKYLANDS}
-EXTRA_SOURCES = ("owb/bench/baselines/prolong.py", "owb/scripts/prolong_model.py")
+EXTRA_SOURCES = ("owb/bench/baselines/prolong.py", "owb/scripts/prolong_model.py",
+                 "owb/bench/milestones.py", "owb/bench/local_eval.py")
 TRANSIENT = ("timeout", "agent_call_failed")
 
 
@@ -30,6 +34,12 @@ def run(task, directory, backend, *, course, seed=7, max_calls=200, max_actions=
         (directory / name).mkdir()
     env = course.make_env(task, seed)
     obs, _ = env.reset(seed=seed)
+    initial_digest = env.state_digest()
+    ref_segs = reference_segments_from_bank(checkpoints.bank_dir(course.world, task, seed), 0, initial_digest)
+    m_tracker = MilestoneTracker(required=len(env.milestones), base_steps=0,
+                                 base_simulated_seconds=env.elapsed, reference_segments=ref_segs)
+    local_eval = LocalActionEvaluator(base_steps=0, base_simulated_seconds=env.elapsed,
+                                      initial_health=env_health(env))
     base = course.policy(None, memory_chars=memory_chars)    # allowlist, schema and decoder only
     policy = ProLongPolicy(base, backend, directory / "prolong", mission=course.missions[task],
                            action_cap=action_cap, log_window=log_window, max_calls=max_calls)
@@ -46,7 +56,9 @@ def run(task, directory, backend, *, course, seed=7, max_calls=200, max_actions=
         "network unrestricted", observation_renderer="native policy renderer; no presentation video",
         observation_resolution=[env.cfg.render_cfg.width, env.cfg.render_cfg.height],
         observation_only=True, information_condition="observation_only", oracle_supplied=False,
-        initial_digest=env.state_digest(), sources=sources, mission=course.missions[task],
+        initial_digest=initial_digest, sources=sources, mission=course.missions[task],
+        milestone_metrics="milestones.json (evaluator-only; never shown to the model)",
+        local_eval_metrics="local_eval.json (evaluator-only; never shown to the model)",
         started_utc=datetime.now(timezone.utc).isoformat(), stop_after_milestones=stop_after,
         reference="https://github.com/alexisfox7/PRO-LONG (arXiv:2607.20064)",
         scope=("Single-seed PRO-LONG pilot; agent calls are batches of up to action_cap entries, so the call "
@@ -105,6 +117,13 @@ def run(task, directory, backend, *, course, seed=7, max_calls=200, max_actions=
                         completed = any(e["type"] == "milestone_complete" for e in info["events"])
                         if completed:
                             row["digest"] = env.state_digest()
+                        m_tracker.record_step(events=info["events"], steps=env.steps,
+                                              wall_seconds=time.monotonic() - started,
+                                              simulated_seconds=env.elapsed, usage=extract_usage(policy))
+                        local_eval.record_step(events=info["events"], steps=env.steps,
+                                               simulated_seconds=env.elapsed, decision=call,
+                                               milestone=milestone.id if milestone else None,
+                                               health=env_health(env))
                         stream.write(json.dumps(row, allow_nan=False) + "\n")
                         stream.flush()
                         if terminated or truncated or completed:
@@ -133,9 +152,19 @@ def run(task, directory, backend, *, course, seed=7, max_calls=200, max_actions=
             failure["reason"] = str(error)
         save(directory / "error.json", failure)
     finally:
+        milestones_data = m_tracker.finish(steps=env.steps, wall_seconds=time.monotonic() - started,
+                                           simulated_seconds=env.elapsed, usage=extract_usage(policy),
+                                           completed_ids=env.completed)
+        save(directory / "milestones.json", milestones_data)
+        local_data = local_eval.finish(steps=env.steps)
+        save(directory / "local_eval.json", local_data)
         summary = dict(**status("finished"), stop_reason=reason, success=env.success, failure=failure,
                        health=env.agent.health, final_digest=env.state_digest(),
                        actions_sha256=sha(directory / "actions.jsonl"), policy=policy.metadata(),
+                       total_tokens=milestones_data["totals"]["total_tokens"],
+                       milestone_efficiency=milestones_data["summary"],
+                       milestone_trace=milestones_data["entries"],
+                       local_eval=local_data["summary"],
                        score_available=env.steps > 0)
         save(directory / "summary.json", summary)
         save(directory / "status.json", summary)

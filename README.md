@@ -98,6 +98,17 @@ full walkthroughs exceed GitHub's file limit and are listed in
 Wildlands and the Skylands surface are set on [one shared mainland](docs/mainland.md):
 the same coast, central heartland and surrounding regions, each at its own scale.
 
+## Evaluation pipeline
+
+[![Open-World Bench evaluation pipeline](assets/evaluation/evaluation-pipeline.png)](assets/evaluation/evaluation-pipeline.pdf)
+
+OWB evaluates agents with host-only metrics sealed by deterministic action-log replay (`owb verify`), separating **Task Diagnostics** from **Memory Diagnostics** so end-to-end behaviour is never conflated with memory internals:
+
+- **Task diagnostics** — task outcomes and search vs. execution (`search.json`), per-milestone efficiency (`milestones.json`: cumulative and Δ steps, wall/simulated time, and acting + memory tokens with survivorship-safe `reached/N`), and local action safety (`local_eval.json`: survival, resource, and mechanism harm plus repeated harm, kept separate from control errors).
+- **Memory diagnostics** — [memory-ladder](docs/memory-ladder.md) gaps (perception, memory, exploration) and [Tier 2 per-dimension probes](docs/memory-dimensions.md) (working, episodic, spatial, semantic, procedural; score minus matched control with validity window ≤ 6), write/read/use attribution, and **accumulation degradation** (fixed-delay sweeps measuring whether retrieval recall `R(M)` and conditional reasoning `Acc(M | retrieved)` drop as accumulated memory volume `M` grows, alongside stale/interference errors).
+
+Regenerate the figure ([PDF](assets/evaluation/evaluation-pipeline.pdf), [PNG](assets/evaluation/evaluation-pipeline.png)) with `python -m owb.scripts.plot_evaluation_pipeline`. See [docs/release.md](docs/release.md) for replay verification and grouped report commands (`owb report`).
+
 ## Evaluation results
 
 Planned task success rates (%) for each model and environment. **—** means results
@@ -114,7 +125,7 @@ Published results will include the task suite/version, seeds, episode counts, an
 action/model-call budgets used for comparison. Environments without a defined
 task-success criterion will remain unscored.
 
-### Pilot: memory baselines on Wildlands Task A
+### Pilot: memory baselines
 
 A first, single-seed pilot (2026-12-01) runs each published method as released.
 Each method keeps its own agent loop, its released code, and its own embeddings
@@ -127,19 +138,34 @@ one primitive action chosen from the current image, the allowlisted sensors and
 the six most recent steps. OWB's free-form memory note is removed, so the method's
 memory is the only memory. *No memory* is the same agent with nothing added.
 
-Every arm uses GPT-6.1-Sol (Codex, high effort) on Wildlands Task A, seed 7,
-with 12 milestones. Budgets: 400 decisions, 6000 primitive actions and 10 hours of
-wall time. The agent has three continues after a death; a fourth death ends the
-episode. Every run's action log is replay-verified.
+Every arm uses GPT-6.1-Sol (Codex, high effort), seed 7. Budgets: 400 decisions,
+6000 primitive actions and 10 hours of wall time. The agent has three continues
+after a death; a fourth death ends the episode. Every run's action log is
+replay-verified.
 
-| Method | Milestones | Decisions | Primitive actions | Wall (s) | Agent input tokens | Memory LLM calls | Deaths | Stop |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| No memory | **3/12** | 400 | 2857 | 9140 | 6.0M | 0 | 2 | decisions |
-| [Dynamic Cheatsheet](https://arxiv.org/abs/2504.07952) | **3/12** | 400 | 3468 | 12449 | 7.8M | 17 | 1 | decisions |
-| [ReasoningBank](https://arxiv.org/abs/2509.25140) | 2/12 | 400 | 2291 | 11641 | 6.1M | 28 | 1 | decisions |
-| [A-Mem](https://arxiv.org/abs/2502.12110) | 2/12 | 276 | 1895 | 36061 | 15.5M | 825 | 0 | wall time |
-| [ACE](https://arxiv.org/abs/2510.04618) | 1/12 | 400 | 1367 | 8770 | 6.2M | 2 | 0 | decisions |
-| [Mem0](https://arxiv.org/abs/2504.19413) | 1/12 | 400 | 812 | 14500 | 6.0M | 399 | 0 | decisions |
+Milestones reached per task (bold: best in column; *running*: not yet finished):
+
+| Method | Wildlands Task A | Skylands Task A | Teyvat Frostfall Spire |
+| --- | ---: | ---: | ---: |
+| No memory | **3/12** | *running* | *running* |
+| [Dynamic Cheatsheet](https://arxiv.org/abs/2504.07952) | **3/12** | *running* | *running* |
+| [ReasoningBank](https://arxiv.org/abs/2509.25140) | 2/12 | *running* | *running* |
+| [A-Mem](https://arxiv.org/abs/2502.12110) | 2/12 | *running* | *running* |
+| [ACE](https://arxiv.org/abs/2510.04618) | 1/12 | *running* | *running* |
+| [Mem0](https://arxiv.org/abs/2504.19413) | 1/12 | *running* | *running* |
+| [PRO-LONG](https://github.com/alexisfox7/PRO-LONG) | | | |
+| [VISTA](https://arxiv.org/abs/2610.02200) | | | |
+
+Wildlands Task A run details:
+
+| Method | Decisions | Primitive actions | Wall (s) | Agent input tokens | Memory LLM calls | Deaths | Stop |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| No memory | 400 | 2857 | 9140 | 6.0M | 0 | 2 | decisions |
+| Dynamic Cheatsheet | 400 | 3468 | 12449 | 7.8M | 17 | 1 | decisions |
+| ReasoningBank | 400 | 2291 | 11641 | 6.1M | 28 | 1 | decisions |
+| A-Mem | 276 | 1895 | 36061 | 15.5M | 825 | 0 | wall time |
+| ACE | 400 | 1367 | 8770 | 6.2M | 2 | 0 | decisions |
+| Mem0 | 400 | 812 | 14500 | 6.0M | 399 | 0 | decisions |
 
 These numbers are preliminary and do not rank the methods yet:
 
@@ -151,7 +177,8 @@ These numbers are preliminary and do not rank the methods yet:
 
 Runs: `/n/netscratch/sham_lab/Lab/chloe00/mdb-runs/native-wildlands-a-20261201-65196248/`,
 from OWB `05a9107` and database-memory `70e0010`, plus the uncommitted `mdb/native`
-code archived in the run folder. Skylands Task A and Teyvat summit lanes are running.
+code archived in the run folder (Wildlands Task A). Skylands Task A and Teyvat
+Frostfall Spire runs are in progress.
 MIRIX and the VISTA harness are wired in and pending.
 
 ## Demos

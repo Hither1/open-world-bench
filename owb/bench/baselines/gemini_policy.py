@@ -123,9 +123,11 @@ class GeminiClient:
             raise GeminiPolicyError("Gemini returned no action", "missing_action")
         self.check_account()
         tokens = models[request["model"]].get("tokens") or {}
-        usage = SimpleNamespace(input_tokens=tokens.get("prompt", 0),
-                                output_tokens=tokens.get("candidates", 0) + tokens.get("thoughts", 0),
-                                model_dump=lambda: tokens)
+        input_tokens = tokens.get("prompt", 0)
+        output_tokens = tokens.get("candidates", 0) + tokens.get("thoughts", 0)   # thinking counts as output
+        usage = SimpleNamespace(input_tokens=input_tokens, output_tokens=output_tokens,
+                                model_dump=lambda: dict(input_tokens=input_tokens, output_tokens=output_tokens,
+                                                        gemini_cli_tokens=tokens))
         return SimpleNamespace(id=result.get("session_id"), model=request["model"], status="completed",
                                output_text=result["response"], usage=usage)
 

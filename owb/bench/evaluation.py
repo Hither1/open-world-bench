@@ -11,10 +11,14 @@ from importlib import metadata, resources
 import json
 from pathlib import Path
 import platform
+import time
 
 import numpy as np
 from gymnasium import spaces
 
+from .local_eval import LocalActionEvaluator, aggregate_local_eval, env_health
+from .milestones import (MilestoneTracker, aggregate_milestone_efficiency, env_milestone_info,
+                         extract_completed_milestones, extract_usage)
 from .tasks import get_task
 
 FORMAT_VERSION = 1
@@ -153,6 +157,12 @@ def run_task(task_id, output, *, agent="random", seed=7, max_steps=None, suite=N
             native = getattr(env, "native", env)
             config["native_config"] = asdict(native.cfg)
             write_json(output / "config.json", config)
+            required, _, sim0 = env_milestone_info(env)
+            tracker = MilestoneTracker(required=required, base_steps=0,
+                                       base_simulated_seconds=sim0 or 0.0)
+            local_eval = LocalActionEvaluator(base_steps=0, base_simulated_seconds=sim0 or 0.0,
+                                              initial_health=info.get("health", env_health(env)))
+            started = time.monotonic()
             episode_return = 0.0
             terminated = truncated = False
             with (output / "actions.jsonl").open("w") as stream:
@@ -160,18 +170,47 @@ def run_task(task_id, output, *, agent="random", seed=7, max_steps=None, suite=N
                     action = policy(deepcopy(obs))
                     if not env.action_space.contains(action):
                         raise ValueError("Agent returned an action outside the task's action space")
+                    current_ms = getattr(getattr(native, "current", None), "id", None)
                     obs, reward, terminated, truncated, info = env.step(action)
                     episode_return += float(reward)
+                    usage = extract_usage(policy, decisions=steps)
+                    tracker.record_step(events=info.get("events", ()), steps=steps,
+                                        wall_seconds=time.monotonic() - started,
+                                        simulated_seconds=info.get("simulated_seconds"),
+                                        usage=usage)
+                    local_eval.record_step(events=info.get("events", ()), steps=steps,
+                                           simulated_seconds=info.get("simulated_seconds"),
+                                           decision=steps, milestone=current_ms,
+                                           health=info.get("health", env_health(env)))
                     row = dict(step=steps, action=plain(action), reward=float(reward),
                                terminated=bool(terminated), truncated=bool(truncated))
                     stream.write(json.dumps(row, allow_nan=False) + "\n")
                     stream.flush()
                     if terminated or truncated:
                         break
+            wall_seconds = time.monotonic() - started
+            _, completed_ids, sim_end = env_milestone_info(env)
+            sim_seconds = info.get("simulated_seconds", sim_end)
+            final_usage = extract_usage(policy, decisions=steps)
+            milestones_data = tracker.finish(steps=steps, wall_seconds=wall_seconds,
+                                             simulated_seconds=sim_seconds, usage=final_usage,
+                                             completed_ids=completed_ids or None)
+            local_data = local_eval.finish(steps=steps)
+            write_json(output / "milestones.json", milestones_data)
+            write_json(output / "local_eval.json", local_data)
             success, progress = outcome(spec, env, info)
             summary = dict(task_id=task_id, seed=seed, steps=steps, success=success,
                            success_defined=spec.success_defined, task_progress=progress,
                            episode_return=episode_return,
+                           elapsed_wall_seconds=milestones_data["totals"]["wall_seconds"],
+                           simulated_seconds=milestones_data["totals"]["simulated_seconds"],
+                           decisions=milestones_data["totals"]["decisions"],
+                           usage=final_usage,
+                           milestones_completed=milestones_data["completed_count"],
+                           milestones_required=milestones_data["required"],
+                           milestone_efficiency=milestones_data["summary"],
+                           milestone_trace=milestones_data["entries"],
+                           local_eval=local_data["summary"],
                            stop_reason="terminated" if terminated else "time_limit" if truncated else "action_limit",
                            final_digest=state_digest(env, obs, info),
                            actions_sha256=file_hash(output / "actions.jsonl"), status="finished")
@@ -206,16 +245,31 @@ def verify_task(directory):
         count = 0
         episode_return = 0.0
         terminated = truncated = False
+        replayed_milestones = []
+        seen_milestones = set()
+        native = getattr(env, "native", env)
+        _, _, sim0 = env_milestone_info(env)
+        replayed_local = LocalActionEvaluator(base_steps=0, base_simulated_seconds=sim0 or 0.0,
+                                              initial_health=info.get("health", env_health(env)))
         with (directory / "actions.jsonl").open() as stream:
             for count, line in enumerate(stream, 1):
                 if terminated or truncated or count > config["max_steps"]:
                     raise ValueError("Action log exceeds episode limits")
                 row = json.loads(line)
                 action = restore_action(env.action_space, row["action"])
+                current_ms = getattr(getattr(native, "current", None), "id", None)
                 obs, reward, terminated, truncated, info = env.step(action)
                 if (row["step"], row["reward"], row["terminated"], row["truncated"]) != (
                         count, float(reward), bool(terminated), bool(truncated)):
                     raise ValueError(f"Replay diverged at step {count}")
+                for mid in extract_completed_milestones(info.get("events", ())):
+                    if mid not in seen_milestones:
+                        seen_milestones.add(mid)
+                        replayed_milestones.append((mid, count))
+                replayed_local.record_step(events=info.get("events", ()), steps=count,
+                                           simulated_seconds=info.get("simulated_seconds"),
+                                           decision=count, milestone=current_ms,
+                                           health=info.get("health", env_health(env)))
                 episode_return += float(reward)
         success, progress = outcome(spec, env, info)
         if (count != summary["steps"] or count == 0 or
@@ -223,10 +277,35 @@ def verify_task(directory):
                 (success, progress, episode_return) !=
                 (summary["success"], summary["task_progress"], summary["episode_return"])):
             raise ValueError("Final state or score differs")
+    milestones_path = directory / "milestones.json"
+    milestones_sha = None
+    if milestones_path.is_file():
+        milestones_data = json.loads(milestones_path.read_text())
+        recorded_milestones = [(e["milestone"], e["cumulative"]["steps"])
+                               for e in milestones_data.get("entries", ())]
+        if recorded_milestones != replayed_milestones:
+            raise ValueError("Milestone trace differs from replayed episode")
+        if "milestone_trace" in summary and summary["milestone_trace"] != milestones_data.get("entries"):
+            raise ValueError("Summary milestone trace differs from milestones.json")
+        milestones_sha = file_hash(milestones_path)
+    local_path = directory / "local_eval.json"
+    local_sha = None
+    if local_path.is_file():
+        local_data = json.loads(local_path.read_text())
+        expected_local = replayed_local.finish(steps=count)["summary"]
+        if local_data.get("summary") != expected_local:
+            raise ValueError("Local evaluation differs from replayed episode")
+        if "local_eval" in summary and summary["local_eval"] != local_data.get("summary"):
+            raise ValueError("Summary local evaluation differs from local_eval.json")
+        local_sha = file_hash(local_path)
     result = dict(replay_verified=True, checked_actions=count,
                   config_sha256=file_hash(directory / "config.json"),
                   summary_sha256=file_hash(directory / "summary.json"),
                   actions_sha256=summary["actions_sha256"])
+    if milestones_sha is not None:
+        result["milestones_sha256"] = milestones_sha
+    if local_sha is not None:
+        result["local_eval_sha256"] = local_sha
     write_json(verification, result)
     return result
 
@@ -253,20 +332,48 @@ def report_runs(roots):
                                     ("actions.jsonl", "actions_sha256")):
                     if file_hash(folder / file) != verified[field]:
                         raise ValueError("changed recording")
+                if "milestones_sha256" in verified:
+                    if file_hash(folder / "milestones.json") != verified["milestones_sha256"]:
+                        raise ValueError("changed milestones")
+                if "local_eval_sha256" in verified:
+                    if file_hash(folder / "local_eval.json") != verified["local_eval_sha256"]:
+                        raise ValueError("changed local_eval")
             except (OSError, ValueError, KeyError):
                 excluded.append(dict(directory=str(folder), reason="incomplete, failed or unverified recording"))
                 continue
+            milestones_path = folder / "milestones.json"
+            if milestones_path.is_file():
+                m_record = json.loads(milestones_path.read_text())
+            else:
+                m_record = dict(
+                    entries=summary.get("milestone_trace") or [],
+                    totals=dict(
+                        steps=summary.get("steps"),
+                        decisions=summary.get("decisions"),
+                        wall_seconds=summary.get("elapsed_wall_seconds"),
+                        simulated_seconds=summary.get("simulated_seconds"),
+                        **(summary.get("usage") or {}),
+                    ),
+                )
+            local_path = folder / "local_eval.json"
+            local_summary = (json.loads(local_path.read_text()).get("summary")
+                             if local_path.is_file() else summary.get("local_eval"))
             group = {key: config[key] for key in ("task", "agent", "max_steps", "information_condition",
                                                  "start", "memory", "suite", "provenance", "agent_source")}
-            groups[json.dumps(group, sort_keys=True)].append(summary)
+            groups[json.dumps(group, sort_keys=True)].append((summary, m_record, local_summary))
     result = []
-    for key, episodes in sorted(groups.items()):
+    for key, items in sorted(groups.items()):
+        episodes = [s for s, _, _ in items]
+        m_records = [m for _, m, _ in items]
+        local_summaries = [ls for _, _, ls in items]
         group = json.loads(key)
         scored = [e for e in episodes if e["success_defined"]]
         group.update(episodes=len(episodes), seeds=[e["seed"] for e in episodes],
                      success_rate=sum(e["success"] for e in scored) / len(scored) if scored else None,
                      mean_task_progress=float(np.mean([e["task_progress"] for e in episodes
                                                        if e["task_progress"] is not None]))
-                     if any(e["task_progress"] is not None for e in episodes) else None)
+                     if any(e["task_progress"] is not None for e in episodes) else None,
+                     efficiency=aggregate_milestone_efficiency(m_records),
+                     local_eval=aggregate_local_eval(local_summaries))
         result.append(group)
     return dict(groups=result, excluded=excluded)

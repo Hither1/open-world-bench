@@ -24,7 +24,8 @@ import traceback
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_VISTA = ROOT / '.cache' / 'vista'
 VISTA_COMMIT = '30542e943d21922ad73f91e55888067dbec765bd'
-OWN_SOURCES = ('owb/bench/baselines/vista_course.py', 'owb/scripts/vista_model.py')
+OWN_SOURCES = ('owb/bench/baselines/vista_course.py', 'owb/scripts/vista_model.py',
+               'owb/bench/milestones.py', 'owb/bench/local_eval.py')
 
 
 def import_vista(source=DEFAULT_VISTA):
@@ -149,13 +150,23 @@ def run(task, directory, backend_factory, *, course, backend, model, effort, see
         max_calls=200, max_actions=6000, wall_seconds=3600, stop_after=None,
         tool_calls=None, backend_segments=None, vista_info=None, transport_provenance=None):
     from vista.core.runtime import TaskRuntime
+    from owb.bench import checkpoints
     from owb.bench.baselines.vista_course import CourseSession, make_experiment, make_profile
+    from owb.bench.local_eval import LocalActionEvaluator, env_health
+    from owb.bench.milestones import (MilestoneTracker, extract_usage, reference_segments_from_bank,
+                                      vista_token_usage)
     from owb.scripts.wildlands_model import save, verify_run
     from owb.scripts.wildlands_reference import sha
     directory.mkdir(parents=True, exist_ok=False)
     (directory / 'observations').mkdir()
     env = course.make_env(task, seed)
     obs, _ = env.reset(seed=seed)
+    initial_digest = env.state_digest()
+    ref_segs = reference_segments_from_bank(checkpoints.bank_dir(course.world, task, seed), 0, initial_digest)
+    m_tracker = MilestoneTracker(required=len(env.milestones), base_steps=0,
+                                 base_simulated_seconds=env.elapsed, reference_segments=ref_segs)
+    local_eval = LocalActionEvaluator(base_steps=0, base_simulated_seconds=env.elapsed,
+                                      initial_health=env_health(env))
     sources = {p: sha(ROOT / p) for p in (*course.sources, *OWN_SOURCES)}
     revision = hashlib.sha256(json.dumps(sources, sort_keys=True).encode()).hexdigest()[:16]
     resolution = [env.cfg.render_cfg.width, env.cfg.render_cfg.height]
@@ -170,7 +181,9 @@ def run(task, directory, backend_factory, *, course, backend, model, effort, see
         observation_resolution=resolution, observation_only=course.condition == 'observation_only',
         information_condition=course.condition, oracle_supplied=False,
         memory='VISTA GUIDE.md/WORKING.md plus retrievable history of every returned frame',
-        initial_digest=env.state_digest(), sources=sources, benchmark_revision=revision,
+        initial_digest=initial_digest, sources=sources, benchmark_revision=revision,
+        milestone_metrics='milestones.json (evaluator-only; never shown to the model)',
+        local_eval_metrics='local_eval.json (evaluator-only; never shown to the model)',
         started_utc=datetime.now(timezone.utc).isoformat(), mission=course.missions[task],
         stop_after_milestones=stop_after,
         scope=('Single-seed VISTA harness pilot; one play call is one model decision.'
@@ -183,7 +196,8 @@ def run(task, directory, backend_factory, *, course, backend, model, effort, see
         with (directory / 'actions.jsonl').open('w') as stream:
             session = CourseSession(course, task, env, obs, stream, directory,
                                     max_decisions=max_calls, max_actions=max_actions,
-                                    wall_seconds=wall_seconds, stop_after=stop_after)
+                                    wall_seconds=wall_seconds, stop_after=stop_after,
+                                    milestone_tracker=m_tracker, local_eval=local_eval)
             profile = make_profile(course, backend=backend)
             (directory / 'control-guide.txt').write_text(profile.prompts.system)
             experiment = make_experiment(profile, course, task, backend=backend, model=model,
@@ -192,6 +206,7 @@ def run(task, directory, backend_factory, *, course, backend, model, effort, see
                                          tool_calls=tool_calls, backend_segments=backend_segments)
             runtime = TaskRuntime(session, experiment, artifact_dir=directory / 'vista' / 'artifacts')
             backend_session = backend_factory(runtime, directory / 'vista' / 'transport')
+            session.usage_provider = lambda: vista_token_usage(backend_session.usage_reports)
             play_loop(session, runtime, backend_session)
             if runtime.failure:
                 failure = dict(type='vista_runtime', reason=runtime.failure)
@@ -209,6 +224,16 @@ def run(task, directory, backend_factory, *, course, backend, model, effort, see
         reason = 'inference_or_interface_error'
     elif reason == 'running':
         reason = 'vista_budget_or_turn_limit'
+    elapsed_wall = time.monotonic() - started
+    inp_tokens, out_tokens = vista_token_usage(backend_session.usage_reports if backend_session else [])
+    final_usage = extract_usage(decisions=session.decisions if session else 0,
+                                input_tokens=inp_tokens, output_tokens=out_tokens)
+    milestones_data = m_tracker.finish(steps=env.steps, wall_seconds=elapsed_wall,
+                                       simulated_seconds=env.elapsed, usage=final_usage,
+                                       completed_ids=env.completed)
+    save(directory / 'milestones.json', milestones_data)
+    local_data = local_eval.finish(steps=env.steps)
+    save(directory / 'local_eval.json', local_data)
     summary = dict(
         status='finished', task=task, model=model, harness='vista', stop_reason=reason,
         model_decisions=session.decisions if session else 0,
@@ -216,7 +241,12 @@ def run(task, directory, backend_factory, *, course, backend, model, effort, see
         primitive_actions=env.steps, milestones_completed=len(env.completed),
         required=len(env.milestones), completed=env.completed, success=env.success,
         current_objective=env.current.title if env.current else None,
-        elapsed_wall_seconds=time.monotonic() - started, simulated_seconds=env.elapsed,
+        elapsed_wall_seconds=elapsed_wall, simulated_seconds=env.elapsed,
+        input_tokens=final_usage['input_tokens'], output_tokens=final_usage['output_tokens'],
+        total_tokens=final_usage['total_tokens'],
+        milestone_efficiency=milestones_data['summary'],
+        milestone_trace=milestones_data['entries'],
+        local_eval=local_data['summary'],
         vista_usage=dict(runtime.usage) if runtime else {},
         backend_usage=backend_session.usage_reports if backend_session else [],
         failure=failure, health=env.agent.health, final_digest=env.state_digest(),
