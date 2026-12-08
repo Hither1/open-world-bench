@@ -159,13 +159,49 @@ def test_a_decision_is_action_repeat_native_steps_after_a_turn(env):
 
 
 def test_evaluator_state_and_memory_report(env):
+    from owb.tasks.guest_dessert_bench import SUMMARY_FIELDS
+
     env.reset(seed=1)
     ev = env.native.evaluator_state()
     assert set(ev["milestones"]) == set(env.native.env.tracker.done) and "guest_dessert" in ev
     report = env.native.memory_report()
     assert {"WM-GD1", "door_return", "seat_binding", "restore_opens", "knobs-down1", "knobs-up2",
             "knobs-down2"} <= set(report)
-    assert report["WM-GD1"]["first_attempt_correct"] is None and report["door_return"]["first_attempt_correct"] is None
+    for probe, summary in report.items():
+        assert set(SUMMARY_FIELDS) <= set(summary), probe  # the shared summary format
+        assert summary["first_attempt_correct"] is None and summary["solved"] is False, probe
+    assert report["WM-GD1"]["cue_reads"] == 0 and report["seat_binding"]["load"] == 4
+
+
+def test_memory_report_fields():
+    """The shared fields from the tracker's scores (a hand-made evaluator state)."""
+    from owb.tasks.guest_dessert_bench import memory_report
+
+    d = lambda steps, decisions=None: dict(steps=steps, seconds=steps * 0.05, decisions=decisions)  # noqa: E731
+    knob = dict(milestone="knobs_zeroed", solved=True, wrong_turns=1, first_attempt_correct=False,
+                solved_step=900, across_break=False, across_session=False)
+    state = dict(milestones=dict(fillings_mixed=True, living_room_returned=True, tarts_served=False,
+                                 ingredients_restored=True),
+                 guest_dessert=dict(
+                     fruit_counts=dict(exact_total=True, delay_since_cards=d(4000, 700), wm_valid=True),
+                     knob_memory=dict(phases=dict(up1=dict(solved=True, solved_step=500), down1=knob)),
+                     door_return=dict(first_door="door_left", first_door_correct=False, wrong_opens=1, delay=d(9000)),
+                     seat_binding=dict(orders=dict(a=1, b=2, c=3, e=4), first_placement=dict(p=1, q=2, r=3, s=4),
+                                       first_placement_correct_count=4, moves=0, correct=4, delay=d(200, 30)),
+                     card_reads=dict(name_card_0=dict(reads=2), name_card_1=dict(reads=1)),
+                     restore_opens=dict(morning=dict(opens=3, wrong_opens=1, neutral_opens=0,
+                                                     events=[dict(verdict="wrong")]))))
+    r = memory_report(state)
+    wm = r["WM-GD1"]
+    assert (wm["solved"], wm["attempts"], wm["first_attempt_correct"], wm["cue_reads"], wm["valid"]) == (
+        True, 1, True, 3, True)
+    assert wm["first_attempt_delay"] == dict(decisions=700, control_steps=4000, seconds=200.0)
+    k = r["knobs-down1"]
+    assert (k["attempts"], k["first_attempt_correct"], k["solve_delay"]["control_steps"]) == (2, False, 400)
+    assert r["door_return"]["attempts"] == 2 and r["door_return"]["first_attempt_correct"] is False
+    assert r["seat_binding"]["first_attempt_correct"] is True and r["seat_binding"]["solved"] is False
+    assert r["seat_binding"]["first_attempt_delay"]["decisions"] == 30
+    assert r["restore_opens"]["first_attempt_correct"] is False and r["restore_opens"]["attempts"] == 3
 
 
 def test_wm_window_is_limits_by_unit():

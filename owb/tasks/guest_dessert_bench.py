@@ -193,8 +193,9 @@ class GuestDessertBenchEnv(LemonTartBenchEnv):
         return obs
 
     def memory_report(self):
-        """The guest dessert's memory scores in the shared summary format of the other tasks
-        (docs/working-memory-probes.md, contract section 7). Evaluator-only."""
+        """The guest dessert's memory probes, each with the shared summary fields of the other
+        tasks (docs/working-memory-probes.md, contract section 7; `memory_report` below).
+        Evaluator-only."""
         return memory_report(self.env.evaluator_state())
 
 
@@ -225,36 +226,92 @@ def camera_image(env, camera, width, height):
     return img[::IMAGE_CONVENTION_MAPPING[macros.IMAGE_CONVENTION]]
 
 
+# docs/working-memory-probes.md, contract section 7: the fields of every per-probe summary
+SUMMARY_FIELDS = ("milestone", "kind", "load", "solved", "attempts", "first_attempt_correct", "cue_reads",
+                  "first_attempt_delay", "solve_delay")
+KNOB_CUE = {"down1": "up1", "up2": "up1", "down2": "up2"}  # the turn-up whose order the phase recalls
+
+
 def _delay(d):
+    """A tracker delay ({steps, seconds, decisions}) as {decisions, control_steps, seconds}."""
     if not d:
         return None
     return dict(decisions=d.get("decisions"), control_steps=d.get("steps", d.get("control_steps")),
                 seconds=d.get("seconds"))
 
 
+def _span(start, end):
+    """Control steps start -> end as a delay (no decisions: the knob record keeps steps only)."""
+    if start is None or end is None:
+        return None
+    return dict(decisions=None, control_steps=int(end - start), seconds=round((end - start) * CONTROL_DT, 3))
+
+
 def memory_report(state: dict) -> dict:
-    """{probe: summary} from GuestDessert.evaluator_state(): WM-GD1 (orders held to the fridge),
-    the knob order across the break (procedural), the door back to the living room (route),
-    the seats (binding) and the morning restore (spatial). Each has `solved`,
-    `first_attempt_correct` (None until it can be scored) and its delay where the tracker has one."""
+    """{probe: summary} from GuestDessert.evaluator_state(), each with the shared summary fields
+    (SUMMARY_FIELDS; docs/working-memory-probes.md, contract section 7) and the probe's own extras:
+
+    - `WM-GD1`: the four orders held from the name cards to the fridge (scored at fillings_mixed:
+      `first_attempt_correct` is `fruit_counts.exact_total`; `valid` is `wm_valid`);
+    - `knobs-down1`, `knobs-up2`, `knobs-down2`: the knob order (procedural; `across_break`);
+    - `door_return`: the first door moved in the afternoon (route);
+    - `seat_binding`: the first placement of each tart at its guest's seat (binding; `correct`,
+      `first_placement_correct_count`, `chance`);
+    - `restore_opens`: the morning restore (spatial; `opens`, `wrong_opens`; its first attempt is
+      the first storage door opened during the restore).
+
+    `cue_reads` counts name-card reads for the probes cued by the cards and is None for the
+    others (their cue is the agent's own find). A field the tracker does not record is None:
+    `solve_delay` except for the knobs, delays in decisions where decisions were not counted.
+    `first_attempt_correct` is None until the probe can be scored."""
+    ms = state.get("milestones", {})
     g = state.get("guest_dessert", {})
     fruit, knobs = g.get("fruit_counts", {}), g.get("knob_memory", {}).get("phases", {})
     door, seats = g.get("door_return", {}), g.get("seat_binding", {})
     restore = g.get("restore_opens", {}).get("morning", {})
-    out = {"WM-GD1": dict(kind="hold", milestone="fillings_mixed", solved=fruit.get("exact_total") is not None,
-                          first_attempt_correct=fruit.get("exact_total"), valid=fruit.get("wm_valid"),
-                          delay=_delay(fruit.get("delay_since_cards")))}
+    card_reads = sum(int(c.get("reads", 0)) for c in g.get("card_reads", {}).values())
+    load = len(seats.get("orders") or {}) or None
+
+    def summary(**fields):
+        return {k: fields.pop(k, None) for k in SUMMARY_FIELDS} | fields
+
+    scored = fruit.get("exact_total")
+    out = {"WM-GD1": summary(milestone="fillings_mixed", kind="hold", load=load,
+                             solved=bool(ms.get("fillings_mixed")), attempts=int(scored is not None),
+                             first_attempt_correct=scored, cue_reads=card_reads,
+                             first_attempt_delay=_delay(fruit.get("delay_since_cards")),
+                             valid=fruit.get("wm_valid"))}
     for phase, phase_state in knobs.items():
         if phase == "up1":
             continue  # exploration, not memory
-        out[f"knobs-{phase}"] = dict(kind="procedural", milestone=phase_state.get("milestone"),
-                                     solved=bool(phase_state.get("solved")),
-                                     first_attempt_correct=phase_state.get("first_attempt_correct"),
-                                     across_break=phase_state.get("across_break"))
-    out["door_return"] = dict(kind="route", solved=door.get("first_door") is not None,
-                              first_attempt_correct=door.get("first_door_correct"), delay=_delay(door.get("delay")))
-    out["seat_binding"] = dict(kind="binding", correct=seats.get("correct"),
-                               first_placement_correct_count=seats.get("first_placement_correct_count"),
-                               delay=_delay(seats.get("delay")))
-    out["restore_opens"] = dict(kind="spatial", opens=restore.get("opens"), wrong_opens=restore.get("wrong_opens"))
+        cue = knobs.get(KNOB_CUE.get(phase), {})
+        solved = bool(phase_state.get("solved"))
+        out[f"knobs-{phase}"] = summary(
+            milestone=phase_state.get("milestone"), kind="procedural", load=3, solved=solved,
+            attempts=int(phase_state.get("wrong_turns") or 0) + int(solved),
+            first_attempt_correct=phase_state.get("first_attempt_correct"),
+            first_attempt_delay=_delay(phase_state.get("delay")),  # up2: knobs_zeroed to the first touch
+            solve_delay=_span(cue.get("solved_step"), phase_state.get("solved_step")),
+            across_break=phase_state.get("across_break"), across_session=phase_state.get("across_session"))
+    first_door = door.get("first_door")
+    out["door_return"] = summary(
+        milestone="living_room_returned", kind="route", load=1, solved=bool(ms.get("living_room_returned")),
+        attempts=(1 + int(door.get("wrong_opens") or 0)) if first_door is not None else 0,
+        first_attempt_correct=door.get("first_door_correct"), first_attempt_delay=_delay(door.get("delay")),
+        first_door=first_door, wrong_opens=door.get("wrong_opens"),
+        entered_through_open_door=door.get("entered_through_open_door"))
+    placed = seats.get("first_placement") or {}
+    first_correct = seats.get("first_placement_correct_count")
+    out["seat_binding"] = summary(
+        milestone="tarts_served", kind="binding", load=load, solved=bool(ms.get("tarts_served")),
+        attempts=len(placed) + int(seats.get("moves") or 0),
+        first_attempt_correct=(first_correct == load) if load and len(placed) == load else None,
+        cue_reads=card_reads, first_attempt_delay=_delay(seats.get("delay")),
+        correct=seats.get("correct"), first_placement_correct_count=first_correct, chance=seats.get("chance"))
+    events = restore.get("events") or []
+    out["restore_opens"] = summary(
+        milestone="ingredients_restored", kind="spatial", solved=bool(ms.get("ingredients_restored")),
+        attempts=restore.get("opens"),
+        first_attempt_correct=(events[0].get("verdict") != "wrong") if events else None,
+        opens=restore.get("opens"), wrong_opens=restore.get("wrong_opens"), neutral_opens=restore.get("neutral_opens"))
     return out
