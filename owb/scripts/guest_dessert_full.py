@@ -787,7 +787,7 @@ class GuestChef(FullChef):
     SIDE_CLEAR = 0.03  # free worktop needed outside the pinched wall
     SIDE_POT_X_MAX = 4.00  # a saucepan's pinched wall left of this (the open fridge door is 10 cm right of the hand)
     SIDE_POT_CLEAR = 0.09  # free worktop needed outside a saucepan's pinched wall (the hand is 20 cm across)
-    SIDE_POT_W_MAX = 0.0085  # a saucepan's side pinch closing wider than this holds more than its wall
+    SIDE_POT_W_MAX = 0.0095  # a saucepan's side pinch closing wider than this holds more than its wall (8.5 mm held, H8)
     SIDE_ALONG = 0.018  # a tart pan's side pinch retried this far along its wall (away from the dough)
     SIDE_POT_DEPTH = 0.016  # a saucepan's side pinch this far under the rim
     SIDE_POT_PITCH = 60.0  # and pitched this much (into the upper shelf: 2 of 2 at 60/16 mm; 40-50 deg, 12-16 mm dropped the first)
@@ -822,7 +822,7 @@ class GuestChef(FullChef):
         approach = np.array([0.0, np.cos(a), -np.sin(a)])
         return grip_R(approach, [-1.0, 0.0, 0.0])
 
-    def side_pick(self, name, sx, back=0.10, lift=0.012):
+    def side_pick(self, name, sx, back=0.10, lift=0.012, rise=0.5, along=True, high_first=False):
         """Pinch pan `name`'s left (sx -1) or right (+1) wall, the hand pitched SIDE_PITCH down
         and coming in along +y, the fingers opening along x; lift it `lift`."""
         d = self.d
@@ -833,7 +833,7 @@ class GuestChef(FullChef):
         for attempt in range(3):
             if attempt >= len(shifts):
                 break
-            if attempt == 1:
+            if attempt == 1 and along:
                 # a tart pan with its crust: the inner finger came down on the dough lump lying
                 # near the pinched wall (scout, oven load after a real crust tip: the hand stopped
                 # 13 mm high and missed twice); a saucepan with its filling likewise (pinched at
@@ -857,13 +857,20 @@ class GuestChef(FullChef):
             c = self.pan_mid(name) + np.array([sx * (wx - 0.0035), dy, zoff])
             pre = c - approach * back
             d.set_gripper(False, steps=4)
+            if high_first and d.eef_pos()[2] < pre[2] - 0.01:
+                # (out of the fridge) up to the pre-pinch height in front of the shelf first: the
+                # straight path from the low carry swept the saucepan's own handle, which rises
+                # toward the hand, and pushed the pan 4 cm back out of reach (scout K1, H7, H9:
+                # take(saucepan_2) missed on every try)
+                e = d.eef_pos()
+                d.arm_to([pre[0], min(e[1], pre[1]), pre[2]], R, max_steps=120, tol=0.02, quiet=True)
             d.arm_to(pre, R, max_steps=140, tol=0.02, quiet=True)
             self.open_fingers_to(self.SIDE_OPEN, steps=20)
             d.arm_line(c + approach * 0.004, R, speed=0.007, max_steps=60, tol=0.006, quiet=True)
             w = d.set_gripper(True)
             d.arm_line(d.eef_pos() + np.array([0.0, 0.0, lift]), R, speed=0.005, max_steps=30, tol=0.004, quiet=True)
             wide = name in gprep.SAUCEPANS and w > self.SIDE_POT_W_MAX
-            if d.obj_pos(name)[2] > z0 + 0.5 * lift and w > 0.0015 and not wide:
+            if d.obj_pos(name)[2] > z0 + rise * lift and w > 0.0015 and not wide:
                 self.grasp_R, self.grasp_off = R, d.obj_pos(name) - d.eef_pos()
                 d.say(f"{name} pinched by its {'left' if sx < 0 else 'right'} wall (fingers {1000 * w:.0f} mm)")
                 return R
@@ -1025,7 +1032,14 @@ class GuestChef(FullChef):
         d.base_goto([bx, stance_y], np.pi / 2)
         if torso:
             self.torso_up_to(torso)
-        R = self.side_pick(name, sx, back=0.08)
+        # a saucepan on the fridge's upper shelf, pinched at 5.5 mm (its wall), rose 4 mm of the
+        # 12: the wrist (link 6) was against the fridge's top, and the pinch was called a miss and
+        # let go, three times (scout G1, take(saucepan_3) after the break). It is drawn out level
+        # anyway; 3 mm of rise is enough there
+        # (and is not pinched along its wall after a miss: in the fridge, 18 mm off the hand
+        # closed on nothing or stuck open at 77 mm, and the next try was refused: scout H8)
+        pot = name in gprep.SAUCEPANS
+        R = self.side_pick(name, sx, back=0.08, rise=0.25 if pot else 0.5, along=not pot, high_first=pot)
         front = front_y
         out = float(d.obj_pos(name)[1] + r - (front - 0.03))
         if out > 0:
