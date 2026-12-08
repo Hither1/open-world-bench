@@ -1476,6 +1476,12 @@ class GuestChef(FullChef):
     # no piece right of this: at x 4.15 the lemon, carried out of the open fridge, was let go
     # 18 cm short of its spot and fell to the floor (spec, Phase 6 log)
     PIECE_X_MAX = 4.10
+    # nor near the back wall, and not in front of the toaster (x 4.00-4.17, its front at y -0.40):
+    # a piece cut there leaves its back half 1.3-3 cm further back, and the top pick of that half
+    # put the fingers on the toaster and the elbow on its stop (phase 6 trace R8: add(butter_2
+    # half, bowl) failed five times, butter_2 at y -0.454, its half at -0.428)
+    PIECE_Y_MAX = -0.44
+    PIECE_APP_MARGIN_Y = 0.08
     LANE_HALF, LANE_LONG = 0.05, 0.22  # the knife's lane over an uncut piece: half its width, its reach in x
 
     def piece_spot(self, name, prefer=(4.08, -0.56)):
@@ -1516,7 +1522,7 @@ class GuestChef(FullChef):
         ks, kh = self.KNIFE_SPOT, self.KNIFE_HAND_HALF
 
         def free(p, m=0.015, sep=None):
-            if p[0] > self.PIECE_X_MAX or in_lane(p):
+            if p[0] > self.PIECE_X_MAX or p[1] > self.PIECE_Y_MAX or in_lane(p):
                 return False
             # nor where the hand comes down to take the knife up again
             if abs(p[0] - ks[0]) < kh[0] + own and p[1] < ks[1] + kh[1] + own:
@@ -1525,7 +1531,8 @@ class GuestChef(FullChef):
                 return False
             if len(mids) and np.any(np.linalg.norm(mids - p, axis=1) < np.maximum(sep or self.PIECE_SEP, rads + own + m)):
                 return False
-            return not any(x0 - 0.03 < p[0] < x1 + 0.03 and y0 - 0.03 < p[1] < y1 + 0.03 for x0, x1, y0, y1 in apps)
+            my = self.PIECE_APP_MARGIN_Y
+            return not any(x0 - 0.03 < p[0] < x1 + 0.03 and y0 - my < p[1] < y1 + 0.03 for x0, x1, y0, y1 in apps)
 
         if free(xy):
             return xy
