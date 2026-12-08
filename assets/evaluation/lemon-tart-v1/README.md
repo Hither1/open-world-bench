@@ -9,6 +9,7 @@ homes, where each item lies in its home, the hidden knob order and the start pos
 | `skill-oracle-seed-7/` | 7 (core) | 21/21 | 58377 | 44541d8 |
 | `skill-oracle-seed-1/` | 1 | 21/21 | 57918 | 62b707c |
 | `skill-oracle-seed-19/` | 19 (core) | 21/21 | 61214 | 21b535a |
+| `skill-oracle-seed-23/` | 23 (core) | 21/21 | 63165 | 11c0a5c |
 
 Each directory holds:
 
