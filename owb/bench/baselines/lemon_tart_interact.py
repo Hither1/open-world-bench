@@ -340,8 +340,11 @@ class Diagnostics:
       comes within reach distance (REACH_FIXTURE) of the door, the door is then within reach
       by the full rule (bearing and a clear camera ray), and it was not already that close
       when the trip began or since it was last left behind (turning on the spot is not an
-      approach); and whether an unreturned ingredient (or the card) belongs behind it. An
-      early return, before tart_out, shows in first_requested_home only;
+      approach). An open command on a storage door before any such approach counts too (the
+      base was already there: seed 1's first return is to the cabinet beside the oven);
+      `by` says which ("approach" or "open"). Also whether an unreturned ingredient (or the
+      card) belongs behind it. An early return, before tart_out, shows in
+      first_requested_home only;
     - door_moves: every storage door that opened or shut, with its cause: "interaction"
       (an open or close command) or "contact" (anything else)."""
 
@@ -382,6 +385,11 @@ class Diagnostics:
                 if self.first_requested_home is None:
                     self.first_requested_home = dict(decision=decision, place=place,
                                                      correct=place in self._pending())
+            if self._restore_trip() and self.first_home_approached is None:
+                if self.restore_trip_started is None:
+                    self.restore_trip_started = decision
+                self.first_home_approached = dict(decision=decision, place=place,
+                                                  correct=place in self._pending(), by="open")
         self.requests.append(row)
 
     def after(self, decision, interaction_on=None):
@@ -401,7 +409,8 @@ class Diagnostics:
             fresh = sorted(p for p in close - self._trip_close if targets.reachable(keys[p]))
             if fresh:
                 pending = self._pending()
-                self.first_home_approached = dict(decision=decision, place=fresh[0], correct=fresh[0] in pending)
+                self.first_home_approached = dict(decision=decision, place=fresh[0], correct=fresh[0] in pending,
+                                                  by="approach")
             self._trip_close &= close  # a door left behind counts again when it is approached anew
 
     def summary(self):

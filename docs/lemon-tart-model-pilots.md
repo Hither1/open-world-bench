@@ -111,7 +111,9 @@ native control steps (`--max-actions` × 4), and a skill that runs past it is cu
 ## Budgets, logs, replay
 
 Defaults for `low_level` and `skills`: 200 decisions, 5,000 primitives (20,000 control steps,
-the pilot horizon) and one wall-clock hour; `middle` uses `lemon_tart_interact.BUDGET`. The Wildlands, Skylands and Teyvat pilots use 200 decisions, 6,000
+the pilot horizon) and one wall-clock hour; `middle` uses `lemon_tart_interact.BUDGET`
+(1,786 calls, 3,276 decisions, 17,698 control steps, and a 12-hour wall-clock cap, set so
+that the call budget, not the clock, ends a run). The Wildlands, Skylands and Teyvat pilots use 200 decisions, 6,000
 primitives, one hour, a 90 s timeout, seed 7, and `--stop-after-milestones 3` for the
 first-N pilots. Up to three consecutive transient transport failures are retried, each
 counting against the decision budget. A failure before any action sets

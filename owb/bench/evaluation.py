@@ -131,6 +131,12 @@ def native_config_record(native_config):
     return dict(type=f"{cls.__module__}:{cls.__qualname__}", fields=plain(asdict(native_config)))
 
 
+def make_task_env(spec, seed, native_config=None):
+    """spec.make, with the native config only when there is one (TaskSpec.make stand-ins
+    that take only the seed keep working)."""
+    return spec.make(seed) if native_config is None else spec.make(seed, native_config=native_config)
+
+
 def native_config_from(record):
     if not record:
         return None
@@ -165,7 +171,7 @@ def run_task(task_id, output, *, agent="random", seed=7, max_steps=None, suite=N
     write_json(output / "config.json", config)
     steps = 0
     try:
-        with spec.make(seed, native_config=native_config) as env:
+        with make_task_env(spec, seed, native_config) as env:
             # The agent owns this copy; seeding or editing it cannot mutate the simulator.
             policy = factory(deepcopy(env.action_space))
             if not callable(policy) or not callable(getattr(policy, "reset", None)):
@@ -226,7 +232,7 @@ def verify_task(directory):
     spec = get_task(config["task"]["id"])
     if spec.metadata() != config["task"]:
         raise ValueError("Task specification changed")
-    with spec.make(config["seed"], native_config=native_config_from(config.get("native_config_override"))) as env:
+    with make_task_env(spec, config["seed"], native_config_from(config.get("native_config_override"))) as env:
         obs, info = env.reset(seed=config["seed"])
         if state_digest(env, obs, info) != config["initial_digest"]:
             raise ValueError("Initial state differs")

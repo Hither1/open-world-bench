@@ -46,7 +46,17 @@ take, press, turn and slide need an empty hand.
 
 - `within_reach`: an item within 0.9 m of the base centre (planar), a door, drawer, rack or
   knob within 1.0 m, within 60 degrees of straight ahead, with a clear camera ray to it.
-- `in_view`: seen within 3.2 m with a clear ray from a base camera.
+  Only these can be acted on.
+- `in_view`: the rest of what is seen: within 3.2 m (planar) of the base centre with a clear
+  ray from one of the three cameras' positions (`robot0_agentview_left`,
+  `robot0_agentview_right`, `robot0_eye_in_hand`). It is a line-of-sight test with no
+  field-of-view check, so it can list things beside or behind the robot. It is a listing
+  only.
+- How this differs from Skylands, which also lists two tiers: there the second tier (6.0 m)
+  can still be acted on for pick, mount, load, unload, drive, reverse and cancel, and neither
+  Skylands nor Wildlands limits the bearing (distance and line of sight only). In the lemon
+  tart every interaction needs `within_reach`, which adds the +-60 degree bearing: the robot
+  has to face what it manipulates. These were the decided defaults (two tiers, bearing on).
 - Ids are `Targets` ids (stable per episode, shuffled per seed), plus one "counter" target
   appended after them. Each entry is only "id: kind" ("12: drawer", "3: egg cup"): no fixture
   names, homes or positions. Things inside a closed fridge, drawer, cabinet, dishwasher or
@@ -86,7 +96,9 @@ down, then 0.2 s), refusal 0.2 s, everything else 1.0 s.
   each ruling out its 5 cm neighbourhood. A full destination gives "no room there". After a
   put, the gripper is at least 0.3 m from the thing. What rests on a moving drawer or rack
   (or on something on it, such as a whisk across a bowl) moves with it.
-- **pour** moves part of the held container's grains into the vessel (the skills' share);
+- **pour** moves part of the held container's grains into the bowl, the saucepan or the
+  tart pan (the skills' share; the assisted pour skill accepts the same three). Grains in the
+  tart pan count for no milestone and travel with the pan when it is carried;
   **tip** empties the held vessel's contents onto the target; **cut** splits butter or lemon
   (knife held); **stir** stands the whisk head down in the target vessel.
 - **turn** obeys the oven's knob order exactly as the skill does: a knob turns up only while
@@ -106,8 +118,22 @@ opening, the oven's click, knobs going back).
 
 `ui.evaluator()` (in the summary's `evaluator.interface` and in
 `env.native.evaluator_state()["interface"]`, never in the observation): every open/close
-request with its decision and refusal, `first_home_approached`, `first_requested_home`,
-`first_door_requested`, and `door_moves` with their `cause` (interaction or contact).
+request with its decision and refusal, and
+
+- `first_door_requested`: the first open command on any storage door.
+- `first_requested_home`: the first open command on a storage door in the tracker's restore
+  window (after `ingredients_out`, before `ingredients_restored`, as `FlowTracker` counts
+  `first_restore_open`), and whether an unreturned ingredient or the card belongs behind it.
+- `first_home_approached` and `restore_trip_started`: on the restore trip, from `tart_out`
+  (when the returns start; the window does not open at `ingredients_out`, because cooking
+  passes the cabinets all the time) until `ingredients_restored`, the first storage door the
+  base comes up to. The base has to come within 1.0 m of the door, and the door must then be
+  within reach by the full rule (bearing and a clear camera ray). A door already that close
+  when the trip began does not count until the base has left it behind, so turning on the
+  spot is not an approach. Whether it is such a home is recorded too. A return made before
+  `tart_out` shows only in `first_requested_home`.
+- `door_moves`, each with its `cause` (interaction, or contact for any other door move), and
+  `door_moves_by_contact`.
 
 ## Oracle, budgets, replay
 
@@ -134,7 +160,12 @@ about as long again.
 Budgets are twice the largest verified oracle (`lti.BUDGET`): 2 x 893 = 1,786 model calls,
 2 x 1,638 = 3,276 decisions and 2 x 8,849 = 17,698 control steps. The model runner
 uses them as `--max-calls`, `--max-actions` (decisions) and a control-step budget checked
-between decisions; `make_env` uses the decision budget as the task's `max_steps`.
+between decisions; `make_env` uses the decision budget as the task's `max_steps`. The
+runner's wall-clock cap for the middle interface is `BUDGET["wall_seconds"]`, 12 hours. That
+is a safety cap, not a budget: 1,786 calls at 24 s each, which allows about 1.4 s of
+simulation per call (twice the oracle's 0.69 s) and about 22 s for the model to answer. The
+old one-hour default would have ended a run long before the call budget. The low-level and
+skills interfaces keep one hour.
 
 A middle run is replayed by re-running its recorded decisions on the same seed (the
 rule-applied changes are not native actions). The oracle's `--verify DIR` sends the recorded
@@ -158,5 +189,13 @@ one interaction. The instruction ends with "Holding: ... / Within reach: ... / I
 
 The robot's native 12-D control stays available:
 `make_env(..., native_config=LemonTartConfig(interface="native"))` (robot 1, the rest 0, 30,000
-steps), which replays the recorded reference traces. Checkpoint starts work in both: the
+steps), which replays the recorded reference traces. The suite path
+(`owb.bench.evaluation.run_task`) reaches it with
+`run_task(..., native_config=LemonTartConfig(interface="native"))`, up to that config's 30,000
+steps; the config is kept in `config.json` (`native_config_override`) and `verify_task`
+rebuilds it. `run_task` records `information_condition` from the native config:
+`assisted_interactions` for the middle interface (as the model runner labels it) and
+`native_observation` for the native control, plus `action_interface`. The core-v1 entry for
+the lemon tart says `assisted_interactions`, so its results are reported apart from
+native-observation runs. Checkpoint starts work in both: the
 prefix is replayed in native actions, then the middle interface takes over at the checkpoint.

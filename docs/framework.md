@@ -133,6 +133,12 @@ action for `decision_seconds / 0.05` control steps (30,000 steps at most). Obser
 `robot_state` (`ROBOT_STATE_NAMES`); `proprio` reports the base's velocity, with
 health and stamina at 1.
 
+In the suite path, `owb.bench.evaluation.run_task(..., native_config=...)` passes the
+same native config through (verify_task rebuilds it from `config.json`), and each run
+records `information_condition` and `action_interface` from it: the default lemon tart is
+`assisted_interactions` / `middle` (interactions are resolved by rule from simulator
+state), the native control `native_observation` / `native`.
+
 ## Task controls
 
 The Wildlands and Skylands authored tasks (`task-a`, `task-b`, and the Wildlands

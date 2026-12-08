@@ -355,10 +355,12 @@ def test_door_moves_record_their_cause(oracle):
 def test_first_home_approached_is_measured_on_the_restore_trip(oracle):
     """The window opens at tart_out (not at ingredients_out: cooking passes the cabinets all
     the time); a door already beside the base when the trip begins, or one only turned to,
-    is not approached; the ray is part of the rule."""
+    is not approached until it is opened; the ray is part of the rule."""
     o, ui, env = oracle, oracle.ui, oracle.env
     diag, done = ui.diag, env.tracker.done
-    saved = dict(done), (diag.first_home_approached, diag.restore_trip_started, diag._trip_close)
+    fields = ("first_home_approached", "restore_trip_started", "_trip_close", "first_requested_home",
+              "first_door_requested")
+    saved = dict(done), {f: getattr(diag, f) for f in fields}
     p, yaw = ui.ctl.base_pos().copy(), ui.ctl.base_yaw()
     place = sorted(ui.env.storage_ids)[0]
     key = ui.storage_key(place)
@@ -383,10 +385,16 @@ def test_first_home_approached_is_measured_on_the_restore_trip(oracle):
         diag.after(7)
         got = diag.first_home_approached
         assert got is not None and got["decision"] == 7 and ui.targets.reachable(ui.storage_key(got["place"]))
-        assert got["correct"] == (got["place"] in diag._pending())
+        assert got["correct"] == (got["place"] in diag._pending()) and got["by"] == "approach"
+        # an open request on the trip before any approach counts as approaching that door
+        diag.first_home_approached = None
+        diag.request("open", place, 8)
+        assert diag.first_home_approached == dict(decision=8, place=place, correct=place in diag._pending(), by="open")
+        diag.requests.pop()
     finally:
         done.update(saved[0])
-        diag.first_home_approached, diag.restore_trip_started, diag._trip_close = saved[1]
+        for f, v in saved[1].items():
+            setattr(diag, f, v)
         ui.teleport_base(p[0], p[1], yaw)
         ui._steps(2)
 
