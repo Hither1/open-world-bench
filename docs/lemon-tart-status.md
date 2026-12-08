@@ -57,6 +57,25 @@ Done (3b3c146). `evaluator_state()` has `knob_memory`, `working_memory` (`WM-LT1
 `first_open_correct`). The sensing check still passes on seeds 0-3 after this change
 (21 milestones, no wrong opens).
 
+## Review fixes
+
+- Assisted skills: `put(item, fridge)` no longer refuses with "it does not belong in
+  there" (which told the model where things do not live). The fridge takes any of the
+  small items (egg cup, flour, sugar, butter, lemon) on the first free lower-shelf spot
+  in one fixed order, whatever its home; tools, vessels, the tart pan and the card are
+  refused alike on every seed ("the hand cannot set that down in there"); a full shelf
+  is "no room there". Drawers, cabinets and the dishwasher already took any item.
+  Checked in simulation on seed 7 (all five go in) and by
+  `tests/test_lemon_tart_skills_fridge.py`.
+- The 30,000-decision budget is 100 simulated minutes at 0.2 s (25 minutes only at
+  0.05 s, below the oracle's control steps); budgets are unchanged, pending the user.
+
+## Videos
+
+`videos/lemon-tart/oracle/`: seeds 7, 1 and 19 at 6x, rendered by
+`owb/scripts/lemon_tart_render_trace.py` from the verified traces (digest checked after
+every skill). `lemon-tart-full.mp4` (20/21) is superseded.
+
 ## Decisions taken without asking
 
 The user asked for the recommended option to be taken without stopping to ask; these
@@ -72,6 +91,9 @@ were the choices:
   would need that state serialised too. Kept as a follow-up.
 - The `robot` control is the native 12-D action passed through unchanged (float64, so
   the reference replays exactly), not a reduced or rescaled action.
+- The fridge's spot order starts at the place the egg cup went before, so the skill
+  oracle's own `put(egg, fridge)` moves exactly as it did and the recorded traces can be
+  re-recorded unchanged; the order is the same for every item.
 - `owb run` / the legacy CLI keep listing only the character environments for `--env`;
   the lemon tart is reached by task id.
 

@@ -113,15 +113,16 @@ access and the full loop; `runs/fable52-lemon-tart-smoke-02` replay-verifies. Th
 smoke run does not: it was logged after `env.step` and is kept only as the record of that
 bug. These are integration checks, not results.
 
-Skills: the oracle (`runs/dev/skill-oracle-05.log` on vector, 99 skills, a failed skill
-retried up to twice as a model could) latched 19 of 21 milestones in order, through
-`ingredients_restored`, with both bakes' unlocking and knob handling. Retries were needed
-for the egg pour and for putting the lemon half back. It misses `tools_washed` and
-`tools_restored`: picking the bowl off the counter for the dishwasher failed three times,
-and later the whisk and the saucepan would not come off the rack. Those are the scripted
-controller's own weak spots: `lemon_tart_full.py` run from reset reaches 20 of 21
-(`videos/lemon-tart/lemon-tart-full.json`) and finishes only from a saved state. So the
-skills can complete the cooking, and the cleanup stages are not yet reliable. Whether an
+Skills: the skill oracle (`owb.scripts.lemon_tart_skill_oracle`, a failed skill retried up
+to twice as a model could) now latches all 21 milestones from reset in the fixed kitchen.
+Its traces on seeds 7, 1 and 19 (and 23, see
+[lemon-tart-status.md](lemon-tart-status.md)) replay-verify: the logged native actions alone
+reach the same state digest after every skill and 21/21
+([`assets/evaluation/lemon-tart-v1/`](../assets/evaluation/lemon-tart-v1/README.md)).
+An earlier run (`runs/dev/skill-oracle-05.log`) stopped at 19 of 21, missing
+`tools_washed` and `tools_restored`; the controller fixes since are listed in the status
+file. These traces show that the skills can do the whole task; they say nothing about a
+model. Whether an
 item is on the oven or dishwasher rack is decided by contact with the rack. Sliding the
 oven rack and turning knobs can brush a knob or the door, so the feedback line sometimes
 said a knob will not turn, or the door is locked, when that was not the action. Since a
@@ -133,5 +134,6 @@ put the card back and closed it (`recipe_stowed`), then took the fridge items an
 the dishwasher; it replay-verifies (6,126 control steps). Successful skills now report
 "<skill>: done"; in that run they reported nothing.
 
-Seed 1 is the default because its homes have been checked with the scripted controller.
-Other seeds have not.
+Seed 1 is the default because its homes were checked first with the scripted controller;
+the skill oracle has since done seeds 7, 1, 19 and 23 in full. No model run beyond the
+smoke runs above.
