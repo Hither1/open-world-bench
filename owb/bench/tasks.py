@@ -72,7 +72,9 @@ TASKS = (
     # 58,000 control steps (14,500 decisions).
     TaskSpec("mobile_manipulation/lemon-tart-v1", "mobile_manipulation", "lemon_tart", "lemon-tart",
              "Make a lemon tart from a recipe card and put the kitchen back (21 milestones)",
-             30000, "full-scale task", memory_gb=4),
+             # middle-interface decisions: 2x its oracle (lemon_tart_interact.BUDGET); the native
+             # interface sets its own 30,000 (LemonTartConfig(interface="native"))
+             3276, "full-scale task", memory_gb=4),
 )
 
 # Earlier IDs, kept so recorded configs and results still resolve.

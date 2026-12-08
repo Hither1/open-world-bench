@@ -20,6 +20,6 @@
     {"task": "wildlands/task-b-v1", "max_steps": 14000},
     {"task": "skylands/task-a-v1", "max_steps": 80000},
     {"task": "skylands/task-b-v1", "max_steps": 80000},
-    {"task": "mobile_manipulation/lemon-tart-v1", "max_steps": 30000}
+    {"task": "mobile_manipulation/lemon-tart-v1", "max_steps": 3276}
   ]
 }

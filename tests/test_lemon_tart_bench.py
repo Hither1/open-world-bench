@@ -22,10 +22,12 @@ def test_unrepresentable_decision_duration_is_rejected():
         owb.make_env("mobile_manipulation/lemon-tart-v1", image_size=(32, 24), decision_seconds=0.07)
 
 
-def test_lemon_tart_common_interface():
+def test_lemon_tart_native_interface():
+    from owb.tasks.lemon_tart_bench import LemonTartConfig
     spec = get_task("mobile_manipulation/lemon-tart-v1")
     assert spec.environment == "mobile_manipulation" and not spec.demo_supported
-    with owb.make_env(spec.id, seed=7, image_size=(64, 48)) as env:
+    native = LemonTartConfig(interface="native")
+    with owb.make_env(spec.id, seed=7, image_size=(64, 48), native_config=native) as env:
         obs, info = env.reset(seed=7)
         assert env.observation_space.contains(obs)
         assert dict(zip(CONTROLS, obs["control_mask"])) == dict(target=0, option=0, vector=0, robot=1)

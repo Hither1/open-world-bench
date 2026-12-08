@@ -29,7 +29,10 @@ Minecraft is listed by `owb.bench.environment_specs()` but is not wired in:
 harness on the real game. `available_environments("character")` and
 `available_environments("robot")` separate the character worlds from the robot.
 
-The common interface is **schema version 5**. It adds the `robot` control (a
+The common interface is **schema version 6**. It appends ten commands to
+`TASK_COMMANDS` (open, close, put, pour, cut, stir, tip, press, turn, slide) for the
+lemon tart's middle interface, now its default (see [Robot control](#robot-control));
+existing command indices are unchanged. Version 5 added the `robot` control (a
 robot's native continuous action, passed through) and the `robot_state`
 modality for the mobile-manipulation lemon tart (see [Robot control](#robot-control)),
 and lets `instruction` hold 4,096 characters. Version 4 added `target`, `option`, and
@@ -90,7 +93,7 @@ these sensor settings; see the [rendering guide](rendering.md).
 | `move` | float32 `[forward, right]` in `[-1, 1]`, relative to horizontal view direction. |
 | `look` | float32 `[turn right, look up]` in `[-1, 1]`. |
 | `buttons` | Six bits: jump, sprint, climb, glide, dive, crouch. |
-| `command` | Index in `COMMANDS`: none, interact, attack, skill, burst, eat, cook, equip, stow, grab, place, rotate, ascend, then the authored-task commands (`TASK_COMMANDS`): inspect, operate, grip, drag, drop, install, pick, mount, turn_part, load, unload, drive, use, take, cache, retrieve, reverse, cancel, haul, release, feed, ride, dismount, whistle. |
+| `command` | Index in `COMMANDS`: none, interact, attack, skill, burst, eat, cook, equip, stow, grab, place, rotate, ascend, then the authored-task commands (`TASK_COMMANDS`): inspect, operate, grip, drag, drop, install, pick, mount, turn_part, load, unload, drive, use, take, cache, retrieve, reverse, cancel, haul, release, feed, ride, dismount, whistle, open, close, put, pour, cut, stir, tip, press, turn, slide. |
 | `swap` | 0 keeps the character; 1–4 selects a party slot. |
 | `slot` | Inventory slot 0–31. |
 | `ingredients` | Five entries: 0 unused, 1–32 selects inventory slot 0–31. |
@@ -111,13 +114,22 @@ simultaneous-button combinations.
 ## Robot control
 
 The lemon tart (`mobile_manipulation/lemon-tart-v1`) is a RoboCasa PandaOmron.
-It accepts only `robot`, the robot's native 12-D action, which the adapter
+By default it uses the **middle interface** ([middle-interface.md](middle-interface.md)):
+`move` (forward, right) and `look[0]` (turn, positive right) drive the base for one
+0.2 s decision, and `command` (none, open, close, take, put, pour, cut, stir, tip,
+press, turn, slide), `target` and `option` (0 up, 1 down, 2 out, 3 in) name one
+interaction, which a rule carries out. `control_mask` is target and option;
+buttons, `vector` and `robot` do nothing (`action_unavailable`). The decision budget
+(`max_steps`) is twice the middle oracle's.
+
+`native_config=LemonTartConfig(interface="native")` gives the robot's native 12-D
+action instead, `robot`, which the adapter
 passes to the controller unchanged: arm position and rotation deltas, torso,
 base velocity, gripper and base mode (`ROBOT_ACTION_LAYOUT`; the table and the
 controller's quirks are in [mobile-manipulation-tasks.md](mobile-manipulation-tasks.md#common-interface-owbmake_env)).
-`move`, `look`, buttons and commands do nothing there, and `robot` does
+There `move`, `look`, buttons and commands do nothing, and `robot` does
 nothing in the character worlds (`action_unavailable`). One decision holds the
-action for `decision_seconds / 0.05` control steps. Observations add
+action for `decision_seconds / 0.05` control steps (30,000 steps at most). Observations add
 `robot_state` (`ROBOT_STATE_NAMES`); `proprio` reports the base's velocity, with
 health and stamina at 1.
 

@@ -1,0 +1,154 @@
+# Lemon tart: the middle interface (the default)
+
+The lemon tart has three action interfaces. The **middle** one is the default, both for the
+model runner (`python -m owb.scripts.lemon_tart_model`) and for the common interface
+(`owb.make_env("mobile_manipulation/lemon-tart-v1")`). The model drives the wheeled base
+itself, frame by frame, and names one interaction at a time on a target it can see and
+reach; a rule carries the interaction out. The design and the alternatives are in
+[middle-interface-panel.md](middle-interface-panel.md); this page is the spec as built.
+
+| Interface | Who moves the base | Who manipulates | Information condition | Where |
+|---|---|---|---|---|
+| `middle` (default) | the model (velocity, 0.2 s a decision) | a rule, per named interaction | `assisted_interactions` | `owb/bench/baselines/lemon_tart_interact.py` |
+| `low_level` | the model | the model (end-effector deltas, gripper) | `observation_only` | `owb/scripts/lemon_tart_model.py` |
+| `skills` | a skill (`goto`) | a skill | `assisted_skills` | `owb/bench/baselines/lemon_tart_skills.py` |
+
+Every run records `action_interface`, `information_condition` and
+`interactions_resolved_by_rule` in its `config.json` and summary. Middle results are not
+comparable with low-level results: the manipulation is solved for the model.
+
+## Action
+
+`{move: [forward, right], turn, command, target, option, repeat, memory}` (`lti.schema()`,
+`lti.decode()`):
+
+- `move`, `turn` in [-1, 1]. With `command: "none"` they are a velocity command for the base,
+  held for one decision of 0.2 simulated seconds (4 control steps of 0.05 s), through
+  `lemon_tart_model.Control` with its yaw-sign fix. Full speed is about 0.13 m and 0.36 rad
+  per decision. With any other command they are ignored and the base is held still.
+- `command`, 12: none, open, close, take, put, pour, cut, stir, tip, press, turn, slide.
+- `target`: an id from the listing (0-511).
+- `option`: 0 up, 1 down (turn), 2 out, 3 in (slide); 0 otherwise.
+- `repeat` 1-30, only for `none`. The runner repeats the action without a new model call and
+  stops early only when a milestone latches, the episode ends or a budget runs out (not on
+  feedback such as a bump).
+- `memory`: the replacement note (6,000 characters), as in the other courses.
+
+Two-object actions are hold-then-act: `take(X)` puts X in the hand; `put(Y)`, `pour(Y)`,
+`tip(Y)` act with what is held; `cut` needs the knife held, `stir` the whisk. open, close,
+take, press, turn and slide need an empty hand.
+
+## Observation
+
+`lti.describe()` is an allowlist: `text.feedback`, `text.recipe`, `proprio.base_odometry`,
+`proprio.holding` ("id: kind" or null), `targets.within_reach`, `targets.in_view`,
+`simulated_seconds`, plus the camera image (left base, right base, wrist, as in the low level).
+
+- `within_reach`: an item within 0.9 m of the base centre (planar), a door, drawer, rack or
+  knob within 1.0 m, within 60 degrees of straight ahead, with a clear camera ray to it.
+- `in_view`: seen within 3.2 m with a clear ray from a base camera.
+- Ids are `Targets` ids (stable per episode, shuffled per seed), plus one "counter" target
+  appended after them. Each entry is only "id: kind" ("12: drawer", "3: egg cup"): no fixture
+  names, homes or positions. Things inside a closed fridge, drawer, cabinet, dishwasher or
+  oven are not listed; a carried thing is listed as held.
+- `text.recipe` is the card's text while it is in the hand or lies in its open drawer or
+  cabinet; there is no `read` command.
+
+## Rules
+
+Each interaction checks reach first, then the hand, then the target's own state, then applies
+the change kinematically while physics runs, then lets the scene settle (still one decision):
+turn 0.6 s, press 0.4 s, tip 1.5 s, pour 2.0 s, stir 1.2 s (1.0 s with the whisk standing head
+down, then 0.2 s), refusal 0.2 s, everything else 1.0 s.
+
+- **Unified refusal.** An unknown id, a target that is hidden, too far, behind the robot or
+  occluded gets "<command>: out of reach or blocked from here". No refusal names a home.
+- **Doors and drawers** move only by open/close. A drawer comes out 0.55 m (of its 0.6 m
+  range) and what is in it rides along; the dishwasher's rack comes out as its door opens
+  and goes in before it shuts; closing the oven slides its rack in first. The oven door is
+  refused while locked ("the oven door is locked"); `press` on the button unlocks it. A door,
+  drawer or rack that would end up more than 2 cm into the robot, or more than 6 mm into a
+  loose thing, or that would be shut against the robot at all (a handle shut onto the hand is
+  pulled open again as the robot backs away), is not moved ("something is in the way"); a
+  moved one is left at rest. Puts
+  into the fridge keep 8 cm clear behind its door (the door's own shelves).
+- **take** attaches the thing to the gripper with its contents (grains, cut halves, lumps);
+  it is carried kinematically, below the gripper site, with its contacts off. A thing inside
+  the oven is out of reach while the rack is in.
+- **put** chooses the spot inside the destination for the held thing: an open drawer, cabinet
+  shelf, fridge shelf, the dishwasher rack (on its tines, or its raised cutlery tray), the
+  oven rack (door open, rack out), a stove burner, the counter (the free spot nearest 0.55 m
+  ahead of the base), or into the bowl or saucepan (a cut half upright on the cup's floor; the
+  whisk or the knife laid in or across it). Any item may go into any open storage it fits in;
+  spots are packed from the robot's left, nearest first, squared up with the robot and turned
+  to take the least room across, never by home. A spot is used only if the thing, set down
+  there (at most 4 cm above the surface found), overlaps nothing; up to 20 spots are tried,
+  each ruling out its 5 cm neighbourhood. A full destination gives "no room there". After a
+  put, the gripper is at least 0.3 m from the thing. What rests on a moving drawer or rack
+  (or on something on it, such as a whisk across a bowl) moves with it.
+- **pour** moves part of the held container's grains into the vessel (the skills' share);
+  **tip** empties the held vessel's contents onto the target; **cut** splits butter or lemon
+  (knife held); **stir** stands the whisk head down in the target vessel.
+- **turn** obeys the oven's knob order exactly as the skill does: a knob turns up only while
+  `KnobOrder.free`, down only while `free_down`; otherwise `trip()` resets all three, with the
+  skill's text ("the knob would not turn up, and all three knobs went back to off").
+- **Bumper.** Before each base decision the commanded motion is tried on a copy of the
+  state (base joints moved rigidly, MuJoCo collision detection, state put back exactly); a
+  motion that would put the robot more than 3 mm deeper into a fixture or object is zeroed
+  (the translation alone, or the turn alone, is kept if that part is clear), and the
+  feedback says "the base stops: something is in the way".
+
+Feedback is neutral ("open: done", "the hand is full", "nothing pours that way", "no room
+there", ...) plus what the robot heard or saw change (the low level's Senses phrases: a door
+opening, the oven's click, knobs going back).
+
+## Evaluator-only diagnostics
+
+`ui.evaluator()` (in the summary's `evaluator.interface` and in
+`env.native.evaluator_state()["interface"]`, never in the observation): every open/close
+request with its decision and refusal, `first_home_approached`, `first_requested_home`,
+`first_door_requested`, and `door_moves` with their `cause` (interaction or contact).
+
+## Oracle, budgets, replay
+
+`python -m owb.scripts.lemon_tart_middle_oracle --seed S --output DIR` plays the whole task
+through the same interface, with homes and the knob order read from the evaluator. It drives
+along a lane and plans stances by probing the same reach, put and door rules the agent faces.
+
+| Seed | Calls | Decisions (base + interactions) | Control steps | Simulated s | Milestones | Refused, bumped | Contact door moves | Replay |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 860 | 1,583 (1,437 + 146) | 8,629 | 432.0 | 21/21 | 0, 0 | 0 | verified (20 digests + final) |
+| 7 | 893 | 1,623 (1,477 + 146) | 8,789 | 440.0 | 21/21 | 0, 0 | 0 | verified (20 digests + final) |
+| 19 | 877 | 1,583 (1,437 + 146) | 8,629 | 432.0 | 21/21 | 0, 0 | 0 | verified (20 digests + final) |
+| 23 | 878 | 1,638 (1,492 + 146) | 8,849 | 443.0 | 21/21 | 0, 0 | 0 | verified (20 digests + final) |
+
+No wrong opens, no unstable steps, and the evaluator's `max_robot_penetration_m` is 0 on
+all four. A run takes 9-10 minutes of wall time (four in parallel on vector), and its replay
+about as long again.
+
+Budgets are twice the largest verified oracle (`lti.BUDGET`): 1,786 model calls, 3,276 decisions and 17,698 control steps. The model runner
+uses them as `--max-calls`, `--max-actions` (decisions) and a control-step budget checked
+between decisions; `make_env` uses the decision budget as the task's `max_steps`.
+
+A middle run is replayed by re-running its recorded decisions through a fresh
+`MiddleInterface` on the same seed (the rule-applied changes are not native actions). The
+runner's `verification.json` and the oracle's summary compare the milestones, the state
+digest (time, qpos, qvel) at every latch and at the end. For this to hold bit for bit while
+a planner looks ahead between decisions, every decision first brings positions up to date
+from qpos (mj_forward) and puts back the solver's warm start from the end of the last
+decision, every look-ahead restores qpos, qvel and the warm start, and a door's opening
+angle is drawn from a fixed generator, not from the episode's `env.rng`.
+
+## Common interface
+
+`make_env("mobile_manipulation/lemon-tart-v1")` (schema 6) gives the middle interface: `move`,
+`look[0]` (turn, positive right), `command` (the 12 above, by name in `COMMANDS`; ten were
+appended to `TASK_COMMANDS` for schema 6), `target` and `option`. `control_mask` is target 1,
+option 1, vector 0, robot 0; `command_mask` has the 12. One decision is one base decision or
+one interaction. The instruction ends with "Holding: ... / Within reach: ... / In view: ...".
+`info["native"]["feedback"]` has the feedback.
+
+The robot's native 12-D control stays available:
+`make_env(..., native_config=LemonTartConfig(interface="native"))` (robot 1, the rest 0, 30,000
+steps), which replays the recorded reference traces. Checkpoint starts work in both: the
+prefix is replayed in native actions, then the middle interface takes over at the checkpoint.
