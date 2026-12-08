@@ -45,9 +45,57 @@ def centre_dir(c):
 
 def test_textures_are_committed_and_square():
     for room in world.ROOMS:
-        for side in (False, True):
-            img = Image.open(world.plaque_file(room, side))
-            assert img.size[0] == img.size[1] == world.PLAQUE_PX[0]
+        img = Image.open(world.plaque_file(room))
+        assert img.size[0] == img.size[1] == world.PLAQUE_PX[0]
+        assert np.array_equal(np.array(img.convert("RGB")), np.array(world.plaque_image(room)))  # made by it
+
+
+def _upright(room):
+    """The plaque as a reader should see it: the drawing before it was turned for the texture."""
+    w, h = world.PLAQUE_PX
+    return world.plaque_image(room).transpose(Image.ROTATE_180).resize((w, h), Image.LANCZOS)
+
+
+def _centre(img, frac=0.8, size=(160, 60)):
+    """The middle `frac` of an image, grey, at `size`, zero-mean and unit-norm."""
+    w, h = img.size
+    box = (int(w * (1 - frac) / 2), int(h * (1 - frac) / 2), int(w * (1 + frac) / 2), int(h * (1 + frac) / 2))
+    a = np.asarray(img.crop(box).convert("L").resize(size, Image.LANCZOS), float)
+    a = a - a.mean()
+    return a / np.linalg.norm(a)
+
+
+def test_every_plaque_reads_the_right_way_round(envs):
+    """Each plaque rendered face-on from 0.6 m in the kitchen matches its name as written better than
+    the name upside down or mirrored (the front plaque used to be drawn upside down)."""
+    import mujoco
+
+    _, on = envs
+    m, d = on.sim.model._model, on.sim.data._data
+    renderer = mujoco.Renderer(m, 480, 640)
+    try:
+        for door in world.DOORS:
+            c, half, yaw = world.plaque_pose(door)
+            normal = np.array([-np.sin(yaw), np.cos(yaw)])  # into the kitchen
+            cam = mujoco.MjvCamera()
+            cam.type, cam.lookat[:], cam.distance = mujoco.mjtCamera.mjCAMERA_FREE, c, 0.6
+            cam.azimuth, cam.elevation = float(np.degrees(np.arctan2(-normal[1], -normal[0]))), 0.0
+            renderer.update_scene(d, camera=cam)
+            shot = Image.fromarray(renderer.render())
+            # the plaque's image extent at 0.6 m (fovy 45 deg): about 309 x 116 px around the centre
+            px = 480 / (2 * 0.6 * np.tan(np.radians(m.vis.global_.fovy / 2)))
+            pw, ph = 2 * half[0] * px, 2 * half[2] * px
+            plaque = shot.crop((int(320 - pw / 2), int(240 - ph / 2), int(320 + pw / 2), int(240 + ph / 2)))
+            got = _centre(plaque)
+            ref = _upright(on.room_by_door[door])
+            score = {name: float((got * _centre(img)).sum()) for name, img in (
+                ("upright", ref), ("upside_down", ref.transpose(Image.FLIP_TOP_BOTTOM)),
+                ("mirrored", ref.transpose(Image.FLIP_LEFT_RIGHT)))}
+            # capitals are nearly symmetric top to bottom, so upside down still scores about 0.85
+            assert score["upright"] > 0.8 and score["upright"] > max(score["upside_down"], score["mirrored"]) + 0.05, (
+                door, score)
+    finally:
+        renderer.close()
 
 
 @pytest.fixture(scope="module")

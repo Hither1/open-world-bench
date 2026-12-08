@@ -661,15 +661,15 @@ PLAQUE_TEXT = "a plaque beside the door reads: {}"
 PLAQUE_PX = (512, 192)  # drawn at this width and height, saved squashed to a square
 
 
-def plaque_file(room: str, side: bool = False) -> str:
-    """The plaque texture for `room`; `side` for the plaques on the left and right walls."""
+def plaque_file(room: str) -> str:
+    """The plaque texture for `room` (the same for every door)."""
     from pathlib import Path
 
     return str(Path(__file__).resolve().parents[1] / "assets" / "guest_dessert" /
-               f"plaque_{room.replace(' ', '_')}{'_side' if side else ''}.png")
+               f"plaque_{room.replace(' ', '_')}.png")
 
 
-def plaque_image(room: str, side: bool = False):
+def plaque_image(room: str):
     """The plaque's face: the room's name in dark capitals on a cream board with a thin border
     (PIL; DejaVu Sans Bold from matplotlib). The committed PNGs were made with this."""
     from PIL import Image, ImageDraw, ImageFont
@@ -690,10 +690,9 @@ def plaque_image(room: str, side: bool = False):
         size -= 4
     draw.text(((w - (x1 - x0)) / 2 - x0, (h - (y1 - y0)) / 2 - y0), text, font=font, fill=(40, 32, 24))
     # A cube texture face is square and is stretched over the plaque's face: squash it to match.
-    # The box's +y face, the one that faces the kitchen (plaque_pose), shows its image mirrored,
-    # and on the turned plaques of the side walls also upside down (checked by rendering).
-    img = img.resize((w, w), Image.LANCZOS).transpose(Image.FLIP_LEFT_RIGHT)
-    return img.transpose(Image.FLIP_TOP_BOTTOM) if side else img
+    # The box's +y face, the one that faces the kitchen (plaque_pose), shows its image mirrored and
+    # upside down, on every wall (checked by rendering all three doors): store it turned half round.
+    return img.resize((w, w), Image.LANCZOS).transpose(Image.ROTATE_180)
 
 
 def plaque_pose(door: str):
@@ -716,7 +715,7 @@ def add_plaques(model, room_by_door: dict):
     for door in DOORS:
         room = room_by_door[door]
         tex, mat = f"gd_plaque_{door}_tex", f"gd_plaque_{door}"
-        f = plaque_file(room, side=DOORWAYS[door]["along"] == "y")
+        f = plaque_file(room)
         ET.SubElement(model.asset, "texture", name=tex, type="cube", fileright=f, fileleft=f, fileup=f,
                       filedown=f, filefront=f, fileback=f)
         ET.SubElement(model.asset, "material", name=mat, texture=tex, rgba="1 1 1 1", shininess="0.05",
