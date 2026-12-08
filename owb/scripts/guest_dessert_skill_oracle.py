@@ -47,6 +47,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import gzip
+import hashlib
 import shutil
 import json
 import os
@@ -380,7 +381,71 @@ def follow_rows(directory, poll=20.0):
         time.sleep(poll)
 
 
-def verify_trace(directory, offscreen=False, follow=False):
+def row_key(row):
+    """What must be the same for a row replayed from one file and the row of another."""
+    return (row["i"], row["retry"], row["control_step"], row["digest"],
+            hashlib.sha256(json.dumps(row["native"]).encode()).hexdigest())
+
+
+class ChainRows:
+    """The final rows of a trace recorded segment by segment, while it is recorded (--verify
+    --follow --chain). Rows of skill i are given out once a row of a later skill is there (the
+    rows of the skill in progress may be cut: a segment that stopped at a failed skill is
+    continued from the end of the skill before it). When a directory's summary says it stopped
+    short, the rows go on in the directory its file NEXT names (written by --continue), whose
+    first rows must be the ones given out so far (checked row by row: index, retry, control
+    step, digest and actions); at the end `directory` is the last one, and `check_final()`
+    compares every row of its action log with the rows given out."""
+
+    def __init__(self, directory, poll=20.0):
+        self.directory, self.poll = Path(directory), poll
+        self.dirs = [str(self.directory)]
+        self.given = []  # row_key of every row given out
+
+    def _rows(self):
+        d = self.directory
+        if (d / "summary.json").exists() and (d / ACTIONS).exists() and not (d / PLAIN).exists():
+            return trace_rows(d), json.loads((d / "summary.json").read_text())
+        if (d / PLAIN).exists():
+            with open(d / PLAIN) as f:
+                lines = f.readlines()
+            return [json.loads(x) for x in lines if x.endswith("\n")], None
+        return [], None
+
+    def __iter__(self):
+        while True:
+            rows, summary = self._rows()
+            for k, row in enumerate(rows[:len(self.given)]):
+                if row_key(row) != self.given[k]:
+                    raise RuntimeError(f"{self.directory}: row {k + 1} differs from the row replayed before")
+            done = summary is not None and summary.get("stopped_at_failure") is None \
+                and summary.get("stopped_before_skill") is None
+            last = rows[-1]["i"] if rows else None
+            for row in rows[len(self.given):]:
+                if not done and row["i"] == last:
+                    break  # the skill in progress (or the failed one): not final yet
+                self.given.append(row_key(row))
+                yield row
+            if done:
+                return
+            if summary is not None and (self.directory / "NEXT").exists():
+                nxt = Path((self.directory / "NEXT").read_text().strip())
+                print(f"chain: {self.directory} stopped short; going on in {nxt}", flush=True)
+                self.directory = nxt
+                self.dirs.append(str(nxt))
+                continue
+            time.sleep(self.poll)
+
+    def close(self):
+        pass
+
+    def check_final(self):
+        rows = trace_rows(self.directory)
+        if [row_key(r) for r in rows] != self.given:
+            raise RuntimeError(f"the action log of {self.directory} is not the rows replayed")
+
+
+def verify_trace(directory, offscreen=False, follow=False, chain=False):
     directory = Path(directory)
     while follow and not (directory / "manifest.json").exists():
         time.sleep(20)
@@ -396,10 +461,13 @@ def verify_trace(directory, offscreen=False, follow=False):
             raise RuntimeError("initial state differs on replay")
         steps = rows = 0
         latch_steps, latch_digests = {}, {}
-        f = follow_rows(directory) if follow else gzip.open(directory / ACTIONS, "rt")
+        if chain:
+            f = ChainRows(directory)
+        else:
+            f = follow_rows(directory) if follow else gzip.open(directory / ACTIONS, "rt")
         with contextlib.closing(f):
             for line in f:
-                row = json.loads(line)
+                row = line if chain else json.loads(line)
                 for native in row["native"]:
                     env.step(np.array(native, dtype=np.float64))
                     steps += 1
@@ -417,6 +485,12 @@ def verify_trace(directory, offscreen=False, follow=False):
                 done = sorted(k for k, v in milestones(env).items() if v)
                 if done != sorted(row["milestones"]):
                     raise RuntimeError(f"milestones differ after skill {row['i']}: {done} vs {row['milestones']}")
+        if chain:
+            directory = f.directory
+            f.check_final()
+            result["chain"] = f.dirs
+            manifest = json.loads((directory / "manifest.json").read_text())
+            result["code_commit"] = manifest["code_commit"]
         if follow:
             summary = json.loads((directory / "summary.json").read_text())
             if sha(directory / ACTIONS) != summary["actions_sha256"]:
@@ -518,10 +592,14 @@ def main():
                         "(found by its digest), saved while replaying them: the replay goes on from there")
     p.add_argument("--verify", default=None, help="Directory of a trace: replay it and write verification.json")
     p.add_argument("--follow", action="store_true", help="With --verify: replay a trace while it is being recorded")
+    p.add_argument("--chain", action="store_true",
+                   help="With --verify: follow a trace recorded segment by segment, from the first segment's "
+                        "directory on through each one's NEXT (written by --continue); one process, from reset")
     p.add_argument("--verbose", action="store_true")
     args = p.parse_args()
     if args.verify:
-        print(json.dumps(verify_trace(args.verify, offscreen=not args.no_offscreen, follow=args.follow), indent=2), flush=True)
+        print(json.dumps(verify_trace(args.verify, offscreen=not args.no_offscreen, follow=args.follow or args.chain,
+                                      chain=args.chain), indent=2), flush=True)
         return
     if args.trace and args.resume and not args.cont:
         p.error("--trace records a run from reset: no --resume (go on from a trace with --continue)")
@@ -667,6 +745,8 @@ def main():
             if src_manifest.get("retries_per_skill") != args.retries:
                 manifest["retries_per_skill"] = [src_manifest.get("retries_per_skill"), args.retries]
         write_json(out / "manifest.json", manifest)
+        if src_manifest is not None:
+            (Path(args.cont) / "NEXT").write_text(f"{out}\n")  # (for --verify --chain)
         stream = open(out / PLAIN, "w")
         for row in prefix:
             stream.write(json.dumps(row, allow_nan=False) + "\n")
