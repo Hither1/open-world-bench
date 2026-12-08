@@ -75,6 +75,7 @@ ROBOT_PREFIXES = ("robot0_", "mobilebase0_", "gripper0_")
 DW_RACK = "dishwasher_main_group_rack1_joint"
 OVEN_RACK = "toaster_oven_main_group_rack0_joint"
 CUPS = ("bowl", "saucepan")
+POUR_INTO = CUPS + ("tart_pan",)  # as the assisted pour skill: the tart pan takes a pour too
 CONTAINERS = ("flour", "sugar", "egg")
 CUTTABLE = ("butter", "lemon")
 TOOLS_IN_CUPS = ("whisk", "knife")  # put(bowl or saucepan) lays these in it
@@ -91,6 +92,9 @@ BUMPED = "the base stops: something is in the way"
 # Oracle (calls, decisions, control steps): seed 1 860/1583/8629, seed 7 893/1623/8789,
 # seed 19 877/1583/8629, seed 23 878/1638/8849.
 BUDGET = dict(calls=1786, decisions=3276, control_steps=17698,
+              # a safety cap, not the budget: 1786 calls at 24 s each (about 1.4 s of simulation,
+              # 2x the oracle's 0.69 s per call, plus about 22 s for the model to answer)
+              wall_seconds=43200,
               source="2x the largest middle oracle (seeds 1, 7, 19, 23: 893 calls, 1638 decisions, "
                      "8849 control steps), owb/scripts/lemon_tart_middle_oracle.py")
 FIXTURE_CLASSES = ("drawer", "cabinet", "knob")
@@ -298,6 +302,11 @@ class MiddleTargets(Targets):
             return False
         return any(ui.ray_clear(origin, p) for origin in ui.camera_origins())
 
+    def within_distance(self, key):
+        """The distance part of the reach rule alone."""
+        p = self.point(key)
+        return p is not None and float(np.linalg.norm(np.asarray(p[:2]) - self.ui.ctl.base_pos()[:2])) <= self.reach(key)
+
     def in_reach(self, key, p=None):
         """The distance and bearing part of the reach rule."""
         p = self.point(key) if p is None else p
@@ -326,8 +335,13 @@ class Diagnostics:
     - first_requested_home: during the restore (as FlowTracker counts it: after
       ingredients_out, before ingredients_restored), the first open command on a storage
       door, and whether an unreturned ingredient (or the card) belongs behind it;
-    - first_home_approached: in the same window, the first storage door that comes within
-      reach (one not within reach when the window opened), and whether it is such a home;
+    - first_home_approached: on the restore trip (from tart_out, when the returns can start,
+      until ingredients_restored), the first storage door the base comes up to: the base
+      comes within reach distance (REACH_FIXTURE) of the door, the door is then within reach
+      by the full rule (bearing and a clear camera ray), and it was not already that close
+      when the trip began or since it was last left behind (turning on the spot is not an
+      approach); and whether an unreturned ingredient (or the card) belongs behind it. An
+      early return, before tart_out, shows in first_requested_home only;
     - door_moves: every storage door that opened or shut, with its cause: "interaction"
       (an open or close command) or "contact" (anything else)."""
 
@@ -338,12 +352,17 @@ class Diagnostics:
         self.first_door_requested = None
         self.first_requested_home = None
         self.first_home_approached = None
-        self._window_reach = None
+        self.restore_trip_started = None  # the decision at which the restore trip's window opened
+        self._trip_close = None
         self._open = set(ui.sense()["open"])
 
     def _window(self):
         done = self.ui.env.tracker.done
         return done["ingredients_out"] and not done["ingredients_restored"]
+
+    def _restore_trip(self):
+        done = self.ui.env.tracker.done
+        return done["tart_out"] and not done["ingredients_restored"]
 
     def _pending(self):
         from owb.tasks import lemon_tart_flow as flow
@@ -372,19 +391,23 @@ class Diagnostics:
             self.door_moves.append(dict(decision=decision, place=place, opened=place in now,
                                         cause="interaction" if place == interaction_on else "contact"))
         self._open = now
-        if self._window() and self.first_home_approached is None:
-            near = {p for p in ui.env.storage_ids if ui.targets.in_reach(ui.storage_key(p))}
-            if self._window_reach is None:
-                self._window_reach = near
-            fresh = sorted(near - self._window_reach)
+        if self._restore_trip() and self.first_home_approached is None:
+            targets = ui.targets
+            keys = {p: ui.storage_key(p) for p in ui.env.storage_ids}
+            close = {p for p, k in keys.items() if targets.within_distance(k)}
+            if self._trip_close is None:
+                self.restore_trip_started = decision
+                self._trip_close = close  # already beside the base when the trip begins: not approached
+            fresh = sorted(p for p in close - self._trip_close if targets.reachable(keys[p]))
             if fresh:
                 pending = self._pending()
                 self.first_home_approached = dict(decision=decision, place=fresh[0], correct=fresh[0] in pending)
-            self._window_reach &= near  # a door left behind counts again when it is approached anew
+            self._trip_close &= close  # a door left behind counts again when it is approached anew
 
     def summary(self):
         return dict(first_door_requested=self.first_door_requested, first_requested_home=self.first_requested_home,
-                    first_home_approached=self.first_home_approached, door_moves=list(self.door_moves),
+                    first_home_approached=self.first_home_approached,
+                    restore_trip_started=self.restore_trip_started, door_moves=list(self.door_moves),
                     door_moves_by_contact=sum(m["cause"] == "contact" for m in self.door_moves),
                     requests=len(self.requests))
 
@@ -787,6 +810,8 @@ class MiddleInterface:
                 mask = b.in_container(pts, name) if ing == name else np.zeros(len(pts), bool)
             elif name in CUPS:
                 mask = env._in_vessel(pts, name, 0.03)
+            elif name == "tart_pan":  # what was poured into it
+                mask = self._in_cup(pts, name, 0.03)
             else:
                 mask = np.zeros(len(pts), bool)
             grains += [(ing, int(i), R.T @ (pts[i] - p)) for i in np.flatnonzero(mask)]
@@ -1552,7 +1577,7 @@ class MiddleInterface:
         self._need_held()
         h = self.held
         name = h["name"]
-        if name not in POUR_SHARE or key[0] != "item" or key[1] not in CUPS:
+        if name not in POUR_SHARE or key[0] != "item" or key[1] not in POUR_INTO:
             raise Refusal(NOTHING_POURS)
         vessel = key[1]
         if not self.is_out(vessel):
@@ -1572,13 +1597,30 @@ class MiddleInterface:
         self.drop_content(lambda e: not (e[0] == "grain" and e[1] == name and e[2] in moved))
         self.sim.forward()
 
+    def _cup_frame(self, vessel):
+        """(centre, rotation, radius, bottom, rim) of what a pour goes into: the bowl's and the
+        saucepan's cups from their meshes (env._vessel_frame); the tart pan's from its authored
+        tin (a floor disk inside a fluted wall, the body origin at mid-height)."""
+        if vessel != "tart_pan":
+            return self.env._vessel_frame(vessel)
+        from owb.tasks import lemon_tart_prep as prep
+        pos, R = self.obj_pose("tart_pan")
+        h = prep.TART_PAN_HEIGHT
+        return pos, R, prep.TART_PAN_RADIUS - 0.006, -h / 2 + prep.TART_PAN_BOTTOM, h / 2
+
+    def _in_cup(self, points, vessel, above):
+        """Inside the tin's floor circle, between its floor and `above` over its rim."""
+        pos, R, radius, bottom, rim = self._cup_frame(vessel)
+        rel = (np.atleast_2d(points) - pos) @ R
+        return (np.hypot(rel[:, 0], rel[:, 1]) < radius) & (rel[:, 2] > bottom - 0.002) & (rel[:, 2] < rim + above)
+
     def _grain_spots(self, vessel, count):
         """Grain positions in the cup on its real inner surface: columns on a grid (one grain
         pitch apart), each column's floor found by a ray down onto the vessel, filled layer by
         layer from the lowest. None if fewer than `count` fit under the rim."""
         from owb.tasks import lemon_tart_prep as prep
         env = self.env
-        pos, R, radius, bottom, rim = env._vessel_frame(vessel)
+        pos, R, radius, bottom, rim = self._cup_frame(vessel)
         up = R[:, 2]
         r = prep.GRAIN_RADIUS
         pitch = 2 * r + 0.0015

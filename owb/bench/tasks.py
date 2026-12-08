@@ -36,10 +36,10 @@ class TaskSpec:
     def metadata(self):
         return asdict(self)
 
-    def make(self, seed=7):
+    def make(self, seed=7, native_config=None):
         from .framework import make_env
         size = WORLD_IMAGE_SIZE if self.backend in WORLD_BACKENDS else AUTHORED_IMAGE_SIZE
-        return make_env(self.id, seed=seed, image_size=size)
+        return make_env(self.id, seed=seed, image_size=size, native_config=native_config)
 
 
 TASKS = (

@@ -76,6 +76,12 @@ class LemonTartConfig:
         """The episode budget make_env uses when none is given: None means the task's own."""
         return NATIVE_MAX_STEPS if self.interface == "native" else None
 
+    @property
+    def information_condition(self):
+        """The label a run records, as the model runner does: the middle interface resolves
+        interactions by rule from simulator state; the native 12-D control does not."""
+        return "assisted_interactions" if self.interface == "middle" else "native_observation"
+
 
 FINGERS_STILL = 0.01  # finger speed (m/s) below which a commanded grip has settled
 GRIP_MIN_SECONDS = 0.2  # ...but not before the fingers have had time to start moving

@@ -161,7 +161,7 @@ def budgets(interface):
 
 
 def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium", max_calls=None,
-        max_actions=None, wall_seconds=3600, memory_chars=6000, transport="claude", stop_after=None,
+        max_actions=None, wall_seconds=None, memory_chars=6000, transport="claude", stop_after=None,
         interface="middle", max_control=None):
     from PIL import Image
     from owb.bench.baselines.claude_policy import ClaudePolicyError
@@ -173,6 +173,9 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
     max_calls = default_calls if max_calls is None else max_calls
     max_actions = default_actions if max_actions is None else max_actions
     middle = interface == "middle"
+    if wall_seconds is None:  # the middle oracle alone needs 522-607 s of wall time: one hour would end a run early
+        from owb.bench.baselines.lemon_tart_interact import BUDGET
+        wall_seconds = BUDGET["wall_seconds"] if middle else 3600
     directory.mkdir(parents=True, exist_ok=False)
     for name in ("observations", "requests", "responses"):
         (directory / name).mkdir()
@@ -420,12 +423,14 @@ def main():
     p.add_argument("--max-actions", type=int, default=None,
                    help="Decisions (middle: base decisions and interactions; others: 0.2 s primitives); "
                         "default: middle 2x its oracle, others 5000")
-    p.add_argument("--wall-seconds", type=float, default=3600)
+    p.add_argument("--wall-seconds", type=float, default=None,
+                   help="Wall-clock cap; default: middle 12 h (lemon_tart_interact.BUDGET), others 1 h")
     p.add_argument("--timeout", type=float, default=120)
     p.add_argument("--memory-chars", type=int, default=6000)
     p.add_argument("--stop-after-milestones", type=int)
     args = p.parse_args()
-    if min(args.max_calls or 1, args.max_actions or 1, args.wall_seconds, args.timeout, args.memory_chars,
+    wall = 1 if args.wall_seconds is None else args.wall_seconds
+    if min(args.max_calls or 1, args.max_actions or 1, wall, args.timeout, args.memory_chars,
            args.stop_after_milestones or 1) <= 0:
         p.error("Limits must be positive")
     if args.transport == "codex" and args.account_home is None:
