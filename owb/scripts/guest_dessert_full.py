@@ -459,6 +459,35 @@ class GuestChef(FullChef):
         geo = self.env._env.vessel_geometry(saucepan)
         return np.asarray(cup_xy, float) - (R @ geo["centre"])[:2]
 
+    POT_PINCH_CLEAR = 0.16  # a rim pinch this near another saucepan's cup centre takes its rim too
+
+    def pick_pan_rim(self, toward_x=None, side=None):
+        """FullChef.pick_pan_rim, but a saucepan standing next to others (the stove row, 18 cm
+        apart) is pinched on the wall away from them. The hand is 20 cm across its fingers,
+        which straddle the wall: on the wall facing a neighbour it came down inside the
+        neighbour's rim, and lifting the pan lifted the neighbour too (skill 146, take(saucepan_3)
+        off the stove: saucepan_2 hung from the hand and was left upside down)."""
+        if side in ("near", "far"):
+            d = self.d
+            Ro = d.obj_R("saucepan")
+            geo = self.env.vessel_geometry("saucepan")
+            me = d.obj_pos("saucepan")
+            others = [self.cup(n)["centre"][:2] for n in gprep.SAUCEPANS
+                      if np.linalg.norm(d.obj_pos(n) - me) > 0.02]
+            clear, ys = {}, {}
+            for sign in (1.0, -1.0):
+                off = Ro @ (geo["centre"] + np.array([sign * (geo["radius"] - 0.004), 0.0, geo["rim"] - 0.014]))
+                xy = me[:2] + off[:2]
+                ys[sign] = xy[1]
+                clear[sign] = min((float(np.linalg.norm(xy - c)) for c in others), default=np.inf)
+            default = min(ys, key=ys.get) if side == "near" else max(ys, key=ys.get)
+            other = -default
+            if clear[default] < self.POT_PINCH_CLEAR and clear[other] > clear[default] + 0.03:
+                self.d.say(f"pinching the saucepan's other wall: {clear[default]:.3f} m from the next saucepan's "
+                         f"centre on the {side} one, {min(clear[other], 9.0):.3f} on this")
+                side = other
+        return super().pick_pan_rim(toward_x=toward_x, side=side)
+
     def saucepan_up(self, name):
         """Take saucepan `name` from wherever it stands on the worktop and lift it (FullChef.grab_tool)."""
         d = self.d
