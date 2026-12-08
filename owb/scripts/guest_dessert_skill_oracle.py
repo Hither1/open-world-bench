@@ -32,7 +32,9 @@ the lemon tart.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import gzip
+import shutil
 import json
 import os
 import re
@@ -262,21 +264,53 @@ def milestones(env):
     return dict(env.evaluator_state()["milestones"])
 
 
-def verify_trace(directory, offscreen=False):
+PLAIN = "actions.jsonl"  # written row by row (flushed) while recording; gzipped to ACTIONS at the end
+
+
+def follow_rows(directory, poll=20.0):
+    """The rows of a trace being recorded: from PLAIN as they are flushed, until the summary is
+    written (then the rest, from ACTIONS once the recorder has compressed it)."""
     directory = Path(directory)
+    done = 0
+    while True:
+        finished = (directory / "summary.json").exists()
+        src = directory / PLAIN
+        if finished and (directory / ACTIONS).exists() and not src.exists():
+            with gzip.open(directory / ACTIONS, "rt") as f:
+                for k, line in enumerate(f):
+                    if k >= done:
+                        done += 1
+                        yield line
+            return
+        if src.exists():
+            with open(src) as f:
+                lines = f.readlines()
+            for line in lines[done:]:
+                if not line.endswith("\n"):
+                    break  # a row still being written
+                done += 1
+                yield line
+        time.sleep(poll)
+
+
+def verify_trace(directory, offscreen=False, follow=False):
+    directory = Path(directory)
+    while follow and not (directory / "manifest.json").exists():
+        time.sleep(20)
     manifest = json.loads((directory / "manifest.json").read_text())
-    summary = json.loads((directory / "summary.json").read_text())
-    if sha(directory / ACTIONS) != summary["actions_sha256"]:
-        raise RuntimeError("action log hash differs from the summary")
+    if not follow:
+        summary = json.loads((directory / "summary.json").read_text())
+        if sha(directory / ACTIONS) != summary["actions_sha256"]:
+            raise RuntimeError("action log hash differs from the summary")
     env = make_env(manifest["seed"], offscreen=offscreen, horizon=manifest["environment_horizon"])
-    result = dict(verified=False, seed=manifest["seed"], code_commit=manifest["code_commit"],
-                  actions_sha256=summary["actions_sha256"])
+    result = dict(verified=False, seed=manifest["seed"], code_commit=manifest["code_commit"])
     try:
         if digest(env) != manifest["initial_digest"]:
             raise RuntimeError("initial state differs on replay")
         steps = rows = 0
         latch_steps, latch_digests = {}, {}
-        with gzip.open(directory / ACTIONS, "rt") as f:
+        f = follow_rows(directory) if follow else gzip.open(directory / ACTIONS, "rt")
+        with contextlib.closing(f):
             for line in f:
                 row = json.loads(line)
                 for native in row["native"]:
@@ -296,6 +330,11 @@ def verify_trace(directory, offscreen=False):
                 done = sorted(k for k, v in milestones(env).items() if v)
                 if done != sorted(row["milestones"]):
                     raise RuntimeError(f"milestones differ after skill {row['i']}: {done} vs {row['milestones']}")
+        if follow:
+            summary = json.loads((directory / "summary.json").read_text())
+            if sha(directory / ACTIONS) != summary["actions_sha256"]:
+                raise RuntimeError("action log hash differs from the summary")
+        result["actions_sha256"] = summary["actions_sha256"]
         final = milestones(env)
         if digest(env) != summary["final_digest"] or final != summary["milestones"]:
             raise RuntimeError("final state differs on replay")
@@ -380,10 +419,11 @@ def main():
     p.add_argument("--no-offscreen", action="store_true", help="Build without the offscreen renderer (no GPU)")
     p.add_argument("--trace", default=None, help="Directory: record a reference trace from reset")
     p.add_argument("--verify", default=None, help="Directory of a trace: replay it and write verification.json")
+    p.add_argument("--follow", action="store_true", help="With --verify: replay a trace while it is being recorded")
     p.add_argument("--verbose", action="store_true")
     args = p.parse_args()
     if args.verify:
-        print(json.dumps(verify_trace(args.verify, offscreen=not args.no_offscreen), indent=2), flush=True)
+        print(json.dumps(verify_trace(args.verify, offscreen=not args.no_offscreen, follow=args.follow), indent=2), flush=True)
         return
     if args.trace and args.resume:
         p.error("--trace records a run from reset: no --resume")
@@ -446,7 +486,7 @@ def main():
                         sources={q: sha(ROOT / q) for q in TRACE_SOURCES}, actions_file=ACTIONS,
                         recorded_utc=datetime.now(timezone.utc).isoformat())
         write_json(out / "manifest.json", manifest)
-        stream = gzip.open(out / ACTIONS, "wt")
+        stream = open(out / PLAIN, "w")
     if args.save_states:
         os.makedirs(args.save_states, exist_ok=True)
 
@@ -460,6 +500,7 @@ def main():
         stream.write(json.dumps(dict(i=i, retry=retry, skill=skill, target=list(target), destination=list(dest) if dest else None,
                                      direction=direction, feedback=said, error=skills.last_error, control_step=steps,
                                      native=natives, milestones=done, digest=digest(env)), allow_nan=False) + "\n")
+        stream.flush()  # (a --verify --follow replays it while the run goes on)
         natives.clear()
 
     i = start
@@ -560,6 +601,10 @@ def main():
         print("stopped at:", json.dumps(plain(failed)), flush=True)
     if stream is not None:
         stream.close()
+        # gzip with no name and mtime 0: the same rows give the same bytes
+        with open(out / PLAIN, "rb") as src, open(out / ACTIONS, "wb") as raw_out:
+            with gzip.GzipFile(filename="", mode="wb", fileobj=raw_out, mtime=0) as gz:
+                shutil.copyfileobj(src, gz)
         summary = dict(seed=args.seed, success=bool(ev["success"]), milestones=final,
                        milestones_completed=sum(final.values()), milestones_required=len(final),
                        control_steps=steps, simulated_seconds=float(env.sim.data.time), latch_steps=latch_steps,
@@ -568,6 +613,7 @@ def main():
                        scores={k: ev["guest_dessert"].get(k) for k in ("fruit_counts", "door_return", "seat_binding")}
                        if "guest_dessert" in ev else None)
         write_json(out / "summary.json", summary)
+        os.remove(out / PLAIN)
         print("trace written to", out, flush=True)
 
 

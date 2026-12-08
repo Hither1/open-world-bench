@@ -287,7 +287,9 @@ class GuestChef(FullChef):
     # The guest butter is a stick 16 mm wide (lemon tart: 2x); a square grip from the shelf
     # closes to 9-10 mm on the raw butter_k bodies (and carries; phase 6), which MixChef's
     # check (5 mm narrower at most) called askew every time.
-    GRIP_NARROWER = {"lemon": 0.003, "butter": 0.009}
+    # A butter half (16 mm across) closes to 7 mm in the top grasp (phase 6 trace: add(butter
+    # half, bowl) refused it as askew ten times over): accept down to 4.5 mm.
+    GRIP_NARROWER = {"lemon": 0.003, "butter": 0.0115}
 
     # ---- fixed world places (layout 001, the fixed kitchen) ----
     # free worktop, (x0, x1, y0, y1) for an item's footprint: left of the sink, over the
@@ -1565,16 +1567,20 @@ class GuestChef(FullChef):
     # by side pinch was 26 cm in: the elbow ran onto its stop.
     FRIDGE_STANCE_Y = -1.12  # the lemon tart's fridge_take stance
     FRIDGE_STANCE_X = (4.30, 4.58)
-    FRIDGE_POT_PITCH = 0.12  # 2.2 cm between cups: set down left to right and taken right to left,
-    # the pinched (right) wall always has the empty side next to it
-    FRIDGE_POT_LEFT = 0.03  # slot 0's cup this far from the shelf's left wall
+    # 1.2 cm between cups, slot 0's cup 2 cm from the shelf's left wall: slot 3's cup at x 4.67
+    # (phase 6 log: at x 4.70 and 4.80 the fourth saucepan was dropped in front of the open door's
+    # bins); set down left to right and taken right to left, the pinched (right) wall always has
+    # the empty side next to it
+    FRIDGE_POT_PITCH = 0.11
+    FRIDGE_POT_LEFT = 0.02
+    FRIDGE_POT_STANCE_X = (4.30, 4.68)  # the base nearer slot 3 (at 4.62 the hand stayed 6 cm high)
     FRIDGE_POT_SHELF = "fridge_shelf1"
     FRIDGE_TART_PITCH = 0.14  # 3.7 cm between the pans: room for the outer finger of a side pinch
     FRIDGE_TART_DEPTH = gprep.TART_PAN_RADIUS + 0.025  # the pans' centres this far behind the front edge
     FRIDGE_PAN_STANCE_X = (4.30, 4.62)
     FRIDGE_OVERHANG = 0.65  # of the tart pan's radius, while it is set down or taken (hand outside)
 
-    FRIDGE_PUSH_DEG = 80.0  # how far the door is pushed open (the lemon tart's 80 deg; the hinge stops at 90)
+    FRIDGE_PUSH_DEG = 88.7  # how far the door is pushed open (lemon tart: 80; the hinge stops at 90): its bins out of the way of slot 3
 
     def fridge_push(self, open_to, hinge):
         return super().fridge_push(max(open_to, np.deg2rad(self.FRIDGE_PUSH_DEG)), hinge)
@@ -1610,7 +1616,7 @@ class GuestChef(FullChef):
         b = self.shelf_box(self.FRIDGE_POT_SHELF)
         self.pan_slide_in(name, lambda: self.origin_for_cup(name, self.fridge_slot(name, k)), b["floor"], b["front"],
                           b["front"], self.FRIDGE_STANCE_Y, self.fridge_pot_side(self.fridge_slot(name, k)[0]),
-                          stance_x=self.FRIDGE_PAN_STANCE_X, torso=self.FRIDGE_POT_TORSO)
+                          stance_x=self.FRIDGE_POT_STANCE_X, torso=self.FRIDGE_POT_TORSO)
         if "fridge" not in self.env._env._sense_flow()["inside"].get(name, set()) or d.obj_R(name)[2, 2] < 0.9:
             raise Failed(f"the {name} is not in the fridge: {np.round(d.obj_pos(name), 3)}")
 
@@ -1618,7 +1624,7 @@ class GuestChef(FullChef):
         """Saucepan `name` out of the fridge by its cup's right wall onto the worktop."""
         b = self.shelf_box(self.FRIDGE_POT_SHELF)
         self.pan_slide_out(name, self.fridge_pot_side(self.pan_mid(name)[0]), b["front"], self.FRIDGE_STANCE_Y,
-                           stance_x=self.FRIDGE_PAN_STANCE_X, spot=spot, torso=self.FRIDGE_POT_TORSO)
+                           stance_x=self.FRIDGE_POT_STANCE_X, spot=spot, torso=self.FRIDGE_POT_TORSO)
 
     def fridge_pot_side(self, x):
         """The cup wall pinched for a saucepan at x on the upper shelf: always the right one
@@ -1811,6 +1817,53 @@ class GuestChef(FullChef):
         p = self._raw_pos(name)
         return rb["left"] - 0.02 < p[0] < rb["right"] + 0.02 and rb["front"] - 0.05 < p[1] < rb["back"] + 0.02 \
             and rb["floor"] - 0.02 < p[2] < rb["floor"] + 0.15
+
+    # each saucepan's cup centre in the pans' drawer, from the drawer's inside low corner (x, y): two
+    # columns, two rows, the cup at the front and the handle towards the back as the pan comes
+    # off the rack (FullChef.rack_to_drawer puts every saucepan in the drawer's middle, and four
+    # in one row do not fit its 0.38 m). The back row first, so that no pan is lowered past a
+    # neighbour's handle; 21 cm between the rows leaves 3 cm from a front handle to a back cup.
+    POT_DRAWER_SLOTS = {"saucepan": (0.075, 0.274), "saucepan_1": (0.250, 0.274),
+                        "saucepan_2": (0.075, 0.064), "saucepan_3": (0.250, 0.064)}
+
+    def rack_to_drawer(self, name):
+        """FullChef.rack_to_drawer, a saucepan_j to its own POT_DRAWER_SLOTS place."""
+        real = self.view.real(name)
+        if real not in self.POT_DRAWER_SLOTS:
+            return super().rack_to_drawer(name)
+        d = self.d
+        drawer = self.homes()[name]
+        self.home()
+        self.open_drawer(drawer, pull=0.52)
+        self.lift_off_rack(name)
+        handle, _ = self.drawer_state(drawer)
+        lo, hi, floor, _ = self.drawer_box(drawer)
+        sx, sy = self.POT_DRAWER_SLOTS[real]
+        cup_target = np.array([lo[0] + sx, lo[1] + sy])
+        self.drive(handle[0], handle[1] - 0.20)
+        cup_off = self.cup_xy(real) - d.eef_pos()[:2]
+        d.arm_to([cup_target[0] - cup_off[0], cup_target[1] - cup_off[1], d.eef_pos()[2]], max_steps=100, tol=0.02, quiet=True)
+        d.say(f"{real}: cup over its drawer place {np.round(cup_target, 3)} (now {np.round(self.cup_xy(real), 3)})")
+        last, still = d.obj_pos(name)[2], 0
+        for _ in range(260):
+            d.goal_pos = d.goal_pos + np.array([0, 0, -0.004])
+            d.step()
+            z = d.obj_pos(name)[2]
+            still = still + 1 if z > last - 0.0008 else 0
+            last = z
+            if still >= 8 and z < floor + 0.20:
+                break
+        d.hold_here()
+        d.set_gripper(False)
+        d.wait(4)
+        d.arm_line(d.eef_pos() + np.array([0, -0.05, 0.30]), speed=0.015, max_steps=60, tol=0.03, quiet=True)
+        d.say(f"{real} in its drawer at {np.round(d.obj_pos(name), 3)}")
+        self.home()
+        d.wait(5)
+        st = self.env._sense_flow()
+        if drawer not in st["inside"][name] or name in st["held"]:
+            raise Failed(f"the {real} did not end up in {drawer} (it is at {np.round(d.obj_pos(name), 3)})")
+        self.close_drawer(drawer)
 
     def saucepan_off_rack(self, name, spot=None):
         """Saucepan `name` off the pulled-out rack onto the worktop."""
