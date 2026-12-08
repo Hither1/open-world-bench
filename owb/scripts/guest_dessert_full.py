@@ -1510,6 +1510,9 @@ class GuestChef(FullChef):
     # half, bowl) failed five times, butter_2 at y -0.454, its half at -0.428)
     PIECE_Y_MAX = -0.44
     PIECE_APP_MARGIN_Y = 0.08
+    # and the open hand over a half is about 8 cm across in x: a butter at x 3.97 had its back
+    # half taken with a fingertip on the toaster's side, and the grip closed askew (trace R11)
+    PIECE_APP_MARGIN_X = 0.07
     LANE_HALF, LANE_LONG = 0.05, 0.22  # the knife's lane over an uncut piece: half its width, its reach in x
 
     def piece_spot(self, name, prefer=(4.08, -0.56)):
@@ -1559,8 +1562,8 @@ class GuestChef(FullChef):
                 return False
             if len(mids) and np.any(np.linalg.norm(mids - p, axis=1) < np.maximum(sep or self.PIECE_SEP, rads + own + m)):
                 return False
-            my = self.PIECE_APP_MARGIN_Y
-            return not any(x0 - 0.03 < p[0] < x1 + 0.03 and y0 - my < p[1] < y1 + 0.03 for x0, x1, y0, y1 in apps)
+            mx, my = self.PIECE_APP_MARGIN_X, self.PIECE_APP_MARGIN_Y
+            return not any(x0 - mx < p[0] < x1 + mx and y0 - my < p[1] < y1 + 0.03 for x0, x1, y0, y1 in apps)
 
         if free(xy):
             return xy
