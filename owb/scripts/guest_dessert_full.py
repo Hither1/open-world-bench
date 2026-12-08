@@ -2084,10 +2084,14 @@ class GuestChef(FullChef):
             self.move_tart_pan(pan, self.counter_spot(pan, prefer=tuple(staged)))
         return upright
 
+    MOVE_FULL_SIDE = True  # a pan with a lump in it is moved by a pitched side pinch
+
     def move_tart_pan(self, name, spot):
         """Tart pan `name` (empty or with its crust) from the worktop to `spot` (x, y) on it."""
         d = self.d
         d.say(f"{name}: moved from {np.round(d.obj_pos(name)[:2], 3)} to {np.round(spot, 3)}")
+        if self.MOVE_FULL_SIDE and self.lump_of(name) is not None:
+            return self.move_full_pan(name, spot)
         self.tart_pan_up(name)
         with self.alias(tart_pan=name):
             self.grasp_off = d.obj_pos("tart_pan") - d.eef_pos()
@@ -2096,6 +2100,44 @@ class GuestChef(FullChef):
             z = self.COUNTER_Z - self.env.objects["tart_pan"].bottom_offset[2] + 0.005
             self.place("tart_pan", [spot[0], spot[1], z], above=0.10, retreat=(0, -0.03, 0.12))
             d.wait(8)
+        self.home()
+        if name not in self.env._env._sense_flow()["on_counter"]:
+            raise Failed(f"the {name} is not on the counter: {np.round(d.obj_pos(name), 3)}")
+
+    def move_full_pan(self, name, spot):
+        """A tart pan with its crust (or tart) to `spot` on the worktop, pinched by a side wall
+        with the hand pitched in from the robot's side (side_pick, as for the oven's back row),
+        and carried at HOLD_VMAX. From above, the near-wall pinch's inner finger landed on the
+        crust and the pan did not come up; the side-wall fallback from above then lost it on
+        the way up or on the drive to the left worktop (phase 6 trace D1, D3)."""
+        d = self.d
+        obj = self.env.objects[name]
+        sides = [sx for sx in (1.0, -1.0) if self.side_free(name, sx)] or [1.0, -1.0]
+        last = None
+        for sx in sides:
+            try:
+                R = self.pan_side_up(name, sx)
+                break
+            except Failed as e:
+                last = e
+                self.d.set_gripper(False, steps=6)
+                self.home()
+        else:
+            raise last
+        off = d.obj_pos(name) - d.eef_pos()
+        self.drive_gently(self.stand_x(spot[0] - off[0]), self.STANCE_Y)
+        if not self.held(name, 0.12):
+            raise Failed(f"lost the {name} on the way to {np.round(spot, 3)}")
+        off = d.obj_pos(name) - d.eef_pos()
+        z = self.COUNTER_Z - obj.bottom_offset[2] + 0.005
+        tgt = np.array([spot[0], spot[1], z]) - off
+        d.arm_to(tgt + np.array([0, 0, 0.08]), R, max_steps=150, tol=0.015, quiet=True)
+        d.arm_line(tgt + np.array([0, 0, 0.004]), R, speed=0.006, max_steps=40, tol=0.006, quiet=True)
+        self.open_fingers_to(self.SIDE_OPEN, steps=12)
+        d.wait(4)
+        d.arm_line(d.eef_pos() - R[:, 2] * 0.08, R, speed=0.01, max_steps=40, tol=0.02, quiet=True)
+        d.set_gripper(False, steps=4)
+        d.say(f"placed {name} at {np.round(d.obj_pos(name), 3)} (side pinch)")
         self.home()
         if name not in self.env._env._sense_flow()["on_counter"]:
             raise Failed(f"the {name} is not on the counter: {np.round(d.obj_pos(name), 3)}")
