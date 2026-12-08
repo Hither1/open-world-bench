@@ -1,0 +1,70 @@
+{
+ "task": "lemon_tart",
+ "task_id": "mobile_manipulation/lemon-tart-v1",
+ "interface": "middle",
+ "schema_version": 6,
+ "flow": "full",
+ "milestones_required": 21,
+ "seed": 19,
+ "policy": "scripted middle oracle (owb.scripts.lemon_tart_middle_oracle): the skill oracle's full_sequence as hold-then-act steps, a lane-and-stance base planner that probes the interface's own rules",
+ "action": "common schema: move=[forward, right], look=[turn right, 0] (float32), command (name; index in owb.bench.framework.COMMANDS), target, option; repeat (1-30, base motion only)",
+ "repeat_rule": "a repeat stops on a milestone latch or the episode's end (the model runner's rule)",
+ "environment": {
+  "cls": "owb.tasks.lemon_tart_env.LemonTart",
+  "seed": 19,
+  "has_renderer": false,
+  "has_offscreen_renderer": false,
+  "use_camera_obs": false,
+  "flow": "full",
+  "horizon": 1000000,
+  "renderer": "mujoco"
+ },
+ "replay_environment": "owb.make_env(\"mobile_manipulation/lemon-tart-v1\", seed=19)",
+ "world_seed": 1,
+ "homes": {
+  "butter": "fridge",
+  "egg": "fridge",
+  "lemon": "fridge",
+  "tart_pan": "dishwasher",
+  "bowl": "dishwasher",
+  "flour": "cab_2_main_group",
+  "sugar": "stack_1_main_group_2",
+  "recipe_card": "stack_1_main_group_4",
+  "knife": "cab_main_main_group",
+  "whisk": "stack_1_main_group_3",
+  "saucepan": "cab_1_main_group"
+ },
+ "knob_order": [
+  "time",
+  "function",
+  "temperature"
+ ],
+ "decision_steps": 4,
+ "control_hz": 20.0,
+ "base_decision_seconds": 0.2,
+ "budget": {
+  "calls": 1786,
+  "decisions": 3276,
+  "control_steps": 17698,
+  "source": "2x the largest middle oracle (seeds 1, 7, 19, 23: 893 calls, 1638 decisions, 8849 control steps), owb/scripts/lemon_tart_middle_oracle.py"
+ },
+ "initial_digest": "62cb2453ffc741186f665628f21c92a7f4c97c16237ff0cc31a501ee30acdcdf",
+ "code_commit": "b7510d4126768f533fa6821ceb6a832aba7da4fd",
+ "code_dirty": false,
+ "sources": {
+  "owb/tasks/lemon_tart_env.py": "d428f7211bdeb920e63fa16902b2035d8815d726482a89a669458f7426218b96",
+  "owb/tasks/lemon_tart_flow.py": "1d842d31d864c20153544488bea6a9afc62fd5e10766bc4e8bbce3e28e165cf2",
+  "owb/tasks/lemon_tart_lock.py": "c96894eee86def9e052a6bc98b1b1eb69ae88eaa6ee5021ef30423cc7ba78653",
+  "owb/tasks/lemon_tart_prep.py": "eb6a68aee8d73007b8273af568cd85a0a3e8cd2fa739acb5525c7bd3d06a4cd8",
+  "owb/tasks/lemon_tart_bench.py": "119d02558364b38b3570bb467c19c48d48d2cb041ecb7c4f67ca740dd5315779",
+  "owb/bench/framework.py": "c5b24ed2da46754e2d41f1f19a10aaa91ba6f749bf5aef2f2b808b91d4ac80a1",
+  "owb/bench/baselines/lemon_tart_interact.py": "8c7b3d657fc23020883937d4f583e2ee818475fda5902a65b62cbdbd679f1568",
+  "owb/bench/baselines/lemon_tart_model.py": "5bdb54e9041077643246cfff4675b1ca53432d4e7e569e5bd1a439c5d4323ede",
+  "owb/scripts/lemon_tart_full.py": "173ad49f281b8250eb221218962a3c3bffc0f589879233d5595e5bace78d7078",
+  "owb/scripts/lemon_tart_reference.py": "afe82f108dec2dea306ba27e37f06dffb8bf9a4918c2027027e4e4938892a2d4",
+  "owb/scripts/lemon_tart_sensing_check.py": "6f4669cdd5e640d022e02a229185210aa9d8f8232f2d9def5e67537286b6a0fd",
+  "owb/scripts/lemon_tart_middle_oracle.py": "8700d99b50ee7d8af72a7d6b0eadfc2043d524eb4d8c392629801d741d9ec432"
+ },
+ "actions_file": "actions.jsonl.gz",
+ "recorded_utc": "2026-12-08T11:00:29.828182+00:00"
+}

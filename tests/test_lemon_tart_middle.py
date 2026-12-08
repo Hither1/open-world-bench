@@ -291,3 +291,18 @@ def test_checkpoint_start_hands_over_to_the_middle_interface():
             _, _, _, _, info = env.step(action)
         assert ui.decisions["base"] == base + 3 and ui.control_steps == steps + 12
         assert info["task_progress"] == pytest.approx(1 / 21)
+
+
+def test_oracle_records_exact_common_actions():
+    """The middle oracle sends float32 common actions; the adapter maps them back to exactly
+    what the oracle stepped (so a trace replays through make_env bit for bit)."""
+    from owb.bench.framework import COMMANDS, LemonTartAdapter, neutral_action
+    from owb.scripts.lemon_tart_middle_oracle import _common, common_action, internal_action
+    adapter = SimpleNamespace(middle=True)
+    for base, command, target, option in (([0.3, -0.7, 0.123456789], "none", 0, 0), ([0.0, 0.0, 0.0], "turn", 7, 1),
+                                          ([-1.0, 1.0, -0.35], "none", 0, 0), ([0.0, 0.0, 0.0], "slide", 40, 2)):
+        a = common_action(base, command, target, option)
+        common = _common(a, neutral_action)
+        assert COMMANDS[common["command"]] == command
+        assert LemonTartAdapter.translate(adapter, common) == internal_action(a)
+        assert np.allclose(internal_action(a)["base"], base, atol=1e-7)

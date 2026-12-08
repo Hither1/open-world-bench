@@ -149,6 +149,6 @@ Seed 1 is the default.
 
 Middle: the middle oracle (`python -m owb.scripts.lemon_tart_middle_oracle`) reaches 21/21
 on seeds 1, 7, 19 and 23 through the same interface a model gets, and each run
-replay-verifies through a fresh interface (860-893 calls, 1,583-1,638 decisions, 8,629-8,849
-control steps; no refusals, bumps or doors moved by contact). The budgets are twice the
+replay-verifies through `make_env` (traces in `assets/evaluation/lemon-tart-middle-v1`;
+860-893 calls, 1,583-1,638 decisions, 8,629-8,849 control steps; no refusals, bumps or doors moved by contact). The budgets are twice the
 largest: 1,786 model calls, 3,276 decisions and 17,698 control steps. No model pilot has been run on it yet (no paid model calls).

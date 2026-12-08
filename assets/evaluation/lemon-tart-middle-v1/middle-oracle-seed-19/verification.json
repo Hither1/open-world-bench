@@ -1,0 +1,31 @@
+{
+ "verified": true,
+ "seed": 19,
+ "code_commit": "b7510d4126768f533fa6821ceb6a832aba7da4fd",
+ "actions_sha256": "0cd29444b179d435d3611c5fcb2212a1e464a7c71e504cf813c986386a90bfc8",
+ "replayed_through": "owb.make_env(\"mobile_manipulation/lemon-tart-v1\")",
+ "success": true,
+ "terminated": true,
+ "termination_reason": "success",
+ "checked_calls": 877,
+ "checked_decisions": 1583,
+ "checked_base_decisions": 1437,
+ "checked_control_steps": 8629,
+ "common_steps": 1583,
+ "common_max_steps": 3276,
+ "simulated_seconds": 431.45,
+ "base_decisions_not_0_2_s": 0,
+ "checked_state_digests": "after every call",
+ "checked_milestones": "after every call",
+ "final_digest": "d8377e348656fcc892ee9181a507ff33d910b9077ebb2fe8c2ecf2e37c99251e",
+ "milestones_completed": 21,
+ "milestones_required": 21,
+ "evaluator": {
+  "success": true,
+  "opens_during_restore": 3,
+  "wrong_opens": 0
+ },
+ "replay_wall_seconds": 607.2,
+ "replayed_utc": "2026-12-08T11:20:25.725427+00:00",
+ "scope": "Feasibility and deterministic replay of the scripted middle oracle through the common interface; not evidence of learned planning or memory"
+}

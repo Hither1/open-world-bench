@@ -65,21 +65,25 @@ interface (`owb/bench/baselines/lemon_tart_interact.py`) is now the default for 
 runner (`--interface middle`) and for `make_env` (schema 6); the native 12-D control is
 `LemonTartConfig(interface="native")`, the low level `--interface low_level`.
 
-Oracle (`python -m owb.scripts.lemon_tart_middle_oracle --seed S --output DIR`), each run
-replay-verified through a fresh interface:
+Oracle (`python -m owb.scripts.lemon_tart_middle_oracle --seed S --trace DIR`), each run
+replay-verified through `make_env` (the common interface: the recorded `move`/`look`/command
+actions, digest and milestones checked after every call). Traces:
+[assets/evaluation/lemon-tart-middle-v1](../assets/evaluation/lemon-tart-middle-v1/README.md);
+seed 1 rendered by replay: [video](../videos/lemon-tart/middle/lemon-tart-middle-seed-1.mp4).
 
 | Seed | Calls | Decisions (base + interactions) | Control steps | Simulated s | Milestones | Refused, bumped | Contact door moves | Replay |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 860 | 1,583 (1,437 + 146) | 8,629 | 432.0 | 21/21 | 0, 0 | 0 | verified (20 digests + final) |
-| 7 | 893 | 1,623 (1,477 + 146) | 8,789 | 440.0 | 21/21 | 0, 0 | 0 | verified (20 digests + final) |
-| 19 | 877 | 1,583 (1,437 + 146) | 8,629 | 432.0 | 21/21 | 0, 0 | 0 | verified (20 digests + final) |
-| 23 | 878 | 1,638 (1,492 + 146) | 8,849 | 443.0 | 21/21 | 0, 0 | 0 | verified (20 digests + final) |
+| 1 | 860 | 1,583 (1,437 + 146) | 8,629 | 432.0 | 21/21 | 0, 0 | 0 | verified (every call + final) |
+| 7 | 893 | 1,623 (1,477 + 146) | 8,789 | 440.0 | 21/21 | 0, 0 | 0 | verified (every call + final) |
+| 19 | 877 | 1,583 (1,437 + 146) | 8,629 | 432.0 | 21/21 | 0, 0 | 0 | verified (every call + final) |
+| 23 | 878 | 1,638 (1,492 + 146) | 8,849 | 443.0 | 21/21 | 0, 0 | 0 | verified (every call + final) |
 
 No wrong opens, no unstable steps, and the evaluator's `max_robot_penetration_m` is 0 on
 all four. A run takes 9-10 minutes of wall time (four in parallel on vector), and its replay
 about as long again.
 
-Budgets (`lti.BUDGET`, twice the largest): 1,786 model calls, 3,276 decisions and 17,698 control steps. The task's `max_steps` in
+Budgets (`lti.BUDGET`, twice the largest): 2 x 893 = 1,786 model calls, 2 x 1,638 = 3,276
+decisions and 2 x 8,849 = 17,698 control steps. The task's `max_steps` in
 `owb/bench/tasks.py` and `core-v1.json` is the decision budget.
 
 Choices made while building it, beyond the panel's settled defaults:

@@ -111,29 +111,37 @@ request with its decision and refusal, `first_home_approached`, `first_requested
 
 ## Oracle, budgets, replay
 
-`python -m owb.scripts.lemon_tart_middle_oracle --seed S --output DIR` plays the whole task
+`python -m owb.scripts.lemon_tart_middle_oracle --seed S --trace DIR` plays the whole task
 through the same interface, with homes and the knob order read from the evaluator. It drives
-along a lane and plans stances by probing the same reach, put and door rules the agent faces.
+along a lane and plans stances by probing the same reach, put and door rules the agent faces,
+and it sends only common actions: `move`/`look` (float32, as the common action space holds
+them) with a repeat of up to 30 for base motion, or a command on a target id. Its sequence is
+the skill oracle's `full_sequence` expanded into hold-then-act steps. The verified traces are
+in [assets/evaluation/lemon-tart-middle-v1](../assets/evaluation/lemon-tart-middle-v1/README.md)
+(seed 1 rendered by replay: [video](../videos/lemon-tart/middle/lemon-tart-middle-seed-1.mp4)).
 
 | Seed | Calls | Decisions (base + interactions) | Control steps | Simulated s | Milestones | Refused, bumped | Contact door moves | Replay |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 860 | 1,583 (1,437 + 146) | 8,629 | 432.0 | 21/21 | 0, 0 | 0 | verified (20 digests + final) |
-| 7 | 893 | 1,623 (1,477 + 146) | 8,789 | 440.0 | 21/21 | 0, 0 | 0 | verified (20 digests + final) |
-| 19 | 877 | 1,583 (1,437 + 146) | 8,629 | 432.0 | 21/21 | 0, 0 | 0 | verified (20 digests + final) |
-| 23 | 878 | 1,638 (1,492 + 146) | 8,849 | 443.0 | 21/21 | 0, 0 | 0 | verified (20 digests + final) |
+| 1 | 860 | 1,583 (1,437 + 146) | 8,629 | 432.0 | 21/21 | 0, 0 | 0 | verified (every call + final) |
+| 7 | 893 | 1,623 (1,477 + 146) | 8,789 | 440.0 | 21/21 | 0, 0 | 0 | verified (every call + final) |
+| 19 | 877 | 1,583 (1,437 + 146) | 8,629 | 432.0 | 21/21 | 0, 0 | 0 | verified (every call + final) |
+| 23 | 878 | 1,638 (1,492 + 146) | 8,849 | 443.0 | 21/21 | 0, 0 | 0 | verified (every call + final) |
 
 No wrong opens, no unstable steps, and the evaluator's `max_robot_penetration_m` is 0 on
 all four. A run takes 9-10 minutes of wall time (four in parallel on vector), and its replay
 about as long again.
 
-Budgets are twice the largest verified oracle (`lti.BUDGET`): 1,786 model calls, 3,276 decisions and 17,698 control steps. The model runner
+Budgets are twice the largest verified oracle (`lti.BUDGET`): 2 x 893 = 1,786 model calls,
+2 x 1,638 = 3,276 decisions and 2 x 8,849 = 17,698 control steps. The model runner
 uses them as `--max-calls`, `--max-actions` (decisions) and a control-step budget checked
 between decisions; `make_env` uses the decision budget as the task's `max_steps`.
 
-A middle run is replayed by re-running its recorded decisions through a fresh
-`MiddleInterface` on the same seed (the rule-applied changes are not native actions). The
-runner's `verification.json` and the oracle's summary compare the milestones, the state
-digest (time, qpos, qvel) at every latch and at the end. For this to hold bit for bit while
+A middle run is replayed by re-running its recorded decisions on the same seed (the
+rule-applied changes are not native actions). The oracle's `--verify DIR` sends the recorded
+common actions through `owb.make_env("mobile_manipulation/lemon-tart-v1")` with the runner's
+repeat rule and compares the decisions executed, control steps, milestones and state digest
+(time, qpos, qvel) after every call, and the final digest; the runner's `verification.json`
+does the same through a fresh `MiddleInterface`. For this to hold bit for bit while
 a planner looks ahead between decisions, every decision first brings positions up to date
 from qpos (mj_forward) and puts back the solver's warm start from the end of the last
 decision, every look-ahead restores qpos, qvel and the warm start, and a door's opening

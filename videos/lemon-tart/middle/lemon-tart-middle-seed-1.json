@@ -1,0 +1,191 @@
+{
+ "seed": 1,
+ "trace": "assets/evaluation/lemon-tart-middle-v1/middle-oracle-seed-1",
+ "video": "videos/lemon-tart/middle/lemon-tart-middle-seed-1.mp4",
+ "width": 960,
+ "height": 540,
+ "fps": 20,
+ "frame_every_control_steps": 3,
+ "speed": "3x simulated time",
+ "frames": 2936,
+ "video_seconds": 146.8,
+ "calls": 860,
+ "decisions": 1583,
+ "control_steps": 8629,
+ "simulated_seconds": 431.95,
+ "digests_checked": 860,
+ "milestones": [
+  {
+   "milestone": "recipe_stowed",
+   "call": 11,
+   "decision": 12,
+   "control_step": 112,
+   "simulated_seconds": 6.1,
+   "video_seconds": 1.85
+  },
+  {
+   "milestone": "tools_out",
+   "call": 181,
+   "decision": 361,
+   "control_step": 1924,
+   "simulated_seconds": 96.7,
+   "video_seconds": 32.05
+  },
+  {
+   "milestone": "ingredients_out",
+   "call": 233,
+   "decision": 426,
+   "control_step": 2312,
+   "simulated_seconds": 116.1,
+   "video_seconds": 38.5
+  },
+  {
+   "milestone": "butter_cut",
+   "call": 245,
+   "decision": 439,
+   "control_step": 2396,
+   "simulated_seconds": 120.3,
+   "video_seconds": 39.9
+  },
+  {
+   "milestone": "lemon_cut",
+   "call": 246,
+   "decision": 440,
+   "control_step": 2416,
+   "simulated_seconds": 121.3,
+   "video_seconds": 40.25
+  },
+  {
+   "milestone": "crust_mixed",
+   "call": 330,
+   "decision": 625,
+   "control_step": 3376,
+   "simulated_seconds": 169.3,
+   "video_seconds": 56.25
+  },
+  {
+   "milestone": "crust_in_pan",
+   "call": 353,
+   "decision": 690,
+   "control_step": 3694,
+   "simulated_seconds": 185.2,
+   "video_seconds": 61.55
+  },
+  {
+   "milestone": "crust_loaded",
+   "call": 387,
+   "decision": 747,
+   "control_step": 4026,
+   "simulated_seconds": 201.8,
+   "video_seconds": 67.1
+  },
+  {
+   "milestone": "crust_baked",
+   "call": 390,
+   "decision": 750,
+   "control_step": 4062,
+   "simulated_seconds": 203.6,
+   "video_seconds": 67.7
+  },
+  {
+   "milestone": "knobs_zeroed",
+   "call": 393,
+   "decision": 753,
+   "control_step": 4098,
+   "simulated_seconds": 205.4,
+   "video_seconds": 68.3
+  },
+  {
+   "milestone": "crust_out",
+   "call": 417,
+   "decision": 793,
+   "control_step": 4346,
+   "simulated_seconds": 217.8,
+   "video_seconds": 72.4
+  },
+  {
+   "milestone": "curd_mixed",
+   "call": 524,
+   "decision": 974,
+   "control_step": 5306,
+   "simulated_seconds": 265.8,
+   "video_seconds": 88.4
+  },
+  {
+   "milestone": "curd_started",
+   "call": 524,
+   "decision": 974,
+   "control_step": 5306,
+   "simulated_seconds": 265.8,
+   "video_seconds": 88.4
+  },
+  {
+   "milestone": "tart_filled",
+   "call": 552,
+   "decision": 1036,
+   "control_step": 5612,
+   "simulated_seconds": 281.1,
+   "video_seconds": 93.5
+  },
+  {
+   "milestone": "tart_loaded",
+   "call": 596,
+   "decision": 1101,
+   "control_step": 5976,
+   "simulated_seconds": 299.3,
+   "video_seconds": 99.6
+  },
+  {
+   "milestone": "tart_baked",
+   "call": 599,
+   "decision": 1104,
+   "control_step": 6012,
+   "simulated_seconds": 301.1,
+   "video_seconds": 100.2
+  },
+  {
+   "milestone": "knobs_zeroed_again",
+   "call": 602,
+   "decision": 1107,
+   "control_step": 6048,
+   "simulated_seconds": 302.9,
+   "video_seconds": 100.8
+  },
+  {
+   "milestone": "tart_out",
+   "call": 626,
+   "decision": 1147,
+   "control_step": 6296,
+   "simulated_seconds": 315.3,
+   "video_seconds": 104.9
+  },
+  {
+   "milestone": "ingredients_restored",
+   "call": 711,
+   "decision": 1285,
+   "control_step": 7072,
+   "simulated_seconds": 354.1,
+   "video_seconds": 117.85
+  },
+  {
+   "milestone": "tools_washed",
+   "call": 783,
+   "decision": 1442,
+   "control_step": 7860,
+   "simulated_seconds": 393.5,
+   "video_seconds": 131.0
+  },
+  {
+   "milestone": "tools_restored",
+   "call": 860,
+   "decision": 1583,
+   "control_step": 8629,
+   "simulated_seconds": 431.95,
+   "video_seconds": 143.8
+  }
+ ],
+ "success": true,
+ "bytes": 11912800,
+ "renderer": "MuJoCo native offscreen renderer (EGL)",
+ "wall_seconds": 531.6
+}
