@@ -55,7 +55,16 @@ def test_parser_has_the_lemon_tart_options_and_a_scripted_transport():
             "wm_window"} <= opts
     from owb.bench.tasks import GUEST_DESSERT_BUDGET
 
-    assert p.parse_args(["--output", "x"]).max_actions == GUEST_DESSERT_BUDGET  # the task budget, not 5000
+    args = p.parse_args(["--output", "x"])
+    assert args.interface == "middle" and args.max_actions is None  # middle is the default
+    assert gm.budgets("low_level")[1] == GUEST_DESSERT_BUDGET  # the task budget, not 5000
+    from owb.bench.baselines import guest_dessert_interact as gdi
+    if gdi.BUDGET["calls"] is None:  # no middle budgets yet: no model may run the middle interface
+        with pytest.raises(ValueError):
+            gm.budgets("middle", "claude")
+        with pytest.raises(SystemExit):
+            gm.main(["--output", "x", "--transport", "claude"])
+        assert gm.budgets("middle", "scripted")[1] == GUEST_DESSERT_BUDGET
     transport = next(a for a in p._actions if a.dest == "transport")
     assert set(transport.choices) == {"claude", "codex", "openai", "scripted"}
     assert p.parse_args(["--output", "x", "--wm-window", "4096"]).wm_window == {"decisions": 4096}
@@ -74,7 +83,8 @@ def test_short_low_level_episode_replays(tmp_path):
     from owb.scripts.guest_dessert_model import run
 
     client = FakeClient()
-    summary = run(tmp_path / "ep", client, seed=1, model="fake", max_calls=3, max_actions=20, transport="fake")
+    summary = run(tmp_path / "ep", client, seed=1, model="fake", max_calls=3, max_actions=20, transport="fake",
+                  interface="low_level")
     assert summary["stop_reason"] == "model_decision_limit" and summary["score_available"]
     assert summary["required"] == 30 and summary["evaluator"]["memory"]["WM-GD1"]["first_attempt_correct"] is None
     verification = json.loads((tmp_path / "ep" / "verification.json").read_text())
@@ -119,7 +129,7 @@ def test_cli_dry_run_with_the_scripted_transport(tmp_path):
     from owb.scripts.guest_dessert_model import main
 
     main(["--output", str(tmp_path), "--transport", "scripted", "--max-calls", "2", "--max-actions", "8",
-          "--session-break"])
+          "--session-break", "--interface", "low_level"])
     folder = tmp_path / "guest-dessert-low-level-seed-1"
     results = json.loads((tmp_path / "results.json").read_text())
     assert results[0]["stop_reason"] == "model_decision_limit" and results[0]["model_decisions"] == 2
@@ -131,3 +141,33 @@ def test_cli_dry_run_with_the_scripted_transport(tmp_path):
     for record in (config, summary, results[0]):
         assert record["model"] == "scripted", record["model"]
     assert summary["transport"] == results[0]["transport"] == "scripted"
+
+
+def test_cli_middle_dry_run_with_the_scripted_transport(tmp_path):
+    """The default interface: scripted turn, drive, a take on an unknown id (the unified refusal);
+    replayed from reset through a fresh GuestMiddleInterface."""
+    pytest.importorskip("robocasa")
+    from owb.bench.baselines import lemon_tart_interact as lti
+    from owb.scripts.guest_dessert_model import main
+
+    main(["--output", str(tmp_path), "--transport", "scripted", "--max-calls", "3"])
+    folder = tmp_path / "guest-dessert-middle-seed-1"
+    results = json.loads((tmp_path / "results.json").read_text())
+    assert results[0]["stop_reason"] == "model_decision_limit" and results[0]["model_decisions"] == 3
+    assert results[0]["interface"] == "middle" and results[0]["model"] == "scripted"
+    assert results[0]["primitive_actions"] == 4  # the first decision's repeat 2 ran twice
+    assert json.loads((folder / "verification.json").read_text())["replay_verified"]
+    config = json.loads((folder / "config.json").read_text())
+    assert config["information_condition"] == "assisted_interactions" and config["interactions_resolved_by_rule"]
+    assert config["action_interface"] == "middle"
+    guide = (folder / "control-guide.txt").read_text()
+    assert "three rooms" in guide and "placemat" in guide and "room door" in guide
+    first = json.loads((folder / "requests" / "0001.json").read_text())
+    obs = first["observation"]
+    assert obs["text"]["room"] == "kitchen" and obs["text"]["time_of_day"] == "morning"
+    assert obs["targets"]["within_reach"] or obs["targets"]["in_view"]
+    sent = json.dumps(first)
+    for leak in LEAKS:
+        assert leak not in sent, leak
+    rows = [json.loads(r) for r in (folder / "actions.jsonl").read_text().splitlines()]
+    assert rows[-1]["action"]["command"] == "take" and rows[-1]["feedback"] == [f"take: {lti.FAR}"]
