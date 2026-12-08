@@ -2,7 +2,17 @@
 
 The current task is [mobile-manipulation-tasks.md](../../docs/mobile-manipulation-tasks.md).
 
-- [lemon-tart-full.mp4](lemon-tart-full.mp4) is one continuous run of that procedure from `reset`, at 6x, 7 minutes 41 seconds, MuJoCo's own renderer. Log: [lemon-tart-full.json](lemon-tart-full.json), 20/21 milestones, `success` false.
+- [oracle/](oracle/): the current task done in full, 21/21 milestones, `success` true, on seeds
+  [7](oracle/lemon-tart-oracle-seed-7.mp4) (8:10), [1](oracle/lemon-tart-oracle-seed-1.mp4) (8:06) and
+  [19](oracle/lemon-tart-oracle-seed-19.mp4) (8:33), at 6x, 960x540, MuJoCo's own renderer with a
+  following camera. Each is a replay of the recorded native actions of the verified skill-oracle
+  trace in [assets/evaluation/lemon-tart-v1/](../../assets/evaluation/lemon-tart-v1/README.md); the
+  state digest was checked after every skill and the final digest matches the trace. The `.json`
+  beside each video gives the video time of every milestone and skill, and the trace's code commit.
+  Rendered by `owb/scripts/lemon_tart_render_trace.py`. These show that the task can be done by
+  the scripted controllers; they are not evidence of planning or memory.
+
+- **Superseded** by the oracle videos above: [lemon-tart-full.mp4](lemon-tart-full.mp4) is one continuous run of that procedure from `reset`, at 6x, 7 minutes 41 seconds, MuJoCo's own renderer. Log: [lemon-tart-full.json](lemon-tart-full.json), 20/21 milestones, `success` false.
   From 0:00 to about 6:07 are the first 19 milestones, through `ingredients_restored` at step 44087.
   From 6:07 to 6:41 the tools go into the dishwasher. `tools_washed` latches at step 48075, but the rack placement in this stretch was changed after the recording.
   After 6:41 the run fails: the whisk does not come off the rack, and the last caption says the run stopped. Do not treat that stretch as a result.
