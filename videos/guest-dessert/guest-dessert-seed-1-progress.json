@@ -1,0 +1,362 @@
+{
+  "task": "guest_dessert",
+  "seed": 1,
+  "video": "guest-dessert-seed-1-progress.mp4",
+  "frames": 9240,
+  "fps": 30,
+  "every": 4,
+  "speedup": 6.0,
+  "video_seconds": 308.0,
+  "skill_calls": 74,
+  "milestones_completed": 7,
+  "milestones": [
+    [
+      2.0,
+      244,
+      "living_room_found"
+    ],
+    [
+      21.07,
+      2532,
+      "cards_read"
+    ],
+    [
+      25.27,
+      3036,
+      "back_in_kitchen"
+    ],
+    [
+      32.9,
+      3952,
+      "recipe_stowed"
+    ],
+    [
+      135.93,
+      16316,
+      "tools_out"
+    ],
+    [
+      244.3,
+      29320,
+      "ingredients_out"
+    ],
+    [
+      297.1,
+      35656,
+      "butter_cut"
+    ]
+  ],
+  "skills": [
+    [
+      0.0,
+      "pass door_right"
+    ],
+    [
+      3.03,
+      "take name_card_0"
+    ],
+    [
+      4.13,
+      "read name_card_0"
+    ],
+    [
+      4.13,
+      "put name_card_0 -> seat_0"
+    ],
+    [
+      5.17,
+      "take name_card_1"
+    ],
+    [
+      9.3,
+      "read name_card_1"
+    ],
+    [
+      9.3,
+      "put name_card_1 -> seat_1"
+    ],
+    [
+      10.37,
+      "take name_card_2"
+    ],
+    [
+      14.77,
+      "read name_card_2"
+    ],
+    [
+      14.77,
+      "put name_card_2 -> seat_2"
+    ],
+    [
+      15.83,
+      "take name_card_3"
+    ],
+    [
+      20.27,
+      "read name_card_3"
+    ],
+    [
+      20.27,
+      "put name_card_3 -> seat_3"
+    ],
+    [
+      21.3,
+      "pass door_right"
+    ],
+    [
+      26.0,
+      "open stack_4_main_group_2"
+    ],
+    [
+      28.77,
+      "read recipe_card"
+    ],
+    [
+      31.33,
+      "close stack_4_main_group_2"
+    ],
+    [
+      33.37,
+      "open stack_1_main_group_2"
+    ],
+    [
+      37.37,
+      "take knife"
+    ],
+    [
+      42.03,
+      "close stack_1_main_group_2"
+    ],
+    [
+      45.37,
+      "open stack_1_main_group_3"
+    ],
+    [
+      47.5,
+      "take whisk"
+    ],
+    [
+      52.27,
+      "close stack_1_main_group_3"
+    ],
+    [
+      55.33,
+      "open stack_1_main_group_4"
+    ],
+    [
+      57.27,
+      "take saucepan"
+    ],
+    [
+      61.77,
+      "take saucepan_1"
+    ],
+    [
+      66.97,
+      "take saucepan_2"
+    ],
+    [
+      72.43,
+      "take saucepan_3"
+    ],
+    [
+      77.77,
+      "take tart_pan"
+    ],
+    [
+      82.77,
+      "take tart_pan_1"
+    ],
+    [
+      87.6,
+      "take tart_pan_2"
+    ],
+    [
+      92.6,
+      "take tart_pan_3"
+    ],
+    [
+      97.13,
+      "close stack_1_main_group_4"
+    ],
+    [
+      100.1,
+      "put saucepan -> stove"
+    ],
+    [
+      104.93,
+      "put saucepan_1 -> stove"
+    ],
+    [
+      108.77,
+      "put saucepan_2 -> stove"
+    ],
+    [
+      112.67,
+      "put saucepan_3 -> stove"
+    ],
+    [
+      116.3,
+      "open dishwasher"
+    ],
+    [
+      122.97,
+      "take bowl"
+    ],
+    [
+      129.77,
+      "close dishwasher"
+    ],
+    [
+      136.57,
+      "open cab_main_main_group"
+    ],
+    [
+      142.6,
+      "take flour"
+    ],
+    [
+      147.13,
+      "close cab_main_main_group"
+    ],
+    [
+      150.3,
+      "open cab_1_main_group"
+    ],
+    [
+      155.0,
+      "take sugar"
+    ],
+    [
+      159.7,
+      "close cab_1_main_group"
+    ],
+    [
+      163.1,
+      "open fridge"
+    ],
+    [
+      168.47,
+      "take butter"
+    ],
+    [
+      172.43,
+      "take butter_1"
+    ],
+    [
+      176.5,
+      "take butter_2"
+    ],
+    [
+      180.73,
+      "take butter_3"
+    ],
+    [
+      184.97,
+      "take egg"
+    ],
+    [
+      189.97,
+      "take lemon"
+    ],
+    [
+      195.23,
+      "open fridge_drawer"
+    ],
+    [
+      198.13,
+      "take strawberry_punnet"
+    ],
+    [
+      201.97,
+      "take strawberry_punnet"
+    ],
+    [
+      205.87,
+      "take strawberry_punnet"
+    ],
+    [
+      211.93,
+      "take strawberry_punnet"
+    ],
+    [
+      216.57,
+      "take blueberry_punnet"
+    ],
+    [
+      220.93,
+      "take blueberry_punnet"
+    ],
+    [
+      225.17,
+      "take blueberry_punnet"
+    ],
+    [
+      229.4,
+      "take blueberry_punnet"
+    ],
+    [
+      233.7,
+      "take blueberry_punnet"
+    ],
+    [
+      238.0,
+      "close fridge_drawer"
+    ],
+    [
+      240.07,
+      "close fridge"
+    ],
+    [
+      244.7,
+      "cut butter"
+    ],
+    [
+      251.83,
+      "cut butter_1"
+    ],
+    [
+      257.13,
+      "cut butter_2"
+    ],
+    [
+      262.27,
+      "cut butter_3"
+    ],
+    [
+      272.6,
+      "cut butter_3"
+    ],
+    [
+      283.2,
+      "cut butter_3"
+    ],
+    [
+      293.77,
+      "cut butter_3"
+    ],
+    [
+      299.0,
+      "cut lemon"
+    ],
+    [
+      305.0,
+      "cut strawberry_1"
+    ]
+  ],
+  "stopped": "skill 71, cut strawberry_1, refused: it is already cut (the development oracle stops on it)",
+  "oracle_args": [
+    "--seed",
+    "1",
+    "--steps",
+    "90",
+    "--stop-on-fail",
+    "--retries",
+    "4"
+  ],
+  "wall_seconds": 2591.6,
+  "kind": "live progress run from reset with the current development code (not a verified trace)",
+  "width": 960,
+  "height": 540,
+  "code": "2643ce6 plus uncommitted controller fixes (snapshot of 2026-12-07 17:2x EST)"
+}
