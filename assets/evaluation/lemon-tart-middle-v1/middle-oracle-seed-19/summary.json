@@ -196,7 +196,7 @@
    "control_steps": 769
   }
  },
- "wall_seconds": 593.4,
+ "wall_seconds": 639.4,
  "initial_digest": "62cb2453ffc741186f665628f21c92a7f4c97c16237ff0cc31a501ee30acdcdf",
  "final_digest": "d8377e348656fcc892ee9181a507ff33d910b9077ebb2fe8c2ecf2e37c99251e",
  "interface_evaluator": {
@@ -219,10 +219,12 @@
    "correct": true
   },
   "first_home_approached": {
-   "decision": 457,
-   "place": "cab_main_main_group",
-   "correct": false
+   "decision": 1129,
+   "place": "cab_2_main_group",
+   "correct": true,
+   "by": "approach"
   },
+  "restore_trip_started": 1120,
   "door_moves": [
    {
     "decision": 35,

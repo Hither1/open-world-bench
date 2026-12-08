@@ -1,7 +1,7 @@
 {
  "verified": true,
  "seed": 7,
- "code_commit": "b7510d4126768f533fa6821ceb6a832aba7da4fd",
+ "code_commit": "315f6cf0b538c5e3b074e07eb34716dd51def0f8",
  "actions_sha256": "9a3db04f3cdba4801d4461967546667d1485db2dafcaff80f9a604aa12dce2b0",
  "replayed_through": "owb.make_env(\"mobile_manipulation/lemon-tart-v1\")",
  "success": true,
@@ -25,7 +25,7 @@
   "opens_during_restore": 3,
   "wrong_opens": 0
  },
- "replay_wall_seconds": 589.6,
- "replayed_utc": "2026-12-08T11:19:51.224646+00:00",
+ "replay_wall_seconds": 656.2,
+ "replayed_utc": "2026-12-08T13:16:42.276711+00:00",
  "scope": "Feasibility and deterministic replay of the scripted middle oracle through the common interface; not evidence of learned planning or memory"
 }

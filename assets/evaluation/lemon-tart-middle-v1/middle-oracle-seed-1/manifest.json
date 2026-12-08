@@ -46,19 +46,20 @@
   "calls": 1786,
   "decisions": 3276,
   "control_steps": 17698,
+  "wall_seconds": 43200,
   "source": "2x the largest middle oracle (seeds 1, 7, 19, 23: 893 calls, 1638 decisions, 8849 control steps), owb/scripts/lemon_tart_middle_oracle.py"
  },
  "initial_digest": "7ba1489bb4ff1a0b219301248c6d62df61808642c9ae330155aaca1e21eb0ff7",
- "code_commit": "b7510d4126768f533fa6821ceb6a832aba7da4fd",
+ "code_commit": "315f6cf0b538c5e3b074e07eb34716dd51def0f8",
  "code_dirty": false,
  "sources": {
   "owb/tasks/lemon_tart_env.py": "d428f7211bdeb920e63fa16902b2035d8815d726482a89a669458f7426218b96",
   "owb/tasks/lemon_tart_flow.py": "1d842d31d864c20153544488bea6a9afc62fd5e10766bc4e8bbce3e28e165cf2",
   "owb/tasks/lemon_tart_lock.py": "c96894eee86def9e052a6bc98b1b1eb69ae88eaa6ee5021ef30423cc7ba78653",
   "owb/tasks/lemon_tart_prep.py": "eb6a68aee8d73007b8273af568cd85a0a3e8cd2fa739acb5525c7bd3d06a4cd8",
-  "owb/tasks/lemon_tart_bench.py": "119d02558364b38b3570bb467c19c48d48d2cb041ecb7c4f67ca740dd5315779",
+  "owb/tasks/lemon_tart_bench.py": "2680cde442f2d54ba5fe6dfa975cf0ba7fa3b46bd9b366fe6bcacf06b1a92a13",
   "owb/bench/framework.py": "c5b24ed2da46754e2d41f1f19a10aaa91ba6f749bf5aef2f2b808b91d4ac80a1",
-  "owb/bench/baselines/lemon_tart_interact.py": "8c7b3d657fc23020883937d4f583e2ee818475fda5902a65b62cbdbd679f1568",
+  "owb/bench/baselines/lemon_tart_interact.py": "d245eb4bbe54a01df6001f584345292d3d02e60e3381628c5bd97b65c2100fdf",
   "owb/bench/baselines/lemon_tart_model.py": "5bdb54e9041077643246cfff4675b1ca53432d4e7e569e5bd1a439c5d4323ede",
   "owb/scripts/lemon_tart_full.py": "173ad49f281b8250eb221218962a3c3bffc0f589879233d5595e5bace78d7078",
   "owb/scripts/lemon_tart_reference.py": "afe82f108dec2dea306ba27e37f06dffb8bf9a4918c2027027e4e4938892a2d4",
@@ -66,5 +67,5 @@
   "owb/scripts/lemon_tart_middle_oracle.py": "8700d99b50ee7d8af72a7d6b0eadfc2043d524eb4d8c392629801d741d9ec432"
  },
  "actions_file": "actions.jsonl.gz",
- "recorded_utc": "2026-12-08T11:00:29.855706+00:00"
+ "recorded_utc": "2026-12-08T12:55:39.883352+00:00"
 }

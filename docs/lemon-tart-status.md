@@ -116,7 +116,10 @@ Choices made while building it, beyond the panel's settled defaults:
   rule. A door already that close when the trip begins does not count, so turning on the
   spot is not an approach. The first version opened the window at `ingredients_out` and
   used distance and bearing only. It fired about 25 decisions into the cooking on every
-  seed, and on seed 19 it scored the oracle as wrong.
+  seed, and on seed 19 it scored the oracle as wrong. An open command on the trip before
+  any approach also counts (`by: "open"`; on seed 1 the first return is beside the oven).
+  On the re-recorded traces (315f6cf) it names a correct home on all four seeds. The
+  actions, digests and milestones are identical to the b7510d4 recording.
 - The model runner's wall-clock cap for the middle interface is 12 h
   (`BUDGET["wall_seconds"]`). The old one-hour default would have cut a run off long before
   its 1,786 calls.

@@ -135,6 +135,13 @@ request with its decision and refusal, and
 - `door_moves`, each with its `cause` (interaction, or contact for any other door move), and
   `door_moves_by_contact`.
 
+An open command on a storage door during the trip, made before any approach, also counts
+as `first_home_approached` (`by: "open"`), because the base was already there. On seed 1 the
+oracle's first return goes to the cabinet beside the oven, which was within reach distance
+when the trip began. On the four reference traces both measures name a correct home:
+approached at decision 1147 (open), 1125, 1129 and 1196, with the trip starting at 1146,
+1120, 1120 and 1186 for seeds 1, 7, 19 and 23.
+
 ## Oracle, budgets, replay
 
 `python -m owb.scripts.lemon_tart_middle_oracle --seed S --trace DIR` plays the whole task
@@ -163,7 +170,7 @@ uses them as `--max-calls`, `--max-actions` (decisions) and a control-step budge
 between decisions; `make_env` uses the decision budget as the task's `max_steps`. The
 runner's wall-clock cap for the middle interface is `BUDGET["wall_seconds"]`, 12 hours. That
 is a safety cap, not a budget: 1,786 calls at 24 s each, which allows about 1.4 s of
-simulation per call (twice the oracle's 0.69 s) and about 22 s for the model to answer. The
+simulation per call (twice the oracle's 0.64-0.73 s) and about 22 s for the model to answer. The
 old one-hour default would have ended a run long before the call budget. The low-level and
 skills interfaces keep one hour.
 

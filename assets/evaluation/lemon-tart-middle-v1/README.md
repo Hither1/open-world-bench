@@ -11,10 +11,10 @@ the skill oracle's `full_sequence` expanded into hold-then-act steps.
 
 | directory | seed | milestones | model calls | decisions (base + interactions) | control steps | simulated s | recorded at |
 |---|---|---|---|---|---|---|---|
-| `middle-oracle-seed-1/` | 1 | 21/21 | 860 | 1,583 (1,437 + 146) | 8,629 | 431.95 | b7510d4 |
-| `middle-oracle-seed-7/` | 7 (core) | 21/21 | 893 | 1,623 (1,477 + 146) | 8,789 | 439.95 | b7510d4 |
-| `middle-oracle-seed-19/` | 19 (core) | 21/21 | 877 | 1,583 (1,437 + 146) | 8,629 | 431.95 | b7510d4 |
-| `middle-oracle-seed-23/` | 23 (core) | 21/21 | 878 | 1,638 (1,492 + 146) | 8,849 | 442.95 | b7510d4 |
+| `middle-oracle-seed-1/` | 1 | 21/21 | 860 | 1,583 (1,437 + 146) | 8,629 | 431.95 | 315f6cf |
+| `middle-oracle-seed-7/` | 7 (core) | 21/21 | 893 | 1,623 (1,477 + 146) | 8,789 | 439.95 | 315f6cf |
+| `middle-oracle-seed-19/` | 19 (core) | 21/21 | 877 | 1,583 (1,437 + 146) | 8,629 | 431.95 | 315f6cf |
+| `middle-oracle-seed-23/` | 23 (core) | 21/21 | 878 | 1,638 (1,492 + 146) | 8,849 | 442.95 | 315f6cf |
 
 A model call is one action with its repeat count (the longest repeat used is 24-28).
 Simulated seconds include the 0.5 s settle at reset (`info["simulated_seconds"]` from
@@ -22,9 +22,32 @@ Simulated seconds include the 0.5 s settle at reset (`info["simulated_seconds"]`
 opens, 0 knob resets, 0 unstable steps, 0 doors moved by contact and a maximum robot
 penetration of 0 m.
 
+The restore-memory diagnostics (evaluator-only, in `summary.json` under
+`interface_evaluator`; decisions counted from 0). The restore trip opens at `tart_out`.
+`first_home_approached` is the first storage door the base comes up to on that trip,
+or opens before coming up to any (`by`). `first_requested_home` is the first open
+command on a storage door in the tracker's restore window.
+
+| seed | trip from | first_home_approached | first_requested_home |
+|---|---|---|---|
+| 1 | 1146 | 1147 `cab_main_main_group` (open), correct | 1147 `cab_main_main_group`, correct |
+| 7 | 1120 | 1125 `cab_main_main_group` (approach), correct | 1139 `stack_1_main_group_2`, correct |
+| 19 | 1120 | 1129 `cab_2_main_group` (approach), correct | 1137 `cab_2_main_group`, correct |
+| 23 | 1186 | 1196 `stack_4_main_group_2` (approach), correct | 1202 `stack_4_main_group_2`, correct |
+
+The traces were recorded again at 315f6cf after the review fixes, because those fixes
+changed hashed sources. The actions, every digest and the milestones are identical to the
+b7510d4 recording: only the diagnostics changed. In the b7510d4 summaries,
+`first_home_approached` opened at `ingredients_out` and fired during the cooking, about
+25 decisions in, on every seed. On seed 19 it scored the oracle as wrong.
+
 Budgets (`owb/bench/baselines/lemon_tart_interact.BUDGET`) are twice the largest of the four:
 calls 2 x 893 = 1,786; decisions 2 x 1,638 = 3,276 (also the task's `max_steps` for
 `make_env`: `owb/bench/tasks.py` and `core-v1.json`); control steps 2 x 8,849 = 17,698.
+The model runner's wall-clock cap is 12 h (`BUDGET["wall_seconds"]`). The oracle's wall time
+is 0.64-0.73 s per call (553-639 s a run, four in parallel), so the cap allows about 22 s
+per call for the model. `tests/test_lemon_tart_middle.py` checks these budgets against the
+summaries here.
 
 Each directory holds:
 
