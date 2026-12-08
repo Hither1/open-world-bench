@@ -510,10 +510,18 @@ def main():
 
     i = start
     failed = None
+    stopped = None
     t_run = time.time()
+    # a file STOP in the trace (or checkpoint) directory ends the run before the next skill, with
+    # the summary written as for --steps (a long run cut short at a deadline stays a whole trace)
+    stop_file = Path(args.trace or args.save_states or ".") / "STOP"
     while True:
         seq, complete = oracle.sequence()
         if args.steps is not None and i >= args.steps:
+            break
+        if stop_file.exists():
+            stopped = i
+            print(f"stop requested ({stop_file}): ending before skill {i}", flush=True)
             break
         if i >= len(seq):
             if complete:
@@ -610,7 +618,8 @@ def main():
         with open(out / PLAIN, "rb") as src, open(out / ACTIONS, "wb") as raw_out:
             with gzip.GzipFile(filename="", mode="wb", fileobj=raw_out, mtime=0) as gz:
                 shutil.copyfileobj(src, gz)
-        summary = dict(seed=args.seed, success=bool(ev["success"]), milestones=final,
+        summary = dict(seed=args.seed, success=bool(ev["success"]), stopped_before_skill=stopped,
+                       stopped_at_failure=plain(failed) if failed else None, milestones=final,
                        milestones_completed=sum(final.values()), milestones_required=len(final),
                        control_steps=steps, simulated_seconds=float(env.sim.data.time), latch_steps=latch_steps,
                        latch_digests=latch_digests,
