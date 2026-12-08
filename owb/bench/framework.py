@@ -516,6 +516,26 @@ def _lemon_tart(config, native_config):
     return _lemon_tart_task(config, native_config, "lemon-tart")
 
 
+class GuestDessertAdapter(LemonTartAdapter):
+    """The RoboCasa guest dessert (owb/tasks/guest_dessert_bench.py): the lemon tart's
+    interface (the `robot` control, `robot_state`, the base's velocity in `proprio`), with
+    the guest dessert's text channels (the held name card, the room, the time of day)
+    appended to `instruction`, and 30 milestones."""
+
+
+def _guest_dessert_task(config, native_config, task):
+    from ..tasks.guest_dessert_bench import CONTROL_DT, GuestDessertBenchEnv, GuestDessertConfig
+
+    if task != "guest-dessert":
+        raise ValueError(f"unknown mobile_manipulation task {task!r}")
+    if native_config is not None and not isinstance(native_config, GuestDessertConfig):
+        raise TypeError("guest-dessert native_config must be owb.tasks.guest_dessert_bench.GuestDessertConfig")
+    cfg = deepcopy(native_config) if native_config is not None else GuestDessertConfig()
+    cfg.seed, (cfg.width, cfg.height) = config.seed, config.image_size
+    cfg.action_repeat = _repeat(config.decision_seconds, CONTROL_DT)
+    return GuestDessertBenchEnv(cfg)
+
+
 @dataclass(frozen=True)
 class EnvironmentSpec:
     name: str
@@ -549,8 +569,10 @@ _REGISTRY = {
         "(docs/minecraft-long-horizon-tasks.md)"),
     "mobile_manipulation": EnvironmentSpec(
         "mobile_manipulation", _lemon_tart, LemonTartAdapter, "RoboCasa PandaOmron kitchen: the 21-milestone "
-        "lemon tart (docs/mobile-manipulation-tasks.md); needs robosuite and robocasa",
-        {"lemon_tart": (_lemon_tart_task, LemonTartAdapter)}, embodiment="robot"),
+        "lemon tart (docs/mobile-manipulation-tasks.md) and the 30-milestone guest dessert "
+        "(docs/guest-dessert-task.md); needs robosuite and robocasa",
+        {"lemon_tart": (_lemon_tart_task, LemonTartAdapter),
+         "guest_dessert": (_guest_dessert_task, GuestDessertAdapter)}, embodiment="robot"),
 }
 
 

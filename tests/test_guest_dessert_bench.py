@@ -1,0 +1,130 @@
+"""The guest dessert through the common interface (owb.make_env), as the lemon tart's
+tests/test_lemon_tart_bench.py."""
+import string
+
+import numpy as np
+import pytest
+
+import owb
+from owb.bench.framework import CONTROLS, MODALITIES, ROBOT_STATE_NAMES, neutral_action
+from owb.bench.tasks import GUEST_DESSERT_BUDGET, PROVISIONAL_BUDGETS, get_task, resolve_task
+
+TASK = "mobile_manipulation/guest-dessert-v1"
+
+
+def test_task_is_registered_with_a_provisional_budget():
+    spec = get_task(TASK)
+    assert spec.environment == "mobile_manipulation" and spec.backend == "guest_dessert" and not spec.demo_supported
+    assert spec.max_steps == GUEST_DESSERT_BUDGET == 75000 and TASK in PROVISIONAL_BUDGETS
+    assert "provisional" in spec.description
+    assert resolve_task("mobile_manipulation", "guest-dessert") is spec
+    assert resolve_task("mobile_manipulation").id == "mobile_manipulation/lemon-tart-v1"  # still the default
+
+
+def test_core_suite_lists_the_guest_dessert():
+    from owb.bench.evaluation import load_suite
+
+    entry = next(e for e in load_suite("core-v1")["tasks"] if e["task"] == TASK)
+    assert entry["max_steps"] == GUEST_DESSERT_BUDGET and entry["budget"].startswith("provisional")
+
+
+def test_owb_list_shows_it(capsys):
+    from owb.cli import main
+
+    main(["list"])
+    assert TASK in capsys.readouterr().out
+
+
+def test_longest_instruction_fits_the_text_space():
+    """Task text with every matched control, the recipe card with the orders, a name card and
+    the room line: within schema 5's 4,096 printable characters."""
+    pytest.importorskip("robocasa")
+    from owb.tasks import guest_dessert_env as gde
+    from owb.tasks import lemon_tart_lock
+
+    text = gde.INSTRUCTION + gde.count_text({"lemon": 2, "strawberry": 8, "blueberry": 20})
+    text += lemon_tart_lock.KNOB_CONTROL.format("temperature", "function", "time")
+    orders = {c: "strawberry" for c in ("teal", "purple", "orange", "yellow")}
+    text += "\n\nThe recipe card reads:\n" + gde.recipe_text("recipe", orders)
+    text += "\n\nThe name card reads: Bartholomew: strawberry tart"
+    text += "\n\nRoom: living room. Time of day: afternoon."
+    assert len(text) <= 4096, len(text)
+    assert set(text) <= set(string.printable)
+
+
+@pytest.fixture(scope="module")
+def env():
+    pytest.importorskip("robocasa")
+    with owb.make_env(TASK, seed=1, image_size=(64, 48)) as env:
+        yield env
+
+
+def test_guest_dessert_common_interface(env):
+    obs, info = env.reset(seed=1)
+    assert env.observation_space.contains(obs)
+    assert dict(zip(CONTROLS, obs["control_mask"])) == dict(target=0, option=0, vector=0, robot=1)
+    assert [m for m, on in zip(MODALITIES, obs["modality_mask"]) if on] == ["robot_state"]
+    assert obs["robot_state"].shape == (len(ROBOT_STATE_NAMES),) and obs["rgb"].shape == (48, 64, 3)
+    assert info["task_progress"] == 0 and info["success"] is False and info["success_defined"]
+    text = obs["instruction"]
+    assert text.startswith("Four guests are waiting") and "The recipe card reads" not in text
+    assert text.endswith("Room: kitchen. Time of day: morning.")
+    native = info["native"]
+    assert len(native["milestones"]) == 30 and native["room"] == "kitchen" and native["time_of_day"] == "morning"
+    assert native["name_card"] is None and native["recipe_card"] is None and "session_break" not in native
+    start = env.native.state_digest()
+    action = neutral_action()
+    action["robot"][10] = 1.0  # close the gripper on nothing
+    said = []
+    for _ in range(4):
+        obs, reward, terminated, truncated, info = env.step(action)
+        said += info["native"]["feedback"]
+    assert said == ["the gripper closes on nothing"] and not (terminated or truncated)
+    assert info["simulated_seconds"] == pytest.approx(4 * 0.2)
+    moved = neutral_action()
+    moved.update(move=np.ones(2, np.float32), command=1)
+    _, _, _, _, info = env.step(moved)
+    assert dict(type="action_unavailable", command="interact") in info["events"]
+    # nothing privileged in the native info: milestones (for scoring), feedback, text channels
+    assert set(info["native"]) == {"milestones", "success", "feedback", "control_steps", "recipe_card", "name_card",
+                                   "room", "time_of_day"}
+    env.reset(seed=1)
+    assert env.native.state_digest() == start  # every reset rebuilds the same episode
+
+
+def test_same_initial_state_as_the_skill_oracle(env):
+    """The bench builds GuestDessert as the oracle's traces do by default (offscreen renderer on,
+    plus a camera), so a verified trace's actions replay through make_env. (The offscreen
+    renderer itself changes the reset state: a --no-offscreen trace starts elsewhere.)"""
+    from owb.scripts.guest_dessert_skill_oracle import digest, make_env
+
+    env.reset(seed=1)
+    oracle = make_env(1, offscreen=True)
+    try:
+        assert digest(oracle) == env.native.state_digest()
+    finally:
+        oracle.close()
+
+
+def test_evaluator_state_and_memory_report(env):
+    env.reset(seed=1)
+    ev = env.native.evaluator_state()
+    assert set(ev["milestones"]) == set(env.native.env.tracker.done) and "guest_dessert" in ev
+    report = env.native.memory_report()
+    assert {"WM-GD1", "door_return", "seat_binding", "restore_opens", "knobs-down1", "knobs-up2",
+            "knobs-down2"} <= set(report)
+    assert report["WM-GD1"]["first_attempt_correct"] is None and report["door_return"]["first_attempt_correct"] is None
+
+
+def test_native_config_flags_reach_the_environment():
+    pytest.importorskip("robocasa")
+    from owb.tasks.guest_dessert_bench import GuestDessertConfig
+
+    cfg = GuestDessertConfig(count_control=True, session_break=True)
+    with owb.make_env(TASK, seed=2, image_size=(32, 24), native_config=cfg) as env:
+        obs, _ = env.reset()
+        native = env.native.env
+        assert native.count_control and native.session_break and native.seed == 2
+        assert "Take out" in obs["instruction"]
+    with pytest.raises(TypeError):
+        owb.make_env(TASK, seed=2, image_size=(32, 24), native_config=object())
