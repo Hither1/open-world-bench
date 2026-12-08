@@ -47,6 +47,8 @@ TRANSIENT = ("timed out", "inference failed")
 INTERFACES = ("low_level", "skills")
 TRANSPORTS = ("claude", "codex", "openai", "scripted")
 REQUIRED = 30
+DEFAULT_MODEL = "claude-fable-5-2"
+SCRIPTED_MODEL = "scripted"  # what a --transport scripted run is recorded as: never a real model's name
 
 
 def build_env(seed, horizon, session_break=False, wm_window=None, door_control=False):
@@ -216,7 +218,7 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
 
     def status(state):
         ms = milestones(env)
-        return dict(status=state, model=model, interface=interface, model_decisions=policy.calls,
+        return dict(status=state, model=model, transport=transport, interface=interface, model_decisions=policy.calls,
                     primitive_actions=counts["primitives"], control_steps=counts["control"],
                     milestones_completed=sum(ms.values()), required=len(ms),
                     completed=[k for k, v in ms.items() if v], elapsed_wall_seconds=time.monotonic() - started,
@@ -398,7 +400,8 @@ def parser():
                    help="scripted: a built-in scripted policy, no model calls (dry runs)")
     p.add_argument("--account-home", type=Path, help="Saved CLI login (~/.claude for claude, a CODEX_HOME for codex)")
     p.add_argument("--executable", help="CLI executable for the claude or codex transport")
-    p.add_argument("--model", default="claude-fable-5-2")
+    p.add_argument("--model", help=f"Model name (default {DEFAULT_MODEL}; with --transport scripted it is "
+                                    f"{SCRIPTED_MODEL}: no model is called)")
     p.add_argument("--effort", choices=("low", "medium", "high", "xhigh", "max"), default="medium")
     p.add_argument("--max-calls", type=int, default=200)
     p.add_argument("--max-actions", type=int, default=5000,
@@ -424,6 +427,11 @@ def main(argv=None):
         p.error("Limits must be positive")
     if args.transport == "codex" and args.account_home is None:
         p.error("--account-home is required for Codex")
+    if args.transport == "scripted":
+        if args.model not in (None, SCRIPTED_MODEL):
+            p.error("--model names a model; --transport scripted calls none")
+        args.model = SCRIPTED_MODEL
+    args.model = args.model or DEFAULT_MODEL
     folder = args.output / f"guest-dessert-{args.interface.replace('_', '-')}-seed-{args.seed}"
     if folder.exists():
         p.error("Output folder already exists")

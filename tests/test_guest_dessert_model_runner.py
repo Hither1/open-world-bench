@@ -62,6 +62,8 @@ def test_parser_has_the_lemon_tart_options_and_a_scripted_transport():
         p.parse_args(["--output", "x", "--wm-window", "tokens=5"])
     args = p.parse_args(["--output", "x", "--transport", "scripted", "--interface", "skills"])
     assert isinstance(gm.make_client(args), gm.ScriptedClient)
+    with pytest.raises(SystemExit):  # a scripted run cannot be labelled with a model's name
+        gm.main(["--output", "x", "--transport", "scripted", "--model", "claude-fable-5-2"])
 
 
 def test_short_low_level_episode_replays(tmp_path):
@@ -121,3 +123,8 @@ def test_cli_dry_run_with_the_scripted_transport(tmp_path):
     assert json.loads((folder / "verification.json").read_text())["replay_verified"]
     config = json.loads((folder / "config.json").read_text())
     assert config["transport"] == "scripted" and config["session_break"] is True
+    # recorded as scripted everywhere, never under a real model's name
+    summary = json.loads((folder / "summary.json").read_text())
+    for record in (config, summary, results[0]):
+        assert record["model"] == "scripted", record["model"]
+    assert summary["transport"] == results[0]["transport"] == "scripted"
