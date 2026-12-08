@@ -395,6 +395,18 @@ class GuestChef(FullChef):
             q = self.object_points(n)
             q = q[(q[:, 2] > 0.88) & (q[:, 2] < 1.3)]
             pts.append(q[:, :2])
+        # and the loose half of every cut piece (its own body, not one of env.objects): a
+        # saucepan off the stove was set down on strawberry_0's half and stood tilted 77 deg
+        # (seed-1 segment G6, skill 146)
+        for n in gprep.CUT_PIECES:
+            if n in skip or not self.env.prep.cut.get(n):
+                continue
+            pb, Rb = self.env.prep.half_poses(n)[1]
+            if not (0.85 < pb[2] < 1.25 and -0.75 < pb[1] < 0.0):
+                continue
+            half = 0.5 * np.asarray(self.env.objects[n].size, float)
+            loc = np.array([[x, y, 0.0] for x in (-half[0], 0.0, half[0]) for y in (-half[1], 0.0, half[1])])
+            pts.append((pb + loc @ Rb.T)[:, :2])
         for x0, x1, y0, y1 in self.appliance_footprints().values():
             g = np.array([[x, y] for x in np.linspace(x0, x1, 8) for y in np.linspace(y0, y1, 8)])
             pts.append(g)
