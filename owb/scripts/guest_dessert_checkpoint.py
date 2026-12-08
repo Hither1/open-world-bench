@@ -21,22 +21,25 @@ dessert has more state outside MuJoCo's qpos and qvel, and all of it is saved he
 
 `save(path, env, skills)` / `load(path, env, skills)`; `snapshot` / `restore` in memory.
 
-**Bit-identical continuation** (`settle`). After a control step MuJoCo's derived data (body and
-site poses, contacts, forces) still describe the state *before* the last physics substep: mj_step
-computes them, then integrates. A restore can only rebuild them at the restored state (mj_forward),
-so a skill reading poses right after a restore saw the state 2 ms later than the uninterrupted run
-did, and its next action differed in the last bits. A forward also overwrites `qacc_warmstart`,
-the constraint solver's starting point for the next step. So `snapshot` first settles the
-running environment: one mj_forward at the current state, the warm start kept, and the flow state
-sensed again; `restore` ends the same way, with the saved warm start. The run that took the
-checkpoint and every restore of it then continue bit for bit (same state digest after every
-step; `tests/test_guest_dessert_checkpoint_exact.py`). Settling changes no dynamics: the next
-step begins with its own mj_forward at the same state and warm start, so a logged action
-sequence replays to the same digests whether or not checkpoints were taken. What it can change
-is what a scripted skill perceives right after the checkpoint (poses 2 ms fresher), so a skill
-run that takes checkpoints may differ in the last bits from one that takes none.
+**Bit-identical continuation, and a pure observer.** After a control step MuJoCo's derived data
+(body and site poses, contacts, forces) still describe the state *before* the last physics substep:
+mj_step computes them, then integrates. A restore that only rebuilds them at the restored state
+(mj_forward) shows a skill the state 2 ms later than the uninterrupted run did, and its next
+action differs in the last bits. So `snapshot` also keeps the derived data exactly as they are
+(`_derived`: every fixed-size MjData array, the contacts, and the flow state the environment sensed
+from them), and `restore` puts them back after its own mj_forward instead of sensing again. The
+run that took the checkpoint and every restore of it then continue bit for bit (same state digest
+after every step; `tests/test_guest_dessert_checkpoint_exact.py`), and `snapshot` only reads:
+it changes nothing in the running environment, so a skill run that takes checkpoints
+(`guest_dessert_skill_oracle --save-states`) is the same run as one that takes none.
 Also saved: the robosuite clock `cur_time`, the robot's recent-value buffers and the
 observables' sampling state (observations only), and the driver's last `info` and its log.
+
+Versions: 3 (this). 2 was written by a snapshot that first settled the running environment
+(`settle`: one mj_forward, the warm start kept, the flow sensed again), so its restore settles
+too; 1 (no robosuite buffers, no derived data) restores as before, also settling. A settle
+changes no dynamics (the next step begins with its own mj_forward at the same state and warm
+start), only what a scripted skill reads before that step.
 """
 from __future__ import annotations
 
@@ -58,7 +61,14 @@ CHEF_SKIP = ("d", "env", "view", "driver")
 # robosuite's per-robot buffers of recent values (observations; restored for exactness)
 ROBOT_BUFFERS = ("recent_qpos", "recent_actions", "recent_torques", "recent_ee_forcetorques", "recent_ee_pose",
                  "recent_ee_vel", "recent_ee_vel_buffer", "recent_ee_acc")
-VERSION = 2
+# MjData arrays that live in the arena (sized per step: contacts, constraints, islands) or only
+# serve visualisation and profiling: not saved with the fixed-size derived data
+ARENA_PREFIXES = ("efc_", "bvh_", "maxuse_")
+ARENA_PARTS = ("island",)
+SKIP_DATA = ("plugin_data",)
+CONTACT_FIELDS = ("dist", "pos", "frame", "includemargin", "friction", "solref", "solreffriction", "solimp", "mu",
+                  "H", "dim", "geom1", "geom2", "geom", "flex", "elem", "vert", "exclude", "efc_address")
+VERSION = 3
 
 
 def _plain(v, depth=0):
@@ -92,8 +102,8 @@ def raw_env(env):
 
 def settle(env, warmstart=None):
     """mj_forward at the current state, keeping the warm start (or setting `warmstart`), then
-    the flow state sensed afresh: the derived data become a function of the saved state alone
-    (module docstring). Changes no dynamics."""
+    the flow state sensed afresh: the derived data become a function of the saved state alone.
+    Changes no dynamics. Used only to restore version 1 and 2 checkpoints (module docstring)."""
     env = raw_env(env)
     d = env.sim.data._data
     w = np.array(d.qacc_warmstart) if warmstart is None else np.asarray(warmstart)
@@ -101,6 +111,56 @@ def settle(env, warmstart=None):
     d.qacc_warmstart[...] = w
     env._flow_state_at = None
     env._sense_flow()
+
+
+def _derived_names(d):
+    out = []
+    for name in dir(d):
+        if name.startswith("_") or name in SKIP_DATA or name.startswith(ARENA_PREFIXES):
+            continue
+        if any(part in name for part in ARENA_PARTS):
+            continue
+        try:
+            v = getattr(d, name)
+        except Exception:
+            continue
+        if isinstance(v, np.ndarray):
+            out.append(name)
+    return out
+
+
+def _derived(env):
+    """The MjData as the last step left it (module docstring): fixed-size arrays, contacts and the
+    sensed flow state. Read only."""
+    d = env.sim.data._data
+    contact = d.contact
+    out = {"arrays": {k: np.array(getattr(d, k)) for k in _derived_names(d)},
+           "ncon": int(d.ncon),
+           "contacts": {k: np.array(getattr(contact, k)) for k in CONTACT_FIELDS if hasattr(contact, k)}}
+    at = getattr(env, "_flow_state_at", None)
+    out["flow_at"] = at
+    out["flow"] = copy.deepcopy(getattr(env, "_flow_state", None)) if at is not None else None
+    return out
+
+
+def _put_derived(env, saved):
+    """After a restore's mj_forward: the derived data back as the run that took the checkpoint had them."""
+    d = env.sim.data._data
+    for k, v in saved["arrays"].items():
+        target = getattr(d, k, None)
+        if isinstance(target, np.ndarray) and target.shape == v.shape:
+            target[...] = v
+    # contacts sit at the start of the arena; the constraint rows after them are rebuilt by the
+    # next step's mj_forward (they are not read between steps)
+    d.ncon = saved["ncon"]
+    contact = d.contact
+    for k, v in saved["contacts"].items():
+        getattr(contact, k)[...] = v
+    if saved["flow_at"] is not None:
+        env._flow_state = copy.deepcopy(saved["flow"])
+        env._flow_state_at = saved["flow_at"]
+    else:
+        env._flow_state_at = None
 
 
 def _robot_state(env):
@@ -125,8 +185,9 @@ def _observable_state(env):
 
 
 def snapshot(env, skills):
+    """Everything needed to continue from here (module docstring). Reads only: the running
+    environment is left exactly as it was."""
     env = raw_env(env)
-    settle(env)
     snap = skills.driver.snapshot()
     m, d = env.sim.model._model, env.sim.data._data
     snap["version"] = VERSION
@@ -144,14 +205,16 @@ def snapshot(env, skills):
                             "log": copy.deepcopy(getattr(skills.driver, "log", None))}
     snap["robosuite"] = {"cur_time": env.cur_time, "robots": _robot_state(env), "observables": _observable_state(env),
                          "obs_cache": copy.deepcopy(getattr(env, "_obs_cache", None))}
+    snap["derived"] = _derived(env)
     snap["seed"] = env.seed
     return snap
 
 
 def restore(snap, env, skills):
     env = raw_env(env)
-    if snap.get("version") not in (1, VERSION):  # version 1: no robosuite buffers (restored as they are)
-        raise RuntimeError(f"checkpoint version {snap.get('version')}, expected {VERSION}")
+    version = snap.get("version")
+    if version not in (1, 2, VERSION):  # version 1: no robosuite buffers (restored as they are)
+        raise RuntimeError(f"checkpoint version {version}, expected {VERSION}")
     if snap.get("seed") not in (None, env.seed):
         raise RuntimeError(f"checkpoint of seed {snap['seed']} into an environment of seed {env.seed}")
     skills.driver.restore(snap)
@@ -196,7 +259,11 @@ def restore(snap, env, skills):
     view = getattr(skills, "env", None)
     if view is not None and hasattr(view, "_cache"):
         object.__setattr__(view, "_cache", (None, None))
-    settle(env, warmstart=snap["data"]["qacc_warmstart"])
+    if version >= 3:
+        env.sim.forward()  # the arena (contacts, constraint rows) for the restored state and model flags
+        _put_derived(env, snap["derived"])
+    else:  # written by a settling snapshot (version 2) or before the exact restore (version 1)
+        settle(env, warmstart=snap["data"]["qacc_warmstart"])
     return snap
 
 

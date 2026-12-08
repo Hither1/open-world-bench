@@ -17,8 +17,8 @@ yardstick, not an expected length; 0 where two milestones latch in one skill). K
 
 The guest dessert's oracle needs about 150,000 control steps at some 55 ms each, so replaying
 a late prefix takes over two hours. `build` replays the trace once and saves the full state at
-every checkpoint (`states/kNN.pkl`, `owb.scripts.guest_dessert_checkpoint` snapshots, a few
-hundred KB each), checking every row's digest on the way. `restore` then loads that state into
+every checkpoint (`states/kNN.pkl`, `owb.scripts.guest_dessert_checkpoint` snapshots, about
+2 MB each), checking every row's digest on the way. `restore` then loads that state into
 the freshly reset environment instead of replaying: the restore is bit-identical (same state
 digest after every following step as the replay continued; `tests/test_guest_dessert_checkpoints.py`).
 Without `states/` it replays. Either way it checks the initial digest and the digest at the
