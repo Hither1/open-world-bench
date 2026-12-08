@@ -33,13 +33,16 @@ def main():
     p.add_argument("--max-rows", type=int, default=None, help="stop after this many log rows (a preview)")
     p.add_argument("--start-row", type=int, default=0, help="draw frames only from this log row on (all rows are replayed)")
     p.add_argument("--follow", action="store_true", help="render a trace while it is being recorded (as --verify --follow)")
+    p.add_argument("--chain", action="store_true",
+                   help="render a trace recorded segment by segment while it is recorded, from the first segment's "
+                        "directory on through each one's NEXT (as --verify --chain)")
     args = p.parse_args()
 
     import cv2
     import imageio.v2 as imageio
     import contextlib
 
-    from owb.scripts.guest_dessert_skill_oracle import follow_rows, make_env
+    from owb.scripts.guest_dessert_skill_oracle import ChainRows, follow_rows, make_env
 
     trace = Path(args.trace)
     manifest = json.loads((trace / "manifest.json").read_text())
@@ -71,9 +74,13 @@ def main():
         writer.append_data(np.concatenate([bar, img], axis=0))
 
     try:
-        with contextlib.closing(follow_rows(trace) if args.follow else gzip.open(trace / ACTIONS, "rt")) as f:
+        if args.chain:
+            src = ChainRows(trace)
+        else:
+            src = follow_rows(trace) if args.follow else gzip.open(trace / ACTIONS, "rt")
+        with contextlib.closing(src) as f:
             for line in f:
-                row = json.loads(line)
+                row = line if args.chain else json.loads(line)
                 label = f"{row['i']}: {row['skill']}({row['target'][1]}" + (f", {row['destination'][1]})" if row.get("destination") else ")")
                 for native in row["native"]:
                     env.step(np.array(native, dtype=np.float64))
@@ -86,13 +93,16 @@ def main():
                     raise SystemExit(f"replay diverged after row {rows} (skill {row['i']}): no video")
                 if args.max_rows and rows >= args.max_rows:
                     break
+        if args.chain and not args.max_rows:
+            src.check_final()  # every row of the last segment's action log was drawn
+            trace = src.directory
         for _ in range(args.fps):  # a second on the final state
             frame("end")
             frames += 1
     finally:
         writer.close()
         env.close()
-    print(json.dumps(dict(out=args.out, rows=rows, control_steps=steps, frames=frames,
+    print(json.dumps(dict(out=args.out, trace=str(trace), rows=rows, control_steps=steps, frames=frames,
                           seconds=round(frames / args.fps, 1))), flush=True)
 
 
