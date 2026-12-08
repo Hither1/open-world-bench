@@ -2066,13 +2066,42 @@ class GuestChef(FullChef):
         pts = self.env._env.prep.grain_positions()[name]
         return int(self.env._env._in_vessel(pts, vessel).sum())
 
+    def doses_left(self, name):
+        """Doses of `name` still to pour, this one included: a crust to make takes flour and
+        sugar, a saucepan with too little of it (under DOSE_MIN) egg and sugar."""
+        env = self.env._env
+        left = 0
+        if name in ("flour", "sugar"):
+            made = getattr(getattr(env, "mixer", None), "made", {}) or {}
+            left += len(gprep.TART_PANS) - sum(1 for v in made.values() if v.get("kind") == "crust")
+        if name in ("egg", "sugar"):
+            contents = env._sense_flow()["contents"]
+            filled = getattr(getattr(env, "mixer", None), "made", {}) or {}
+            done = {v.get("vessel") for v in filled.values() if v.get("kind") != "crust"}
+            left += sum(1 for sp in gprep.SAUCEPANS
+                        if sp not in done and contents.get(sp, {}).get(name, 0) < gprep.DOSE_MIN)
+        return max(left, 1)
+
+    def dose_for(self, name):
+        """gprep.DOSE grains, or fewer (not under DOSE_MIN) when what is left in the container
+        would not give every dose still to pour that much. The crusts' pours ran over (sugar 22,
+        19, 18 and 13 grains for a dose of 12), the first three fillings took 13 each, and the
+        fourth filling found the sugar empty (seed-1 segment G5, skill 148: 0 grains)."""
+        kept = int(self.env._env._sense_flow()["grains"][name]["kept"])
+        left = self.doses_left(name)
+        if kept >= (gprep.DOSE + 2) * left:
+            return gprep.DOSE
+        dose = max(gprep.DOSE_MIN, min(gprep.DOSE, kept // left - 2))
+        self.d.say(f"{name}: {kept} grains left for {left} doses; pouring {dose}")
+        return dose
+
     def pour_dose(self, name, vessel, back=None):
         """One dose (gprep.DOSE grains) of flour, sugar or egg from its container into `vessel`
         (the bowl or a saucepan), the container set back down at `back` (where it stood).
         FullChef.pour_part does the pour; at least DOSE_MIN grains must land."""
         before = self.grains_in(name, vessel)
         back = tuple(self.d.obj_pos(name)[:2]) if back is None else back
-        share = gprep.DOSE / float(gprep.GRAINS[name]["count"])
+        share = self.dose_for(name) / float(gprep.GRAINS[name]["count"])
         try:
             self.pour_part(name, vessel, share, back)
         except Failed as e:
