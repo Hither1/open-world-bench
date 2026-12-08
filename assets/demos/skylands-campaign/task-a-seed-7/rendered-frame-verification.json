@@ -1,11 +1,11 @@
 {
   "complete": true,
-  "checked_states": 557,
-  "trace_sha256": "8709ce858a4d89d927bd28729d24889ebe1c768783be3221de590c905d7268e9",
+  "checked_states": 890,
+  "trace_sha256": "b3433af744b4ca299cc88cd7a5fbcd614e4411975d92aff5f2d69e32a1c839fe",
   "renderer_report": {
     "blender_version": "4.5.4 LTS",
     "accelerators": [
-      "NVIDIA RTX A6000"
+      "NVIDIA RTX PRO 6000 Blackwell Server Edition"
     ],
     "device": "OPTIX GPU",
     "samples": 64,
@@ -14,16 +14,16 @@
     "denoising": true,
     "max_bounces": 6,
     "render_sources": {
-      "blender_campaign.py": "6e760fd4dde59c27db6a76c60344405d5dd84ea0239a899c2b15a2009f5ad5da",
-      "blender_scene.py": "cc2d0d5fb6566510b406d6bc1bfec753925e173eca0a510ad4d7b7a063d5b27d",
+      "blender_campaign.py": "a193e9ba9253a712ec67ed47923b8da2f01416775ca35ad998cf5635b589fee3",
+      "blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
       "blender_campaign_baked.py": "aacdb64f7c4c7c41f9c922d422e46053bbfe7bae22f9fe354186428885e1232c"
     },
     "ground_cover": {
       "method": "fixed native meshes in one collection instance",
-      "source_instances": 3506380,
-      "triangles": 70127600,
-      "vertices": 140255200,
-      "stored_faces": 39153782,
+      "source_instances": 4352868,
+      "triangles": 87057360,
+      "vertices": 174114720,
+      "stored_faces": 48606401,
       "prototype_triangulation_verified": true,
       "full_geometry": true,
       "distance_culling": false
@@ -34,7 +34,7 @@
         "renderer": {
           "blender_version": "4.5.4 LTS",
           "accelerators": [
-            "NVIDIA RTX A6000"
+            "NVIDIA RTX PRO 6000 Blackwell Server Edition"
           ],
           "device": "OPTIX GPU",
           "samples": 64,
@@ -43,16 +43,16 @@
           "denoising": true,
           "max_bounces": 6,
           "render_sources": {
-            "blender_campaign.py": "6e760fd4dde59c27db6a76c60344405d5dd84ea0239a899c2b15a2009f5ad5da",
-            "blender_scene.py": "cc2d0d5fb6566510b406d6bc1bfec753925e173eca0a510ad4d7b7a063d5b27d",
+            "blender_campaign.py": "a193e9ba9253a712ec67ed47923b8da2f01416775ca35ad998cf5635b589fee3",
+            "blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
             "blender_campaign_baked.py": "aacdb64f7c4c7c41f9c922d422e46053bbfe7bae22f9fe354186428885e1232c"
           },
           "ground_cover": {
             "method": "fixed native meshes in one collection instance",
-            "source_instances": 3506380,
-            "triangles": 70127600,
-            "vertices": 140255200,
-            "stored_faces": 39153782,
+            "source_instances": 4352868,
+            "triangles": 87057360,
+            "vertices": 174114720,
+            "stored_faces": 48606401,
             "prototype_triangulation_verified": true,
             "full_geometry": true,
             "distance_culling": false
@@ -64,7 +64,7 @@
         "renderer": {
           "blender_version": "4.5.4 LTS",
           "accelerators": [
-            "NVIDIA RTX A6000"
+            "NVIDIA RTX PRO 6000 Blackwell Server Edition"
           ],
           "device": "OPTIX GPU",
           "samples": 64,
@@ -73,16 +73,16 @@
           "denoising": true,
           "max_bounces": 6,
           "render_sources": {
-            "blender_campaign.py": "6e760fd4dde59c27db6a76c60344405d5dd84ea0239a899c2b15a2009f5ad5da",
-            "blender_scene.py": "cc2d0d5fb6566510b406d6bc1bfec753925e173eca0a510ad4d7b7a063d5b27d",
+            "blender_campaign.py": "a193e9ba9253a712ec67ed47923b8da2f01416775ca35ad998cf5635b589fee3",
+            "blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
             "blender_campaign_baked.py": "aacdb64f7c4c7c41f9c922d422e46053bbfe7bae22f9fe354186428885e1232c"
           },
           "ground_cover": {
             "method": "fixed native meshes in one collection instance",
-            "source_instances": 3506380,
-            "triangles": 70127600,
-            "vertices": 140255200,
-            "stored_faces": 39153782,
+            "source_instances": 4352868,
+            "triangles": 87057360,
+            "vertices": 174114720,
+            "stored_faces": 48606401,
             "prototype_triangulation_verified": true,
             "full_geometry": true,
             "distance_culling": false

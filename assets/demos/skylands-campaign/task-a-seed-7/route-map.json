@@ -1,0 +1,159 @@
+{
+  "kind": "route map",
+  "world": "skylands",
+  "task": "a",
+  "seed": 7,
+  "file": "route-map.png",
+  "size": [
+    2444,
+    821
+  ],
+  "renderer": "PIL top-down voxel map (diagnostic)",
+  "trace": "actions.jsonl",
+  "actions_sha256": "b3433af744b4ca299cc88cd7a5fbcd614e4411975d92aff5f2d69e32a1c839fe",
+  "initial_digest": "1ba29ede70b94692c88338325a9d4409634519189198c5d793e92b7d7a1ee70e",
+  "replay_verified": true,
+  "map_bounds_metres": [
+    0.0,
+    84.33,
+    1107.49,
+    1201.61
+  ],
+  "layers": [
+    "depths",
+    "surface",
+    "sky"
+  ],
+  "layers_used": [
+    "depths",
+    "surface",
+    "sky"
+  ],
+  "milestones": [
+    {
+      "id": "A01",
+      "title": "Take the observatory commission",
+      "step": 1,
+      "layer": "surface",
+      "x": 177.5,
+      "z": 180.5
+    },
+    {
+      "id": "A02",
+      "title": "Restore the workshop cargo raft",
+      "step": 819,
+      "layer": "surface",
+      "x": 480.21,
+      "z": 204.45
+    },
+    {
+      "id": "A03",
+      "title": "Deliver the practice load",
+      "step": 1561,
+      "layer": "surface",
+      "x": 760.0,
+      "z": 264.47
+    },
+    {
+      "id": "A04",
+      "title": "Open the ascent workshop",
+      "step": 1816,
+      "layer": "surface",
+      "x": 800.28,
+      "z": 340.5
+    },
+    {
+      "id": "A05",
+      "title": "Recover the survey instrument",
+      "step": 2210,
+      "layer": "surface",
+      "x": 960.43,
+      "z": 480.5
+    },
+    {
+      "id": "A06",
+      "title": "Stage the surface return raft",
+      "step": 4854,
+      "layer": "surface",
+      "x": 161.0,
+      "z": 1044.47
+    },
+    {
+      "id": "A07",
+      "title": "Survey the buried works",
+      "step": 6567,
+      "layer": "surface",
+      "x": 997.56,
+      "z": 800.5
+    },
+    {
+      "id": "A08",
+      "title": "Establish the depths staging dock",
+      "step": 10565,
+      "layer": "depths",
+      "x": 857.65,
+      "z": 799.5
+    },
+    {
+      "id": "A09",
+      "title": "Open the vault service entrance",
+      "step": 11564,
+      "layer": "depths",
+      "x": 160.5,
+      "z": 820.36
+    },
+    {
+      "id": "A10",
+      "title": "Extract and secure the navigation core",
+      "step": 11740,
+      "layer": "depths",
+      "x": 237.52,
+      "z": 859.5
+    },
+    {
+      "id": "A11",
+      "title": "Ferry the core through the flooded gallery",
+      "step": 13155,
+      "layer": "depths",
+      "x": 819.82,
+      "z": 864.49
+    },
+    {
+      "id": "A12",
+      "title": "Raise the core to the surface",
+      "step": 13405,
+      "layer": "surface",
+      "x": 870.36,
+      "z": 797.82
+    },
+    {
+      "id": "A13",
+      "title": "Recover the staged raft and ferry the core",
+      "step": 21655,
+      "layer": "surface",
+      "x": 904.09,
+      "z": 1044.46
+    },
+    {
+      "id": "A14",
+      "title": "Raise the core to the observatory",
+      "step": 21758,
+      "layer": "surface",
+      "x": 920.49,
+      "z": 1040.56
+    },
+    {
+      "id": "A15",
+      "title": "Restore navigation service",
+      "step": 21786,
+      "layer": "sky",
+      "x": 920.49,
+      "z": 1040.56
+    }
+  ],
+  "sources": {
+    "owb/render/route_map.py": "c0fa28d97e2e6304f86bd711e6d29f6583ae498e2b069743ed7b21d1ef5f1117",
+    "owb/scripts/route_maps.py": "3db51969d6b90943d01cba9c21b6def1375d6f51a0737c078f5f723b00d0e898",
+    "owb/sim/world_map.py": "d80317815810c0e59dde2976b034ac46d5fc823258ee39364583a59cd1a82310"
+  }
+}

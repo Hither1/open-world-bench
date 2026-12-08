@@ -12,6 +12,11 @@ What the skills do not give away:
   and within range), and take/put/read refuse a closed container. Bundled
   scripted routines that would open or close a door on their own run with the
   door actions disabled, so which door to open stays the model's choice.
+- Where things live. put takes an item into any open drawer, cabinet or the
+  dishwasher whatever its home, and the fridge takes any of the small items (egg cup,
+  flour, sugar, butter, lemon) on the first free shelf spot in a fixed order; tools,
+  vessels, the tart pan and the card are refused there on every seed alike. No
+  refusal names a home.
 - The knob order. turn(knob, up) on a knob out of turn does not move it, and the
   oven sets all three knobs back (off, or on when they were coming down); the
   feedback says so and nothing more.
@@ -40,6 +45,15 @@ ITEM_NAMES = {"flour": "flour bag", "sugar": "sugar bag", "egg": "egg cup", "but
               "lemon": "lemon", "bowl": "bowl", "whisk": "whisk", "saucepan": "saucepan",
               "tart_pan": "tart pan", "knife": "knife", "recipe_card": "recipe card"}
 POUR_SHARE = {"flour": 0.40, "sugar": 0.33, "egg": 0.36}
+# put(item, fridge): the small things the hand takes from the counter with the side grip
+# (and its pitch); any of them goes on the lower shelf, whatever its home. The tools,
+# vessels, tart pan and card are refused for every seed alike (the hand cannot set them
+# down in there), so the answer never depends on where anything lives.
+FRIDGE_PUT = {"egg": 45, "flour": 45, "sugar": 45, "butter": 30, "lemon": 30}
+# places on the lower shelf, tried in this order for every item alike (the first is where the
+# egg cup went before this, so the skill oracle's runs are unchanged); the first free one is used
+FRIDGE_SPOTS = ((4.74, -0.50), (4.60, -0.47), (4.44, -0.50), (4.56, -0.57))
+FRIDGE_SPOT_CLEAR = 0.08  # metres between an occupied spot's centre and another item
 
 
 class Refused(RuntimeError):
@@ -715,6 +729,40 @@ class Skills:
         chef.place("tart_pan", [spot[0], spot[1], z], above=0.12, retreat=(0, -0.03, 0.12))
         self._check_set_down("tart_pan", spot)
 
+    def _fridge_spot(self, name):
+        """The first of FRIDGE_SPOTS with no other item on the lower shelf near it
+        (the same order for every item: the choice never looks at homes)."""
+        d, z0 = self.driver, self.chef.SHELF_Z
+        others = [d.obj_pos(n) for n in self.env.objects if n != name]
+        for spot in FRIDGE_SPOTS:
+            if all(np.hypot(p[0] - spot[0], p[1] - spot[1]) > FRIDGE_SPOT_CLEAR or not z0 - 0.03 < p[2] < z0 + 0.25
+                   for p in others):
+                return spot
+        return None
+
+    def _put_in_fridge(self, name, origin):
+        """put(name, fridge), the fridge open. Refusals are the same whatever the item's home."""
+        if name not in FRIDGE_PUT:
+            raise Refused("the hand cannot set that down in there")
+        if origin != "out":
+            raise Refused("take it out first")
+        spot = self._fridge_spot(name)
+        if spot is None:
+            raise Refused("no room there")
+        chef, d = self.chef, self.driver
+        p = d.obj_pos(name)
+        chef.home()
+        chef.lower_torso()  # the grasp heights on the counter assume the torso down
+        chef.drive(p[0], max(-1.15, p[1] - 0.60))
+        chef.pick(name, FRIDGE_PUT[name], heading="long")
+        chef.carry(fwd=0.42, z=1.18)
+        chef.drive(min(4.48, spot[0] - 0.02), -1.12)
+        z = chef.SHELF_Z - self.env.objects[name].bottom_offset[2] + 0.004
+        chef.place(name, [spot[0], spot[1], z])
+        chef.carry(fwd=0.42, z=1.18)
+        if "fridge" not in self._state()["inside"].get(name, set()):
+            raise _failed(f"the {name} did not go into the fridge: it is at {np.round(d.obj_pos(name), 3)}")
+
     def _check_set_down(self, name, spot, tol=0.10):
         """Raise Failed unless `name` stands on the worktop near `spot`, not in the gripper."""
         p = self.driver.obj_pos(name)
@@ -759,19 +807,7 @@ class Skills:
                 raise Failed(f"the {name} is not on the rack (it is at {np.round(d.obj_pos(name), 3)})")
             chef.to_rack(name)  # checks that it ended up on the rack
         elif where == "fridge":
-            if name != "egg":
-                raise Refused("it does not belong in there")
-            p = d.obj_pos("egg")
-            chef.home()
-            chef.lower_torso()  # the grasp heights on the counter assume the torso down
-            chef.drive(p[0], max(-1.15, p[1] - 0.60))
-            chef.pick("egg", 45, heading="long")
-            chef.carry(fwd=0.42, z=1.18)
-            slot = chef.FRIDGE_SLOTS["egg"]
-            chef.drive(min(4.48, slot[0] - 0.02), -1.12)
-            z = chef.SHELF_Z - self.env.objects["egg"].bottom_offset[2] + 0.004
-            chef.place("egg", [slot[0], slot[1], z])
-            chef.carry(fwd=0.42, z=1.18)
+            self._put_in_fridge(name, origin)
         elif where == "oven_door":
             if name != "tart_pan":
                 raise Refused("it does not fit in the oven")

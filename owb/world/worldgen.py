@@ -522,8 +522,10 @@ def pick_spawn(world: VoxelWorld, f: dict, biome: np.ndarray,
 # ==========================================================================
 # entry point
 # ==========================================================================
-def generate(cfg: WorldConfig) -> WorldGenResult:
-    """Generate a complete world from ``cfg`` (deterministic in ``cfg.seed``)."""
+def generate(cfg: WorldConfig, shape_fields=None) -> WorldGenResult:
+    """Generate a complete world from ``cfg`` (deterministic in ``cfg.seed``).
+    ``shape_fields(cfg, fields)`` may reshape the terrain fields in place before
+    biomes and voxels are derived from them (see owb.world.mainland)."""
     from .presets import apply_preset
     from .structures import add_landmarks
 
@@ -531,6 +533,8 @@ def generate(cfg: WorldConfig) -> WorldGenResult:
     rng = make_rng(derive(cfg.seed, 99))
 
     f = _fields(cfg)
+    if shape_fields is not None:
+        shape_fields(cfg, f)
     biome = _classify_biomes(cfg, f)
 
     world = VoxelWorld(cfg.size_x, cfg.size_y, cfg.size_z, cfg.sea_level)

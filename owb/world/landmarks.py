@@ -63,7 +63,7 @@ def castle_parts(record):
     return parts
 
 
-def place_castle(env, T, G, keep, identity, *, level, low_cap=None, min_rise=12, view=(40.0, 140.0)):
+def place_castle(env, T, G, keep, identity, *, level, low_cap=None, min_rise=12, view=(40.0, 140.0), prefer=None):
     """Find the highest level-able plateau near (but not on) the trails and
     build the castle there. Returns the record or None."""
     from .settlements import local_parts
@@ -80,6 +80,8 @@ def place_castle(env, T, G, keep, identity, *, level, low_cap=None, min_rise=12,
     if not len(cells):
         return None
     score = T[cells[:, 0], cells[:, 1]]-.08*np.abs(d[cells[:, 0], cells[:, 1]]-70)
+    if prefer is not None:
+        score = score+40*prefer[cells[:, 0], cells[:, 1]]   # the keep belongs to the plan's heartland
     x, z = map(int, cells[int(np.argmax(score))])
     lo = (x-CASTLE_FOOT, z-CASTLE_FOOT); hi = (x+CASTLE_FOOT+1, z+CASTLE_FOOT+1)
     floor = int(np.median(T[lo[0]:hi[0], lo[1]:hi[1]]))+1

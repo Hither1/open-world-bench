@@ -1,0 +1,123 @@
+{
+  "verified": true,
+  "seed": 23,
+  "code_commit": "11c0a5cf1807230027e64934d94199e1373ae775",
+  "actions_sha256": "29465c51fc61af0e35a1d2e6249cd55050c54ab30787dc189374217658ba20d5",
+  "success": true,
+  "checked_rows": 99,
+  "checked_control_steps": 63165,
+  "checked_state_digests": true,
+  "checked_milestones_per_skill": true,
+  "final_digest": "b6b15b3e9f66b471ea08f71b1dce01452bf6e11deafcfb2b9ce305df2ecab00f",
+  "milestones_completed": 21,
+  "milestones_required": 21,
+  "memory": {
+    "knob_memory": {
+      "phases": {
+        "up1": {
+          "wrong_turns": 0,
+          "resets": 0,
+          "solved": true,
+          "started_step": 1,
+          "solved_step": 26109,
+          "reached": true,
+          "first_attempt_correct": true,
+          "steps": 26108
+        },
+        "down1": {
+          "wrong_turns": 0,
+          "resets": 0,
+          "solved": true,
+          "started_step": 26109,
+          "solved_step": 27830,
+          "reached": true,
+          "first_attempt_correct": true,
+          "steps": 1721
+        },
+        "up2": {
+          "wrong_turns": 0,
+          "resets": 0,
+          "solved": true,
+          "started_step": 27830,
+          "solved_step": 38434,
+          "reached": true,
+          "first_attempt_correct": true,
+          "steps": 10604
+        },
+        "down2": {
+          "wrong_turns": 0,
+          "resets": 0,
+          "solved": true,
+          "started_step": 38434,
+          "solved_step": 40156,
+          "reached": true,
+          "first_attempt_correct": true,
+          "steps": 1722
+        }
+      },
+      "scored": [
+        "down1",
+        "up2",
+        "down2"
+      ],
+      "first_attempt_correct": {
+        "down1": true,
+        "up2": true,
+        "down2": true
+      },
+      "first_attempt_correct_count": 3,
+      "late_wrong_turns": 0
+    },
+    "working_memory": {
+      "WM-LT1": {
+        "milestone": "knobs_zeroed",
+        "kind": "reverse",
+        "load": 3,
+        "control": false,
+        "solved": true,
+        "attempts": 1,
+        "first_attempt_correct": true,
+        "cue_reads": 1,
+        "first_attempt_delay": {
+          "decisions": null,
+          "control_steps": 1721,
+          "seconds": 86.05
+        },
+        "solve_delay": {
+          "decisions": null,
+          "control_steps": 1721,
+          "seconds": 86.05
+        }
+      },
+      "WM-LT2": {
+        "milestone": "knobs_zeroed_again",
+        "kind": "reverse",
+        "load": 3,
+        "control": false,
+        "solved": true,
+        "attempts": 1,
+        "first_attempt_correct": true,
+        "cue_reads": 1,
+        "first_attempt_delay": {
+          "decisions": null,
+          "control_steps": 1722,
+          "seconds": 86.1
+        },
+        "solve_delay": {
+          "decisions": null,
+          "control_steps": 1722,
+          "seconds": 86.1
+        }
+      }
+    },
+    "spatial_memory": {
+      "milestone": "ingredients_restored",
+      "solved": true,
+      "opens_during_restore": 3,
+      "wrong_opens": 0,
+      "first_open_correct": true
+    }
+  },
+  "replayed_utc": "2026-12-07T22:37:47.763081+00:00",
+  "scope": "Feasibility and deterministic replay of the scripted skill oracle; not evidence of learned planning or memory"
+}

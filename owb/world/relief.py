@@ -146,11 +146,14 @@ def basin_lakes(world, keep, identity, *, count, level, ylo, yhi, distance=30.0,
 
 
 def raise_ground(world, keep, identity, *, ylo, yhi, cap, low_cap=None, low_cap_value=None,
-                 wavelength=1.0, height=1.0, start=8.0, width=(14.0, 36.0)):
-    """Raise natural ground away from ``keep``. Returns (new ground, old ground, mesa weight)."""
+                 wavelength=1.0, height=1.0, start=8.0, width=(14.0, 36.0), plan=None):
+    """Raise natural ground away from ``keep``. Returns (new ground, old ground, mesa weight).
+    ``plan`` (owb.world.mainland.Relief) sets how high each region rises and its ground cover."""
     vox = world.vox
     seed = O.stable_seed("relief", *identity) % 1000003
     U, mesa = landforms(keep.shape, seed, wavelength=wavelength, height=height)
+    if plan is not None:
+        U, mesa = plan.shape_uplift(U, mesa)
     r, _ = ramp(keep, seed, start=start, width=width, wavelength=wavelength)
     G = ground_top(vox, ylo, yhi)
     T = np.rint(G+U*r).astype(int)
@@ -165,6 +168,8 @@ def raise_ground(world, keep, identity, *, ylo, yhi, cap, low_cap=None, low_cap_
     hashv = N.hash_unit(*np.indices(T.shape), seed % 100003)
     meadow = (slope < .9) & (T < cap-4)
     top_block = np.where(meadow, B.GRASS, np.where(slope < 1.4, B.DIRT, np.where(hashv < .25, B.MOSS_STONE, B.STONE)))
+    if plan is not None:
+        top_block = plan.cover(top_block, T-G, slope, hashv)
     strata = mesa > .5
     for y in range(max(ylo, int(G[changed].min())+1) if changed.any() else ylo, int(T.max())+1):
         sel = changed & (y > G) & (y <= T) & (vox[:, y, :] == B.AIR)

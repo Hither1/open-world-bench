@@ -1,0 +1,231 @@
+{
+  "kind": "route map",
+  "world": "skylands",
+  "task": "b",
+  "seed": 7,
+  "file": "route-map.png",
+  "size": [
+    2231,
+    860
+  ],
+  "renderer": "PIL top-down voxel map (diagnostic)",
+  "trace": "actions.jsonl",
+  "actions_sha256": "2deb0d9e085654ed39f9003482742c519507998f9ba3f996fde1da23f70dee41",
+  "initial_digest": "dfdda1d6f6bd85ce6dc8145e26c3e7df7c96800a215c2dc76b50a572d404e035",
+  "replay_verified": true,
+  "map_bounds_metres": [
+    0.0,
+    68.33,
+    1147.23,
+    1377.61
+  ],
+  "layers": [
+    "depths",
+    "surface",
+    "sky"
+  ],
+  "layers_used": [
+    "depths",
+    "surface",
+    "sky"
+  ],
+  "milestones": [
+    {
+      "id": "B01",
+      "title": "Accept the lifeline commission",
+      "step": 1,
+      "layer": "surface",
+      "x": 177.5,
+      "z": 180.5
+    },
+    {
+      "id": "B02",
+      "title": "Commission the training barge",
+      "step": 828,
+      "layer": "surface",
+      "x": 480.21,
+      "z": 204.45
+    },
+    {
+      "id": "B03",
+      "title": "Deliver the independent practice load",
+      "step": 1564,
+      "layer": "surface",
+      "x": 760.0,
+      "z": 264.47
+    },
+    {
+      "id": "B04",
+      "title": "Open the ascent workshop",
+      "step": 1819,
+      "layer": "surface",
+      "x": 800.28,
+      "z": 340.5
+    },
+    {
+      "id": "B05",
+      "title": "Recover the upper depot service kit",
+      "step": 2213,
+      "layer": "surface",
+      "x": 960.43,
+      "z": 480.5
+    },
+    {
+      "id": "B06",
+      "title": "Restore the moving-platform training route",
+      "step": 3462,
+      "layer": "surface",
+      "x": 626.61,
+      "z": 600.5
+    },
+    {
+      "id": "B07",
+      "title": "Retrieve the shuttle survey pack",
+      "step": 4074,
+      "layer": "surface",
+      "x": 326.56,
+      "z": 659.42
+    },
+    {
+      "id": "B08",
+      "title": "Survey the three freight regions",
+      "step": 6387,
+      "layer": "sky",
+      "x": 797.34,
+      "z": 200.5
+    },
+    {
+      "id": "B09",
+      "title": "Distribute the expedition reserves",
+      "step": 8541,
+      "layer": "surface",
+      "x": 217.58,
+      "z": 220.49
+    },
+    {
+      "id": "B10",
+      "title": "Recover the marsh coupling",
+      "step": 9491,
+      "layer": "surface",
+      "x": 961.62,
+      "z": 878.14
+    },
+    {
+      "id": "B11",
+      "title": "Charge the sky shuttle power cell",
+      "step": 10870,
+      "layer": "surface",
+      "x": 140.5,
+      "z": 862.34
+    },
+    {
+      "id": "B12",
+      "title": "Establish the depths freight outpost",
+      "step": 12631,
+      "layer": "depths",
+      "x": 200.5,
+      "z": 997.57
+    },
+    {
+      "id": "B13",
+      "title": "Transport the depths power module",
+      "step": 13925,
+      "layer": "depths",
+      "x": 739.73,
+      "z": 1004.49
+    },
+    {
+      "id": "B14",
+      "title": "Reach the depths regulator gallery",
+      "step": 14182,
+      "layer": "depths",
+      "x": 860.6,
+      "z": 940.5
+    },
+    {
+      "id": "B15",
+      "title": "Restore the depths station",
+      "step": 14812,
+      "layer": "depths",
+      "x": 938.42,
+      "z": 939.5
+    },
+    {
+      "id": "B16",
+      "title": "Deliver the marsh coupling",
+      "step": 23259,
+      "layer": "surface",
+      "x": 899.83,
+      "z": 724.49
+    },
+    {
+      "id": "B17",
+      "title": "Restore the surface station",
+      "step": 23637,
+      "layer": "surface",
+      "x": 955.5,
+      "z": 721.43
+    },
+    {
+      "id": "B18",
+      "title": "Recover the sky station spindle",
+      "step": 27648,
+      "layer": "sky",
+      "x": 934.65,
+      "z": 720.5
+    },
+    {
+      "id": "B19",
+      "title": "Restore the sky station",
+      "step": 27967,
+      "layer": "sky",
+      "x": 900.5,
+      "z": 900.22
+    },
+    {
+      "id": "B20",
+      "title": "Survey the replacement lock approach",
+      "step": 30482,
+      "layer": "surface",
+      "x": 400.48,
+      "z": 1077.65
+    },
+    {
+      "id": "B21",
+      "title": "Recover and fit the reserved coupling",
+      "step": 34546,
+      "layer": "surface",
+      "x": 497.59,
+      "z": 1079.5
+    },
+    {
+      "id": "B22",
+      "title": "Reach the lock service terrace",
+      "step": 34778,
+      "layer": "surface",
+      "x": 614.64,
+      "z": 1080.5
+    },
+    {
+      "id": "B23",
+      "title": "Commission the final cargo lock and barge",
+      "step": 35339,
+      "layer": "surface",
+      "x": 703.85,
+      "z": 1092.49
+    },
+    {
+      "id": "B24",
+      "title": "Deliver the relief shipment",
+      "step": 35816,
+      "layer": "surface",
+      "x": 1019.85,
+      "z": 1164.49
+    }
+  ],
+  "sources": {
+    "owb/render/route_map.py": "c0fa28d97e2e6304f86bd711e6d29f6583ae498e2b069743ed7b21d1ef5f1117",
+    "owb/scripts/route_maps.py": "3db51969d6b90943d01cba9c21b6def1375d6f51a0737c078f5f723b00d0e898",
+    "owb/sim/world_map.py": "d80317815810c0e59dde2976b034ac46d5fc823258ee39364583a59cd1a82310"
+  }
+}

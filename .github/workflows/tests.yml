@@ -1,0 +1,53 @@
+name: Package and benchmark checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.12']
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install development dependencies
+        run: python -m pip install -e '.[dev]'
+      - name: Public API, replay, scoring and task tests
+        run: >-
+          python -m pytest -q -m 'not checkpoint_bank' tests/test_release.py tests/test_framework.py
+          tests/test_minecraft_tasks.py tests/test_lemon_tart.py
+          tests/test_openai_policy.py tests/test_teyvat_shared_world.py
+          tests/test_memory_ladder.py tests/test_wildlands_model.py
+      - name: Build wheel and source distribution
+        run: python -m build
+      - name: Test a clean wheel installation outside the checkout
+        shell: bash
+        run: |
+          python -m venv "$RUNNER_TEMP/owb-wheel-venv"
+          "$RUNNER_TEMP/owb-wheel-venv/bin/python" -m pip install dist/*.whl
+          mkdir -p "$RUNNER_TEMP/owb-wheel-check"
+          cp tools/check_install.py "$RUNNER_TEMP/owb-wheel-check/"
+          cd "$RUNNER_TEMP/owb-wheel-check"
+          "$RUNNER_TEMP/owb-wheel-venv/bin/python" check_install.py
+          "$RUNNER_TEMP/owb-wheel-venv/bin/owb" run --task skylands/bridge-v1 --policy demo --max-steps 45 --output quickstart
+          "$RUNNER_TEMP/owb-wheel-venv/bin/owb" evaluate --suite smoke-v1 --output smoke
+          "$RUNNER_TEMP/owb-wheel-venv/bin/owb" report quickstart smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: distributions-python-${{ matrix.python }}
+          path: dist/*

@@ -1,0 +1,18 @@
+{
+  "id": "smoke-v1",
+  "status": "diagnostic",
+  "description": "Installation and agent-interface checks; not a memory benchmark score.",
+  "seeds": [7],
+  "information_condition": "native_observation",
+  "start": "reset",
+  "memory": "reset_each_episode",
+  "action_protocol": "One agent call produces one native/shared action; no action repetition by the runner.",
+  "model_calls": "Not metered by this generic agent interface.",
+  "recovery": "Unmodified native defaults, serialized in each episode config.json.",
+  "scoring": "Task success where defined; open-ended survival remains unscored. No pooled reward.",
+  "tasks": [
+    {"task": "teyvat/summit-v1", "max_steps": 8},
+    {"task": "wildlands/survival-v1", "max_steps": 8},
+    {"task": "skylands/bridge-v1", "max_steps": 8}
+  ]
+}

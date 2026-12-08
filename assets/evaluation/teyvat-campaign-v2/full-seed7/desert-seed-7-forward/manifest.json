@@ -1,0 +1,165 @@
+{
+  "suite_version": "teyvat-campaign-v2",
+  "task": "desert",
+  "seed": 7,
+  "geography_scale": 2.0,
+  "max_steps": 40000,
+  "reverse": false,
+  "decision_seconds": 0.2,
+  "sources": {
+    "open_world_bench/__init__.py": "bc047c0a05c43151b0d3184ab8cebc29be7b08ec0205b3b6ba43bdbc8d2a0a7d",
+    "open_world_bench/architecture.py": "07715a65eb68862cf0818e437fbe497cba332ceaf7f30227f2c77ba6a2257586",
+    "open_world_bench/camera.py": "a1669aa0d09375f8771d8d601d7f877a441b669fdf7da2ac16bd02528b4cb0b8",
+    "open_world_bench/campaign_env.py": "788b9478041d2d2fd1ff05c3ac7eb0ff69040ca47e60241044becdb2f29ccaca",
+    "open_world_bench/campaign_policy.py": "6afcb241d5c23549dc2767f4f8961fb04c82c246fd2ee6872a624d04bdb82157",
+    "open_world_bench/campaign_tasks.py": "ea830613fc3215af79c86c66a1f4831b1d6d87ded1d599e33a4df4d01ec42eda",
+    "open_world_bench/campaign_world.py": "1c2bbd87ef09508ae2b2cc77b187caa41be2b6c96cf6c36a2365bf3d55b833dc",
+    "open_world_bench/character.py": "89b169a174af06df3307e46f0a824e15bc7b76bd2bb08ae5e8b318da9eddc072",
+    "open_world_bench/elements.py": "04e371edf0579a051409747b33f22c9601c1bf311f47bcb8051531bc95af118b",
+    "open_world_bench/env.py": "611ba97ca5a0896c1e4b99d51f2f9e2f52fbb22213e051f150c80bf143c4137b",
+    "open_world_bench/events.py": "d96d33e798017ae7904efb4ccf36b56993467c7eda5170d7c054403ba931b4ec",
+    "open_world_bench/math3d.py": "0af565bdccfba69c84e2c89c95bd8e6a3d63f4feefcbb92874959e245e22c8af",
+    "open_world_bench/noise.py": "b99ae1f423b8fe311dc69bd43e5d5672563bea95cda6dcc8f39326fed3f3a8fc",
+    "open_world_bench/party.py": "63a5bc0313e517d7724d6e0631fcfc0a144899a2fe46f6bb4c1628b7251c8bef",
+    "open_world_bench/quests/__init__.py": "520b731a0d8d6f3302642dfafa3853f7eff8c652d38cd1b8a1e7c1d0f3af6d56",
+    "open_world_bench/quests/engine.py": "c6db76a69c52667550ca58a32eabb55e6cf98336a389d8111f5be4757aaf0ff6",
+    "open_world_bench/quests/schema.py": "8a745159cc469c48c006c62eefdc53c7fd529cfff193ec660598675140b87ab9",
+    "open_world_bench/render/__init__.py": "bdf55adfb0bae4641ded9669e4693269a648229647ce96e42dc8f3efd480e02c",
+    "open_world_bench/render/anime_assets.py": "fd34449301ad15b3a42092126665d283daf077da8b9227d2e76d96984943db67",
+    "open_world_bench/render/architecture.py": "8df5b2e18fd82339a7223d983160eaf790c59d346aa98bdc10e937919f3ffec7",
+    "open_world_bench/render/assets.py": "11400d9c9ddc0d123d1a471e04aacea1da37df38e76c9afde9dc7ddf5f38cfb9",
+    "open_world_bench/render/base.py": "5b07ca91b3213c3ee3020c7883b9c4c8ce568950e3b7b2132d50a4618810241a",
+    "open_world_bench/render/campaign_assets.py": "2d41bcea960c4573502fef06f1afe1abe45a852c8ee969f2ecdc4daa9423ce39",
+    "open_world_bench/render/figure.py": "06dbe4244d5e1bdd2b0f1e3881bf16b15f479253679d32c275777056b7300d58",
+    "open_world_bench/render/hud.py": "067e00e1c90016e8e553667e0375dc9bf9c0f555dbfd4ed55c5d591b527037ea",
+    "open_world_bench/render/meshes.py": "1911574afcd6954d2d88e11bdbea84b0170b035cd0622a04d6593a3943178f9e",
+    "open_world_bench/render/raster.py": "bdf38b4a6e394242a0a7f13b7f31db3a898662f9873762dbbc30cfaa0a7b4f8a",
+    "open_world_bench/render/soft_renderer.py": "39bf0e2eab5291360616192365b8b8e9567a6e7eaab32222963a0e60bbd118f6",
+    "open_world_bench/render/style.py": "c85c6122f71e260b99650eb95096ae252bb3a8028a0dcd811307c075560bc856",
+    "open_world_bench/scatter.py": "51542646055dc279417940ea34f2bb86942bfd20447742c8e522ea4d66a874f4",
+    "open_world_bench/terrain.py": "0142f368d91d7cb57ad778437cd7b3516ba75aa921c0a051b6f3c016042a9a87",
+    "open_world_bench/world.py": "d4a095ea776d76bf3a8c155a8323a5a8b854f7ac03cf123b35e3697baa26d425",
+    "open_world_bench/world_map.py": "038076722d0efa3b909a4210ad78e62f4d6b94c706aaf7180ecc994707ddb97c",
+    "owb/scripts/teyvat_campaign.py": "ade28472b6068d77dda58323dad7f8a245ebd46e206de0ae2e9020c35f345b14",
+    "owb/render/scene_export.py": "ca75760bedb7609163384324cded7a479842260821a6b6d9a2d77f87202f75df"
+  },
+  "initial_digest": "0f5638085cfa5ff023dd236a5455920692db641abf07e32c5fc8a6d712c617d6",
+  "geometry_digest": "636322d84cb3dc92bd5e375230f442e2b428cc23acd0ddeecb495d21d0d2c2e6",
+  "goal": "Recover the lost star atlas from the sealed Zenith Archive.",
+  "milestones": [
+    {
+      "id": "slate",
+      "title": "Recover the permission slate",
+      "requires": []
+    },
+    {
+      "id": "temple_0_puzzle",
+      "title": "Restore temple 1 circuit",
+      "requires": [
+        "slate"
+      ]
+    },
+    {
+      "id": "temple_0",
+      "title": "Attune temple 1 permission",
+      "requires": [
+        "temple_0_puzzle"
+      ]
+    },
+    {
+      "id": "temple_0_record",
+      "title": "Recover temple 1 star chart",
+      "requires": [
+        "rank_two"
+      ]
+    },
+    {
+      "id": "temple_1_puzzle",
+      "title": "Restore temple 2 circuit",
+      "requires": [
+        "slate"
+      ]
+    },
+    {
+      "id": "temple_1",
+      "title": "Attune temple 2 permission",
+      "requires": [
+        "temple_1_puzzle"
+      ]
+    },
+    {
+      "id": "temple_1_record",
+      "title": "Recover temple 2 star chart",
+      "requires": [
+        "rank_two"
+      ]
+    },
+    {
+      "id": "temple_2_puzzle",
+      "title": "Restore temple 3 circuit",
+      "requires": [
+        "slate"
+      ]
+    },
+    {
+      "id": "temple_2",
+      "title": "Attune temple 3 permission",
+      "requires": [
+        "temple_2_puzzle"
+      ]
+    },
+    {
+      "id": "temple_2_record",
+      "title": "Recover temple 3 star chart",
+      "requires": [
+        "rank_two"
+      ]
+    },
+    {
+      "id": "rank_two",
+      "title": "Upgrade slate clearance",
+      "requires": [
+        "temple_0",
+        "temple_1",
+        "temple_2"
+      ]
+    },
+    {
+      "id": "atlas_key",
+      "title": "Assemble the archive cipher",
+      "requires": [
+        "temple_0_record",
+        "temple_1_record",
+        "temple_2_record"
+      ]
+    },
+    {
+      "id": "zenith_puzzle",
+      "title": "Power the Zenith lock",
+      "requires": [
+        "atlas_key"
+      ]
+    },
+    {
+      "id": "zenith",
+      "title": "Defeat the archive custodian",
+      "requires": [
+        "zenith_puzzle"
+      ]
+    },
+    {
+      "id": "final",
+      "title": "Recover the star atlas",
+      "requires": [
+        "zenith"
+      ]
+    }
+  ],
+  "observation": "Headless zero RGB for logic validation only; final goal plus local text",
+  "controller": "Privileged reference controller; native actions only; no world writes",
+  "artifact_visibility": "Evaluator only: contains hidden graph and state hashes",
+  "runtime": {
+    "python": "3.12.7",
+    "numpy": "2.1.3"
+  }
+}

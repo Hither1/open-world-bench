@@ -42,7 +42,8 @@ def geometry_digest(env):
     for array in (w.terrain.height,w.props.pos,w.props.kind,w.props.scale,w.props.yaw):
         h.update(array.tobytes())
     h.update(json.dumps(plain(dict(buildings=[b.metadata() for b in w.architecture.buildings],
-                                  gates=env.campaign.gates)),sort_keys=True).encode())
+                                  gates=env.campaign.gates,other_region_seals=w.architecture.static,
+                                  island=env.island.metadata())),sort_keys=True).encode())
     return h.hexdigest()
 
 

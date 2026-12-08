@@ -1,0 +1,61 @@
+{
+  "success": true,
+  "failures": [],
+  "completed": 9,
+  "required": 9,
+  "metrics": {
+    "wrong_applications": 0,
+    "blocked_interactions": 0,
+    "quartz_expirations": 0,
+    "cold_damage": 0.0,
+    "distance_metres": 783.1189267860609,
+    "recharge_visits": 0,
+    "archive_revisits": 0,
+    "boss_windows": 0
+  },
+  "scope": "Procedural campaign; native-action feasibility, not a learned-agent score",
+  "actions": 992,
+  "simulated_seconds": 198.3999999999913,
+  "milestone_order": [
+    {
+      "id": "charged_strike",
+      "time": 20.833333
+    },
+    {
+      "id": "lower_2",
+      "time": 27.633333
+    },
+    {
+      "id": "lower_1",
+      "time": 61.433333
+    },
+    {
+      "id": "lower_0",
+      "time": 92.433333
+    },
+    {
+      "id": "ascent",
+      "time": 115.833333
+    },
+    {
+      "id": "upper_2",
+      "time": 149.433333
+    },
+    {
+      "id": "upper_1",
+      "time": 170.033333
+    },
+    {
+      "id": "upper_0",
+      "time": 188.233333
+    },
+    {
+      "id": "final",
+      "time": 198.233333
+    }
+  ],
+  "final_digest": "e487650c49c6521f20edd105da76d9581dc66fddb88dfda80cd9bc8f20df7b91",
+  "actions_sha256": "9759675b4651707839b0983fe27296c0890dc262f27dc18021cb2f6994ac70b9",
+  "geometry_digest": "6822a7f725f4273db858ca12fbb4da6fee4c532ea63c184e2b1a3ab5d9e03d32",
+  "wall_seconds": 15.488351015956141
+}

@@ -1,0 +1,255 @@
+{
+  "source": "assets/demos/skylands-campaign/task-a-seed-7/walkthrough.mp4",
+  "source_sha256": "97e0f33c9c47747310675cfb5dab292601bf7122e424ca8698eabc8489f66214",
+  "source_manifest": "assets/demos/skylands-campaign/task-a-seed-7/video-manifest.json",
+  "processing": "FFmpeg stream copy at keyframes; no video re-encoding or rescaling",
+  "encoded_packet_hashes_match": true,
+  "frames": 7166,
+  "duration": 716.6000000000041,
+  "renderer": {
+    "engine": "Blender Cycles",
+    "device": "OPTIX GPU",
+    "width": 1280,
+    "height": 720,
+    "samples": 64,
+    "denoising": true,
+    "max_bounces": 6,
+    "upscaling": false,
+    "geometry": "exact full-world surfaces",
+    "foliage": "all trees at detail 2; complete high-tier ground-cover instances",
+    "blender_version": "4.5.4 LTS",
+    "accelerators": [
+      "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+    ],
+    "render_sources": {
+      "blender_campaign.py": "a193e9ba9253a712ec67ed47923b8da2f01416775ca35ad998cf5635b589fee3",
+      "blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
+      "blender_campaign_baked.py": "aacdb64f7c4c7c41f9c922d422e46053bbfe7bae22f9fe354186428885e1232c"
+    },
+    "ground_cover": {
+      "method": "fixed native meshes in one collection instance",
+      "source_instances": 4352868,
+      "triangles": 87057360,
+      "vertices": 174114720,
+      "stored_faces": 48606401,
+      "prototype_triangulation_verified": true,
+      "full_geometry": true,
+      "distance_culling": false
+    },
+    "chunks": [
+      {
+        "directory": ".cache/skylands-campaign/final-frames-a-0",
+        "renderer": {
+          "blender_version": "4.5.4 LTS",
+          "accelerators": [
+            "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+          ],
+          "device": "OPTIX GPU",
+          "samples": 64,
+          "width": 1280,
+          "height": 720,
+          "denoising": true,
+          "max_bounces": 6,
+          "render_sources": {
+            "blender_campaign.py": "a193e9ba9253a712ec67ed47923b8da2f01416775ca35ad998cf5635b589fee3",
+            "blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
+            "blender_campaign_baked.py": "aacdb64f7c4c7c41f9c922d422e46053bbfe7bae22f9fe354186428885e1232c"
+          },
+          "ground_cover": {
+            "method": "fixed native meshes in one collection instance",
+            "source_instances": 4352868,
+            "triangles": 87057360,
+            "vertices": 174114720,
+            "stored_faces": 48606401,
+            "prototype_triangulation_verified": true,
+            "full_geometry": true,
+            "distance_culling": false
+          }
+        }
+      },
+      {
+        "directory": ".cache/skylands-campaign/final-frames-a-1",
+        "renderer": {
+          "blender_version": "4.5.4 LTS",
+          "accelerators": [
+            "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+          ],
+          "device": "OPTIX GPU",
+          "samples": 64,
+          "width": 1280,
+          "height": 720,
+          "denoising": true,
+          "max_bounces": 6,
+          "render_sources": {
+            "blender_campaign.py": "a193e9ba9253a712ec67ed47923b8da2f01416775ca35ad998cf5635b589fee3",
+            "blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
+            "blender_campaign_baked.py": "aacdb64f7c4c7c41f9c922d422e46053bbfe7bae22f9fe354186428885e1232c"
+          },
+          "ground_cover": {
+            "method": "fixed native meshes in one collection instance",
+            "source_instances": 4352868,
+            "triangles": 87057360,
+            "vertices": 174114720,
+            "stored_faces": 48606401,
+            "prototype_triangulation_verified": true,
+            "full_geometry": true,
+            "distance_culling": false
+          }
+        }
+      }
+    ]
+  },
+  "encoded_size": [
+    1600,
+    900
+  ],
+  "source_render_size": [
+    1280,
+    720
+  ],
+  "poster": "videos/skylands/reference/task-a-poster.png",
+  "parts": [
+    {
+      "path": "videos/skylands/reference/task-a-part-01.mp4",
+      "start": 0.0,
+      "end": 188.0,
+      "frames": 1880,
+      "bytes": 31354757,
+      "sha256": "434c8aecb41e86960a4afa3b546b2dcdc1557f5e4399c51b17dda8bf25f54aef"
+    },
+    {
+      "path": "videos/skylands/reference/task-a-part-02.mp4",
+      "start": 188.0,
+      "end": 365.2,
+      "frames": 1772,
+      "bytes": 31897655,
+      "sha256": "43e09f2e7dd0bd765cca742e9564794edc6cae6902e25d82dd66fed286b78b88"
+    },
+    {
+      "path": "videos/skylands/reference/task-a-part-03.mp4",
+      "start": 365.2,
+      "end": 552.9,
+      "frames": 1877,
+      "bytes": 23446245,
+      "sha256": "522497b5d9e5c4f0f77ac55f0d9edcdd3ac64ed542ecb0a66bbe99c8c70b3e2d"
+    },
+    {
+      "path": "videos/skylands/reference/task-a-part-04.mp4",
+      "start": 552.9,
+      "end": 716.6,
+      "frames": 1637,
+      "bytes": 37308578,
+      "sha256": "7d637244fb5f29d091cf7548c2b6ef9c50354991313cb1e8e1db8d328a772f9e"
+    }
+  ],
+  "chapters": [
+    {
+      "id": "A01",
+      "title": "Take the observatory commission",
+      "video_seconds": 0,
+      "source_seconds": 0.2,
+      "step": 1
+    },
+    {
+      "id": "A02",
+      "title": "Restore the workshop cargo raft",
+      "video_seconds": 3.0,
+      "source_seconds": 2.600000000000001,
+      "step": 13
+    },
+    {
+      "id": "A03",
+      "title": "Deliver the practice load",
+      "video_seconds": 113.9,
+      "source_seconds": 171.79999999999453,
+      "step": 859
+    },
+    {
+      "id": "A04",
+      "title": "Open the ascent workshop",
+      "video_seconds": 160.8,
+      "source_seconds": 320.2000000000043,
+      "step": 1601
+    },
+    {
+      "id": "A05",
+      "title": "Recover the survey instrument",
+      "video_seconds": 175.7,
+      "source_seconds": 371.2000000000159,
+      "step": 1856
+    },
+    {
+      "id": "A06",
+      "title": "Stage the surface return raft",
+      "video_seconds": 188.0,
+      "source_seconds": 450.0000000000338,
+      "step": 2250
+    },
+    {
+      "id": "A07",
+      "title": "Survey the buried works",
+      "video_seconds": 253.6,
+      "source_seconds": 978.800000000154,
+      "step": 4894
+    },
+    {
+      "id": "A08",
+      "title": "Establish the depths staging dock",
+      "video_seconds": 281.2,
+      "source_seconds": 1321.3999999998937,
+      "step": 6607
+    },
+    {
+      "id": "A09",
+      "title": "Open the vault service entrance",
+      "video_seconds": 436.0,
+      "source_seconds": 2120.9999999991664,
+      "step": 10605
+    },
+    {
+      "id": "A10",
+      "title": "Extract and secure the navigation core",
+      "video_seconds": 456.8,
+      "source_seconds": 2320.7999999989847,
+      "step": 11604
+    },
+    {
+      "id": "A11",
+      "title": "Ferry the core through the flooded gallery",
+      "video_seconds": 462.0,
+      "source_seconds": 2355.9999999989527,
+      "step": 11780
+    },
+    {
+      "id": "A12",
+      "title": "Raise the core to the surface",
+      "video_seconds": 525.5,
+      "source_seconds": 2632.799999998701,
+      "step": 13164
+    },
+    {
+      "id": "A13",
+      "title": "Recover the staged raft and ferry the core",
+      "video_seconds": 559.3,
+      "source_seconds": 2688.99999999865,
+      "step": 13445
+    },
+    {
+      "id": "A14",
+      "title": "Raise the core to the observatory",
+      "video_seconds": 683.8,
+      "source_seconds": 4332.5999999982305,
+      "step": 21663
+    },
+    {
+      "id": "A15",
+      "title": "Restore navigation service",
+      "video_seconds": 706.4,
+      "source_seconds": 4351.7999999983,
+      "step": 21759
+    }
+  ],
+  "playback": "Complete journey sampled with labeled 16x walking / 8x craft travel; 1x mechanisms; annotation pauses, including time to read full clues.",
+  "trace_sha256": "b3433af744b4ca299cc88cd7a5fbcd614e4411975d92aff5f2d69e32a1c839fe",
+  "scope": "Current task in the shared-mainland world, with the working-memory probes."
+}

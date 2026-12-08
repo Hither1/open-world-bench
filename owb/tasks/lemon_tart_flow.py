@@ -71,6 +71,10 @@ KNOB_PHASES = (
     ("down2", "knobs_zeroed_again"),
 )
 SCORED_KNOB_PHASES = ("down1", "up2", "down2")
+# The two working-memory probes of docs/working-memory-probes.md: the knob order
+# the agent found going up (its own cue) is held, then entered in reverse.
+WM_PROBES = (("WM-LT1", "down1", "knobs_zeroed"), ("WM-LT2", "down2", "knobs_zeroed_again"))
+CONTROL_SECONDS = 0.05  # one control step (robosuite control_freq 20)
 POURED = 0.30  # share of a container's grains that has to be in the vessel
 KEPT = 0.10  # share that has to stay in the container
 APART = 0.008  # the two halves of a cut ingredient, metres
@@ -494,6 +498,8 @@ class FlowTracker:
         self._knob_seen = (0, 0)  # (wrong turns, resets) of the knob order at the last update
         self.opens_during_restore = 0
         self.wrong_opens = 0
+        self.first_restore_open = None  # door, right: the first storage door opened during restore
+        self.knob_first_wrong = {}  # knob step -> control step of its first wrong turn
         self._open_before = set()
         self.mixed_in = set()  # ingredients that are now part of the food
         self.success_now = False
@@ -559,6 +565,8 @@ class FlowTracker:
             self.late_wrong_turns += wrong
         else:
             memory = self.knob_memory[phase]
+            if wrong:
+                self.__dict__.setdefault("knob_first_wrong", {}).setdefault(phase, state.get("step"))
             memory["wrong_turns"] += wrong
             memory["resets"] += resets
             if memory["started_step"] is None and phase == "up1":
@@ -596,6 +604,45 @@ class FlowTracker:
             "late_wrong_turns": self.late_wrong_turns,
         }
 
+    def working_memory_summary(self) -> dict:
+        """WM-LT1 and WM-LT2 in the shared summary format (docs/working-memory-probes.md,
+        contract section 7). Evaluator-only.
+
+        The cue is the agent's own: the knob order it found on the way up (up1, or
+        up2 for WM-LT2). An attempt is a wrong turn (it resets the knobs) or the
+        solve. Delays run from the end of that turn-up, in control steps and
+        simulated seconds; `decisions` is the runner's to fill (None here)."""
+        knobs = self.knob_memory_summary()["phases"]
+        first_wrong = getattr(self, "knob_first_wrong", {})
+        cue_phase = {"down1": "up1", "down2": "up2"}
+
+        def delay(step, cue):
+            if step is None or cue is None:
+                return None
+            return dict(decisions=None, control_steps=int(step - cue), seconds=round((step - cue) * CONTROL_SECONDS, 3))
+
+        out = {}
+        for probe, phase, milestone in WM_PROBES:
+            k = knobs[phase]
+            cue = knobs[cue_phase[phase]]["solved_step"]
+            first = first_wrong.get(phase, k["solved_step"])
+            out[probe] = dict(
+                milestone=milestone, kind="reverse", load=3, control=bool(getattr(self, "knob_control", False)),
+                solved=bool(k["solved"]), attempts=int(k["wrong_turns"]) + int(bool(k["solved"])),
+                first_attempt_correct=k["first_attempt_correct"], cue_reads=int(cue is not None),
+                first_attempt_delay=delay(first, cue), solve_delay=delay(k["solved_step"], cue))
+        return out
+
+    def spatial_memory_summary(self) -> dict:
+        """The spatial score (docs/mobile-manipulation-tasks.md): on the way back, is the
+        first door opened one that an unreturned ingredient (or the card) belongs
+        behind? `wrong_opens` counts every other storage door opened during the
+        restore. Evaluator-only."""
+        first = getattr(self, "first_restore_open", None)
+        return dict(milestone="ingredients_restored", solved=bool(self.done["ingredients_restored"]),
+                    opens_during_restore=self.opens_during_restore, wrong_opens=self.wrong_opens,
+                    first_open_correct=None if first is None else bool(first[1]))
+
     def _watch_knobs(self, state):
         values, order = state["knobs"]["values"], list(state["knobs"]["order"])
         on = [k for k in order if values[k] >= KNOB_ON]
@@ -624,8 +671,10 @@ class FlowTracker:
             return
         pending = {self.homes[n] for n in INGREDIENTS if n not in self.mixed_in and not self._stored(state, n)}
         pending.add(self.homes[CARD])
-        for door in new:
+        for door in sorted(new):
             self.opens_during_restore += 1
+            if getattr(self, "first_restore_open", None) is None:
+                self.first_restore_open = (door, door in pending)
             if door not in pending:
                 self.wrong_opens += 1
 
@@ -763,4 +812,6 @@ class FlowTracker:
             "wrong_opens": self.wrong_opens,
             "mixed_in": sorted(self.mixed_in),
             "knob_memory": self.knob_memory_summary(),
+            "working_memory": self.working_memory_summary(),
+            "spatial_memory": self.spatial_memory_summary(),
         }

@@ -50,9 +50,19 @@ frame = env.render()
 env.close()
 ```
 
-`OpenWorldBench/Wildlands-v0` uses a 256 x 80 x 256 world and 128 x 128 images.
-`OpenWorldBench/Wildlands-Small-v0` uses a 96 x 64 x 96 world and 96 x 72 images.
-Pass an `owb.EnvConfig` as `cfg` to customize world, simulation, and rendering.
+Wildlands has **one world**. `OpenWorldBench/Wildlands-v0`, `Wildlands-Small-v0`,
+`wildlands/survival-v1` and the authored tasks A and B all run in the same
+160 x 64 x 160 valley: terrain, river, roads, courtyards and every facility are
+fixed (`WORLD_SEED` and `FACILITIES` in
+[`owb/env/wildlands_reference.py`](../owb/env/wildlands_reference.py)) and do not
+change with the task or the seed. The seed places creatures, drives weather and
+other simulation randomness, and draws task content such as clue values. Without a
+course every facility stands idle; see
+[the reference demos](wildlands-reference-demos.md#world-creatures-and-skills).
+`Wildlands-Small-v0` differs only in its smaller images (96 x 72).
+Pass an `owb.EnvConfig` as `cfg` to customize simulation and rendering; a custom
+`world_cfg` is rejected. The procedural generator behind `owb.env.WildlandsEnv`
+remains as the engine and is used directly by unit tests.
 Set `obs_rgb=False` for faster nonvisual rollouts; `render()` still works.
 
 The default Dict action has these fields:

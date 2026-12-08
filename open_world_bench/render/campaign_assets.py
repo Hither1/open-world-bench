@@ -66,7 +66,9 @@ def add_campaign_fixture(batch, role, pos, yaw, used, version, identity, obj_id)
 
 def add_campaign_seals(batch, world):
     if not hasattr(world,'campaign'): return
-    for i,gate in enumerate(world.architecture.active()):
+    architecture = world.architecture
+    seals = architecture.closed() if hasattr(architecture,'closed') else architecture.active()
+    for i,gate in enumerate(seals):
         center = np.asarray(gate['position'])+(0,gate['size'][1]/2,0)
         batch.current_material = METAL
         batch.box(center,gate['size'],(.19,.40,.51),obj_id=30000+i,emissive=.12)

@@ -176,6 +176,29 @@ def test_cut_moves_the_hand_off_a_large_saucepan_beside_the_lemon():
     assert 0.05 < t < 0.95  # where the environment still counts the cut
 
 
+def _knife_at(chef, name, along, t):
+    """Knife pose with the edge point `t` (0 heel, 1 tip) on the seam of `name`, at its floor."""
+    from owb.tasks import lemon_tart_prep as prep
+    y = np.asarray(along, float) / np.linalg.norm(along)
+    Rk = np.column_stack([np.cross(y, [0.0, 0.0, 1.0]), y, [0.0, 0.0, 1.0]])
+    em = prep.EDGE[0] + t * (prep.EDGE[1] - prep.EDGE[0])
+    p = chef.d.obj_pos(name)
+    edge = np.array([p[0], p[1], p[2] - 0.5 * chef.env.objects[name].size[2]])
+    return edge - Rk @ em, Rk
+
+
+def test_knife_check_sees_the_handle_on_the_tart_pan_rim_and_a_turned_blade_clears_it():
+    # seed 23: the butter set down 2.6 cm short of its spot, 23 cm from the tart pan;
+    # blade along the seam, tip towards the fridge, the handle came down on the rim
+    SIZES["tart_pan"] = ((0.136, 0.136, 0.027), 0.0135)
+    chef = _chef({"butter": (4.074, -0.506, 0.935), "tart_pan": (3.841, -0.466, 0.932)})
+    along = np.array([1.0, 0.0, 0.0])
+    assert chef.knife_hits("butter", *_knife_at(chef, "butter", along, 0.6)) >= chef.GRAZE
+    turned = np.array([np.cos(np.radians(15)), np.sin(np.radians(15)), 0.0])
+    assert chef.knife_hits("butter", *_knife_at(chef, "butter", turned, 0.4)) < chef.GRAZE
+    assert max(abs(a) for a in chef.CUT_TURNS) < 45.0  # inside the lenient cut rule's angle
+
+
 class _Prep:
     def __init__(self, cut):
         self.cut = cut

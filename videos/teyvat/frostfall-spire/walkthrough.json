@@ -1,0 +1,183 @@
+{
+  "task": "summit",
+  "title": "Frostfall Spire",
+  "goal": "Restore the Frostfall Spire at the mountain summit.",
+  "suite_version": "teyvat-campaign-v2",
+  "seed": 7,
+  "geography_scale": 2.0,
+  "trace": "assets/evaluation/teyvat-campaign-v2/full-seed7/summit-seed-7-forward",
+  "trace_actions_sha256": "7dda4d971641bd2ee423db7d232541ebf5b02faff42889f181b4bc1c5a5d53e2",
+  "final_state_digest": "2426a05fc61fd5b2ece06ab457bd46ec680476a74aee4e4dadec3e409614e8a8",
+  "replay_verified": "position, events and state digest at every action",
+  "renderer": {
+    "engine": "CYCLES",
+    "backend": "cycles",
+    "width": 1280,
+    "height": 720,
+    "view": "chase",
+    "samples": 64,
+    "device": "OPTIX",
+    "process": "persistent",
+    "blender": "Blender 4.5.4 LTS",
+    "denoiser": "OPENIMAGEDENOISE",
+    "resolution": [
+      1280,
+      720
+    ],
+    "upscaled": false
+  },
+  "camera": {
+    "view": "chase",
+    "description": "policy orbit camera direction and pivot, boom shortened from 7 m to 5.0 m; presentation only, policy observations unchanged",
+    "boom_metres": 5.0,
+    "fov_y": 58.0
+  },
+  "video": {
+    "file": "walkthrough.mp4",
+    "fps": 10,
+    "frames": 749,
+    "seconds": 74.9,
+    "rendered_states": 520,
+    "action_stride": 5,
+    "time_lapse": 10.0,
+    "holds_seconds": {
+      "start": 1.0,
+      "milestone": 1.5,
+      "action": 0.4,
+      "end": 2.5
+    }
+  },
+  "chapters": [
+    {
+      "milestone": "charged_strike",
+      "title": "Demonstrate a quartz-charged strike",
+      "action": 330,
+      "simulated_seconds": 66.0,
+      "video_seconds": 7.8
+    },
+    {
+      "milestone": "lower_0",
+      "title": "Thaw foothill shard 1",
+      "action": 364,
+      "simulated_seconds": 72.8,
+      "video_seconds": 10.3
+    },
+    {
+      "milestone": "lower_1",
+      "title": "Thaw foothill shard 2",
+      "action": 853,
+      "simulated_seconds": 170.6,
+      "video_seconds": 25.5
+    },
+    {
+      "milestone": "lower_2",
+      "title": "Thaw foothill shard 3",
+      "action": 1255,
+      "simulated_seconds": 251.0,
+      "video_seconds": 37.7
+    },
+    {
+      "milestone": "ascent",
+      "title": "Release the summit wind seal",
+      "action": 1548,
+      "simulated_seconds": 309.6,
+      "video_seconds": 45.0
+    },
+    {
+      "milestone": "upper_0",
+      "title": "Thaw summit shard 1",
+      "action": 1751,
+      "simulated_seconds": 350.2,
+      "video_seconds": 51.8
+    },
+    {
+      "milestone": "upper_1",
+      "title": "Thaw summit shard 2",
+      "action": 2161,
+      "simulated_seconds": 432.2,
+      "video_seconds": 62.7
+    },
+    {
+      "milestone": "upper_2",
+      "title": "Thaw summit shard 3",
+      "action": 2377,
+      "simulated_seconds": 475.4,
+      "video_seconds": 69.7
+    },
+    {
+      "milestone": "final",
+      "title": "Restore the Frostfall Spire",
+      "action": 2436,
+      "simulated_seconds": 487.2,
+      "video_seconds": 72.4
+    }
+  ],
+  "chunks": [
+    {
+      "chunk": 0,
+      "steps": [
+        0,
+        415
+      ],
+      "rendered": 86,
+      "wall_seconds": 466.9
+    },
+    {
+      "chunk": 1,
+      "steps": [
+        420,
+        815
+      ],
+      "rendered": 87,
+      "wall_seconds": 375.5
+    },
+    {
+      "chunk": 2,
+      "steps": [
+        819,
+        1210
+      ],
+      "rendered": 87,
+      "wall_seconds": 435.5
+    },
+    {
+      "chunk": 3,
+      "steps": [
+        1215,
+        1630
+      ],
+      "rendered": 86,
+      "wall_seconds": 357.4
+    },
+    {
+      "chunk": 4,
+      "steps": [
+        1635,
+        2045
+      ],
+      "rendered": 87,
+      "wall_seconds": 278.9
+    },
+    {
+      "chunk": 5,
+      "steps": [
+        2050,
+        2436
+      ],
+      "rendered": 87,
+      "wall_seconds": 272.9
+    }
+  ],
+  "sources": {
+    "owb/scripts/teyvat_walkthrough.py": "9978dba8a7febd6734240b1b5b2f1285a1365e73301c0709665de0a6e609fadc",
+    "owb/render/scene_export.py": "ca75760bedb7609163384324cded7a479842260821a6b6d9a2d77f87202f75df",
+    "owb/render/blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
+    "owb/render/cycles_batch.py": "cbad2360348f5b7092cf25398a8cb7936a6827c1b36a29f37264eaf135f02791",
+    "owb/render/blender_batch.py": "b8e59f0aefc98c0f9a0b2567a482cb3a727a2f232fc3fc3d7fdf18e1731a2f95",
+    "owb/render/pose.py": "71753d60f342b915b7dc366cb16cfe7a384cccf9bac5c2b6a2bd728311ea10c3",
+    "open_world_bench/render/meshes.py": "1911574afcd6954d2d88e11bdbea84b0170b035cd0622a04d6593a3943178f9e",
+    "open_world_bench/campaign_env.py": "788b9478041d2d2fd1ff05c3ac7eb0ff69040ca47e60241044becdb2f29ccaca",
+    "open_world_bench/campaign_world.py": "1c2bbd87ef09508ae2b2cc77b187caa41be2b6c96cf6c36a2365bf3d55b833dc",
+    "open_world_bench/campaign_tasks.py": "ea830613fc3215af79c86c66a1f4831b1d6d87ded1d599e33a4df4d01ec42eda"
+  }
+}

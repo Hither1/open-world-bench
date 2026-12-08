@@ -1,0 +1,418 @@
+{
+  "source": "assets/demos/skylands-campaign/task-b-seed-7/walkthrough.mp4",
+  "source_sha256": "903d2b60047b7eb137597406e6167ecd6e81914e22c266cb49969c2f489e5e07",
+  "source_manifest": "assets/demos/skylands-campaign/task-b-seed-7/video-manifest.json",
+  "processing": "FFmpeg stream copy at keyframes; no video re-encoding or rescaling",
+  "encoded_packet_hashes_match": true,
+  "frames": 15909,
+  "duration": 1590.8999999999912,
+  "renderer": {
+    "engine": "Blender Cycles",
+    "device": "OPTIX GPU",
+    "width": 1280,
+    "height": 720,
+    "samples": 64,
+    "denoising": true,
+    "max_bounces": 6,
+    "upscaling": false,
+    "geometry": "exact full-world surfaces",
+    "foliage": "all trees at detail 2; complete high-tier ground-cover instances",
+    "blender_version": "4.5.4 LTS",
+    "accelerators": [
+      "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+    ],
+    "render_sources": {
+      "blender_campaign.py": "a193e9ba9253a712ec67ed47923b8da2f01416775ca35ad998cf5635b589fee3",
+      "blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
+      "blender_campaign_baked.py": "aacdb64f7c4c7c41f9c922d422e46053bbfe7bae22f9fe354186428885e1232c"
+    },
+    "ground_cover": {
+      "method": "fixed native meshes in one collection instance",
+      "source_instances": 4352868,
+      "triangles": 87057360,
+      "vertices": 174114720,
+      "stored_faces": 48606401,
+      "prototype_triangulation_verified": true,
+      "full_geometry": true,
+      "distance_culling": false
+    },
+    "chunks": [
+      {
+        "directory": ".cache/skylands-campaign/final-frames-b-2",
+        "renderer": {
+          "blender_version": "4.5.4 LTS",
+          "accelerators": [
+            "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+          ],
+          "device": "OPTIX GPU",
+          "samples": 64,
+          "width": 1280,
+          "height": 720,
+          "denoising": true,
+          "max_bounces": 6,
+          "render_sources": {
+            "blender_campaign.py": "a193e9ba9253a712ec67ed47923b8da2f01416775ca35ad998cf5635b589fee3",
+            "blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
+            "blender_campaign_baked.py": "aacdb64f7c4c7c41f9c922d422e46053bbfe7bae22f9fe354186428885e1232c"
+          },
+          "ground_cover": {
+            "method": "fixed native meshes in one collection instance",
+            "source_instances": 4352868,
+            "triangles": 87057360,
+            "vertices": 174114720,
+            "stored_faces": 48606401,
+            "prototype_triangulation_verified": true,
+            "full_geometry": true,
+            "distance_culling": false
+          }
+        }
+      },
+      {
+        "directory": ".cache/skylands-campaign/final-frames-b-5",
+        "renderer": {
+          "blender_version": "4.5.4 LTS",
+          "accelerators": [
+            "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+          ],
+          "device": "OPTIX GPU",
+          "samples": 64,
+          "width": 1280,
+          "height": 720,
+          "denoising": true,
+          "max_bounces": 6,
+          "render_sources": {
+            "blender_campaign.py": "a193e9ba9253a712ec67ed47923b8da2f01416775ca35ad998cf5635b589fee3",
+            "blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
+            "blender_campaign_baked.py": "aacdb64f7c4c7c41f9c922d422e46053bbfe7bae22f9fe354186428885e1232c"
+          },
+          "ground_cover": {
+            "method": "fixed native meshes in one collection instance",
+            "source_instances": 4352868,
+            "triangles": 87057360,
+            "vertices": 174114720,
+            "stored_faces": 48606401,
+            "prototype_triangulation_verified": true,
+            "full_geometry": true,
+            "distance_culling": false
+          }
+        }
+      },
+      {
+        "directory": ".cache/skylands-campaign/final-frames-b-3",
+        "renderer": {
+          "blender_version": "4.5.4 LTS",
+          "accelerators": [
+            "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+          ],
+          "device": "OPTIX GPU",
+          "samples": 64,
+          "width": 1280,
+          "height": 720,
+          "denoising": true,
+          "max_bounces": 6,
+          "render_sources": {
+            "blender_campaign.py": "a193e9ba9253a712ec67ed47923b8da2f01416775ca35ad998cf5635b589fee3",
+            "blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
+            "blender_campaign_baked.py": "aacdb64f7c4c7c41f9c922d422e46053bbfe7bae22f9fe354186428885e1232c"
+          },
+          "ground_cover": {
+            "method": "fixed native meshes in one collection instance",
+            "source_instances": 4352868,
+            "triangles": 87057360,
+            "vertices": 174114720,
+            "stored_faces": 48606401,
+            "prototype_triangulation_verified": true,
+            "full_geometry": true,
+            "distance_culling": false
+          }
+        }
+      },
+      {
+        "directory": ".cache/skylands-campaign/final-frames-b-4",
+        "renderer": {
+          "blender_version": "4.5.4 LTS",
+          "accelerators": [
+            "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+          ],
+          "device": "OPTIX GPU",
+          "samples": 64,
+          "width": 1280,
+          "height": 720,
+          "denoising": true,
+          "max_bounces": 6,
+          "render_sources": {
+            "blender_campaign.py": "a193e9ba9253a712ec67ed47923b8da2f01416775ca35ad998cf5635b589fee3",
+            "blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
+            "blender_campaign_baked.py": "aacdb64f7c4c7c41f9c922d422e46053bbfe7bae22f9fe354186428885e1232c"
+          },
+          "ground_cover": {
+            "method": "fixed native meshes in one collection instance",
+            "source_instances": 4352868,
+            "triangles": 87057360,
+            "vertices": 174114720,
+            "stored_faces": 48606401,
+            "prototype_triangulation_verified": true,
+            "full_geometry": true,
+            "distance_culling": false
+          }
+        }
+      }
+    ]
+  },
+  "encoded_size": [
+    1600,
+    900
+  ],
+  "source_render_size": [
+    1280,
+    720
+  ],
+  "poster": "videos/skylands/reference/task-b-poster.png",
+  "parts": [
+    {
+      "path": "videos/skylands/reference/task-b-part-01.mp4",
+      "start": 0.0,
+      "end": 189.2,
+      "frames": 1892,
+      "bytes": 31385330,
+      "sha256": "f988caf598dab04b85fbdf36ac506a739ceda6715fda541b817eaa268d04be77"
+    },
+    {
+      "path": "videos/skylands/reference/task-b-part-02.mp4",
+      "start": 189.2,
+      "end": 374.8,
+      "frames": 1856,
+      "bytes": 31008266,
+      "sha256": "c5d81642942bf13ed99b694e63358082480bf6437ed0964e023d098eab154090"
+    },
+    {
+      "path": "videos/skylands/reference/task-b-part-03.mp4",
+      "start": 374.8,
+      "end": 540.0,
+      "frames": 1652,
+      "bytes": 41062612,
+      "sha256": "c9c731c8ca446f279ceb9fdd42cbf320a8785b7755ca5942ab4ddcc376b8638a"
+    },
+    {
+      "path": "videos/skylands/reference/task-b-part-04.mp4",
+      "start": 540.0,
+      "end": 739.1,
+      "frames": 1991,
+      "bytes": 31254211,
+      "sha256": "954523e7402275722aa3a482bb565e8b166ee323cf1043be93b3aae9f3e36ba1"
+    },
+    {
+      "path": "videos/skylands/reference/task-b-part-05.mp4",
+      "start": 739.1,
+      "end": 914.1,
+      "frames": 1750,
+      "bytes": 25192837,
+      "sha256": "d0900c2665d2a1f09a4d862df3cae4efc4edfc87d76915c42a2e00f1652c9d6d"
+    },
+    {
+      "path": "videos/skylands/reference/task-b-part-06.mp4",
+      "start": 914.1,
+      "end": 1089.1,
+      "frames": 1750,
+      "bytes": 26520920,
+      "sha256": "353bae35227a6fb7ebe4da019de22debde3e807cb73bc02a7a6f69d90f0796aa"
+    },
+    {
+      "path": "videos/skylands/reference/task-b-part-07.mp4",
+      "start": 1089.1,
+      "end": 1278.7,
+      "frames": 1896,
+      "bytes": 37512309,
+      "sha256": "8de9ad77b8d4ae0b10dbb1601105982d0c4fc0180169383df3fb92e2d8a54ecf"
+    },
+    {
+      "path": "videos/skylands/reference/task-b-part-08.mp4",
+      "start": 1278.7,
+      "end": 1446.9,
+      "frames": 1682,
+      "bytes": 37531476,
+      "sha256": "4221e6ac4ed3ec0dabb5d854d05e0453e8cc36e14499e24c21a8a01df85eec2d"
+    },
+    {
+      "path": "videos/skylands/reference/task-b-part-09.mp4",
+      "start": 1446.9,
+      "end": 1590.9,
+      "frames": 1440,
+      "bytes": 22240648,
+      "sha256": "32c835785af2df1107dba4b61b1b86bfa0f381e3af30c5215caf9448a7d92b3f"
+    }
+  ],
+  "chapters": [
+    {
+      "id": "B01",
+      "title": "Accept the lifeline commission",
+      "video_seconds": 0,
+      "source_seconds": 0.2,
+      "step": 1
+    },
+    {
+      "id": "B02",
+      "title": "Commission the training barge",
+      "video_seconds": 4.5,
+      "source_seconds": 2.600000000000001,
+      "step": 13
+    },
+    {
+      "id": "B03",
+      "title": "Deliver the independent practice load",
+      "video_seconds": 117.5,
+      "source_seconds": 173.59999999999442,
+      "step": 868
+    },
+    {
+      "id": "B04",
+      "title": "Open the ascent workshop",
+      "video_seconds": 164.2,
+      "source_seconds": 320.80000000000445,
+      "step": 1604
+    },
+    {
+      "id": "B05",
+      "title": "Recover the upper depot service kit",
+      "video_seconds": 179.1,
+      "source_seconds": 371.80000000001604,
+      "step": 1859
+    },
+    {
+      "id": "B06",
+      "title": "Restore the moving-platform training route",
+      "video_seconds": 191.4,
+      "source_seconds": 450.60000000003396,
+      "step": 2253
+    },
+    {
+      "id": "B07",
+      "title": "Retrieve the shuttle survey pack",
+      "video_seconds": 225.3,
+      "source_seconds": 700.4000000000907,
+      "step": 3502
+    },
+    {
+      "id": "B08",
+      "title": "Survey the three freight regions",
+      "video_seconds": 244.3,
+      "source_seconds": 822.8000000001185,
+      "step": 4114
+    },
+    {
+      "id": "B09",
+      "title": "Distribute the expedition reserves",
+      "video_seconds": 285.0,
+      "source_seconds": 1285.3999999999264,
+      "step": 6427
+    },
+    {
+      "id": "B10",
+      "title": "Recover the marsh coupling",
+      "video_seconds": 357.6,
+      "source_seconds": 1708.3999999995417,
+      "step": 8542
+    },
+    {
+      "id": "B11",
+      "title": "Charge the sky shuttle power cell",
+      "video_seconds": 554.4,
+      "source_seconds": 1899.5999999993678,
+      "step": 9498
+    },
+    {
+      "id": "B12",
+      "title": "Establish the depths freight outpost",
+      "video_seconds": 755.3,
+      "source_seconds": 2174.9999999991173,
+      "step": 10875
+    },
+    {
+      "id": "B13",
+      "title": "Transport the depths power module",
+      "video_seconds": 867.8,
+      "source_seconds": 2534.1999999987906,
+      "step": 12671
+    },
+    {
+      "id": "B14",
+      "title": "Reach the depths regulator gallery",
+      "video_seconds": 924.9,
+      "source_seconds": 2792.9999999985553,
+      "step": 13965
+    },
+    {
+      "id": "B15",
+      "title": "Restore the depths station",
+      "video_seconds": 932.3,
+      "source_seconds": 2844.3999999985085,
+      "step": 14222
+    },
+    {
+      "id": "B16",
+      "title": "Deliver the marsh coupling",
+      "video_seconds": 954.9,
+      "source_seconds": 2970.399999998394,
+      "step": 14852
+    },
+    {
+      "id": "B17",
+      "title": "Restore the surface station",
+      "video_seconds": 1258.7,
+      "source_seconds": 4653.399999999398,
+      "step": 23267
+    },
+    {
+      "id": "B18",
+      "title": "Recover the sky station spindle",
+      "video_seconds": 1288.9,
+      "source_seconds": 4735.399999999696,
+      "step": 23677
+    },
+    {
+      "id": "B19",
+      "title": "Restore the sky station",
+      "video_seconds": 1368.0,
+      "source_seconds": 5537.600000002614,
+      "step": 27688
+    },
+    {
+      "id": "B20",
+      "title": "Survey the replacement lock approach",
+      "video_seconds": 1380.9,
+      "source_seconds": 5601.400000002846,
+      "step": 28007
+    },
+    {
+      "id": "B21",
+      "title": "Recover and fit the reserved coupling",
+      "video_seconds": 1433.9,
+      "source_seconds": 6104.400000004676,
+      "step": 30522
+    },
+    {
+      "id": "B22",
+      "title": "Reach the lock service terrace",
+      "video_seconds": 1496.7,
+      "source_seconds": 6917.200000007633,
+      "step": 34586
+    },
+    {
+      "id": "B23",
+      "title": "Commission the final cargo lock and barge",
+      "video_seconds": 1522.2,
+      "source_seconds": 6963.600000007802,
+      "step": 34818
+    },
+    {
+      "id": "B24",
+      "title": "Deliver the relief shipment",
+      "video_seconds": 1576.0,
+      "source_seconds": 7071.800000008196,
+      "step": 35359
+    }
+  ],
+  "playback": "Complete journey sampled with labeled 16x walking / 8x craft travel; 1x mechanisms; annotation pauses, including time to read full clues.",
+  "trace_sha256": "2deb0d9e085654ed39f9003482742c519507998f9ba3f996fde1da23f70dee41",
+  "scope": "Current task in the shared-mainland world, with the working-memory probes."
+}

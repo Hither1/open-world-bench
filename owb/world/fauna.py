@@ -87,9 +87,10 @@ def populate(world, course, identity, *, sea_level, heights=None, monster_cleara
     for k, den in enumerate(camps):
         kinds = camp_kinds[k]
         den_pos = at(den)
-        near = [c for c in camp_cells if 1.5 <= np.hypot(*(c - den)) <= 4.5]
+        ring = np.hypot(*(camp_cells - den).T)
+        near = camp_cells[(ring >= 1.5) & (ring <= 4.5)]
         for j, kind in enumerate(kinds):
-            cell = near[int(rng.integers(len(near)))] if near else den
+            cell = near[int(rng.integers(len(near)))] if len(near) else den
             spawns.append(dict(kind=kind, pos=at(cell), home=(den_pos[0], den_pos[2]), den=den_pos,
                                day_active=(j == 0 and kind != "stalker"), roam=6.0))
     taken = list(camps)
