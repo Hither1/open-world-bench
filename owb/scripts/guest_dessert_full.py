@@ -1866,7 +1866,13 @@ class GuestChef(FullChef):
             return np.array([b["x0"] + self.FRIDGE_POT_LEFT + r + k * self.FRIDGE_POT_PITCH, b["front"] + 0.03 + r])
         b = self.shelf_box()
         mid = 0.5 * (b["x0"] + b["x1"])
-        return np.array([mid + (k - 1.5) * self.FRIDGE_TART_PITCH, b["front"] + self.FRIDGE_TART_DEPTH])
+        # the last (rightmost) slot 2.5 cm in from the row: at the centred x the pan, slid in by
+        # its right wall, caught at the shelf front, tilted up 56 deg and fell (G8, skill 173);
+        # 1.5-3.5 cm in, 3 of 3 went in
+        x = mid + (k - 1.5) * self.FRIDGE_TART_PITCH - (self.FRIDGE_TART_LAST_IN if k == 3 else 0.0)
+        return np.array([x, b["front"] + self.FRIDGE_TART_DEPTH])
+
+    FRIDGE_TART_LAST_IN = 0.025
 
     FRIDGE_POT_TORSO = 0.25  # the upper shelf is 0.30 m above the lower one
 
