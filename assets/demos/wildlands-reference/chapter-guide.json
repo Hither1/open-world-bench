@@ -15,109 +15,109 @@
         "id": "A02",
         "title": "Restore the workshop lift",
         "start_seconds": 3.0,
-        "action_start": 52,
-        "simulation_start": 10.399999999999979,
-        "end_seconds": 21.0,
+        "action_start": 17,
+        "simulation_start": 3.4000000000000017,
+        "end_seconds": 27.6,
         "memory_role": "Learn support and release",
         "instruction": "Observe the empty-load brake trip. Engage the brake, magnetically place one slab on the cradle, drop it so its mass is supported, then release. Wait for stable opening."
       },
       {
         "id": "A03",
         "title": "Reach the thermal gallery",
-        "start_seconds": 21.0,
-        "action_start": 143,
-        "simulation_start": 28.600000000000136,
-        "end_seconds": 33.0,
+        "start_seconds": 27.6,
+        "action_start": 140,
+        "simulation_start": 28.000000000000128,
+        "end_seconds": 42.6,
         "memory_role": "Learn a safe updraft",
         "instruction": "Read the local shaft instructions. Open the vent, ignite the sheltered heat source, jump and deploy the glider into the updraft. Land on the upper gallery."
       },
       {
         "id": "A04",
         "title": "Open the practice gate",
-        "start_seconds": 33.0,
-        "action_start": 328,
-        "simulation_start": 65.60000000000055,
-        "end_seconds": 48.0,
+        "start_seconds": 42.6,
+        "action_start": 326,
+        "simulation_start": 65.20000000000057,
+        "end_seconds": 57.6,
         "memory_role": "Practice support and release",
         "instruction": "Use the same device-family meanings on the second gate. Brake first; establish the required supported load, then release and verify the gate opens."
       },
       {
         "id": "A05",
         "title": "Recover the salvage kit",
-        "start_seconds": 48.0,
-        "action_start": 424,
-        "simulation_start": 84.79999999999946,
-        "end_seconds": 60.0,
+        "start_seconds": 57.6,
+        "action_start": 397,
+        "simulation_start": 79.39999999999976,
+        "end_seconds": 75.6,
         "memory_role": "Practice a safe updraft",
         "instruction": "Open the new shaft vent, enable sheltered heat, and glide to the elevated gallery. Landing awards the salvage kit."
       },
       {
         "id": "A06",
         "title": "Survey the valley",
-        "start_seconds": 60.0,
-        "action_start": 516,
-        "simulation_start": 103.19999999999841,
-        "end_seconds": 63.0,
+        "start_seconds": 75.6,
+        "action_start": 499,
+        "simulation_start": 99.7999999999986,
+        "end_seconds": 81.0,
         "memory_role": "Remember a calibration",
         "instruction": "Inspect the survey source. Save the seeded intake calibration mark and the depot bearings for later use."
       },
       {
         "id": "A07",
         "title": "Obtain the replacement regulator",
-        "start_seconds": 63.0,
-        "action_start": 556,
-        "simulation_start": 111.19999999999796,
-        "end_seconds": 66.0,
+        "start_seconds": 81.0,
+        "action_start": 649,
+        "simulation_start": 129.7999999999969,
+        "end_seconds": 84.0,
         "memory_role": "Intervening work",
         "instruction": "Bring the salvage kit to the supply locker. Exchange it for the replacement regulator and cache key."
       },
       {
         "id": "A08",
         "title": "Retrieve the cached handle",
-        "start_seconds": 66.0,
-        "action_start": 599,
-        "simulation_start": 119.79999999999747,
-        "end_seconds": 69.0,
+        "start_seconds": 84.0,
+        "action_start": 661,
+        "simulation_start": 132.19999999999678,
+        "end_seconds": 95.4,
         "memory_role": "Retrieve the earlier location",
         "instruction": "Return to the cache identified at A01. Spend the key from A07 to obtain the service handle."
       },
       {
         "id": "A09",
         "title": "Open the intake housing",
-        "start_seconds": 69.0,
-        "action_start": 699,
-        "simulation_start": 139.79999999999634,
-        "end_seconds": 84.0,
+        "start_seconds": 95.4,
+        "action_start": 839,
+        "simulation_start": 167.79999999999475,
+        "end_seconds": 115.8,
         "memory_role": "Recall support and release",
         "instruction": "At the intake housing, engage the brake and build the larger supported load with two slabs. Release only when the gauge is correct; verify stable opening."
       },
       {
         "id": "A10",
         "title": "Reach the intake gallery",
-        "start_seconds": 84.0,
-        "action_start": 804,
-        "simulation_start": 160.79999999999515,
-        "end_seconds": 96.0,
+        "start_seconds": 115.8,
+        "action_start": 961,
+        "simulation_start": 192.19999999999337,
+        "end_seconds": 130.8,
         "memory_role": "Recall a safe updraft",
         "instruction": "Establish a sheltered draft in rainy weather. Jump, glide through the shaft, and land on the intake gallery."
       },
       {
         "id": "A11",
         "title": "Repair and calibrate the intake",
-        "start_seconds": 96.0,
-        "action_start": 830,
-        "simulation_start": 165.99999999999486,
-        "end_seconds": 108.0,
+        "start_seconds": 130.8,
+        "action_start": 1000,
+        "simulation_start": 199.99999999999292,
+        "end_seconds": 142.8,
         "memory_role": "Combine parts and remembered facts",
         "instruction": "Install both the regulator and service handle. Select the calibration from A06, engage the intake, and maintain valid operation for five simulated seconds. The road drains."
       },
       {
         "id": "A12",
         "title": "Reopen the pass and report",
-        "start_seconds": 108.0,
-        "action_start": 960,
-        "simulation_start": 191.99999999999338,
-        "end_seconds": 114.0,
+        "start_seconds": 142.8,
+        "action_start": 1074,
+        "simulation_start": 214.79999999999208,
+        "end_seconds": 153.6,
         "memory_role": "Verify the outcome",
         "instruction": "Walk through the drained road from its south side to its north side, then report at Reedbank while the intake remains operational."
       }
@@ -127,10 +127,10 @@
       "task": "a",
       "seed": 7,
       "controller": "privileged native-action reference policy",
-      "initial_digest": "1407b1741fe4f0f0d860ce0c826f5d1eda9cc86229b712276d445b357602c315",
-      "final_digest": "c9b74748eae458e8b656b79185294c1207c5e1ee67aff4c9d4814d0ea1d1a1fa",
-      "decisions": 1062,
-      "simulated_seconds": 212.39999999999222,
+      "initial_digest": "92a9a3828db02e5a54ea6dd55b54878b3b743c96e5c70054565df7b433427d5d",
+      "final_digest": "86667e4cbb012ffd16dd7ef6632c9f49a05cdf483a64a11a5d80399c25df7ea4",
+      "decisions": 1131,
+      "simulated_seconds": 226.19999999999143,
       "milestones": [
         {
           "id": "A01",
@@ -139,65 +139,69 @@
         },
         {
           "id": "A02",
-          "step": 93,
-          "seconds": 18.6
+          "step": 106,
+          "seconds": 21.2
         },
         {
           "id": "A03",
-          "step": 166,
-          "seconds": 33.2
+          "step": 266,
+          "seconds": 53.2
         },
         {
           "id": "A04",
-          "step": 385,
-          "seconds": 77.0
+          "step": 386,
+          "seconds": 77.2
         },
         {
           "id": "A05",
-          "step": 449,
-          "seconds": 89.8
+          "step": 461,
+          "seconds": 92.2
         },
         {
           "id": "A06",
-          "step": 516,
-          "seconds": 103.2
+          "step": 522,
+          "seconds": 104.4
         },
         {
           "id": "A07",
-          "step": 556,
-          "seconds": 111.2
+          "step": 649,
+          "seconds": 129.8
         },
         {
           "id": "A08",
-          "step": 599,
-          "seconds": 119.8
+          "step": 812,
+          "seconds": 162.4
         },
         {
           "id": "A09",
-          "step": 764,
-          "seconds": 152.8
+          "step": 948,
+          "seconds": 189.6
         },
         {
           "id": "A10",
-          "step": 829,
-          "seconds": 165.8
+          "step": 999,
+          "seconds": 199.8
         },
         {
           "id": "A11",
-          "step": 856,
-          "seconds": 171.2
+          "step": 1026,
+          "seconds": 205.2
         },
         {
           "id": "A12",
-          "step": 1062,
-          "seconds": 212.4
+          "step": 1131,
+          "seconds": 226.2
         }
       ],
       "required": 12,
       "success": true,
       "events": {
         "clue_exposed": 4,
+        "npc_denned": 6,
         "milestone_complete": 12,
+        "horse_calmed": 1,
+        "mounted": 9,
+        "dismounted": 9,
         "brake_trip": 1,
         "counterweight_control": 6,
         "magnetic_grip": 5,
@@ -207,17 +211,23 @@
         "thermal_control": 6,
         "jump": 3,
         "updraft": 6,
-        "land": 6,
+        "land": 9,
         "thermal_landed": 3,
+        "apple_fell": 7,
+        "riding_improved": 2,
+        "wm_cue_read": 1,
+        "wm_entry": 4,
+        "wm_attempt": 1,
         "item_exchange": 2,
-        "freezing": 127,
+        "npc_emerged": 6,
+        "equip": 1,
         "parts_installed": 1,
         "calibration_selected": 1,
         "intake_engaged": 1,
         "road_drained": 1,
         "completion_signal": 1
       },
-      "health": 21.416718596852824,
+      "health": 24.0,
       "limitations": [
         "Compact authored course within procedural Wildlands terrain; shortened travel, not the full long-duration benchmark.",
         "Privileged reference controller; no claim that an agent learned skills or retained memories.",
@@ -227,22 +237,88 @@
         "Training procedures are readable local instructions plus observable practice, not a separately animated teacher.",
         "Role mappings, material/shape transfer variants, regional temperature exposure, and learning-from-memory ablations remain incomplete.",
         "Repair parts use a separate persistent satchel; ordinary food uses native inventory and cooking.",
-        "The road and bridge really change voxel collision; no controller teleportation or direct completion edits."
+        "The road and bridge really change voxel collision; no controller teleportation or direct completion edits.",
+        "Working-memory probes WM-WA07, WM-WB11 and WM-WB15 are physical requirements of A07, B11 and B15; the controller reads each cue from the observation text at its source and keeps it in its own memory."
       ],
-      "sources": {
-        "owb/env/wildlands_reference.py": "8a922f80c60d3cae44b301e9ba3a78f07aaa625bccc54b9f6a8742c8df7ce9d0",
-        "owb/bench/baselines/wildlands_reference.py": "56233588131268b3a7cf9c39eb674da75ac7a8fd0b990c74dac3b38f787b49a0",
-        "owb/scripts/wildlands_reference.py": "ad82802688beadf456c65be82d755ee9886de24ad34645eae855af77d29efc8c",
-        "owb/env/wildlands.py": "0cb824ae48ebbe96bf3d944a5f01af4516743bfe797c902884229c4930cc7cd4",
-        "owb/physics/character.py": "d50248592907b56e762033542196ea223d66477275edc6cc4115eb3f48ed1446",
-        "owb/physics/bodies.py": "96236eb54d2f78bd4b953f8f5b28bfb6bcf2762e6c9bcbea1385b8013e4a4276",
-        "owb/physics/elements.py": "7da9a13c25d896a161a542bdb57a34ca701187246e23ab9f0ee4dc37d198116f",
-        "owb/render/scene_export.py": "9a55c5828aa06b8b4c76061d829c80e6c1362e73d0a60de8dc895531f58811b1",
-        "owb/render/blender_scene.py": "6fe39a6dd60be83835282add386ceab964c4ed889f903cb2228ad85b6973ca85",
-        "owb/render/presentation.py": "35e99fc90b441c957bbf4a9e26da709820a0bd316ad6386bd1d323b416532aec",
-        "owb/render/video.py": "f908ca8ff1f34acf473cbc16e64d28a013521fd659386687190d7505e10939c0"
+      "working_memory": {
+        "WM-WA07": {
+          "milestone": "A07",
+          "kind": "hold",
+          "load": 4,
+          "control": false,
+          "solved": true,
+          "attempts": 1,
+          "first_attempt_correct": true,
+          "cue_reads": 1,
+          "first_attempt_delay": {
+            "decisions": 122,
+            "seconds": 24.4
+          },
+          "solve_delay": {
+            "decisions": 122,
+            "seconds": 24.4
+          }
+        }
       },
-      "actions_sha256": "c2ba2e73507a9b77d62fdc4bcd86a5f84dbcdb0169300c555162f2fa470e2933",
+      "working_memory_layout": {
+        "WM-WA07": {
+          "milestone": "A07",
+          "kind": "hold",
+          "load": 4,
+          "source": [
+            130.5,
+            30.0,
+            58.5
+          ],
+          "use_site": [
+            119.05,
+            33.175,
+            63.5
+          ],
+          "straight_line_m": 12.89,
+          "items": [
+            "6",
+            "4",
+            "5",
+            "8"
+          ],
+          "expected": [
+            "6",
+            "4",
+            "5",
+            "8"
+          ],
+          "cue": "Depot dispatch board: the stores locker code is 6 4 5 8. Key it in on the locker keypad inside the stores room.",
+          "control": false
+        }
+      },
+      "sources": {
+        "owb/env/wildlands_reference.py": "a0ab076a996804ddd5dd4eed9fa27f641ef98f5fd8772a0581c05336b20261de",
+        "owb/bench/baselines/wildlands_reference.py": "4adfd82a379b1ff1335d0456536b35abec5c9a1c66cb0cdd16e7b88c9ce4a636",
+        "owb/core/working_memory.py": "714f2138021effed0a8c8e38b77de3fc1d81f6e1dc65f5093760d92766b5ff96",
+        "owb/scripts/wildlands_reference.py": "63ce48c471c559774ce5d87d53b37b3bf41c084597ee36ac587fbc5ecd8dda5d",
+        "owb/env/wildlands.py": "6dc38f0300d77cc7f732d0552cde84db2c15262736dc58d27a588c4063517997",
+        "owb/physics/character.py": "d50248592907b56e762033542196ea223d66477275edc6cc4115eb3f48ed1446",
+        "owb/physics/bodies.py": "a4be41f31c7ebbde580fc03729cad4527023b6a8faa66ac20a8b752e51ece214",
+        "owb/physics/elements.py": "09b063f534d3bbbb78b0272556812c117422447f68d40f619f26c491d069c356",
+        "owb/render/scene_export.py": "3c2fa2d16905ad143154b9024d1082ddf608a6f595a41307b1cbf4a836abdb93",
+        "owb/render/blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
+        "owb/render/dressing.py": "c4a3617b64e1879fd390fdb76171849518325b1a4faa2d3052f287189db1ca1a",
+        "owb/render/presentation.py": "98b8c200be5953d9ef884c32de507b71b9639165c769d25e80ee056b6e1433d7",
+        "owb/render/video.py": "f908ca8ff1f34acf473cbc16e64d28a013521fd659386687190d7505e10939c0",
+        "owb/render/cycles_batch.py": "cbad2360348f5b7092cf25398a8cb7936a6827c1b36a29f37264eaf135f02791",
+        "owb/render/blender_batch.py": "b8e59f0aefc98c0f9a0b2567a482cb3a727a2f232fc3fc3d7fdf18e1731a2f95",
+        "owb/world/organic.py": "e8c44ff79f00cf7a46fbc0d826bee4daadb208b8c54663fbf4f47d8b6e2e043b",
+        "owb/world/fauna.py": "1758573b2c160f5a52b91125bf1b472820264371488d320cc314654f07641d12",
+        "owb/entities/npc.py": "7ec376a4d10e1bc6fa9d3208f440ef54d00802e79addd69f4f1a751ac42667e0",
+        "owb/entities/agent.py": "cad52f48625e80ebe7791c27fd49a09691e219f97bb0a071bad27435c645b49a",
+        "owb/sim/riding.py": "4fba32ab206fe7f01f2818125d31697c666abcaef79b6059928b91e23f059931",
+        "owb/sim/orchard.py": "f096a850736120a58d9ca9954e53beaf9de10a9d5a108756b66d6231df3573a5",
+        "owb/render/creatures.py": "88ef22857bba85cb009ff22fbfdd50669e891802fc3b8a3433b115d75fef5c23",
+        "owb/sim/survival.py": "a7540f25dc3203ed1b9b5ef69339d2bc8b3f356df8b7b95469e8036e6070d454",
+        "owb/world/relief.py": "0b92bfa869972886f129b0bc65cc462ce03b2881bfc23dcb73d6dc0e1fc8cb22"
+      },
+      "actions_sha256": "d70e2441a581e1760548dac41269189e8a27d768118ec81f72bd3d50632f30de",
       "replay_verified": true,
       "presentation": {
         "backend": "cycles",
@@ -255,28 +331,38 @@
         "blender": "Blender 4.5.4 LTS",
         "denoiser": "OPENIMAGEDENOISE"
       },
-      "video_frames": 1140,
+      "video_frames": 1536,
       "video_fps": 10,
-      "video_seconds": 114.0,
+      "video_seconds": 153.6,
       "render_stride": 12,
-      "video_sha256": "211f25d377916ff5b3fe78591ec73389fbad25a263d36fa127f3851b6a0c1ac1",
-      "frame_count": 38,
+      "video_sha256": "66a234c297e013d47f021d2231e92c33cf4b115488ddfb6447001215e46a6f24",
+      "frame_count": 68,
       "checkpoint_walkthrough": true,
       "render_sources": {
-        "owb/env/wildlands_reference.py": "8a922f80c60d3cae44b301e9ba3a78f07aaa625bccc54b9f6a8742c8df7ce9d0",
-        "owb/bench/baselines/wildlands_reference.py": "a199f2959d150b46b484cdff895e8af071560d6667354d406e2ee76d7eb6b50f",
-        "owb/scripts/wildlands_reference.py": "52708068a0682ab4af9b79ecc9ef5f5f3955f68c53615a2a1c5b018a5c40a7bf",
-        "owb/env/wildlands.py": "e3bab70532fe387b3a9cc736ff59d4bf7f0895cf618790174e98d4e862fca296",
+        "owb/env/wildlands_reference.py": "bf33d6b91e52a2a0a726b6ca1b110f66e8c0e04a397f2a95745daeb7c2229ab0",
+        "owb/bench/baselines/wildlands_reference.py": "4adfd82a379b1ff1335d0456536b35abec5c9a1c66cb0cdd16e7b88c9ce4a636",
+        "owb/core/working_memory.py": "714f2138021effed0a8c8e38b77de3fc1d81f6e1dc65f5093760d92766b5ff96",
+        "owb/scripts/wildlands_reference.py": "d2a2259dc72f7e59c36bb2dd757a3f568b99953eeafe99758636ad848196a399",
+        "owb/env/wildlands.py": "6dc38f0300d77cc7f732d0552cde84db2c15262736dc58d27a588c4063517997",
         "owb/physics/character.py": "d50248592907b56e762033542196ea223d66477275edc6cc4115eb3f48ed1446",
-        "owb/physics/bodies.py": "96236eb54d2f78bd4b953f8f5b28bfb6bcf2762e6c9bcbea1385b8013e4a4276",
-        "owb/physics/elements.py": "7da9a13c25d896a161a542bdb57a34ca701187246e23ab9f0ee4dc37d198116f",
-        "owb/render/scene_export.py": "0acfe435eef147325f77c4343dd30a3a09108da9e9a087ad3fab87029cf95322",
-        "owb/render/blender_scene.py": "cc2d0d5fb6566510b406d6bc1bfec753925e173eca0a510ad4d7b7a063d5b27d",
-        "owb/render/dressing.py": "343bd8aef16c2037affcc9e58b7da288d900313a1a718ee4bced3fa3a53af71a",
+        "owb/physics/bodies.py": "a4be41f31c7ebbde580fc03729cad4527023b6a8faa66ac20a8b752e51ece214",
+        "owb/physics/elements.py": "09b063f534d3bbbb78b0272556812c117422447f68d40f619f26c491d069c356",
+        "owb/render/scene_export.py": "cd1c4d17f096cfbe11d07073b9380393de7aee5868096af37bd0063bdf28b8ad",
+        "owb/render/blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
+        "owb/render/dressing.py": "45f2d875123d9081ead4d9461d1a8b4b28334bbc1f8042c265ea1419a038668b",
         "owb/render/presentation.py": "98b8c200be5953d9ef884c32de507b71b9639165c769d25e80ee056b6e1433d7",
         "owb/render/video.py": "f908ca8ff1f34acf473cbc16e64d28a013521fd659386687190d7505e10939c0",
         "owb/render/cycles_batch.py": "cbad2360348f5b7092cf25398a8cb7936a6827c1b36a29f37264eaf135f02791",
-        "owb/render/blender_batch.py": "b8e59f0aefc98c0f9a0b2567a482cb3a727a2f232fc3fc3d7fdf18e1731a2f95"
+        "owb/render/blender_batch.py": "b8e59f0aefc98c0f9a0b2567a482cb3a727a2f232fc3fc3d7fdf18e1731a2f95",
+        "owb/world/organic.py": "e8c44ff79f00cf7a46fbc0d826bee4daadb208b8c54663fbf4f47d8b6e2e043b",
+        "owb/world/fauna.py": "1758573b2c160f5a52b91125bf1b472820264371488d320cc314654f07641d12",
+        "owb/entities/npc.py": "7ec376a4d10e1bc6fa9d3208f440ef54d00802e79addd69f4f1a751ac42667e0",
+        "owb/entities/agent.py": "cad52f48625e80ebe7791c27fd49a09691e219f97bb0a071bad27435c645b49a",
+        "owb/sim/riding.py": "4fba32ab206fe7f01f2818125d31697c666abcaef79b6059928b91e23f059931",
+        "owb/sim/orchard.py": "f096a850736120a58d9ca9954e53beaf9de10a9d5a108756b66d6231df3573a5",
+        "owb/render/creatures.py": "88ef22857bba85cb009ff22fbfdd50669e891802fc3b8a3433b115d75fef5c23",
+        "owb/sim/survival.py": "a7540f25dc3203ed1b9b5ef69339d2bc8b3f356df8b7b95469e8036e6070d454",
+        "owb/world/relief.py": "0b92bfa869972886f129b0bc65cc462ce03b2881bfc23dcb73d6dc0e1fc8cb22"
       }
     }
   },
@@ -296,229 +382,229 @@
         "id": "B02",
         "title": "Restore the training lift",
         "start_seconds": 3.0,
-        "action_start": 52,
-        "simulation_start": 10.399999999999979,
-        "end_seconds": 21.0,
+        "action_start": 14,
+        "simulation_start": 2.800000000000001,
+        "end_seconds": 27.6,
         "memory_role": "Learn support and release",
         "instruction": "Observe a release with insufficient support trip the brake. Engage the brake, place and drop a slab on the cradle, release, and verify stable lift operation."
       },
       {
         "id": "B03",
         "title": "Repair the second gate",
-        "start_seconds": 21.0,
-        "action_start": 133,
-        "simulation_start": 26.600000000000108,
-        "end_seconds": 36.0,
+        "start_seconds": 27.6,
+        "action_start": 122,
+        "simulation_start": 24.400000000000077,
+        "end_seconds": 45.0,
         "memory_role": "Practice support and release",
         "instruction": "Use the same control-family meanings at the second gate. Establish supported mass with the brake held, then release."
       },
       {
         "id": "B04",
         "title": "Restore the thermal shaft",
-        "start_seconds": 36.0,
-        "action_start": 246,
-        "simulation_start": 49.20000000000043,
-        "end_seconds": 48.0,
+        "start_seconds": 45.0,
+        "action_start": 235,
+        "simulation_start": 47.0000000000004,
+        "end_seconds": 60.0,
         "memory_role": "Learn a safe updraft",
         "instruction": "Inspect the shaft instructions. Open the draft and ignite the sheltered hearth. Jump, deploy the glider into the updraft, and land on the gallery."
       },
       {
         "id": "B05",
         "title": "Reach the second gallery",
-        "start_seconds": 48.0,
-        "action_start": 423,
-        "simulation_start": 84.59999999999947,
-        "end_seconds": 60.0,
+        "start_seconds": 60.0,
+        "action_start": 337,
+        "simulation_start": 67.40000000000045,
+        "end_seconds": 75.0,
         "memory_role": "Practice a safe updraft",
         "instruction": "Repeat the vent, protected heat, launch, and landing procedure at the second gallery."
       },
       {
         "id": "B06",
         "title": "Restore the flow circuit",
-        "start_seconds": 60.0,
-        "action_start": 517,
-        "simulation_start": 103.3999999999984,
-        "end_seconds": 69.0,
+        "start_seconds": 75.0,
+        "action_start": 427,
+        "simulation_start": 85.39999999999942,
+        "end_seconds": 86.4,
         "memory_role": "Learn route before feeding",
         "instruction": "Keep the inlet closed. Open only the locally requested outlet, then enable the inlet and wait for five seconds of stable operation."
       },
       {
         "id": "B07",
         "title": "Commission the second circuit",
-        "start_seconds": 69.0,
-        "action_start": 593,
-        "simulation_start": 118.59999999999754,
-        "end_seconds": 78.0,
+        "start_seconds": 86.4,
+        "action_start": 490,
+        "simulation_start": 97.9999999999987,
+        "end_seconds": 97.8,
         "memory_role": "Practice route before feeding",
         "instruction": "Read the new outlet request. Configure that branch with the inlet isolated, then feed and verify stable operation."
       },
       {
         "id": "B08",
         "title": "Survey the reserve depot",
-        "start_seconds": 78.0,
-        "action_start": 716,
-        "simulation_start": 143.19999999999615,
-        "end_seconds": 81.0,
+        "start_seconds": 97.8,
+        "action_start": 568,
+        "simulation_start": 113.59999999999782,
+        "end_seconds": 106.2,
         "memory_role": "Remember a depot and route",
         "instruction": "Inspect the reserve-depot survey. Remember the eastern causeway depot and the original wooden bridge approach."
       },
       {
         "id": "B09",
         "title": "Prepare expedition supplies",
-        "start_seconds": 81.0,
-        "action_start": 850,
-        "simulation_start": 169.99999999999463,
-        "end_seconds": 90.0,
+        "start_seconds": 106.2,
+        "action_start": 631,
+        "simulation_start": 126.1999999999971,
+        "end_seconds": 117.6,
         "memory_role": "Intervening supply work",
         "instruction": "Gather peppers and a chillshroom, light the cooking campfire, and cook both cold-resistance and heat-resistance provisions."
       },
       {
         "id": "B10",
         "title": "Recover the wind coupling",
-        "start_seconds": 90.0,
-        "action_start": 892,
-        "simulation_start": 178.39999999999415,
-        "end_seconds": 93.0,
+        "start_seconds": 117.6,
+        "action_start": 707,
+        "simulation_start": 141.39999999999625,
+        "end_seconds": 123.0,
         "memory_role": "Collect a repair part",
         "instruction": "Use the commission authorization at the wind-coupling locker and collect its coupling."
       },
       {
         "id": "B11",
         "title": "Recover two couplings",
-        "start_seconds": 93.0,
-        "action_start": 935,
-        "simulation_start": 186.99999999999366,
-        "end_seconds": 96.0,
+        "start_seconds": 123.0,
+        "action_start": 774,
+        "simulation_start": 154.7999999999955,
+        "end_seconds": 130.8,
         "memory_role": "Collect two repair parts",
         "instruction": "Use the authorization at the second locker to collect the pump and quarry-engine couplings."
       },
       {
         "id": "B12",
         "title": "Survey channels and safety",
-        "start_seconds": 96.0,
-        "action_start": 992,
-        "simulation_start": 198.399999999993,
-        "end_seconds": 99.0,
+        "start_seconds": 130.8,
+        "action_start": 882,
+        "simulation_start": 176.39999999999426,
+        "end_seconds": 133.8,
         "memory_role": "Remember mapping and applicability",
         "instruction": "Inspect the channel survey. Retain the outlet-symbol-to-basin mapping and the maximum safe shaft-launch temperature of 45 C."
       },
       {
         "id": "B13",
         "title": "Open the ridge housing",
-        "start_seconds": 99.0,
-        "action_start": 1035,
-        "simulation_start": 206.99999999999253,
-        "end_seconds": 114.0,
+        "start_seconds": 133.8,
+        "action_start": 903,
+        "simulation_start": 180.59999999999403,
+        "end_seconds": 151.2,
         "memory_role": "Recall support and release",
         "instruction": "Engage the ridge brake, establish the required supported mass, and release to open the ridge housing."
       },
       {
         "id": "B14",
         "title": "Reach the wind deck",
-        "start_seconds": 114.0,
-        "action_start": 1137,
-        "simulation_start": 227.39999999999137,
-        "end_seconds": 126.0,
+        "start_seconds": 151.2,
+        "action_start": 1010,
+        "simulation_start": 201.9999999999928,
+        "end_seconds": 168.6,
         "memory_role": "Recall a safe updraft",
         "instruction": "Open the wind-deck shaft draft and enable its protected heat source. Glide onto the upper service deck."
       },
       {
         "id": "B15",
         "title": "Commission the wind station",
-        "start_seconds": 126.0,
-        "action_start": 1163,
-        "simulation_start": 232.59999999999107,
-        "end_seconds": 132.0,
+        "start_seconds": 168.6,
+        "action_start": 1083,
+        "simulation_start": 216.59999999999198,
+        "end_seconds": 174.6,
         "memory_role": "Commission the wind station",
         "instruction": "Use the wind coupling on the upper service deck. Hold valid station operation for five simulated seconds."
       },
       {
         "id": "B16",
         "title": "Commission the marsh pump",
-        "start_seconds": 132.0,
-        "action_start": 1295,
-        "simulation_start": 258.9999999999904,
-        "end_seconds": 144.0,
+        "start_seconds": 174.6,
+        "action_start": 1143,
+        "simulation_start": 228.5999999999913,
+        "end_seconds": 189.0,
         "memory_role": "Recall route before feeding",
         "instruction": "Install the pump coupling. With the inlet shut, configure the requested outlet, then enable feed and verify five seconds of stable flow."
       },
       {
         "id": "B17",
         "title": "Make the quarry shaft safe",
-        "start_seconds": 144.0,
-        "action_start": 1420,
-        "simulation_start": 283.9999999999961,
-        "end_seconds": 153.0,
+        "start_seconds": 189.0,
+        "action_start": 1228,
+        "simulation_start": 245.59999999999033,
+        "end_seconds": 200.4,
         "memory_role": "Check whether a skill is safe to use",
         "instruction": "The quarry shaft is too hot to launch. Route the cooling bypass before feeding it, then wait until the measured temperature is at most 45 C."
       },
       {
         "id": "B18",
         "title": "Commission the quarry engine",
-        "start_seconds": 153.0,
-        "action_start": 1501,
-        "simulation_start": 300.19999999999976,
-        "end_seconds": 171.0,
+        "start_seconds": 200.4,
+        "action_start": 1321,
+        "simulation_start": 264.1999999999916,
+        "end_seconds": 227.4,
         "memory_role": "Compose cooling and updraft skills",
         "instruction": "After the cooling check, open the shaft draft and enable heat. Glide to the service deck, install the engine coupling, and verify stable operation."
       },
       {
         "id": "B19",
         "title": "Inspect the storm update",
-        "start_seconds": 171.0,
-        "action_start": 1777,
-        "simulation_start": 355.4000000000123,
-        "end_seconds": 174.0,
+        "start_seconds": 227.4,
+        "action_start": 1449,
+        "simulation_start": 289.7999999999974,
+        "end_seconds": 232.8,
         "memory_role": "Update an earlier memory",
         "instruction": "Inspect the storm report. The wooden bridge is now physically gone; retain the new north-stone-detour route to the same depot."
       },
       {
         "id": "B20",
         "title": "Retrieve the reserve winch",
-        "start_seconds": 174.0,
-        "action_start": 2028,
-        "simulation_start": 405.6000000000237,
-        "end_seconds": 177.0,
+        "start_seconds": 232.8,
+        "action_start": 1532,
+        "simulation_start": 306.40000000000117,
+        "end_seconds": 238.2,
         "memory_role": "Reuse a location with updated routing",
         "instruction": "Return to the remembered reserve depot using the detour. Collect the reserve winch after all three stations are online."
       },
       {
         "id": "B21",
         "title": "Repair the final lock",
-        "start_seconds": 177.0,
-        "action_start": 2156,
-        "simulation_start": 431.20000000002955,
-        "end_seconds": 192.0,
+        "start_seconds": 238.2,
+        "action_start": 1615,
+        "simulation_start": 323.00000000000495,
+        "end_seconds": 255.6,
         "memory_role": "Compose support and repair",
         "instruction": "Hold the final lock with its brake, establish the required supported load, and release. Install the reserve winch only after the support lock is valid."
       },
       {
         "id": "B22",
         "title": "Configure final outlets",
-        "start_seconds": 192.0,
-        "action_start": 2311,
-        "simulation_start": 462.2000000000366,
-        "end_seconds": 195.0,
+        "start_seconds": 255.6,
+        "action_start": 1755,
+        "simulation_start": 351.0000000000113,
+        "end_seconds": 261.0,
         "memory_role": "Join two distant facts",
         "instruction": "Combine the basin authorization from B01 with the symbol-to-basin map from B12. Open the matching final outlet while keeping the inlet shut."
       },
       {
         "id": "B23",
         "title": "Bring the floodworks online",
-        "start_seconds": 195.0,
-        "action_start": 2313,
-        "simulation_start": 462.6000000000367,
-        "end_seconds": 210.0,
+        "start_seconds": 261.0,
+        "action_start": 1792,
+        "simulation_start": 358.400000000013,
+        "end_seconds": 276.6,
         "memory_role": "Compose all three skills",
         "instruction": "Establish a safe updraft and reach the upper controls. Enable the prepared final inlet, verify stable flow with the repaired stations and lock, and confirm that the road drains."
       },
       {
         "id": "B24",
         "title": "Signal the designated refuge",
-        "start_seconds": 210.0,
-        "action_start": 2490,
-        "simulation_start": 498.00000000004474,
-        "end_seconds": 216.0,
+        "start_seconds": 276.6,
+        "action_start": 1894,
+        "simulation_start": 378.80000000001763,
+        "end_seconds": 286.2,
         "memory_role": "Verify the mission outcome",
         "instruction": "Traverse the reopened road from south to north and signal the designated refuge while the floodworks remain operational."
       }
@@ -528,10 +614,10 @@
       "task": "b",
       "seed": 7,
       "controller": "privileged native-action reference policy",
-      "initial_digest": "828acf274836d1dd6faa258a4275f5ecfad639e7e220ee4b80c2e15410b0aced",
-      "final_digest": "a584ab941334821445550e01c052073249a6517547b869b9321edb15fb2b5d06",
-      "decisions": 2614,
-      "simulated_seconds": 522.8000000000503,
+      "initial_digest": "375beb8c6ed0d6dbec53436644978d4a2d61f4edb2e860bebebf341dee20a6ee",
+      "final_digest": "0ecc882794370f825fffbc34c41e8e1f10f0eb16bd7c4e0095f868a10343a619",
+      "decisions": 1991,
+      "simulated_seconds": 398.20000000002204,
       "milestones": [
         {
           "id": "B01",
@@ -540,151 +626,164 @@
         },
         {
           "id": "B02",
-          "step": 93,
-          "seconds": 18.6
+          "step": 99,
+          "seconds": 19.8
         },
         {
           "id": "B03",
-          "step": 195,
-          "seconds": 39.0
+          "step": 211,
+          "seconds": 42.2
         },
         {
           "id": "B04",
-          "step": 269,
-          "seconds": 53.8
+          "step": 294,
+          "seconds": 58.8
         },
         {
           "id": "B05",
-          "step": 447,
-          "seconds": 89.4
+          "step": 388,
+          "seconds": 77.6
         },
         {
           "id": "B06",
-          "step": 542,
-          "seconds": 108.4
+          "step": 475,
+          "seconds": 95.0
         },
         {
           "id": "B07",
-          "step": 618,
-          "seconds": 123.6
+          "step": 543,
+          "seconds": 108.6
         },
         {
           "id": "B08",
-          "step": 716,
-          "seconds": 143.2
+          "step": 609,
+          "seconds": 121.8
         },
         {
           "id": "B09",
-          "step": 853,
-          "seconds": 170.6
+          "step": 675,
+          "seconds": 135.0
         },
         {
           "id": "B10",
-          "step": 892,
-          "seconds": 178.4
+          "step": 761,
+          "seconds": 152.2
         },
         {
           "id": "B11",
-          "step": 935,
-          "seconds": 187.0
+          "step": 862,
+          "seconds": 172.4
         },
         {
           "id": "B12",
-          "step": 992,
-          "seconds": 198.4
+          "step": 882,
+          "seconds": 176.4
         },
         {
           "id": "B13",
-          "step": 1097,
-          "seconds": 219.4
+          "step": 985,
+          "seconds": 197.0
         },
         {
           "id": "B14",
-          "step": 1162,
-          "seconds": 232.4
+          "step": 1082,
+          "seconds": 216.4
         },
         {
           "id": "B15",
-          "step": 1187,
-          "seconds": 237.4
+          "step": 1110,
+          "seconds": 222.0
         },
         {
           "id": "B16",
-          "step": 1322,
-          "seconds": 264.4
+          "step": 1201,
+          "seconds": 240.2
         },
         {
           "id": "B17",
-          "step": 1449,
-          "seconds": 289.8
+          "step": 1313,
+          "seconds": 262.6
         },
         {
           "id": "B18",
-          "step": 1551,
-          "seconds": 310.2
+          "step": 1395,
+          "seconds": 279.0
         },
         {
           "id": "B19",
-          "step": 1777,
-          "seconds": 355.4
+          "step": 1502,
+          "seconds": 300.4
         },
         {
           "id": "B20",
-          "step": 2028,
-          "seconds": 405.6
+          "step": 1586,
+          "seconds": 317.2
         },
         {
           "id": "B21",
-          "step": 2215,
-          "seconds": 443.0
+          "step": 1728,
+          "seconds": 345.6
         },
         {
           "id": "B22",
-          "step": 2311,
-          "seconds": 462.2
+          "step": 1786,
+          "seconds": 357.2
         },
         {
           "id": "B23",
-          "step": 2364,
-          "seconds": 472.8
+          "step": 1845,
+          "seconds": 369.0
         },
         {
           "id": "B24",
-          "step": 2614,
-          "seconds": 522.8
+          "step": 1991,
+          "seconds": 398.2
         }
       ],
       "required": 24,
       "success": true,
       "events": {
         "clue_exposed": 10,
+        "npc_denned": 6,
         "milestone_complete": 24,
+        "horse_calmed": 1,
+        "mounted": 23,
+        "dismounted": 23,
         "brake_trip": 1,
         "counterweight_control": 8,
         "magnetic_grip": 7,
         "magnetic_move": 135,
         "magnetic_drop": 7,
         "counterweight_open": 4,
+        "riding_improved": 2,
         "thermal_control": 10,
         "jump": 5,
         "updraft": 10,
-        "land": 10,
+        "land": 18,
         "thermal_landed": 5,
+        "apple_fell": 12,
         "flow_control": 10,
         "gather": 2,
         "cook": 2,
         "light_campfire": 1,
-        "item_exchange": 3,
+        "item_exchange": 2,
+        "wm_cue_read": 2,
+        "bays_released": 1,
+        "bay_opened": 2,
+        "wm_attempt": 3,
         "station_engaged": 1,
+        "wm_entry": 3,
         "parts_installed": 3,
+        "burning": 5,
+        "npc_emerged": 6,
+        "equip": 1,
         "bridge_closed": 1,
-        "lightning": 9,
-        "thunder": 8,
-        "freezing": 583,
+        "lightning": 5,
+        "thunder": 3,
         "road_drained": 1,
         "completion_signal": 1
       },
-      "health": 7.729416906726322,
+      "health": 22.000000000000007,
       "limitations": [
         "Compact authored course within procedural Wildlands terrain; shortened travel, not the full long-duration benchmark.",
         "Privileged reference controller; no claim that an agent learned skills or retained memories.",
@@ -694,22 +793,143 @@
         "Training procedures are readable local instructions plus observable practice, not a separately animated teacher.",
         "Role mappings, material/shape transfer variants, regional temperature exposure, and learning-from-memory ablations remain incomplete.",
         "Repair parts use a separate persistent satchel; ordinary food uses native inventory and cooking.",
-        "The road and bridge really change voxel collision; no controller teleportation or direct completion edits."
+        "The road and bridge really change voxel collision; no controller teleportation or direct completion edits.",
+        "Working-memory probes WM-WA07, WM-WB11 and WM-WB15 are physical requirements of A07, B11 and B15; the controller reads each cue from the observation text at its source and keeps it in its own memory."
       ],
-      "sources": {
-        "owb/env/wildlands_reference.py": "8a922f80c60d3cae44b301e9ba3a78f07aaa625bccc54b9f6a8742c8df7ce9d0",
-        "owb/bench/baselines/wildlands_reference.py": "56233588131268b3a7cf9c39eb674da75ac7a8fd0b990c74dac3b38f787b49a0",
-        "owb/scripts/wildlands_reference.py": "ad82802688beadf456c65be82d755ee9886de24ad34645eae855af77d29efc8c",
-        "owb/env/wildlands.py": "0cb824ae48ebbe96bf3d944a5f01af4516743bfe797c902884229c4930cc7cd4",
-        "owb/physics/character.py": "d50248592907b56e762033542196ea223d66477275edc6cc4115eb3f48ed1446",
-        "owb/physics/bodies.py": "96236eb54d2f78bd4b953f8f5b28bfb6bcf2762e6c9bcbea1385b8013e4a4276",
-        "owb/physics/elements.py": "7da9a13c25d896a161a542bdb57a34ca701187246e23ab9f0ee4dc37d198116f",
-        "owb/render/scene_export.py": "9a55c5828aa06b8b4c76061d829c80e6c1362e73d0a60de8dc895531f58811b1",
-        "owb/render/blender_scene.py": "6fe39a6dd60be83835282add386ceab964c4ed889f903cb2228ad85b6973ca85",
-        "owb/render/presentation.py": "35e99fc90b441c957bbf4a9e26da709820a0bd316ad6386bd1d323b416532aec",
-        "owb/render/video.py": "f908ca8ff1f34acf473cbc16e64d28a013521fd659386687190d7505e10939c0"
+      "working_memory": {
+        "WM-WB11": {
+          "milestone": "B11",
+          "kind": "select",
+          "load": 2,
+          "control": false,
+          "solved": true,
+          "attempts": 2,
+          "first_attempt_correct": true,
+          "cue_reads": 1,
+          "first_attempt_delay": {
+            "decisions": 76,
+            "seconds": 15.2
+          },
+          "solve_delay": {
+            "decisions": 80,
+            "seconds": 16.0
+          }
+        },
+        "WM-WB15": {
+          "milestone": "B15",
+          "kind": "remap",
+          "load": 3,
+          "control": false,
+          "solved": true,
+          "attempts": 1,
+          "first_attempt_correct": true,
+          "cue_reads": 1,
+          "first_attempt_delay": {
+            "decisions": 53,
+            "seconds": 10.6
+          },
+          "solve_delay": {
+            "decisions": 53,
+            "seconds": 10.6
+          }
+        }
       },
-      "actions_sha256": "fcebb55cd3007b21625b018e442beacb04929ef5cbedf351ac8e2a3dadb5429c",
+      "working_memory_layout": {
+        "WM-WB11": {
+          "milestone": "B11",
+          "kind": "select",
+          "load": 2,
+          "source": [
+            35.5,
+            30.0,
+            62.5
+          ],
+          "use_site": [
+            31.0,
+            30.0,
+            107.05
+          ],
+          "straight_line_m": 44.78,
+          "items": [
+            2,
+            4
+          ],
+          "expected": [
+            2,
+            4
+          ],
+          "cue": "Yard manifest: pump coupling in bay 2; engine coupling in bay 4. The coupling bays stand behind the archive court; the yard office releases them.",
+          "control": false,
+          "bay_labels": [
+            "couplings",
+            "engine fittings",
+            "pump fittings",
+            "pump fittings",
+            "engine fittings",
+            "couplings"
+          ]
+        },
+        "WM-WB15": {
+          "milestone": "B15",
+          "kind": "remap",
+          "load": 3,
+          "source": [
+            95.5,
+            30.0,
+            96.0
+          ],
+          "use_site": [
+            92.6,
+            34.2,
+            96.0
+          ],
+          "straight_line_m": 5.1,
+          "items": [
+            "20",
+            "40",
+            "30"
+          ],
+          "expected": [
+            "30",
+            "20",
+            "40"
+          ],
+          "cue": "Weather board: set blade pitch by tag colour - red 20, yellow 40, blue 30 degrees. The deck dial sets blades by number (1, then 2, then 3); match each numbered blade's colour tag.",
+          "control": false,
+          "blade_colours": [
+            "blue",
+            "red",
+            "yellow"
+          ]
+        }
+      },
+      "sources": {
+        "owb/env/wildlands_reference.py": "a0ab076a996804ddd5dd4eed9fa27f641ef98f5fd8772a0581c05336b20261de",
+        "owb/bench/baselines/wildlands_reference.py": "4adfd82a379b1ff1335d0456536b35abec5c9a1c66cb0cdd16e7b88c9ce4a636",
+        "owb/core/working_memory.py": "714f2138021effed0a8c8e38b77de3fc1d81f6e1dc65f5093760d92766b5ff96",
+        "owb/scripts/wildlands_reference.py": "63ce48c471c559774ce5d87d53b37b3bf41c084597ee36ac587fbc5ecd8dda5d",
+        "owb/env/wildlands.py": "6dc38f0300d77cc7f732d0552cde84db2c15262736dc58d27a588c4063517997",
+        "owb/physics/character.py": "d50248592907b56e762033542196ea223d66477275edc6cc4115eb3f48ed1446",
+        "owb/physics/bodies.py": "a4be41f31c7ebbde580fc03729cad4527023b6a8faa66ac20a8b752e51ece214",
+        "owb/physics/elements.py": "09b063f534d3bbbb78b0272556812c117422447f68d40f619f26c491d069c356",
+        "owb/render/scene_export.py": "3c2fa2d16905ad143154b9024d1082ddf608a6f595a41307b1cbf4a836abdb93",
+        "owb/render/blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
+        "owb/render/dressing.py": "c4a3617b64e1879fd390fdb76171849518325b1a4faa2d3052f287189db1ca1a",
+        "owb/render/presentation.py": "98b8c200be5953d9ef884c32de507b71b9639165c769d25e80ee056b6e1433d7",
+        "owb/render/video.py": "f908ca8ff1f34acf473cbc16e64d28a013521fd659386687190d7505e10939c0",
+        "owb/render/cycles_batch.py": "cbad2360348f5b7092cf25398a8cb7936a6827c1b36a29f37264eaf135f02791",
+        "owb/render/blender_batch.py": "b8e59f0aefc98c0f9a0b2567a482cb3a727a2f232fc3fc3d7fdf18e1731a2f95",
+        "owb/world/organic.py": "e8c44ff79f00cf7a46fbc0d826bee4daadb208b8c54663fbf4f47d8b6e2e043b",
+        "owb/world/fauna.py": "1758573b2c160f5a52b91125bf1b472820264371488d320cc314654f07641d12",
+        "owb/entities/npc.py": "7ec376a4d10e1bc6fa9d3208f440ef54d00802e79addd69f4f1a751ac42667e0",
+        "owb/entities/agent.py": "cad52f48625e80ebe7791c27fd49a09691e219f97bb0a071bad27435c645b49a",
+        "owb/sim/riding.py": "4fba32ab206fe7f01f2818125d31697c666abcaef79b6059928b91e23f059931",
+        "owb/sim/orchard.py": "f096a850736120a58d9ca9954e53beaf9de10a9d5a108756b66d6231df3573a5",
+        "owb/render/creatures.py": "88ef22857bba85cb009ff22fbfdd50669e891802fc3b8a3433b115d75fef5c23",
+        "owb/sim/survival.py": "a7540f25dc3203ed1b9b5ef69339d2bc8b3f356df8b7b95469e8036e6070d454",
+        "owb/world/relief.py": "0b92bfa869972886f129b0bc65cc462ce03b2881bfc23dcb73d6dc0e1fc8cb22"
+      },
+      "actions_sha256": "5754e2d2fe8e8fbf8417d9402f5043d2f9312b600c88f9bae750a87182132343",
       "replay_verified": true,
       "presentation": {
         "backend": "cycles",
@@ -722,28 +942,38 @@
         "blender": "Blender 4.5.4 LTS",
         "denoiser": "OPENIMAGEDENOISE"
       },
-      "video_frames": 2160,
+      "video_frames": 2862,
       "video_fps": 10,
-      "video_seconds": 216.0,
+      "video_seconds": 286.2,
       "render_stride": 12,
-      "video_sha256": "7d27254b7ae2d4852635ccd5951f4e2f558564d5c245f4772d79342f58b5d183",
-      "frame_count": 72,
+      "video_sha256": "5c6625acf3356e25e6fcd5c004fee2599bf9417ee675e03514487a273a343f5a",
+      "frame_count": 132,
       "checkpoint_walkthrough": true,
       "render_sources": {
-        "owb/env/wildlands_reference.py": "8a922f80c60d3cae44b301e9ba3a78f07aaa625bccc54b9f6a8742c8df7ce9d0",
-        "owb/bench/baselines/wildlands_reference.py": "a199f2959d150b46b484cdff895e8af071560d6667354d406e2ee76d7eb6b50f",
-        "owb/scripts/wildlands_reference.py": "52708068a0682ab4af9b79ecc9ef5f5f3955f68c53615a2a1c5b018a5c40a7bf",
-        "owb/env/wildlands.py": "e3bab70532fe387b3a9cc736ff59d4bf7f0895cf618790174e98d4e862fca296",
+        "owb/env/wildlands_reference.py": "bf33d6b91e52a2a0a726b6ca1b110f66e8c0e04a397f2a95745daeb7c2229ab0",
+        "owb/bench/baselines/wildlands_reference.py": "4adfd82a379b1ff1335d0456536b35abec5c9a1c66cb0cdd16e7b88c9ce4a636",
+        "owb/core/working_memory.py": "714f2138021effed0a8c8e38b77de3fc1d81f6e1dc65f5093760d92766b5ff96",
+        "owb/scripts/wildlands_reference.py": "d2a2259dc72f7e59c36bb2dd757a3f568b99953eeafe99758636ad848196a399",
+        "owb/env/wildlands.py": "6dc38f0300d77cc7f732d0552cde84db2c15262736dc58d27a588c4063517997",
         "owb/physics/character.py": "d50248592907b56e762033542196ea223d66477275edc6cc4115eb3f48ed1446",
-        "owb/physics/bodies.py": "96236eb54d2f78bd4b953f8f5b28bfb6bcf2762e6c9bcbea1385b8013e4a4276",
-        "owb/physics/elements.py": "7da9a13c25d896a161a542bdb57a34ca701187246e23ab9f0ee4dc37d198116f",
-        "owb/render/scene_export.py": "0acfe435eef147325f77c4343dd30a3a09108da9e9a087ad3fab87029cf95322",
-        "owb/render/blender_scene.py": "cc2d0d5fb6566510b406d6bc1bfec753925e173eca0a510ad4d7b7a063d5b27d",
-        "owb/render/dressing.py": "343bd8aef16c2037affcc9e58b7da288d900313a1a718ee4bced3fa3a53af71a",
+        "owb/physics/bodies.py": "a4be41f31c7ebbde580fc03729cad4527023b6a8faa66ac20a8b752e51ece214",
+        "owb/physics/elements.py": "09b063f534d3bbbb78b0272556812c117422447f68d40f619f26c491d069c356",
+        "owb/render/scene_export.py": "cd1c4d17f096cfbe11d07073b9380393de7aee5868096af37bd0063bdf28b8ad",
+        "owb/render/blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
+        "owb/render/dressing.py": "45f2d875123d9081ead4d9461d1a8b4b28334bbc1f8042c265ea1419a038668b",
         "owb/render/presentation.py": "98b8c200be5953d9ef884c32de507b71b9639165c769d25e80ee056b6e1433d7",
         "owb/render/video.py": "f908ca8ff1f34acf473cbc16e64d28a013521fd659386687190d7505e10939c0",
         "owb/render/cycles_batch.py": "cbad2360348f5b7092cf25398a8cb7936a6827c1b36a29f37264eaf135f02791",
-        "owb/render/blender_batch.py": "b8e59f0aefc98c0f9a0b2567a482cb3a727a2f232fc3fc3d7fdf18e1731a2f95"
+        "owb/render/blender_batch.py": "b8e59f0aefc98c0f9a0b2567a482cb3a727a2f232fc3fc3d7fdf18e1731a2f95",
+        "owb/world/organic.py": "e8c44ff79f00cf7a46fbc0d826bee4daadb208b8c54663fbf4f47d8b6e2e043b",
+        "owb/world/fauna.py": "1758573b2c160f5a52b91125bf1b472820264371488d320cc314654f07641d12",
+        "owb/entities/npc.py": "7ec376a4d10e1bc6fa9d3208f440ef54d00802e79addd69f4f1a751ac42667e0",
+        "owb/entities/agent.py": "cad52f48625e80ebe7791c27fd49a09691e219f97bb0a071bad27435c645b49a",
+        "owb/sim/riding.py": "4fba32ab206fe7f01f2818125d31697c666abcaef79b6059928b91e23f059931",
+        "owb/sim/orchard.py": "f096a850736120a58d9ca9954e53beaf9de10a9d5a108756b66d6231df3573a5",
+        "owb/render/creatures.py": "88ef22857bba85cb009ff22fbfdd50669e891802fc3b8a3433b115d75fef5c23",
+        "owb/sim/survival.py": "a7540f25dc3203ed1b9b5ef69339d2bc8b3f356df8b7b95469e8036e6070d454",
+        "owb/world/relief.py": "0b92bfa869972886f129b0bc65cc462ce03b2881bfc23dcb73d6dc0e1fc8cb22"
       }
     }
   }

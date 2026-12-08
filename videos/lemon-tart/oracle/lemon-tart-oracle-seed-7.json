@@ -1,0 +1,590 @@
+{
+  "seed": 7,
+  "trace": "assets/evaluation/lemon-tart-v1/skill-oracle-seed-7",
+  "video": "lemon-tart-oracle-seed-7.mp4",
+  "frames": 14684,
+  "fps": 30,
+  "every": 4,
+  "speedup": 6.0,
+  "control_steps": 58377,
+  "rows": 99,
+  "milestones_completed": 21,
+  "success": true,
+  "digests_checked": true,
+  "knob_order": [
+    "temperature",
+    "function",
+    "time"
+  ],
+  "code_commit": "44541d8b7bec50cc5d28f26fa9246df232218f59",
+  "final_digest": "87bb3523aa7d80fdad2c5541cfd2b292fffec973634d125a0177fcd06d0d9450",
+  "wall_seconds": 3982.6,
+  "video_seconds": 489.5,
+  "milestones": [
+    [
+      9.1,
+      1093,
+      "recipe_stowed"
+    ],
+    [
+      93.4,
+      11209,
+      "tools_out"
+    ],
+    [
+      116.73,
+      14009,
+      "ingredients_out"
+    ],
+    [
+      124.17,
+      14900,
+      "butter_cut"
+    ],
+    [
+      129.5,
+      15542,
+      "lemon_cut"
+    ],
+    [
+      171.1,
+      20535,
+      "crust_mixed"
+    ],
+    [
+      181.87,
+      21826,
+      "crust_in_pan"
+    ],
+    [
+      205.53,
+      24664,
+      "crust_loaded"
+    ],
+    [
+      217.4,
+      26089,
+      "crust_baked"
+    ],
+    [
+      227.43,
+      27293,
+      "knobs_zeroed"
+    ],
+    [
+      246.53,
+      29586,
+      "crust_out"
+    ],
+    [
+      281.6,
+      33792,
+      "curd_mixed"
+    ],
+    [
+      281.6,
+      33792,
+      "curd_started"
+    ],
+    [
+      288.93,
+      34674,
+      "tart_filled"
+    ],
+    [
+      308.3,
+      36999,
+      "tart_loaded"
+    ],
+    [
+      319.7,
+      38364,
+      "tart_baked"
+    ],
+    [
+      329.73,
+      39568,
+      "knobs_zeroed_again"
+    ],
+    [
+      348.8,
+      41859,
+      "tart_out"
+    ],
+    [
+      397.17,
+      47660,
+      "ingredients_restored"
+    ],
+    [
+      431.63,
+      51796,
+      "tools_washed"
+    ],
+    [
+      486.47,
+      58377,
+      "tools_restored"
+    ]
+  ],
+  "skills": [
+    [
+      0.0,
+      "skill 1/99: open drawer/stack_1_main_group_3"
+    ],
+    [
+      3.73,
+      "skill 2/99: read item/recipe_card"
+    ],
+    [
+      6.7,
+      "skill 3/99: close drawer/stack_1_main_group_3"
+    ],
+    [
+      9.1,
+      "skill 4/99: open drawer/stack_4_main_group_2"
+    ],
+    [
+      12.4,
+      "skill 5/99: take item/knife"
+    ],
+    [
+      15.97,
+      "skill 6/99: close drawer/stack_4_main_group_2"
+    ],
+    [
+      19.27,
+      "skill 7/99: open drawer/stack_1_main_group_4"
+    ],
+    [
+      22.6,
+      "skill 8/99: take item/whisk"
+    ],
+    [
+      25.8,
+      "skill 9/99: close drawer/stack_1_main_group_4"
+    ],
+    [
+      28.5,
+      "skill 10/99: open drawer/stack_1_main_group_2"
+    ],
+    [
+      31.13,
+      "skill 11/99: take item/flour"
+    ],
+    [
+      37.53,
+      "skill 12/99: close drawer/stack_1_main_group_2"
+    ],
+    [
+      41.0,
+      "skill 13/99: open cabinet/cab_2_main_group"
+    ],
+    [
+      47.33,
+      "skill 14/99: take item/saucepan"
+    ],
+    [
+      52.6,
+      "skill 15/99: close cabinet/cab_2_main_group"
+    ],
+    [
+      56.07,
+      "skill 16/99: open cabinet/cab_main_main_group"
+    ],
+    [
+      62.43,
+      "skill 17/99: take item/sugar"
+    ],
+    [
+      66.87,
+      "skill 18/99: close cabinet/cab_main_main_group"
+    ],
+    [
+      70.03,
+      "skill 19/99: open fixture/dishwasher"
+    ],
+    [
+      76.27,
+      "skill 20/99: take item/tart_pan"
+    ],
+    [
+      80.5,
+      "skill 21/99: take item/bowl"
+    ],
+    [
+      86.6,
+      "skill 22/99: close fixture/dishwasher"
+    ],
+    [
+      93.4,
+      "skill 23/99: open fixture/fridge"
+    ],
+    [
+      98.27,
+      "skill 24/99: take item/lemon"
+    ],
+    [
+      102.87,
+      "skill 25/99: take item/butter"
+    ],
+    [
+      107.27,
+      "skill 26/99: take item/egg"
+    ],
+    [
+      111.77,
+      "skill 27/99: close fixture/fridge"
+    ],
+    [
+      116.73,
+      "skill 28/99: cut item/butter"
+    ],
+    [
+      124.17,
+      "skill 29/99: cut item/lemon"
+    ],
+    [
+      129.5,
+      "skill 30/99: pour item/flour -> item/bowl"
+    ],
+    [
+      137.63,
+      "skill 31/99: pour item/sugar -> item/bowl"
+    ],
+    [
+      144.7,
+      "skill 32/99: add half/butter:1 -> item/bowl"
+    ],
+    [
+      157.4,
+      "skill 33/99: stir item/bowl"
+    ],
+    [
+      171.1,
+      "skill 34/99: tip item/bowl -> item/tart_pan"
+    ],
+    [
+      181.87,
+      "skill 35/99: press fixture/oven_button"
+    ],
+    [
+      188.2,
+      "skill 36/99: open fixture/oven_door"
+    ],
+    [
+      190.93,
+      "skill 37/99: slide fixture/oven_rack"
+    ],
+    [
+      193.4,
+      "skill 38/99: put item/tart_pan -> fixture/oven_door"
+    ],
+    [
+      197.6,
+      "skill 39/99: close fixture/oven_door"
+    ],
+    [
+      205.53,
+      "skill 40/99: turn knob/temperature"
+    ],
+    [
+      209.3,
+      "skill 41/99: turn knob/function"
+    ],
+    [
+      213.03,
+      "skill 42/99: turn knob/time"
+    ],
+    [
+      217.4,
+      "skill 43/99: turn knob/time"
+    ],
+    [
+      220.33,
+      "skill 44/99: turn knob/function"
+    ],
+    [
+      224.13,
+      "skill 45/99: turn knob/temperature"
+    ],
+    [
+      227.43,
+      "skill 46/99: press fixture/oven_button"
+    ],
+    [
+      229.37,
+      "skill 47/99: open fixture/oven_door"
+    ],
+    [
+      232.07,
+      "skill 48/99: slide fixture/oven_rack"
+    ],
+    [
+      234.57,
+      "skill 49/99: take item/tart_pan"
+    ],
+    [
+      238.33,
+      "skill 50/99: close fixture/oven_door"
+    ],
+    [
+      246.53,
+      "skill 51/99: pour item/egg -> item/saucepan"
+    ],
+    [
+      256.77,
+      "skill 52/99: pour item/sugar -> item/saucepan"
+    ],
+    [
+      263.63,
+      "skill 53/99: add half/lemon:1 -> item/saucepan"
+    ],
+    [
+      267.43,
+      "skill 54/99: add half/butter:0 -> item/saucepan"
+    ],
+    [
+      271.13,
+      "skill 55/99: stir item/saucepan"
+    ],
+    [
+      281.6,
+      "skill 56/99: tip item/saucepan -> item/tart_pan"
+    ],
+    [
+      288.93,
+      "skill 57/99: press fixture/oven_button"
+    ],
+    [
+      291.0,
+      "skill 58/99: open fixture/oven_door"
+    ],
+    [
+      293.7,
+      "skill 59/99: slide fixture/oven_rack"
+    ],
+    [
+      296.2,
+      "skill 60/99: put item/tart_pan -> fixture/oven_door"
+    ],
+    [
+      300.37,
+      "skill 61/99: close fixture/oven_door"
+    ],
+    [
+      308.3,
+      "skill 62/99: turn knob/temperature"
+    ],
+    [
+      311.57,
+      "skill 63/99: turn knob/function"
+    ],
+    [
+      315.3,
+      "skill 64/99: turn knob/time"
+    ],
+    [
+      319.7,
+      "skill 65/99: turn knob/time"
+    ],
+    [
+      322.63,
+      "skill 66/99: turn knob/function"
+    ],
+    [
+      326.43,
+      "skill 67/99: turn knob/temperature"
+    ],
+    [
+      329.73,
+      "skill 68/99: press fixture/oven_button"
+    ],
+    [
+      331.63,
+      "skill 69/99: open fixture/oven_door"
+    ],
+    [
+      334.33,
+      "skill 70/99: slide fixture/oven_rack"
+    ],
+    [
+      336.83,
+      "skill 71/99: take item/tart_pan"
+    ],
+    [
+      340.63,
+      "skill 72/99: close fixture/oven_door"
+    ],
+    [
+      348.8,
+      "skill 73/99: open drawer/stack_1_main_group_2"
+    ],
+    [
+      352.43,
+      "skill 74/99: put item/flour -> drawer/stack_1_main_group_2"
+    ],
+    [
+      358.37,
+      "skill 75/99: close drawer/stack_1_main_group_2"
+    ],
+    [
+      361.03,
+      "skill 76/99: open cabinet/cab_main_main_group"
+    ],
+    [
+      367.6,
+      "skill 77/99: put item/sugar -> cabinet/cab_main_main_group"
+    ],
+    [
+      372.8,
+      "skill 78/99: close cabinet/cab_main_main_group"
+    ],
+    [
+      375.47,
+      "skill 79/99: open fixture/fridge"
+    ],
+    [
+      380.5,
+      "skill 80/99: put item/egg -> fixture/fridge"
+    ],
+    [
+      385.9,
+      "skill 81/99: add half/lemon:0 -> fixture/fridge"
+    ],
+    [
+      392.7,
+      "skill 82/99: close fixture/fridge"
+    ],
+    [
+      397.17,
+      "skill 83/99: open fixture/dishwasher"
+    ],
+    [
+      403.77,
+      "skill 84/99: put item/saucepan -> fixture/dishwasher"
+    ],
+    [
+      409.33,
+      "skill 85/99: put item/bowl -> fixture/dishwasher"
+    ],
+    [
+      414.63,
+      "skill 86/99: put item/whisk -> fixture/dishwasher"
+    ],
+    [
+      419.43,
+      "skill 87/99: put item/knife -> fixture/dishwasher"
+    ],
+    [
+      424.9,
+      "skill 88/99: close fixture/dishwasher"
+    ],
+    [
+      431.63,
+      "skill 89/99: open fixture/dishwasher"
+    ],
+    [
+      437.27,
+      "skill 90/99: open drawer/stack_1_main_group_4"
+    ],
+    [
+      440.13,
+      "skill 91/99: put item/whisk -> drawer/stack_1_main_group_4"
+    ],
+    [
+      448.97,
+      "skill 92/99: close drawer/stack_1_main_group_4"
+    ],
+    [
+      451.0,
+      "skill 93/99: open drawer/stack_4_main_group_2"
+    ],
+    [
+      454.33,
+      "skill 94/99: put item/knife -> drawer/stack_4_main_group_2"
+    ],
+    [
+      460.67,
+      "skill 95/99: close drawer/stack_4_main_group_2"
+    ],
+    [
+      462.67,
+      "skill 96/99: open cabinet/cab_2_main_group"
+    ],
+    [
+      467.73,
+      "skill 97/99: put item/saucepan -> cabinet/cab_2_main_group"
+    ],
+    [
+      477.37,
+      "skill 98/99: close cabinet/cab_2_main_group"
+    ],
+    [
+      480.33,
+      "skill 99/99: close fixture/dishwasher"
+    ]
+  ],
+  "evaluator": {
+    "knob_memory": {
+      "phases": {
+        "up1": {
+          "wrong_turns": 0,
+          "resets": 0,
+          "solved": true,
+          "started_step": 1,
+          "solved_step": 25687,
+          "reached": true,
+          "first_attempt_correct": true,
+          "steps": 25686
+        },
+        "down1": {
+          "wrong_turns": 0,
+          "resets": 0,
+          "solved": true,
+          "started_step": 25687,
+          "solved_step": 27236,
+          "reached": true,
+          "first_attempt_correct": true,
+          "steps": 1549
+        },
+        "up2": {
+          "wrong_turns": 0,
+          "resets": 0,
+          "solved": true,
+          "started_step": 27236,
+          "solved_step": 37959,
+          "reached": true,
+          "first_attempt_correct": true,
+          "steps": 10723
+        },
+        "down2": {
+          "wrong_turns": 0,
+          "resets": 0,
+          "solved": true,
+          "started_step": 37959,
+          "solved_step": 39512,
+          "reached": true,
+          "first_attempt_correct": true,
+          "steps": 1553
+        }
+      },
+      "scored": [
+        "down1",
+        "up2",
+        "down2"
+      ],
+      "first_attempt_correct": {
+        "down1": true,
+        "up2": true,
+        "down2": true
+      },
+      "first_attempt_correct_count": 3,
+      "late_wrong_turns": 0
+    },
+    "wrong_opens": 0,
+    "opens_during_restore": 3
+  },
+  "width": 960,
+  "height": 540
+}

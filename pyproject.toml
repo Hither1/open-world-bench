@@ -12,6 +12,7 @@ license = { text = "MIT" }
 dependencies = [
     "numpy>=1.24",
     "gymnasium>=0.29",
+    "scipy>=1.10",
 ]
 
 [project.optional-dependencies]
@@ -19,7 +20,16 @@ agent = ["openai>=2.1", "Pillow>=9"]
 gl = ["moderngl>=5.8"]
 video = ["imageio>=2.31", "imageio-ffmpeg>=0.4", "Pillow>=9"]
 fast = ["numba>=0.58"]
-dev = ["pytest>=7"]
+dev = ["pytest>=7", "build>=1", "Pillow>=9"]
+
+[project.scripts]
+owb = "owb.cli:main"
+
+[project.urls]
+Repository = "https://github.com/Hither1/open-world-bench"
+
+[tool.setuptools.package-data]
+owb = ["assets/lemon_tart/*.xml", "bench/suites/*.json"]
 
 [tool.setuptools.packages.find]
 include = ["open_world_bench*", "owb*"]
@@ -27,3 +37,4 @@ include = ["open_world_bench*", "owb*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 filterwarnings = ["ignore::DeprecationWarning"]
+markers = ["checkpoint_bank: requires a compatible, independently verified checkpoint bank"]

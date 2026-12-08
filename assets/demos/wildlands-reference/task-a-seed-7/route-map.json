@@ -1,0 +1,131 @@
+{
+  "kind": "route map",
+  "world": "wildlands",
+  "task": "a",
+  "seed": 7,
+  "file": "route-map.png",
+  "size": [
+    1386,
+    709
+  ],
+  "renderer": "PIL top-down voxel map (diagnostic)",
+  "trace": "actions.jsonl",
+  "actions_sha256": "d70e2441a581e1760548dac41269189e8a27d768118ec81f72bd3d50632f30de",
+  "initial_digest": "92a9a3828db02e5a54ea6dd55b54878b3b743c96e5c70054565df7b433427d5d",
+  "replay_verified": true,
+  "map_bounds_metres": [
+    5.6,
+    13.07,
+    159.67,
+    107.58
+  ],
+  "layers": [
+    "world"
+  ],
+  "layers_used": [
+    "world"
+  ],
+  "milestones": [
+    {
+      "id": "A01",
+      "title": "Accept the repair commission",
+      "step": 1,
+      "layer": "world",
+      "x": 22.5,
+      "z": 24.5
+    },
+    {
+      "id": "A02",
+      "title": "Restore the workshop lift",
+      "step": 106,
+      "layer": "world",
+      "x": 52.26,
+      "z": 24.43
+    },
+    {
+      "id": "A03",
+      "title": "Reach the thermal gallery",
+      "step": 266,
+      "layer": "world",
+      "x": 118.83,
+      "z": 24.5
+    },
+    {
+      "id": "A04",
+      "title": "Open the practice gate",
+      "step": 386,
+      "layer": "world",
+      "x": 80.48,
+      "z": 24.56
+    },
+    {
+      "id": "A05",
+      "title": "Recover the salvage kit",
+      "step": 461,
+      "layer": "world",
+      "x": 146.83,
+      "z": 24.5
+    },
+    {
+      "id": "A06",
+      "title": "Survey the valley",
+      "step": 522,
+      "layer": "world",
+      "x": 134.49,
+      "z": 58.14
+    },
+    {
+      "id": "A07",
+      "title": "Obtain the replacement regulator",
+      "step": 649,
+      "layer": "world",
+      "x": 116.99,
+      "z": 63.5
+    },
+    {
+      "id": "A08",
+      "title": "Retrieve the cached handle",
+      "step": 812,
+      "layer": "world",
+      "x": 79.55,
+      "z": 57.56
+    },
+    {
+      "id": "A09",
+      "title": "Open the intake housing",
+      "step": 948,
+      "layer": "world",
+      "x": 52.53,
+      "z": 96.27
+    },
+    {
+      "id": "A10",
+      "title": "Reach the intake gallery",
+      "step": 999,
+      "layer": "world",
+      "x": 90.83,
+      "z": 96.5
+    },
+    {
+      "id": "A11",
+      "title": "Repair and calibrate the intake",
+      "step": 1026,
+      "layer": "world",
+      "x": 90.83,
+      "z": 96.5
+    },
+    {
+      "id": "A12",
+      "title": "Reopen the pass and report",
+      "step": 1131,
+      "layer": "world",
+      "x": 23.6,
+      "z": 27.19
+    }
+  ],
+  "sources": {
+    "owb/render/route_map.py": "c0fa28d97e2e6304f86bd711e6d29f6583ae498e2b069743ed7b21d1ef5f1117",
+    "owb/scripts/route_maps.py": "3db51969d6b90943d01cba9c21b6def1375d6f51a0737c078f5f723b00d0e898",
+    "owb/sim/world_map.py": "d80317815810c0e59dde2976b034ac46d5fc823258ee39364583a59cd1a82310"
+  }
+}

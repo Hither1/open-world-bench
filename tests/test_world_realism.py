@@ -50,9 +50,9 @@ def test_course_has_no_axis_aligned_road_grid(env):
 
 
 def test_monsters_cannot_walk_onto_the_course(env):
-    from owb.env.wildlands_reference import course_ground, B_TASK
+    from owb.env.wildlands_reference import course_ground, FACILITIES
     heights = walk_heights(env.world)
-    course, _, _ = course_ground(env.world.vox.shape[::2], {p for _, _, p in B_TASK}, env._seed)
+    course, _, _ = course_ground(env.world.vox.shape[::2], set(FACILITIES), env._seed)
     reach = can_reach(heights, course, climb=0)
     dens = [n for n in env.npcs.npcs if n.data.get("den")]
     assert dens

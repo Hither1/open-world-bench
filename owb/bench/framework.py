@@ -6,7 +6,7 @@ and task definitions remain owned by each environment.
 from __future__ import annotations
 
 from copy import deepcopy
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 import math
 import string
 from typing import Callable
@@ -18,10 +18,51 @@ import numpy as np
 from ..env import INVENTORY_COLUMNS, SURVIVAL_NAMES
 from ..sim.construction import MAX_PARTS, PART_COLUMNS, BUILD_STATE_NAMES, BUILD_COMMANDS
 
-SCHEMA_VERSION = 3  # 3: pointer/click controls for the on-screen world map
+# 3: pointer/click controls for the on-screen world map.
+# 4: the Wildlands and Skylands authored tasks: target/option/vector controls,
+#    their interaction commands (appended, so earlier indices are unchanged),
+#    and control_mask.
+# 5: the mobile-manipulation lemon tart: the `robot` control (the PandaOmron's
+#    native 12-D action, passed through), the `robot_state` modality, and room
+#    for the recipe card in `instruction` (max_length 4096). Appended, so earlier
+#    indices are unchanged.
+SCHEMA_VERSION = 5
 BUTTONS = ("jump", "sprint", "climb", "glide", "dive", "crouch")
-COMMANDS = ("none", "interact", "attack", "skill", "burst", "eat", "cook", "equip", "stow") + BUILD_COMMANDS
-MODALITIES = ("party", "inventory", "survival", "minimap", "goal", "construction", "build_state")
+# Interactions of the Wildlands and Skylands authored tasks, then riding.
+TASK_COMMANDS = (
+    "inspect", "operate", "grip", "drag", "drop", "install",
+    "pick", "mount", "turn_part", "load", "unload", "drive", "use", "take", "cache", "retrieve",
+    "reverse", "cancel", "haul", "release",
+    "feed", "ride", "dismount", "whistle",
+)
+COMMANDS = ("none", "interact", "attack", "skill", "burst", "eat", "cook", "equip", "stow") + BUILD_COMMANDS + TASK_COMMANDS
+MODALITIES = ("party", "inventory", "survival", "minimap", "goal", "construction", "build_state", "robot_state")
+# Controls that only some tasks accept. `target` names an object by the id the
+# instruction text lists among nearby controls; 0 means no target. `robot` is a
+# robot's native continuous action, passed through unchanged (ROBOT_ACTION_LAYOUT).
+CONTROLS = ("target", "option", "vector", "robot")
+# The PandaOmron's 12-D action (RoboCasa HYBRID_MOBILE_BASE controller), each in
+# [-1, 1]: (name, start, end). See docs/mobile-manipulation-tasks.md.
+ROBOT_ACTION_LAYOUT = (
+    ("arm_position", 0, 3),     # end-effector goal delta in the base frame, x 0.05 m
+    ("arm_rotation", 3, 6),     # end-effector goal rotation (axis-angle), base frame, x 0.5 rad
+    ("torso", 6, 7),            # torso height goal delta, x 0.05 m
+    ("base_velocity", 7, 10),   # base forward, left, yaw rate
+    ("gripper", 10, 11),        # -1 open, +1 close
+    ("base_mode", 11, 12),      # > 0: arm goal held while the base moves; <= 0: arm moves with the base
+)
+ROBOT_ACTION_DIM = ROBOT_ACTION_LAYOUT[-1][2]
+# `robot_state`, in this order. Positions in metres, quaternions x, y, z, w.
+ROBOT_STATE_NAMES = (
+    "eef_x", "eef_y", "eef_z",                      # end effector in the base frame
+    "eef_qx", "eef_qy", "eef_qz", "eef_qw",
+    "gripper_left", "gripper_right",                # finger joint positions
+    *(f"arm_joint_{i}" for i in range(1, 8)),
+    "torso_height",
+    "base_x", "base_y", "base_yaw_sin", "base_yaw_cos",  # base in the world (kitchen) frame
+)
+MAX_TARGETS = 512
+DEFAULT_MAX_STEPS = 3000  # environments registered without tasks
 PROPRIO_NAMES = (
     "velocity_forward", "velocity_right", "velocity_up", "health_fraction", "stamina_fraction",
     "grounded", "airborne", "swimming", "climbing", "gliding", "day_sin", "day_cos",
@@ -33,21 +74,24 @@ class BenchmarkConfig:
     seed: int = 0
     variant: str = "small"
     image_size: tuple[int, int] = (96, 72)  # width, height
-    max_steps: int = 3000
+    max_steps: int | None = None  # None: the task's own step budget (see `owb list`)
     decision_seconds: float = 0.2
     include_goal_hint: bool = False
     render_quality: str = "fast"
-    task: str | None = None  # Teyvat campaign: summit, cleansing, or desert.
+    # Task name within the environment, as in `owb list` without the prefix and
+    # version: teyvat summit/cleansing/desert, wildlands survival/task-a/task-b/
+    # probe-<family>, skylands bridge/task-a/task-b. None means the default task.
+    task: str | None = None
 
     def __post_init__(self):
-        if self.task not in (None, "summit", "cleansing", "desert"):
-            raise ValueError("task must be summit, cleansing, desert, or None")
+        if self.task is not None and not isinstance(self.task, str):
+            raise ValueError("task must be a task name or None")
         if self.variant not in ("small", "full"):
             raise ValueError("variant must be 'small' or 'full'")
         if self.render_quality not in ("fast", "presentation"):
             raise ValueError("render_quality must be 'fast' or 'presentation'")
         if (len(self.image_size) != 2 or any(not isinstance(n, int) or n <= 0 for n in self.image_size)
-                or not isinstance(self.max_steps, int) or self.max_steps <= 0
+                or (self.max_steps is not None and (not isinstance(self.max_steps, int) or self.max_steps <= 0))
                 or not math.isfinite(self.decision_seconds) or self.decision_seconds <= 0):
             raise ValueError("image dimensions, max_steps, and decision_seconds must be positive")
 
@@ -70,7 +114,13 @@ def neutral_action() -> dict:
     return dict(move=np.zeros(2, np.float32), look=np.zeros(2, np.float32),
                 buttons=np.zeros(len(BUTTONS), np.int8), command=0, swap=0, slot=0,
                 ingredients=np.zeros(5, np.int64), part=0, build_move=np.zeros(3, np.float32),
-                pointer=np.zeros(2, np.float32), click=0)
+                pointer=np.zeros(2, np.float32), click=0, target=0, option=0, vector=np.zeros(3, np.float32),
+                robot=np.zeros(ROBOT_ACTION_DIM, np.float64))
+
+
+# Action fields added after schema 2, with the neutral value that older actions get.
+_LATER_FIELDS = {key: value for key, value in neutral_action().items()
+                 if key in ("pointer", "click") + CONTROLS}
 
 
 def _map_controls(native, action):
@@ -95,6 +145,8 @@ class NativeAdapter:
     commands = ("none", "interact", "attack")
     buttons = BUTTONS
     modalities: tuple[str, ...] = ()
+    controls: tuple[str, ...] = ()  # subset of CONTROLS this backend accepts
+    target_count = 0  # targets are 1..target_count-1 when "target" is a control
 
     def __init__(self, native, config):
         self.native, self.config = native, config
@@ -197,12 +249,10 @@ class WildlandsAdapter(NativeAdapter):
     modalities = ("inventory", "survival", "minimap")
 
     def translate(self, action):
-        from ..env import COMMANDS as NATIVE_COMMANDS
-
         jump, sprint, climb, glide, dive, crouch = action["buttons"]
         return dict(move=np.asarray(action["move"]).copy(), look=np.asarray(action["look"]).copy(),
                     buttons=np.array([jump, sprint, climb, glide, bool(dive or crouch)], np.int8),
-                    command=NATIVE_COMMANDS.index(COMMANDS[int(action["command"])]),
+                    command=self.native.commands.index(COMMANDS[int(action["command"])]),
                     slot=int(action["slot"]), ingredients=np.asarray(action["ingredients"]).copy(),
                     **_map_controls(self.native, action))
 
@@ -232,13 +282,8 @@ class SkylandsAdapter(WildlandsAdapter):
     modalities = WildlandsAdapter.modalities + ("construction", "build_state")
 
     def translate(self, action):
-        from ..env.skylands import COMMANDS as NATIVE_COMMANDS
-
-        # Translate the common movement fields using the existing survival adapter.
-        base = dict(action, command=0)
-        out = super().translate(base)
-        out.update(command=NATIVE_COMMANDS.index(COMMANDS[int(action["command"])]),
-                   part=int(action["part"]), build_move=np.asarray(action["build_move"]).copy())
+        out = super().translate(action)
+        out.update(part=int(action["part"]), build_move=np.asarray(action["build_move"]).copy())
         return out
 
     def project(self, observation):
@@ -251,44 +296,84 @@ class SkylandsAdapter(WildlandsAdapter):
             "visited_cells", "discovered_landmarks", "layer", "bridge_complete", "visited_cells_by_layer")}
 
 
+class _AuthoredTask:
+    """Shared parts of the Wildlands and Skylands authored-task adapters.
+
+    These tasks name the object an interaction acts on (`target`) instead of
+    resolving it from the view, as Teyvat does. The instruction lists the ids
+    of controls in reach; the simulator still checks reach and line of sight.
+    """
+
+    def _setup(self, native):
+        self.commands = tuple(c for c in COMMANDS if c in native.commands)
+        missing = set(native.commands) - set(self.commands)
+        if missing:
+            raise ValueError(f"common COMMANDS lacks native commands {sorted(missing)}")
+        self.target_count = native.action_space["target"].n
+
+    def _task_metrics(self, info, *keys):
+        return bool(info["success"]), float(info["task_progress"]), dict(
+            milestones=[m["id"] for m in info["milestones"]], **{key: info[key] for key in keys})
+
+
+class WildlandsTaskAdapter(_AuthoredTask, WildlandsAdapter):
+    """Wildlands authored tasks A and B and the memory probes."""
+    controls = ("target", "vector")
+
+    def __init__(self, native, config):
+        super().__init__(native, config)
+        self._setup(native)
+
+    def translate(self, action):
+        out = super().translate(action)
+        out.update(target=int(action["target"]), vector=np.asarray(action["vector"], np.float32).copy())
+        return out
+
+    def metrics(self, info):
+        return self._task_metrics(info, "visited_cells", "discovered_landmarks")
+
+
+class SkylandsTaskAdapter(_AuthoredTask, SkylandsAdapter):
+    """Skylands full-scale tasks A and B."""
+    controls = ("target", "option")
+
+    def __init__(self, native, config):
+        super().__init__(native, config)
+        self._setup(native)
+
+    def translate(self, action):
+        out = super().translate(action)
+        out.update(target=int(action["target"]), option=int(action["option"]))
+        return out
+
+    def metrics(self, info):
+        return self._task_metrics(info, "visited_cells", "discovered_landmarks")
+
+
 def _teyvat(config, native_config):
-    from open_world_bench import EnvConfig, OpenWorldEnv, TerrainConfig, WorldConfig, RenderSettings
+    # Every Teyvat task runs on the one shared island; with no task, summit is used.
+    from open_world_bench.campaign_env import TeyvatCampaignEnv
 
-    if config.task is not None:
-        from open_world_bench.campaign_env import TeyvatCampaignEnv
-        if native_config is not None:
-            raise ValueError("campaign task selection cannot be combined with a legacy native_config")
-        env = TeyvatCampaignEnv(config.task, config.seed, width=config.image_size[0], height=config.image_size[1],
-                               geography_scale=.5 if config.variant == "small" else 2.0,
-                               max_steps=config.max_steps)
-        env.cfg.action_repeat = _repeat(config.decision_seconds, env.cfg.dt)
-        return env
-
-    if native_config is not None and not isinstance(native_config, EnvConfig):
-        raise TypeError("teyvat native_config must be open_world_bench.EnvConfig")
-    cfg = deepcopy(native_config) if native_config is not None else EnvConfig()
-    if native_config is None and config.variant == "small":
-        cfg.world = WorldConfig(terrain=TerrainConfig(size=512, resolution=257, max_height=150), prop_density=1.6)
-        cfg.render = RenderSettings(march_steps=56, shadow_steps=0, prop_draw_distance=140)
-    cfg.render = replace(cfg.render, width=config.image_size[0], height=config.image_size[1])
-    if config.render_quality == "presentation":
-        cfg.render = replace(cfg.render, march_steps=144, refine_steps=8, shadow_steps=6,
-                             supersample=2, prop_draw_distance=280)
-    cfg.seed, cfg.max_episode_steps = config.seed, config.max_steps
-    cfg.action_repeat = _repeat(config.decision_seconds, cfg.dt)
-    cfg.flat_actions, cfg.text_obs, cfg.randomize_world_per_episode = False, True, False
-    return OpenWorldEnv(cfg)
+    if native_config is not None:
+        raise ValueError("teyvat takes no native_config; choose task='summit', 'cleansing', or 'desert'")
+    env = TeyvatCampaignEnv(config.task or "summit", config.seed, width=config.image_size[0],
+                            height=config.image_size[1],
+                            geography_scale=.5 if config.variant == "small" else 2.0,
+                            max_steps=config.max_steps, presentation=config.render_quality == "presentation")
+    env.cfg.action_repeat = _repeat(config.decision_seconds, env.cfg.dt)
+    return env
 
 
 def _wildlands(config, native_config):
-    from ..core.config import EnvConfig, WorldConfig, RenderConfig
-    from ..env import WildlandsEnv
+    from ..core.config import EnvConfig, RenderConfig
+    from ..env.wildlands_reference import WildlandsWorldEnv
 
     if native_config is not None and not isinstance(native_config, EnvConfig):
         raise TypeError("wildlands native_config must be owb.EnvConfig")
+    # Every Wildlands task runs in the one Wildlands world; the variant only
+    # changes rendering, never the world.
     cfg = deepcopy(native_config) if native_config is not None else EnvConfig()
     if native_config is None and config.variant == "small":
-        cfg.world_cfg = WorldConfig(size_x=96, size_z=96, size_y=64, relief=16, mountain_relief=18)
         cfg.render_cfg = RenderConfig(max_dist=72)
     cfg.render_cfg = replace(cfg.render_cfg, width=config.image_size[0], height=config.image_size[1])
     if config.render_quality == "presentation":
@@ -299,15 +384,17 @@ def _wildlands(config, native_config):
     cfg.obs_rgb = cfg.obs_inventory = cfg.obs_minimap = cfg.obs_text = True
     cfg.obs_depth = cfg.obs_semantic = False
     cfg.minimap_size = 32
-    return WildlandsEnv(cfg)
+    return WildlandsWorldEnv(cfg)
 
 
 def _skylands(config, native_config):
     from ..core.config import EnvConfig
-    from ..env.skylands import SkylandsEnv, default_config
+    from ..env.skylands import default_config
+    from ..env.skylands_world import SkylandsWorldEnv
 
     if native_config is not None and not isinstance(native_config, EnvConfig):
         raise TypeError("skylands native_config must be owb.EnvConfig")
+    # The bridge trial runs in the one Skylands world; the variant only changes rendering.
     cfg = deepcopy(native_config) if native_config is not None else default_config(config.variant == "small")
     cfg.render_cfg = replace(cfg.render_cfg, width=config.image_size[0], height=config.image_size[1],
                              quality="high" if config.render_quality == "presentation" else "fast")
@@ -319,7 +406,134 @@ def _skylands(config, native_config):
     cfg.obs_rgb = cfg.obs_inventory = cfg.obs_minimap = cfg.obs_text = True
     cfg.obs_depth = cfg.obs_semantic = False
     cfg.minimap_size = 32
-    return SkylandsEnv(cfg)
+    return SkylandsWorldEnv(cfg)
+
+
+def _fit_task_env(native, config):
+    """Apply the shared image, timing and step settings to an authored task env.
+
+    The task's world, camera and simulation settings stay as the task defines
+    them. The renderer is rebuilt at the requested image size before any reset.
+    """
+    from gymnasium import spaces as gym_spaces
+    from ..render import make_renderer
+
+    cfg = native.cfg
+    render = replace(cfg.render_cfg, width=config.image_size[0], height=config.image_size[1])
+    if config.render_quality == "presentation":
+        render = replace(render, quality="high", supersample=2, shadows=True)
+    cfg.render_cfg = render
+    native.renderer = make_renderer(render)
+    cfg.max_steps = config.max_steps
+    cfg.frame_skip = _repeat(config.decision_seconds, cfg.sim_cfg.dt)
+    cfg.obs_rgb = cfg.obs_inventory = cfg.obs_minimap = cfg.obs_text = True
+    cfg.obs_depth = cfg.obs_semantic = False
+    cfg.minimap_size = 32
+    native.observation_space["rgb"] = gym_spaces.Box(0, 255, (render.height, render.width, 3), np.uint8)
+    native.observation_space["minimap"] = gym_spaces.Box(0, 255, (32, 32), np.uint8)
+    return native
+
+
+def _no_native_config(name, native_config):
+    if native_config is not None:
+        raise ValueError(f"{name} authored tasks take no native_config; their world and settings are fixed")
+
+
+def _wildlands_task(config, native_config, task):
+    from ..env.wildlands_reference import WildlandsReferenceEnv
+
+    _no_native_config("wildlands", native_config)
+    return _fit_task_env(WildlandsReferenceEnv(task, config.seed, render_enabled=True), config)
+
+
+def _wildlands_probe(config, native_config, family):
+    from ..env.wildlands_probes import WildlandsProbeEnv
+
+    _no_native_config("wildlands", native_config)
+    # The seed selects the probe instance; the world is fixed.
+    return _fit_task_env(WildlandsProbeEnv(family, config.seed, render_enabled=True), config)
+
+
+def _skylands_task(config, native_config, task):
+    from ..env.skylands_campaign import SkylandsCampaignEnv
+
+    _no_native_config("skylands", native_config)
+    return _fit_task_env(SkylandsCampaignEnv(task, config.seed, render_enabled=True), config)
+
+
+class LemonTartAdapter(NativeAdapter):
+    """The RoboCasa lemon tart (owb/tasks/lemon_tart_bench.py).
+
+    The agent acts only through `robot`, the PandaOmron's native 12-D action;
+    `move`, `look`, buttons and commands do nothing. `proprio` reports the base's
+    velocity on the floor; health and stamina are 1 and the robot is grounded.
+    `robot_state` has the arm, gripper, torso and base (ROBOT_STATE_NAMES). The
+    recipe card's text is appended to `instruction` while the card is readable.
+    """
+    commands = ("none",)
+    buttons = ()
+    modalities = ("robot_state",)
+    controls = ("robot",)
+
+    def translate(self, action):
+        return np.asarray(action["robot"], np.float64).copy()
+
+    def state(self):
+        n = self.native
+        v, yaw = n.base_velocity, n.base_yaw
+        # the common proprio frame is y-up: (east, up, -north) for a z-up world
+        forward = np.array([np.cos(yaw), 0, -np.sin(yaw)])
+        right = np.array([np.sin(yaw), 0, np.cos(yaw)])
+        return (np.array([v[0], v[2], -v[1]]), forward, right, 1.0, 1.0, 1.0, 1.0,
+                True, False, False, False, False, 0.0)
+
+    def project(self, observation):
+        return dict(instruction=observation["instruction"], robot_state=observation["robot_state"])
+
+    def metrics(self, info):
+        done = info["milestones"]
+        return bool(info["success"]), sum(done.values()) / len(done), dict(
+            milestones=[name for name, flag in done.items() if flag])
+
+    def elapsed(self):
+        return self.native.elapsed
+
+
+def _lemon_tart_task(config, native_config, task):
+    from ..tasks.lemon_tart_bench import CONTROL_DT, LemonTartBenchEnv, LemonTartConfig
+
+    if task != "lemon-tart":
+        raise ValueError(f"unknown mobile_manipulation task {task!r}")
+    if native_config is not None and not isinstance(native_config, LemonTartConfig):
+        raise TypeError("mobile_manipulation native_config must be owb.tasks.lemon_tart_bench.LemonTartConfig")
+    cfg = deepcopy(native_config) if native_config is not None else LemonTartConfig()
+    cfg.seed, (cfg.width, cfg.height) = config.seed, config.image_size
+    cfg.action_repeat = _repeat(config.decision_seconds, CONTROL_DT)
+    return LemonTartBenchEnv(cfg)
+
+
+def _lemon_tart(config, native_config):
+    return _lemon_tart_task(config, native_config, "lemon-tart")
+
+
+class GuestDessertAdapter(LemonTartAdapter):
+    """The RoboCasa guest dessert (owb/tasks/guest_dessert_bench.py): the lemon tart's
+    interface (the `robot` control, `robot_state`, the base's velocity in `proprio`), with
+    the guest dessert's text channels (the held name card, the room, the time of day)
+    appended to `instruction`, and 30 milestones."""
+
+
+def _guest_dessert_task(config, native_config, task):
+    from ..tasks.guest_dessert_bench import CONTROL_DT, GuestDessertBenchEnv, GuestDessertConfig
+
+    if task != "guest-dessert":
+        raise ValueError(f"unknown mobile_manipulation task {task!r}")
+    if native_config is not None and not isinstance(native_config, GuestDessertConfig):
+        raise TypeError("guest-dessert native_config must be owb.tasks.guest_dessert_bench.GuestDessertConfig")
+    cfg = deepcopy(native_config) if native_config is not None else GuestDessertConfig()
+    cfg.seed, (cfg.width, cfg.height) = config.seed, config.image_size
+    cfg.action_repeat = _repeat(config.decision_seconds, CONTROL_DT)
+    return GuestDessertBenchEnv(cfg)
 
 
 @dataclass(frozen=True)
@@ -328,6 +542,12 @@ class EnvironmentSpec:
     factory: Callable | None
     adapter: type[NativeAdapter] | None
     description: str
+    #: Task backends (TaskSpec.backend) built by their own factory instead of
+    #: `factory`: backend -> (factory(config, native_config, native_task), adapter).
+    task_backends: dict = field(default_factory=dict)
+    #: "character" (move/look/buttons/commands, PROPRIO_NAMES) or "robot" (the
+    #: `robot` control and `robot_state`; move, look, buttons and commands do nothing).
+    embodiment: str = "character"
 
     @property
     def implemented(self):
@@ -335,9 +555,24 @@ class EnvironmentSpec:
 
 
 _REGISTRY = {
-    "teyvat": EnvironmentSpec("teyvat", _teyvat, TeyvatAdapter, "Party combat, traversal, and island quests"),
-    "wildlands": EnvironmentSpec("wildlands", _wildlands, WildlandsAdapter, "Voxel exploration, weather, and survival"),
-    "skylands": EnvironmentSpec("skylands", _skylands, SkylandsAdapter, "Layered islands, construction, and ascent"),
+    "teyvat": EnvironmentSpec("teyvat", _teyvat, TeyvatAdapter, "Party combat and traversal on one island; three branching tasks"),
+    "wildlands": EnvironmentSpec(
+        "wildlands", _wildlands, WildlandsAdapter, "Voxel exploration, weather, and survival; authored repair tasks A and B",
+        {"wildlands_reference": (_wildlands_task, WildlandsTaskAdapter),
+         "wildlands_probe": (_wildlands_probe, WildlandsTaskAdapter)}),
+    "skylands": EnvironmentSpec(
+        "skylands", _skylands, SkylandsAdapter, "Layered islands, construction, and ascent; full-scale tasks A and B",
+        {"skylands_campaign": (_skylands_task, SkylandsTaskAdapter)}),
+    # Planned: listed so make_env explains where they run today.
+    "minecraft": EnvironmentSpec(
+        "minecraft", None, None, "Real Minecraft through MineStudio; tasks run with MFM's harness "
+        "(docs/minecraft-long-horizon-tasks.md)"),
+    "mobile_manipulation": EnvironmentSpec(
+        "mobile_manipulation", _lemon_tart, LemonTartAdapter, "RoboCasa PandaOmron kitchen: the 21-milestone "
+        "lemon tart (docs/mobile-manipulation-tasks.md) and the 30-milestone guest dessert "
+        "(docs/guest-dessert-task.md); needs robosuite and robocasa",
+        {"lemon_tart": (_lemon_tart_task, LemonTartAdapter),
+         "guest_dessert": (_guest_dessert_task, GuestDessertAdapter)}, embodiment="robot"),
 }
 
 
@@ -345,8 +580,10 @@ def environment_specs() -> tuple[EnvironmentSpec, ...]:
     return tuple(_REGISTRY.values())
 
 
-def available_environments() -> tuple[str, ...]:
-    return tuple(name for name, spec in _REGISTRY.items() if spec.implemented)
+def available_environments(embodiment: str | None = None) -> tuple[str, ...]:
+    """Runnable environments; `embodiment` ("character" or "robot") filters them."""
+    return tuple(name for name, spec in _REGISTRY.items()
+                 if spec.implemented and embodiment in (None, spec.embodiment))
 
 
 def register_environment(spec: EnvironmentSpec) -> None:
@@ -360,18 +597,41 @@ def register_environment(spec: EnvironmentSpec) -> None:
 
 def make_env(environment: str, *, config: BenchmarkConfig | None = None,
              native_config=None, **overrides) -> "BenchmarkEnv":
-    """Construct a common-schema environment without changing either native API."""
+    """Construct a common-schema environment without changing either native API.
+
+    `environment` is an environment name with an optional `task=`, or a full
+    task id from `owb list`: make_env("wildlands", task="task-a") and
+    make_env("wildlands/task-a-v1") build the same env.
+    """
+    from .tasks import get_task, resolve_task
+
+    if "/" in environment:
+        if "task" in overrides or (config is not None and config.task is not None):
+            raise ValueError("a full task id already names the task; do not also pass task")
+        task_spec = get_task(environment)
+        environment = task_spec.environment
+        overrides["task"] = task_spec.name
     if environment not in _REGISTRY:
         raise ValueError(f"unknown environment {environment!r}; choose from {tuple(_REGISTRY)}")
     spec = _REGISTRY[environment]
     if not spec.implemented:
-        raise NotImplementedError(f"{environment} is planned but has no runnable backend yet")
+        raise NotImplementedError(f"{environment} is planned but not wired into make_env: {spec.description}")
     cfg = replace(config or BenchmarkConfig(), **overrides)
-    if cfg.task is not None and environment != "teyvat":
-        raise ValueError("campaign task selection currently applies only to teyvat")
-    native = spec.factory(cfg, native_config)
+    task_spec = resolve_task(environment, cfg.task)
+    if task_spec is None:  # an externally registered environment without registered tasks
+        if cfg.task is not None:
+            raise ValueError(f"{environment} has no registered tasks")
+        cfg = replace(cfg, max_steps=cfg.max_steps or DEFAULT_MAX_STEPS)
+        adapter, native = spec.adapter, spec.factory(cfg, native_config)
+    else:
+        cfg = replace(cfg, task=task_spec.name, max_steps=cfg.max_steps or task_spec.max_steps)
+        if task_spec.backend in spec.task_backends:
+            factory, adapter = spec.task_backends[task_spec.backend]
+            native = factory(cfg, native_config, task_spec.task)
+        else:
+            adapter, native = spec.adapter, spec.factory(cfg, native_config)
     try:
-        return BenchmarkEnv(spec.name, native, spec.adapter(native, cfg), cfg)
+        return BenchmarkEnv(spec.name, native, adapter(native, cfg), cfg)
     except Exception:
         native.close()
         raise
@@ -399,12 +659,20 @@ class BenchmarkEnv(gym.Env):
             # map logo in the top-right corner of `rgb` opens or closes the map.
             "pointer": spaces.Box(0, 1, (2,), np.float32),
             "click": spaces.Discrete(2),
+            # Authored tasks only (see control_mask): the id of the object to act
+            # on, a menu choice, and a small displacement for a held body.
+            "target": spaces.Discrete(MAX_TARGETS),
+            "option": spaces.Discrete(4),
+            "vector": spaces.Box(-1, 1, (3,), np.float32),
+            # Robot tasks only: the robot's native action (ROBOT_ACTION_LAYOUT).
+            # float64, as the controller takes it, so native traces replay exactly.
+            "robot": spaces.Box(-1, 1, (ROBOT_ACTION_DIM,), np.float64),
         })
         width, height = config.image_size
         self.observation_space = spaces.Dict({
             "rgb": spaces.Box(0, 255, (height, width, 3), np.uint8),
             "proprio": spaces.Box(-np.inf, np.inf, (len(PROPRIO_NAMES),), np.float32),
-            "instruction": spaces.Text(max_length=1024, charset=string.printable),
+            "instruction": spaces.Text(max_length=4096, charset=string.printable),
             "party": spaces.Box(0, np.inf, (30,), np.float32),
             "inventory": spaces.Box(0, np.inf, (32, len(INVENTORY_COLUMNS)), np.float32),
             "survival": spaces.Box(-np.inf, np.inf, (len(SURVIVAL_NAMES),), np.float32),
@@ -412,10 +680,12 @@ class BenchmarkEnv(gym.Env):
             "goal": spaces.Box(-np.inf, np.inf, (15,), np.float32),
             "construction": spaces.Box(-np.inf, np.inf, (MAX_PARTS, len(PART_COLUMNS)), np.float32),
             "build_state": spaces.Box(-np.inf, np.inf, (len(BUILD_STATE_NAMES),), np.float32),
+            "robot_state": spaces.Box(-np.inf, np.inf, (len(ROBOT_STATE_NAMES),), np.float32),
             "modality_mask": spaces.MultiBinary(len(MODALITIES)),
             "command_mask": spaces.MultiBinary(len(COMMANDS)),
             "button_mask": spaces.MultiBinary(len(BUTTONS)),
             "swap_mask": spaces.MultiBinary(5),
+            "control_mask": spaces.MultiBinary(len(CONTROLS)),
         })
         self._needs_reset, self._seed = True, config.seed
         self.steps, self.episode_return = 0, 0.0
@@ -436,11 +706,12 @@ class BenchmarkEnv(gym.Env):
     def step(self, action):
         if self._needs_reset:
             raise gym.error.ResetNeeded("call reset() before starting or after an episode ends")
-        if isinstance(action, dict) and not {"pointer", "click"} <= action.keys():
-            # Schema-2 actions predate the map controls.
+        if isinstance(action, dict) and not set(_LATER_FIELDS) <= action.keys():
+            # Schema-2 actions predate the map controls; schema 3, the task controls;
+            # schema 4, the robot control.
             action = dict(action)
-            action.setdefault("pointer", np.zeros(2, np.float32))
-            action.setdefault("click", 0)
+            for key, default in _LATER_FIELDS.items():
+                action.setdefault(key, deepcopy(default))
         if not self.action_space.contains(action):
             raise ValueError("action is outside the common action_space")
         action = deepcopy(action)
@@ -459,6 +730,13 @@ class BenchmarkEnv(gym.Env):
         if np.any(action["build_move"]) and "construction" not in self.adapter.modalities:
             unavailable.append(dict(type="action_unavailable", control="build_move"))
             action["build_move"][:] = 0
+        for name in CONTROLS:
+            if np.any(action[name]) and name not in self.adapter.controls:
+                unavailable.append(dict(type="action_unavailable", control=name))
+                action[name] = deepcopy(_LATER_FIELDS[name])
+        if int(action["target"]) >= max(self.adapter.target_count, 1):
+            unavailable.append(dict(type="action_unavailable", target=int(action["target"])))
+            action["target"] = 0
         observation, reward, terminated, truncated, info = self.native.step(self.adapter.translate(action))
         self.steps += 1
         self.episode_return += float(reward)
@@ -486,14 +764,15 @@ class BenchmarkEnv(gym.Env):
         out["command_mask"] = np.array([name in self.adapter.commands for name in COMMANDS], np.int8)
         out["button_mask"] = np.array([name in self.adapter.buttons for name in BUTTONS], np.int8)
         out["swap_mask"] = self.adapter.swap_mask()
+        out["control_mask"] = np.array([name in self.adapter.controls for name in CONTROLS], np.int8)
         return out
 
     def _info(self, native_info, events, terminated, truncated):
         success, progress, metrics = self.adapter.metrics(native_info)
         _, _, _, hp, _, stamina, *_ = self.adapter.state()
         reason = ("success" if success else "death") if terminated else ("time_limit" if truncated else None)
-        info = dict(schema_version=SCHEMA_VERSION, environment=self.name, seed=self._seed,
-                    steps=self.steps, simulated_seconds=float(self.adapter.elapsed()),
+        info = dict(schema_version=SCHEMA_VERSION, environment=self.name, task=self.config.task,
+                    seed=self._seed, steps=self.steps, simulated_seconds=float(self.adapter.elapsed()),
                     decision_seconds=self.config.decision_seconds, episode_return=self.episode_return,
                     health=float(hp), stamina=float(stamina), success=success, task_progress=progress,
                     success_defined=success is not None, task_progress_defined=progress is not None,
@@ -503,7 +782,7 @@ class BenchmarkEnv(gym.Env):
                     events=jsonable(events), metrics=jsonable(metrics), native=jsonable(native_info))
         if terminated or truncated:
             info["episode"] = {key: info[key] for key in (
-                "environment", "seed", "steps", "simulated_seconds", "episode_return", "success",
+                "environment", "task", "seed", "steps", "simulated_seconds", "episode_return", "success",
                 "task_progress", "success_defined", "task_progress_defined",
                 "terminated", "truncated", "termination_reason")}
         return info

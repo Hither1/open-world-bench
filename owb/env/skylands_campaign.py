@@ -3,8 +3,18 @@
 Shares tested local mechanics with the compact testbed, but authors a separate
 world: regional roads/caverns/islands, real ascent/descent connections, several
 return moorings, separate regional reserves, and navigable cargo waterways.
+
+One world (``shared_world``): Tasks A and B run in the same Skylands world. It
+is authored once per process from WORLD_SEED: the terrain and trails for every
+site of both tasks, then each task's course geometry (A, then B), then one
+organic pass (settlements, relief, water, scenery) over the union. Every reset
+restores that world; the active task's course pass only sets up mechanisms, and
+its geometry writes are discarded. The run seed places creatures, times the
+orchard and draws task content. Subclasses whose published traces predate the
+shared world (Tempest, Restoration) keep their own per-task world.
 """
 from __future__ import annotations
+from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import replace
 import heapq
@@ -16,6 +26,7 @@ from .skylands_reference import SkylandsReferenceEnv, Site, A, B_TASK, plain, CO
 from ..sim.riding import COMMANDS as RIDING_COMMANDS
 from ..sim.orchard import Orchard
 from ..world import organic as O
+from ..world import skylands_organic as SO
 from ..world.fauna import populate
 from ..core import blocks as B, noise as N
 from ..world.voxel import VoxelWorld
@@ -30,9 +41,41 @@ B_PLACES=[(90,90),(170,100),(300,130),(400,170),(480,240),(300,300),(150,330),
           (250,540),(290,540),(350,540),(350,540)]
 
 
+#: The one Skylands world: authored from this seed, at Task B's geography scale.
+WORLD_SEED=7
+WORLD_SCALE=2.0
+_STATIC={}     # WORLD_SEED -> the authored shared world and its static state
+
 FAN_SWEET=(0.5,1.5)          # seconds after the previous strike for a clean spin-up
 TRAIL_ORCHARD_SPACING=40.0   # metres between planted trail-side apple trees
 FAN_GOOD,FAN_LATE,FAN_JAM=45.,12.,-10.
+FLAT_CELL=12.                # the workshop's spare cell arrives nearly flat (A02/B02)
+
+#: A02's safe-load demonstration (docs/skylands-long-horizon-tasks.md): on request at
+#: the workshop control a workshop hand fits, charges, loads and tests a spare raft in
+#: the dock basin beside the workshop raft. Primitive step -> (what an onlooker sees,
+#: parts now mounted, charge, ballast aboard). One step is 0.2 s; strikes 1 s apart.
+DEMO_OFFSET=(1.,0.,-4.)      # spare raft berth from the workshop raft's mooring (same basin, own lane)
+DEMO_HAND=(-5.,0.,0.)        # the hand's place on the dock bank while it fits parts
+DEMO_RUN=(80,90,100)         # leave, turn back (10 m out), moored again
+DEMO_END=110
+DEMO_SIGHT=30.               # metres: narration reaches only an onlooker this close
+DEMO_SCRIPT={
+ 10:('the hand fits a pontoon to mount 0',1,0.,False),
+ 20:('a second pontoon to mount 1',2,0.,False),
+ 30:('the fan to mount 2',3,0.,False),
+ 40:(f'the cell to mount 3; charge {FLAT_CELL:.0f} of 300',4,FLAT_CELL,False),
+ 50:(f'the hand strikes the fan: it turns over from rest; charge {FLAT_CELL+FAN_LATE:.0f}',4,FLAT_CELL+FAN_LATE,False),
+ 55:(f'strikes again about a second later: it spins up cleanly; charge {FLAT_CELL+FAN_LATE+FAN_GOOD:.0f}',4,
+     FLAT_CELL+FAN_LATE+FAN_GOOD,False),
+ 60:(f'again a second later, cleanly; charge {FLAT_CELL+FAN_LATE+2*FAN_GOOD:.0f}',4,FLAT_CELL+FAN_LATE+2*FAN_GOOD,False),
+ 70:('the hand loads a 90 kg ballast crate: load 250 kg on 440 kg of flotation; supported',4,
+     FLAT_CELL+FAN_LATE+2*FAN_GOOD,True),
+ 80:('the hand boards and drives the loaded raft east along the lane',4,FLAT_CELL+FAN_LATE+2*FAN_GOOD,True),
+ 100:(f'it returns to its mooring; charge {FLAT_CELL+FAN_LATE+2*FAN_GOOD-20*.25:.0f}',4,
+      FLAT_CELL+FAN_LATE+2*FAN_GOOD-20*.25,True),
+ 110:('test passed; the hand unloads and strips the spare raft',0,0.,False),
+}
 
 
 class SkylandsCampaignEnv(SkylandsReferenceEnv):
@@ -41,13 +84,21 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
     #: Organic roads/pads/canals, creatures, riding, orchards and fan striking.
     #: Subclasses with published traces (tempest, restoration) switch it off.
     organic_world=True
+    #: A02's workshop demonstration (DEMO_SCRIPT). Its state enters the digest only
+    #: once a run requests it, so traces that never do still replay.
+    raft_demonstration=True
+    #: One world for both tasks (see the module docstring).
+    shared_world=True
     world_features=frozenset({'riding','orchard'})
     # Riding commands are appended last: traces store integer command indices.
     commands=REFERENCE_COMMANDS+RIDING_COMMANDS
 
-    def __init__(self,task='a',seed=7,*,render_enabled=False):
-        self.geography_scale=1.5 if task=='a' else 2.0
-        super().__init__(task,seed,render_enabled=render_enabled)
+    #: Riding shortens surface travel, so ground-level WM sources sit further out.
+    wm_source_span=(60,100)
+
+    def __init__(self,task='a',seed=7,*,render_enabled=False,wm_control=False):
+        self.geography_scale=WORLD_SCALE if self.shared_world else (1.5 if task=='a' else 2.0)
+        super().__init__(task,seed,render_enabled=render_enabled,wm_control=wm_control)
         self.cfg.world_cfg=replace(self.cfg.world_cfg,size_x=int(640*self.geography_scale),
                                   size_y=144,size_z=int(704*self.geography_scale))
         self.cfg.max_steps=80000
@@ -58,8 +109,122 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
     def point(self,x,z): return (int(round(x*self.geography_scale)),int(round(z*self.geography_scale)))
 
     def site_specs(self):
+        if getattr(self,'_union_specs',False):
+            # World authoring: every site of every task, once per location.
+            out,seen=[],set()
+            for rows,places in ((A,A_PLACES),(B_TASK,B_PLACES)):
+                for (title,kind,layer,_,_),(x,z) in zip(rows,places):
+                    if (layer,x,z) not in seen:
+                        seen.add((layer,x,z)); out.append((title,kind,layer,*self.point(x,z)))
+            return out
         rows=A if self.task=='a' else B_TASK; places=A_PLACES if self.task=='a' else B_PLACES
         return [(title,kind,layer,*self.point(x,z)) for (title,kind,layer,_,_),(x,z) in zip(rows,places)]
+
+    # ------------------------------------------------------------------
+    # The shared world
+    @property
+    def world_seed(self): return WORLD_SEED if self.shared_world else self._seed
+
+    def world_sites(self):
+        """(identity, layer, x, z, y) of every site in the world: all tasks'
+        sites in the shared world, this task's otherwise (presentation keys)."""
+        if not self.shared_world:
+            return [(m.id,m.layer,int(m.x),int(m.z),m.elevation) for m in self.milestones]
+        self._union_specs=True
+        try: specs=self.site_specs()
+        finally: self._union_specs=False
+        return [(f'{layer}:{x},{z}',layer,x,z,self.levels[layer]) for _,_,layer,x,z in specs]
+
+    @contextmanager
+    def _world_author(self):
+        """Author with the world seed, every task's sites and one fixed task label
+        (geometry identities carry it), never the run seed or the active task."""
+        saved=self._seed,self.task; self._seed=WORLD_SEED; self.task='b'; self._union_specs=True
+        try: yield
+        finally: (self._seed,self.task),self._union_specs=saved,False
+
+    def _landing(self):
+        x,z=self.point(90,90); spawn=(x-2.5,48.01,z+.5)
+        return spawn,[Landmark('camp','Aster Reach landing',spawn,5)]
+
+    def _generate_world(self):
+        if not self.shared_world: return self._author_terrain()
+        static=_STATIC.get(WORLD_SEED)
+        if static is None:
+            with self._world_author(): return self._author_terrain()
+        spawn,landmarks=self._landing()
+        return WorldGenResult(deepcopy(static['world']),spawn,landmarks=landmarks)
+
+    def _reset_mechanics(self):
+        if not self.shared_world: return super()._reset_mechanics()
+        if WORLD_SEED not in _STATIC: _STATIC[WORLD_SEED]=self._author_shared_world()
+        static=_STATIC[WORLD_SEED]
+        self._load_static(static,meta=True)
+        # The active task's course pass sets up its mechanisms; its geometry
+        # writes repeat the shared world's and are discarded.
+        self._reset_course()
+        self._load_static(static)
+        for mv in self.movers.values(): mv['under']={}; self._write_deck(mv)
+        for r in self.rafts.values(): r['under']={}
+        self._populate_run(static['organic'])
+        self._author_geometry=False   # the inner yard is already in the world
+        try: self._setup_working_memory()
+        finally: self._author_geometry=True
+        self.world.recompute_heightmaps()
+
+    def _restore_shared_world(self):
+        """Discard geometry written while recovering mechanism state; restore decks."""
+        self._load_static(_STATIC[WORLD_SEED])
+        for mv in self.movers.values(): mv['under']={}; self._write_deck(mv)
+        for r in self.rafts.values(): r['under']={}
+
+    STATIC_ATTRS=('_road_mask','_layer_roads','_protect_boxes','_canal_paths','architecture',
+                  '_settlement_mask','relief_summary')
+
+    def _load_static(self,static,meta=False):
+        """Restore the shared world in place (other systems hold the world object)."""
+        w,s=self.world,static['world']
+        for name in ('vox','height','water_height','biome','temperature','moisture','slope'):
+            getattr(w,name)[...]=getattr(s,name)
+        if meta:
+            w.meta.clear(); w.meta.update(deepcopy(s.meta)); w._region_names=dict(s._region_names)
+        w.rev+=1; w._mip_cache.clear()
+        for k in self.STATIC_ATTRS: setattr(self,k,deepcopy(static['attrs'][k]))
+        self._surface_roads=self._layer_roads[1]
+
+    def _author_shared_world(self):
+        """Course geometry of every task (A, then B) on the fresh terrain, then one
+        organic pass over the union. Independent of the run seed and task."""
+        saved=(self._seed,self.task,deepcopy(self.np_random.bit_generator.state),deepcopy(self.agent.__dict__))
+        union=dict(milestones=[],targets={},rafts={},movers={},refuge_docks=[])
+        try:
+            self._seed=WORLD_SEED
+            for t in ('a','b'):
+                self.task=t
+                self._reset_course()
+                works=[]
+                if t=='b':
+                    # World architecture whatever the class: the WM-SB10 inner
+                    # yard, and Tempest's engine island, salvage canal and buildings.
+                    self._build_inner_yard(self.by_id['B10'])
+                    from ..world.tempest import author_tempest_works
+                    author_tempest_works(self); works=list(self.architecture)
+                for obj in [*self.movers.values(),*self.rafts.values()]: self._clear_deck(obj)
+                union['milestones']+=self.milestones
+                for o in self.targets.values(): union['targets'][len(union['targets'])+1]=o
+                union['rafts'].update(self.rafts); union['movers'].update(self.movers)
+                if t=='b': union['refuge_docks']+=list(self.refuge_docks)
+            self.task='b'   # organic identities carry one fixed label
+            for k,v in union.items(): setattr(self,k,v)
+            organic=self._author_organic()
+            self.architecture=works+self.architecture
+            self.world.recompute_heightmaps()
+            return dict(world=deepcopy(self.world),organic=organic,
+                        attrs={k:deepcopy(getattr(self,k)) for k in self.STATIC_ATTRS})
+        finally:
+            self._seed,self.task,rng,agent=saved
+            self.np_random.bit_generator.state=rng
+            self.agent.__dict__.clear(); self.agent.__dict__.update(agent)
 
     def boat_length(self,m):
         base={'A02':70,'A03':80,'A06':10,'A11':260,'B02':70,'B03':80,'B13':220,'B16':150,'B23':160}
@@ -67,7 +232,7 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
 
     def shuttle_span(self,m): return 26 if m.id in ('B06','B07') else 34
 
-    def _generate_world(self):
+    def _author_terrain(self):
         self._protect_boxes=[]; self._canal_paths=[]
         sx,sy,sz=self.cfg.world_cfg.size_x,self.cfg.world_cfg.size_y,self.cfg.world_cfg.size_z
         w=VoxelWorld(sx,sy,sz,sea_level=0); self._road_mask=np.zeros((sx,sz),bool)
@@ -86,6 +251,13 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
             y=self.levels[layer]
             if layer==2: _island(w,x,z,48,42,y-1,27,(x+z)*.013)
             self._pad(w,(x,y,z),radius=12)
+        if self.shared_world:
+            # The Aster bridge trial (skylands/bridge-v1) on the sky layer, before
+            # the trails so they keep clear of it.
+            from ..world.skylands import author_bridge_trial
+            meta,spawn,protect,marks=author_bridge_trial(w,self.levels[2]-1,O.stable_seed('skylands-bridge',WORLD_SEED))
+            self._protect_boxes.append(protect)
+            bridge_trial=dict(meta=meta,spawn=spawn,landmarks=marks)
         # A connected regional trail, rather than the compact course's tile grid.
         # Surface tracks cut through hills; sky tracks are physical stone bridges.
         for layer in range(3):
@@ -101,7 +273,7 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
                     bend=(hx,int((hz+z)/2))
                     self._road(w,layer,[(x,z),(x,hz),bend,(hx,hz)])
         # Dense, stable botanical stands and irregular rock/column silhouettes.
-        rng=np.random.default_rng(self._seed+71777)
+        rng=np.random.default_rng(self.world_seed+71777)
         for _ in range(int(170*self.geography_scale)):
             x=int(rng.integers(20,sx-20)); z=int(rng.integers(20,sz-20))
             if self._road_mask[max(0,x-5):x+6,max(0,z-5):z+6].any(): continue
@@ -129,12 +301,13 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
             bridge=(10,111,10,6),beacon=(12,112,12),parts=[],scenery=[],
             crystal_lights=[tuple(p+.5) for p in np.argwhere(w.vox==B.CRYSTAL)])
         w.set_region_names({0:'Aster Reach campaign'})
+        if self.shared_world: w.meta['bridge_trial']=bridge_trial
         w.recompute_heightmaps()
-        x,z=self.point(90,90); spawn=(x-2.5,48.01,z+.5)
-        return WorldGenResult(w,spawn,landmarks=[Landmark('camp','Aster Reach landing',spawn,5)])
+        spawn,landmarks=self._landing()
+        return WorldGenResult(w,spawn,landmarks=landmarks)
 
-    def _pad(self,w,pos,radius=10):
-        if self.organic_world: return self._organic_pad(w,pos,radius)
+    def _pad(self,w,pos,radius=10,berth=None):
+        if self.organic_world: return self._organic_pad(w,pos,radius,berth)
         x,y,z=map(int,pos)
         w.fill_box((x-radius,y-1,z-radius),(x+radius,y-1,z+radius),B.MOSS_STONE if y<30 else B.GRASS)
         w.fill_box((x-radius,y,z-radius),(x+radius,y+9,z+radius),B.AIR)
@@ -152,7 +325,7 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
         return m
 
     def _surface_grade(self,w,mask,level,rim=0.0):
-        O.grade_band(w,mask,level,('skylands-campaign',self._seed,self.task),ylo=30,yhi=82,
+        O.grade_band(w,mask,level,('skylands-campaign',self.world_seed,self.task),ylo=30,yhi=82,
                      protect=self._protected(1)|(w.vox[:,level,:]==B.WATER),rim=rim)
 
     @staticmethod
@@ -168,15 +341,25 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
         axis-aligned legs), with rounded bends, a lateral meander and a varying
         width. Surface trails are gravel with dirt verges."""
         y=self.levels[layer]
-        identity=('skylands-road',self._seed,self.task,layer,tuple(map(tuple,np.asarray(points,int).tolist())))
-        road=O.winding_road(np.asarray(points,float)+.5,identity,radius=radius,meander=meander)
+        identity=('skylands-road',self.world_seed,self.task,layer,tuple(map(tuple,np.asarray(points,int).tolist())))
+        corners=np.asarray(points,float)+.5
+        legs=np.hypot(*np.diff(corners,axis=0).T) if len(corners)>1 else np.zeros(0)
+        if (legs>=40).any():
+            # Long legs bend through jittered waypoints (no ruler-straight runs),
+            # keeping clear of water, protected shafts and built walls.
+            spacing,frac,most=((40.,.16,22.),(45.,.24,44.),(60.,.14,28.))[layer]
+            corners=np.asarray(SO.curve_legs(corners,identity,spacing=spacing,frac=frac,max_offset=most,
+                blocked=self._trail_blocked(w,layer),bounds=(12.,np.array((w.size_x,w.size_z))-13.),
+                field=('skylands-trails',self.world_seed,layer),field_scale=70.,min_length=40.))
+            radius=max(radius,.45*spacing)   # round the bends, not just the corners
+        road=O.winding_road(corners,identity,radius=radius,meander=meander)
         mask=road.stamp((w.size_x,w.size_z))&~self._protected(layer)
         mask&=w.vox[:,y-1,:]!=B.WATER
         xs,zs=np.nonzero(mask)
         if layer==1:
             # Packed dirt along the verges and in patches; gravel down the middle.
             inner=O.ndimage.binary_erosion(mask,iterations=1)[xs,zs]
-            patch=N.hash_unit(xs//3,zs//3,O.stable_seed('trail-patch',self._seed)%100003)<.18
+            patch=N.hash_unit(xs//3,zs//3,O.stable_seed('trail-patch',self.world_seed)%100003)<.18
             w.vox[xs,y-1,zs]=np.where(inner&~patch,B.GRAVEL,B.DIRT)
         else:
             w.vox[xs,y-1,zs]=B.BRICK
@@ -192,9 +375,16 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
         self._road_mask|=mask
         self._layer_roads[layer]|=mask
 
-    def _organic_pad(self,w,pos,radius):
+    def _trail_blocked(self,w,layer):
+        """Cells a bent trail must keep 3 m clear of: water, built brick walls
+        and protected shafts/gaps on its level."""
+        y=self.levels[layer]
+        m=(w.vox[:,y-1,:]==B.WATER)|(w.vox[:,y,:]==B.BRICK)|self._protected(layer)
+        return binary_dilation(m,iterations=3)
+
+    def _organic_pad(self,w,pos,radius,berth=None):
         x,y,z=map(int,pos)
-        identity=('skylands-pad',self._seed,self.task,x,y,z)
+        identity=('skylands-pad',self.world_seed,self.task,x,y,z)
         shape=(w.size_x,w.size_z)
         lo0,lo1=max(0,x-2*radius-3),max(0,z-2*radius-3)
         hi0,hi1=min(shape[0],x+2*radius+4),min(shape[1],z+2*radius+4)
@@ -202,6 +392,10 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
         mask=np.zeros(shape,bool); mask[lo0:hi0,lo1:hi1]=local
         mask|=O.rounded_box(shape,(x-max(1,radius//2),z-max(1,radius//2)),(x+max(1,radius//2)+1,z+max(1,radius//2)+1),.5)
         mask&=~self._protected(self.levels.index(y) if y in self.levels else 1)
+        if berth is not None:   # an irregular apron must not fill the craft's own cells
+            bx,bz=float(berth[0]),float(berth[-1])
+            gx,gz=np.ogrid[:shape[0],:shape[1]]
+            mask&=(gx+.5-bx)**2+(gz+.5-bz)**2>1.0
         xs,zs=np.nonzero(mask)
         w.vox[xs,y-1,zs]=B.MOSS_STONE if y<30 else B.GRASS
         for dy in range(10): w.vox[xs,y+dy,zs]=B.AIR
@@ -212,12 +406,12 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
     def _organic_water(self,points,width):
         w=self.world; y=int(points[0][1])
         legs=[(float(p[0]),float(p[2])) for p in points]
-        identity=('skylands-canal',self._seed,self.task,tuple(np.round(legs,1).tolist()),width)
-        if y==self.levels[1]: legs=self._meander_legs(legs,identity)
+        identity=('skylands-canal',self.world_seed,self.task,tuple(np.round(legs,1).tolist()),width)
+        bands=[]
+        if y in (self.levels[0],self.levels[1]): legs,bands=self._meander_legs(legs,identity)
         path,_=O.rounded_corners(legs,radius=width+3)
-        # Rounded bends around the authored grid legs the raft steps along; the
-        # footprint otherwise matches the authored canal, so docks keep their
-        # clearance. Banks get irregular graded slopes below.
+        # Rounded bends around the lane the raft steps along; near the docks the
+        # footprint matches the authored canal, so docks keep their clearance.
         channel=O.Road(path,float(width)).stamp((w.size_x,w.size_z))
         core=np.zeros((w.size_x,w.size_z),bool)
         for (ax,az),(bx,bz) in zip(legs,legs[1:]):
@@ -226,6 +420,11 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
             else: core[x0-width:x1+width+1,z0-1:z1+2]=True
         channel&=binary_dilation(core,iterations=1)
         mask=channel|core
+        # Along meandering stretches the river follows the smooth curve, wide
+        # enough to hold the lane's staircase and the craft's deck.
+        for centre,weight in bands:
+            band=O.Road(centre+.5,width+3.0*weight).stamp((w.size_x,w.size_z))
+            mask|=band&~self._protected(self.levels.index(y))
         shore=self._natural_shore(w,mask,legs,identity) if y==self.levels[1] else np.zeros_like(mask)
         xs,zs=np.nonzero(mask)
         w.vox[xs,y-3,zs]=B.WATER; w.vox[xs,y-2,zs]=B.WATER; w.vox[xs,y-1,zs]=B.WATER
@@ -280,7 +479,7 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
             k=int(np.argmin([d for d,_ in found])); p=np.asarray(nodes.pop(k),float); dist,q=found[k]
             if dist<3: continue
             chord=q-p; length=float(np.hypot(*chord)); normal=np.array((-chord[1],chord[0]))/max(length,1e-9)
-            bow=(O.unit('trail-bow',self._seed,self.task,layer,int(p[0]),int(p[1]))-.5)*(.3 if layer==1 else .1)*length
+            bow=(O.unit('trail-bow',self.world_seed,self.task,layer,int(p[0]),int(p[1]))-.5)*(.3 if layer==1 else .1)*length
             via=np.clip(p+.5*chord+bow*normal,12,np.array((sx,sz))-13)
             points=[tuple(int(v) for v in p),tuple(int(v) for v in via),tuple(int(round(v)) for v in q)]
             self._road(w,layer,points,meander=3.0 if layer==1 else 1.0,radius=20.0 if layer==1 else 8.0)
@@ -317,53 +516,32 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
             vox[i,y-2:g,j]=B.DIRT; vox[i,g,j]=B.GRASS; vox[i,g+1:g+6,j]=np.where(vox[i,g+1:g+6,j]==B.WATER,B.AIR,vox[i,g+1:g+6,j])
         return basin
 
-    def _meander_legs(self,legs,identity,spacing=40.0,keep=25.0):
-        """Raft lane for a long straight waterway as a staircase of axis-aligned
-        legs that jogs 9-12 m to alternate sides about every ``spacing`` metres,
-        so the river around it meanders. The first and last ``keep`` metres of
-        each leg stay on the authored line (docks, yards and aprons are
-        unchanged); a jog is skipped where it would come near a site, target,
-        dock or protected structure. The craft still steers one axis at a time."""
+    def _meander_legs(self,legs,identity,keep=25.0):
+        """Raft lane for long straight waterways: each long leg follows a smooth
+        meander (keyed to the line, so rafts sharing a line share one river) as a
+        fine staircase of whole-cell axis-aligned legs, because the craft steers
+        one axis at a time. The first and last ``keep`` metres of each leg stay
+        on the authored line (docks, yards and aprons are unchanged); the meander
+        shrinks or is dropped where it would come near a site, target, dock or
+        protected structure. Returns the lane corners and, per meandering leg,
+        its smooth centreline and band-widening weights for the river."""
         avoid=[np.asarray(m.pos,float)[[0,2]] for m in self.milestones]
         avoid+=[np.asarray(o['pos'],float)[[0,2]] for o in self.targets.values()]
         for r in self.rafts.values():
             avoid+=[np.asarray(r[k],float)[[0,2]] for k in ('pos','destination','receiver') if k in r]
         boxes=self.__dict__.get('_protect_boxes',[])
-        def clear(p):
-            if any(np.hypot(*(p-q))<24 for q in avoid): return False
+        def clear(p,ends=()):
+            # The leg's own docks (and sister rafts berthed there) are not obstacles.
+            if any(np.hypot(*(p-q))<24 for q in avoid if all(np.hypot(*(q-e))>30 for e in ends)): return False
             return not any(lo[0]-12<=p[0]<=hi[0]+12 and lo[2]-12<=p[1]<=hi[2]+12 for lo,hi in boxes)
-        out=[np.asarray(legs[0],float)]
-        for k,(a,b) in enumerate(zip(legs,legs[1:])):
+        out=[np.asarray(legs[0],float)]; bands=[]
+        for a,b in zip(legs,legs[1:]):
             a,b=np.asarray(a,float),np.asarray(b,float)
-            axis=0 if a[1]==b[1] else 1; side=1-axis
-            length=abs(b[axis]-a[axis]); sign=np.sign(b[axis]-a[axis])
-            if length<2*keep+spacing:
-                out.append(b); continue
-            # Bends are keyed to the line and start of the leg (not the whole
-            # route), at a fixed spacing from the start, so rafts sharing a leg
-            # share one river and legs that overlap share their first bends.
-            line=('skylands-lane',self._seed,self.task,axis,int(sign),float(a[0]),float(a[1]))
-            step=spacing*(.8+.5*O.unit(*line,'spacing'))
-            stops=[keep+i*step for i in range(int((length-2*keep)//step)+1)]
-            if len(stops)<2:
-                out.append(b); continue
-            count=len(stops)-1
-            def at(along,offset):
-                # Whole-cell steps from the leg start, as the craft moves.
-                p=a.copy(); p[axis]=a[axis]+sign*round(along); p[side]=a[side]+round(offset); return p
-            offset=0.0
-            for i in range(count):
-                # Irregular bends: varied size, and sometimes the river keeps to
-                # the same side for a longer reach.
-                flip=O.unit(*line,'flip',i)<.72 or offset==0
-                jog=(6+7*O.unit(*line,'jog',i))*(-np.sign(offset) if flip and offset else (np.sign(offset) or 1))
-                lo,hi=at(stops[i],jog),at(stops[i+1],jog)
-                if not (clear(lo) and clear(hi) and clear((lo+hi)/2)): jog=0.0
-                if jog!=offset: out+=[at(stops[i],offset),at(stops[i],jog)]
-                offset=jog
-            if offset: out+=[at(stops[-1],offset),at(stops[-1],0.0)]
-            out.append(b)
-        # Drop repeated and collinear points.
+            axis=0 if a[1]==b[1] else 1
+            line=('skylands-river',self.world_seed,self.task,axis,float(a[1-axis]))
+            lane,centre,weight=SO.meander_lane(a,b,line,keep=keep,clear=lambda p,a=a,b=b:clear(p,(a,b)))
+            out+=lane[1:]
+            if weight.any(): bands.append((centre,weight))
         clean=[out[0]]
         for p in out[1:]:
             if np.allclose(p,clean[-1]): continue
@@ -371,7 +549,7 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
                 d1=clean[-1]-clean[-2]; d2=p-clean[-1]
                 if abs(d1[0]*d2[1]-d1[1]*d2[0])<1e-9 and d1@d2>0: clean[-1]=p; continue
             clean.append(p)
-        return [tuple(map(float,p)) for p in clean]
+        return [tuple(map(float,p)) for p in clean],bands
 
     def _natural_shore(self,w,mask,legs,identity,round_bends=8,margin=(1.0,5.0)):
         """Shallow river margin around a surface raft lane: the lane's inner
@@ -402,6 +580,9 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
         keep=(O.CUTTABLE[column]|(column==B.AIR)|(column==B.WATER)).all(axis=1)
         shore[xs[~keep],zs[~keep]]=False
         return shore
+
+    def _wm_trail_mask(self,y):
+        return self._layer_roads[self.levels.index(y)] if y in self.levels else None
 
     def _road(self,w,layer,points,**organic):
         if self.organic_world: return self._organic_road(w,layer,points,**organic)
@@ -436,21 +617,21 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
         w.fill_box((dx+14,48,dz-5),(dx+24,50,dz+5),B.AIR)
         self._road(w,2,[(dx+12,dz),(dx+12,dz+10),self.point(60,180)])
         # The sky hoist has its own service ascent chain, not a return to a hub.
-        if self.task=='a':
+        if self.task=='a' or self.shared_world:
             hx,hz=self.point(460,520)
             w.fill_box((hx-2,54,hz-2),(hx+2,110,hz+2),B.AIR)
             for floor in (77,101,111):
                 w.fill_box((hx-2,floor,hz-2),(hx+2,floor,hz+2),B.BRICK)
             self._road(w,2,[(hx,hz),self.point(60,180)])
 
-    def _reset_mechanics(self):
-        super()._reset_mechanics()
+    def _reset_course(self):
+        super()._reset_course()
         # Remove the testbed's universal maintenance lift. Regional physical
         # ascent/descent routes and the task's actual freight lifts do the work.
         self._clear_deck(self.movers['transit']); self.movers.pop('transit')
         for tid in [self.transit_target,*self.lift_calls]: self.targets.pop(tid,None)
         self.cache_bindings={}; self.return_choice=None; self.return_rafts=set()
-        self._drive_events=[]
+        self._drive_events=[]; self.raft_demo=None
         if self.task=='a':
             m=self.by_id['A06']; self.return_rafts.add('A06')
             self.cache_contents={}
@@ -495,11 +676,16 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
         for mv in self.movers.values():
             self._clear_deck(mv); self._write_deck(mv)
         self.architecture=[]; self._settlement_mask=None
-        if self.organic_world:
+        if self.organic_world and not self.shared_world:
             self._populate_organic()
         self.world.recompute_heightmaps()
 
     def _populate_organic(self):
+        self._populate_run(self._author_organic())
+
+    def _author_organic(self):
+        """Settlements, relief, water, scenery and trail orchards (world geometry).
+        Returns what the per-run creatures and orchard need."""
         w=self.world
         for r in self.rafts.values(): self._clear_deck(r)
         # Hamlets, farmsteads and working buildings: collision-backed, off the
@@ -526,6 +712,11 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
         # Tree crowns and trunks are not ground to stand on.
         crown=np.isin(w.vox[np.arange(w.size_x)[:,None],np.clip(heights,0,w.size_y-1),np.arange(w.size_z)[None,:]],(B.LEAVES,B.LOG))
         heights=np.where(crown|self._settlement_mask,-1,heights)
+        return dict(course=course,heights=heights,scenery=scenery,planted=planted)
+
+    def _populate_run(self,organic):
+        """Creatures (placed per run seed) and the orchard's apple schedule."""
+        w=self.world; course,heights,scenery,planted=(organic[k] for k in ('course','heights','scenery','planted'))
         spawns=populate(w,course,('skylands-campaign',self._seed,self.task),sea_level=40,heights=heights,
                         monster_clearance=60.0,scale=4.0,
                         wildlife_band=(8.0,40.0),wildlife_scale=8 if self.task=='a' else 10)   # beyond night sight plus roaming
@@ -546,24 +737,46 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
         from scipy.ndimage import distance_transform_edt
         from ..world import relief as R
         from ..world.settlements import reserved_mask
-        w=self.world; identity=('skylands-campaign',self._seed,self.task)
-        keep=reserved_mask(self,site_radius=16)|self._road_mask
+        w=self.world; identity=('skylands-campaign',self.world_seed,self.task)
+        # Protected boxes enter as irregular reaches below, not dilated rectangles.
+        boxes,self._protect_boxes=self._protect_boxes,[]
+        try: keep=reserved_mask(self,site_radius=16)|self._road_mask
+        finally: self._protect_boxes=boxes
         keep|=binary_dilation(self._settlement_mask,iterations=6)
         keep|=binary_dilation((w.vox[:,30:83,:]==B.WATER).any(axis=1),iterations=4)
-        keep|=binary_dilation(self._protected(1),iterations=6)
+        # Protected boxes (shafts, the bridge trial's footprint) are kept low out
+        # to an irregular, noise-varied distance, not a dilated rectangle.
+        protect=self._protected(1)
+        dx,dz=self.descent_xy; protect[dx+14:dx+25,dz-5:dz+6]=True   # the sky descent lands on the surface
+        for lo,hi in boxes:
+            # Sky-level boxes (the bridge trial) do not hold the surface low.
+            if lo[1]<=82 and hi[1]>=30: protect[max(0,lo[0]):hi[0]+1,max(0,lo[2]):hi[2]+1]=True
+        if protect.any():
+            keep|=SO.noisy_reach(distance_transform_edt(~protect),6.,26.,identity+('protect',),scale=22.)[0]
         lakes,made=R.basin_lakes(w,keep,identity,count=2 if self.task=='a' else 3,level=self.levels[1]-2,ylo=30,yhi=82)
         keep|=binary_dilation(lakes,iterations=2)
+        plan=None
+        if self.shared_world:
+            # The mainland plan shared with Wildlands (owb/world/mainland.py): its
+            # coast as open sea, then relief and ground cover by region.
+            from ..world import mainland
+            coast=mainland.flood_coast(w,keep,level=self.levels[1]-3,ylo=30,yhi=82)
+            keep|=binary_dilation(coast,iterations=2)
+            plan=mainland.Relief(keep.shape)
         # Glide corridors: full reach around sky islands, a narrower margin
         # along the sky layer's stone bridges.
         from scipy.ndimage import binary_opening
         sky=B.SOLID[w.vox[:,self.levels[2]-1,:]]
         islands=binary_opening(sky,structure=np.ones((15,15),bool))
-        glide=(distance_transform_edt(~islands)<135)|(distance_transform_edt(~sky)<70)
-        T,G,mesa=R.raise_ground(w,keep,identity,ylo=30,yhi=82,cap=80,low_cap=glide,low_cap_value=57,
-                                wavelength=self.geography_scale)
+        # Corridors never narrower than 135 m / 70 m, with noise-varied edges;
+        # beyond them the ground limit rises gently (no flat-topped terraces).
+        glide,limit=SO.soft_glide_cap(islands,sky,identity)
+        T,G,mesa=R.raise_ground(w,keep,identity,ylo=30,yhi=82,cap=80,low_cap=np.ones_like(glide),low_cap_value=limit,
+                                wavelength=self.geography_scale,plan=plan)
         mouths=R.caves(w,T,G,keep,identity,count=4 if self.task=='a' else 6,ylo=40)
         from ..world import landmarks as Lm
-        castle=Lm.place_castle(self,T,G,keep,identity,level=self.levels[1],low_cap=glide)
+        castle=Lm.place_castle(self,T,G,keep,identity,level=self.levels[1],low_cap=glide,
+                               prefer=plan.w['heartland'] if plan else None)
         camps=Lm.place_camps(self,T,G,keep,self._road_mask,identity,count=6 if self.task=='a' else 9,
                              level=self.levels[1],avoid=binary_dilation(self._settlement_mask,iterations=4)|lakes)
         for rec in ([castle] if castle else [])+camps:
@@ -617,7 +830,7 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
             ok[max(0,lo[0]-4):hi[0]+5,max(0,lo[2]-4):hi[2]+5]=False
         ok&=~binary_dilation(self._protected(1),iterations=4)
         if self.__dict__.get('_settlement_mask') is not None: ok&=~self._settlement_mask
-        rng=np.random.default_rng(O.stable_seed('skylands-scenery',self._seed,self.task))
+        rng=np.random.default_rng(O.stable_seed('skylands-scenery',self.world_seed,self.task))
         sx,sz=top.shape
         def free(x,z,r):
             return 0<=x-r and x+r<sx and 0<=z-r and z+r<sz and ok[x-r:x+r+1,z-r:z+r+1].all()
@@ -629,7 +842,7 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
             return cells[rng.choice(len(cells),size=min(count,len(cells)),replace=False,p=weight)]
         def crown(x,cy,z,r0,key):
             dx,dy,dz=np.meshgrid(np.arange(-3,4),np.arange(-2,3),np.arange(-3,4),indexing='ij')
-            jitter=N.hash_unit3(x+dx,cy+dy,z+dz,O.stable_seed(key,self._seed)%100003)
+            jitter=N.hash_unit3(x+dx,cy+dy,z+dz,O.stable_seed(key,self.world_seed)%100003)
             inside=np.sqrt(dx*dx+dz*dz+(1.3*dy)**2)<=r0+.6*jitter
             region=vox[x-3:x+4,cy-2:cy+3,z-3:z+4]
             region[inside&(region==B.AIR)]=B.LEAVES
@@ -665,7 +878,7 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
             if not free(x,z,R): continue
             y=int(top[x,z])
             dx,dy,dz=np.meshgrid(np.arange(-R,R+1),np.arange(-1,R+1),np.arange(-R,R+1),indexing='ij')
-            jitter=N.hash_unit3(x+dx,y+dy,z+dz,O.stable_seed('boulder',self._seed)%100003)
+            jitter=N.hash_unit3(x+dx,y+dy,z+dz,O.stable_seed('boulder',self.world_seed)%100003)
             inside=np.sqrt(dx*dx+dz*dz*1.3+(1.5*dy)**2)<=r*(.8+.4*jitter)
             region=vox[x-R:x+R+1,y-1:y+R+1,z-R:z+R+1]
             region[inside]=np.where(dy>=r*.5,B.MOSS_STONE,B.STONE)[inside]
@@ -694,14 +907,14 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
             ok[max(0,lo[0]-3):hi[0]+4,max(0,lo[2]-3):hi[2]+4]=False
         if self.__dict__.get('_settlement_mask') is not None: ok&=~self._settlement_mask
         cells=np.argwhere(ok)
-        rng=np.random.default_rng(O.stable_seed('trail-orchard',self.task,self._seed))
+        rng=np.random.default_rng(O.stable_seed('trail-orchard',self.task,self.world_seed))
         chosen=[]
         for i in rng.permutation(len(cells)):
             x,z=map(int,cells[i]); y=int(top[x,z])+1
             if any(np.hypot(x-a[0],z-a[1])<10 for a in avoid): continue
             if any(np.hypot(x-c[0],z-c[1])<spacing for c in chosen): continue
             if vox[x,y-1,z] not in (B.GRASS,B.DIRT,B.SAND,B.GRAVEL,B.MUD,B.STONE): continue
-            height=4+int(2*O.unit('trail-orchard',self._seed,x,z))
+            height=4+int(2*O.unit('trail-orchard',self.world_seed,x,z))
             crown=vox[x-2:x+3,y+2:y+height+3,z-2:z+3]
             if B.SOLID[crown].any() or B.SOLID[vox[x,y:y+height,z]].any(): continue
             vox[x,y-1,z]=B.GRASS
@@ -712,7 +925,7 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
                 for dz in range(-2,3):
                     for dy in range(-1,2):
                         r=np.sqrt(dx*dx+dz*dz+(1.4*dy)**2)
-                        if r<=2.35+0.5*O.unit('trail-crown',self._seed,x+dx,z+dz,dy) and vox[x+dx,cy+dy,z+dz]==B.AIR:
+                        if r<=2.35+0.5*O.unit('trail-crown',self.world_seed,x+dx,z+dz,dy) and vox[x+dx,cy+dy,z+dz]==B.AIR:
                             vox[x+dx,cy+dy,z+dz]=B.LEAVES
             chosen.append((x,z))
         return set(chosen)
@@ -763,7 +976,9 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
         end=m.x+self.shuttle_span(m)+3
         # A supported service egress from the landing prevents a successful
         # platform crossing from stranding the traveler above uneven terrain.
-        self._road(self.world,m.layer,[(end,m.z),(end,m.z+8),(m.x-4,m.z+8),(m.x-4,m.z)])
+        # Curved, not a rectangular loop: an arc bowing away from the gap.
+        bow=10+int(5*O.unit('skylands-egress',self.world_seed,m.id))
+        self._road(self.world,m.layer,[(end,m.z),(end-2,m.z+bow-3),((end+m.x-4)//2,m.z+bow),(m.x-2,m.z+bow-3),(m.x-4,m.z)])
 
     def _water_route(self,points,width):
         if self.organic_world: return self._organic_water(points,width)
@@ -791,6 +1006,15 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
             if 'load_target' in m.state:
                 self.targets[m.state['load_target']]['pos']=self.movers[m.state['mover']]['pos']+(0,1,0)
         if obj and obj['role']=='raft' and obj['owner'] in self.rafts: obj['pos']=self.rafts[obj['owner']]['pos']+(0,1,0)
+        if (obj and command=='use' and obj['role']=='control' and obj['owner']=='A02'
+                and self.raft_demonstration and 'A02' in self.rafts):
+            if not self._reachable(obj['pos']): return self._advance(self._fail('target not visible and within reach'))
+            if self.raft_demo and self.raft_demo['active']:
+                return self._advance([dict(type='demonstration_in_progress',site='A02')])
+            self.raft_demo=dict(active=True,step=0,runs=(self.raft_demo or {}).get('runs',0)+1,
+                                seen=['a workshop hand starts a safe-load test on a spare raft at the dock'])
+            self.last_text=self._demo_text()
+            return self._advance([dict(type='demonstration_started',site='A02')])
         if obj and command=='haul' and obj['role']=='cargo':
             cid=obj['owner']; c=self.cargo[cid]
             if c['anchored'] or c['parent'] or np.linalg.norm(c['pos']-self.agent.pos)>5:
@@ -802,8 +1026,7 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
             if obj['role']=='part':
                 p=self.parts[obj['part']]; text=f"{p['kind']}; flotation rating {p['capacity']} kg; orientation {p['turn']}."
             else:
-                r=self.rafts[obj['owner']]; mass=160+(self.cargo[r['cargo']]['mass'] if r['cargo'] else 0)
-                text=f"Total load {mass} kg; charge {r['charge']}; supported {self.craft_valid(r)}."
+                text=self.craft_status(self.rafts[obj['owner']])
             self.last_text=text; return self._advance([dict(type='clue_exposed',site=obj['owner'],text=text)])
         if obj and command=='cache' and obj['role']=='cache':
             if not self._reachable(obj['pos']): return self._advance(self._fail('cache not reachable'))
@@ -848,12 +1071,66 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
         if command=='mount' and obj and obj['owner'] in self.rafts and option==3 and any(e['type']=='part_mounted' for e in events):
             # The workshop's spare cell for the first raft arrives nearly flat:
             # the fan must be charged by hand (fan_strike).
-            self.rafts[obj['owner']]['charge']=12. if self.organic_world and obj['owner'] in ('A02','B02') else 300.
+            self.rafts[obj['owner']]['charge']=FLAT_CELL if self.organic_world and obj['owner'] in ('A02','B02') else 300.
         if self.organic_world and command=='attack' and any(e['type']=='swing' for e in events):
             events+=self.fan_strike()
         return events
 
+    # ------------------------------------------------------------------
+    # A02's workshop demonstration (DEMO_SCRIPT)
+    def craft_status(self,r):
+        """What inspecting a craft reads: each mount, load against flotation, charge."""
+        mounts=[]
+        for k,pid in enumerate(r['parts']):
+            if pid is None: mounts.append(f'{k} empty'); continue
+            p=self.parts[pid]; mounts.append(f"{k} {p['kind']}"+(f" orientation {p['turn']}" if p['turn'] else ''))
+        mass=160+(self.cargo[r['cargo']]['mass'] if r['cargo'] else 0)
+        flotation=sum(self.parts[pid]['capacity'] for pid in r['parts'][:2] if pid is not None)
+        return (f"Mounts: {', '.join(mounts)}. Total load {mass} kg; flotation {flotation} kg; "
+                f"charge {r['charge']:.1f} of 300; supported {self.craft_valid(r)}.")
+
+    def clue(self,m):
+        text=super().clue(m)
+        if m.id=='A02' and self.raft_demonstration: text+=' A workshop hand demonstrates a safe load here on request.'
+        return text
+
+    def _demo_text(self):
+        return 'Workshop demonstration: '+'. '.join(s[:1].upper()+s[1:] for s in self.raft_demo['seen'])+'.'
+
+    def demo_state(self):
+        """(position, parts mounted, charge, ballast aboard, hand aboard) of the spare raft now."""
+        s=self.raft_demo['step']; q=self.rafts['A02']['origin_pos']+DEMO_OFFSET
+        out,back,moor=DEMO_RUN
+        if out<=s<back: q=q+(s-out,0,0)
+        elif back<=s<moor: q=q+(moor-s,0,0)
+        shown=[t for t in DEMO_SCRIPT if t<=s]
+        _,mounted,charge,ballast=DEMO_SCRIPT[max(shown)] if shown else ('',0,0.,False)
+        return q,mounted,charge,ballast,out<=s<moor
+
+    def _demo_tick(self):
+        d=self.raft_demo; d['step']+=1; s=d['step']
+        if s in DEMO_SCRIPT and np.linalg.norm(self.demo_state()[0]+(0,1,0)-self.agent.eye)<=DEMO_SIGHT:
+            d['seen'].append(DEMO_SCRIPT[s][0]); self.last_text=self._demo_text()
+        if s<DEMO_END: return []
+        d['active']=False
+        return [dict(type='demonstration_finished',site='A02',observed=len(d['seen'])-1)]
+
+    def _extra_entities(self):
+        out=super()._extra_entities()
+        if not (self.raft_demo and self.raft_demo['active']): return out
+        q,mounted,_,ballast,aboard=self.demo_state()
+        def box(pos,r,h,color): out.append(dict(pos=tuple(float(v) for v in pos),radius=r,height=h,shape='box',
+                                                color=color,semantic=B.SEM_INTERACTIVE))
+        box(q+(0,-.25,0),1.5,.2,(140,104,62))
+        for k,kind in enumerate(('pontoon','pontoon','fan','cell')[:mounted]): self._part_entity(box,kind,q,k)
+        if ballast: box(q+(.4,.55,0),.62,1.1,(107,69,33))
+        hand=q+(-.6,0,.6) if aboard else q+DEMO_HAND
+        out.append(dict(pos=tuple(float(v) for v in hand+(0,.9,0)),radius=.35,height=1.75,color=(176,120,60),
+                        semantic=B.SEM_NPC,yaw=0.,gliding=False,phase=float(self.raft_demo['step'])*.5))
+        return out
+
     def _advance(self,events):
+        if self.raft_demo and self.raft_demo['active']: events=events+self._demo_tick()
         for rid,r in self.rafts.items():
             v=r.get('drive_vector',np.zeros(3))
             if not np.any(v) or not self.on_deck(r) or not self.craft_valid(r): continue
@@ -876,7 +1153,8 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
     def system_operational(self):
         if self.task=='a': return super().system_operational()
         c=self.cargo['relief']
-        return (all(self.by_id[mid].state['installed'] and self.by_id[mid].state['stable']>=5 for mid in ('B15','B17','B19'))
+        return (self.wm_solved('WM-SB17')
+            and all(self.by_id[mid].state['installed'] and self.by_id[mid].state['stable']>=5 for mid in ('B15','B17','B19'))
             and all(self.cargo[cid]['anchored'] and self.cargo[cid]['parent']==mid and np.linalg.norm(self.cargo[cid]['pos']-self.by_id[mid].pos)<6
                     for cid,mid in (('power_module','B15'),('marsh_coupling','B17')))
             and self.by_id['B19'].state.get('station_part')=='spindle' and self.by_id['B21'].state['installed']
@@ -886,7 +1164,9 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
 
     def state_digest(self):
         base=super().state_digest()
-        return hashlib.sha256((base+json.dumps(plain(dict(bindings=self.cache_bindings,return_choice=self.return_choice)),sort_keys=True)).encode()).hexdigest()
+        extra=dict(bindings=self.cache_bindings,return_choice=self.return_choice)
+        if getattr(self,'raft_demo',None) is not None: extra['raft_demo']=self.raft_demo   # absent unless requested: old digests unchanged
+        return hashlib.sha256((base+json.dumps(plain(extra),sort_keys=True)).encode()).hexdigest()
 
 
     def cache_position(self,k):
@@ -906,8 +1186,9 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
             endpoints[m.layer].append((m.x-(14 if m.id=='A10' else 4),m.z))
         for r in self.rafts.values():
             layer=self.levels.index(int(r['pos'][1]))
-            for pos in (r['origin_pos']+(-4,0,0),r['receiver']):
-                self._pad(self.world,pos,3)
+            for pos,berth in ((r['origin_pos']+(-4,0,0),r['pos'][[0,2]]),(r['receiver'],r['destination'][[0,2]])):
+                # In the shared world the aprons keep the craft's berths open.
+                self._pad(self.world,pos,3,berth=berth if self.shared_world else None)
                 endpoints[layer].append((int(pos[0]),int(pos[2])))
         for mv in self.movers.values():
             if mv['kind']=='freight':
@@ -1014,6 +1295,18 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
     def static_presentation_meshes(self,batch):
         from ..render.settlements import settlement_meshes
         settlement_meshes(self.architecture,batch)
+
+    def presentation_meshes(self,batch):
+        super().presentation_meshes(batch)
+        if self.shared_world and not hasattr(self,'engine_phase'):
+            # Tempest's engine stands in the one world; outside Tempest it is stopped.
+            from types import SimpleNamespace
+            from ..render.tempest import engine_meshes
+            x,z=self.point(550,600); y=self.levels[2]; p=np.array((x,y,z),float)
+            engine_meshes(SimpleNamespace(
+                engine_pos=p,engine_disabled=True,engine_phase=lambda:'stopped',elapsed=self.elapsed,
+                lock_positions=[p+off for off in ((-15,1,-10),(15,1,-10),(0,1,20))],locks=[False]*3,
+                cargo=dict(grounding_cartridge=dict(pos=np.array((x-200,y,z+10),float)+(-3,0,-3)))),batch)
 
     def presentation_lights(self):
         lights=super().presentation_lights()

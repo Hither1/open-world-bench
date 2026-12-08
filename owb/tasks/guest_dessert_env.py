@@ -167,8 +167,8 @@ class GuestDessert(LemonTart):
         self.seat_control = bool(kwargs.pop("seat_control", False))
         self.order_control = bool(kwargs.pop("order_control", False))
         self.count_control = bool(kwargs.pop("count_control", False))
-        if kwargs.pop("door_control", False):
-            raise NotImplementedError("door_control (plaques beside the doors) is not built yet")
+        # plaques beside the doors name the rooms behind them (world.add_plaques; only when on)
+        self.door_control = bool(kwargs.pop("door_control", False))
         # the agent's declared recent-context window, for fruit_counts.wm_valid (evaluator only)
         self.wm_window = kwargs.pop("wm_window", None)
         # agent decisions so far, if the runner counts them (delays are also reported in decisions)
@@ -257,6 +257,8 @@ class GuestDessert(LemonTart):
         roots = {robot.root_body} | ({robot.base.root_body} if getattr(robot, "base", None) is not None else set())
         world.add_furniture(self.model, self.room_by_door, world.robot_bodies(self.model, roots))
         mix.add_bodies(self.model, {pan: self.objects[pan].root_body for pan in gprep.TART_PANS})
+        if self.door_control:
+            world.add_plaques(self.model, self.room_by_door)
 
     def _setup_observables(self):
         observables = super()._setup_observables()
@@ -831,6 +833,13 @@ class GuestDessert(LemonTart):
         """The held name card's text (spec, step 2), or None."""
         return self._card_text
 
+    def read_plaque(self):
+        """door_control only: the text of the door plaque within 1 m of the base, in the kitchen;
+        None otherwise (and always None with the control off)."""
+        if not getattr(self, "door_control", False) or self.base_room != world.KITCHEN:
+            return None
+        return world.plaque_near(self.base_xy(), self.room_by_door)
+
     def instruction(self) -> str:
         text = INSTRUCTION
         knobs = getattr(self, "knob_order", None)
@@ -909,6 +918,8 @@ class GuestDessert(LemonTart):
         info["room"] = self.base_room
         info["time_of_day"] = self.time_of_day
         info["guest_dessert"] = self.tracker.public_state()
+        if self.door_control:
+            info["door_plaque"] = self.read_plaque()
         if self._break_now:
             self._break_now = False
             if self.session_break:
@@ -928,7 +939,8 @@ class GuestDessert(LemonTart):
             seat: {"colour": s["colour"], "mat": [float(v) for v in s["mat"]]}
             for seat, s in world.living_room_seats(self.room_by_door).items()}
         meta["guest_dessert_controls"] = {"seat_control": self.seat_control, "order_control": self.order_control,
-                                          "count_control": self.count_control, "knob_control": self.knob_control}
+                                          "count_control": self.count_control, "knob_control": self.knob_control,
+                                          "door_control": self.door_control}
         meta["guest_dessert_session_break"] = self.session_break
         meta["guest_dessert_removed_appliances"] = list(getattr(self, "removed_appliances", []))
         return meta

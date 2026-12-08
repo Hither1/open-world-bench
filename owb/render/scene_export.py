@@ -30,6 +30,13 @@ def _presentation_batch():
         def tube(self, start, end, radius, color, obj_id=1, end_radius=None, sides=6):
             super().tube(start, end, radius, color, obj_id, end_radius, max(sides, 12))
 
+        def box(self, center, size, color, yaw=0.0, obj_id=1, emissive=0.0):
+            # Rounded edges inside the same bounds; hairline parts stay plain.
+            from .fixtures import MIN_THICKNESS, rounded_box
+            if float(np.min(size)) < MIN_THICKNESS:
+                return super().box(center, size, color, yaw, obj_id, emissive)
+            rounded_box(self, center, size, color, yaw, obj_id, emissive)
+
     return PresentationBatch()
 
 
@@ -47,10 +54,12 @@ class SceneSnapshot:
         self.textures[name] = (pixels, dict(mapping))
 
     def add(self, name, triangles, colors, *, normals=None, emission=None, smooth=False, water=False,
-            material="surface", occluder=False, blend=False):
+            material="surface", occluder=False, blend=False, glow=False):
         """``blend`` averages the per-triangle colours onto shared vertices in
         the renderer, so natural terrain shades smoothly instead of flipping
-        colour from one small triangle to the next."""
+        colour from one small triangle to the next. ``glow`` makes ``emission``
+        an absolute per-triangle emission strength; otherwise any value above
+        0.1 selects the shared glow material at its fixed strength."""
         triangles = np.asarray(triangles, np.float32).reshape(-1, 3, 3)
         if not len(triangles):
             return
@@ -59,7 +68,7 @@ class SceneSnapshot:
                                 normals=np.zeros_like(triangles) if normals is None else np.asarray(normals, np.float32).copy(),
                                 emission=np.zeros(len(triangles), np.float32) if emission is None else np.asarray(emission, np.float32).copy(),
                                 smooth=bool(smooth), water=bool(water), material=material,
-                                occluder=bool(occluder), blend=bool(blend)))
+                                occluder=bool(occluder), blend=bool(blend), glow=bool(glow)))
 
     def save(self, path):
         """Write a new snapshot, refusing to overwrite an existing artifact."""
@@ -74,7 +83,7 @@ class SceneSnapshot:
                 arrays[f"texture_{name}"] = pixels
         for i, mesh in enumerate(self.meshes):
             spec = {k: mesh[k] for k in ("name", "smooth", "water", "material")}
-            for flag in ("occluder", "prototype", "blend"):
+            for flag in ("occluder", "prototype", "blend", "glow"):
                 if mesh.get(flag):
                     spec[flag] = True
             metadata["meshes"].append(spec)
@@ -180,6 +189,88 @@ def _isosurface(density, level=0.5):
     return triangles[area > 1e-8]
 
 
+def _presentation_density(renderer, native):
+    """Terrain density for the Cycles mesh of the one Wildlands world, and the
+    per-column weight of the change (``None`` when nothing changes).
+
+    The policy renderer keeps voxel-sharp terraces. For presentation, hill and
+    mountain slopes are relaxed into continuous rock with a little crag noise,
+    so a peak no longer reads as stacked blocks. Only raised ground connected
+    to a peak is touched. The graded course (roads, courtyards: height 29),
+    every facility structure and every built block keep their exact surface. Collision and observations are unchanged; the result is a pure
+    function of the fixed world.
+    """
+    density = renderer._density
+    if not hasattr(native, "world_seed"):
+        return density, None
+    from scipy import ndimage
+    from . import dressing
+    from .landscape import _NATURAL
+    from ..core import blocks as B
+    from ..env import wildlands_reference as W
+    height, vox = renderer._height, native.world.vox
+    slopes = ndimage.binary_propagation(height > 37, mask=height > 30)
+    built = ((vox != B.AIR) & B.SOLID[vox] & ~_NATURAL[vox])[:, 28:].any(axis=1)
+    # A structure is a footprint of several built columns. Lone blocks set on
+    # a mountainside (hay tufts) must not hold a whole flank back.
+    labels, count = ndimage.label(built)
+    if count:
+        built = (ndimage.sum(built, labels, np.arange(count + 1)) >= 6)[labels]
+    keep = ndimage.binary_dilation(built, iterations=2)
+    # Structures made of natural stone: gate columns and lintels, service
+    # towers and their hearths, support plates, the stores dock and bay store.
+    for (x, z), kinds in W.FACILITIES.items():
+        keep[max(0, x - 7):x + 9, z + 4:z + 10] = True
+        if "thermal" in kinds:
+            keep[max(0, x - 3):x + 16, max(0, z - 5):z + 8] = True
+        if "balance" in kinds:
+            keep[x + 1:x + 13, max(0, z - 4):z + 7] = True
+    for x0, z0, x1, z1 in (W.STORES, W.BAY_STORE):
+        keep[max(0, x0 - 2):x1 + 3, max(0, z0 - 2):z1 + 3] = True
+    slopes &= ~keep
+    # Full strength right up to the foot of a slope: on a steep flank the outer
+    # columns are most of what is seen. Level ground itself is never touched.
+    weight = np.clip(ndimage.gaussian_filter(slopes.astype(np.float32), .8) * 2, 0, 1)
+    weight[keep | (height <= 30)] = 0
+    if not weight.any():
+        return density, None
+    core = density[1:-1, 1:-1, 1:-1]
+    smooth = ndimage.gaussian_filter(core, (1.5, 1.1, 1.5), mode="nearest")
+    xs, ys, zs = np.meshgrid(*(np.arange(n, dtype=np.float32) for n in core.shape), indexing="ij")
+    crag = dressing.fbm(xs + .6 * ys, zs - .5 * ys, 5.5, octaves=3, salt=int(native.world_seed) & 0xFFFF) - .5
+    w = weight[:, None, :]
+    out = density.copy()
+    out[1:-1, 1:-1, 1:-1] = core * (1 - w) + (smooth + .16 * crag) * w
+    return out, weight
+
+
+def _slope_colors(color, triangles, weight, salt):
+    """Recolour relaxed slopes by slope and height instead of per voxel, so
+    rock and turf follow the smooth surface and not the block grid."""
+    from . import dressing
+    p = triangles.mean(axis=1)
+    n = _unit(np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0]))
+    ix = np.clip(p[:, 0].astype(int), 0, weight.shape[0] - 1)
+    iz = np.clip(p[:, 2].astype(int), 0, weight.shape[1] - 1)
+    w = weight[ix, iz]
+    touched = w > 0
+    if not touched.any():
+        return color
+    q, up = p[touched], np.abs(n[touched, 1])
+    broad = dressing.fbm(q[:, 0], q[:, 2], 14.0, octaves=3, salt=salt)
+    fine = dressing.fbm(q[:, 0] + .7 * q[:, 1], q[:, 2] - .4 * q[:, 1], 2.6, octaves=2, salt=salt + 7)
+    strata = .5 + .5 * np.sin(q[:, 1] * 1.9 + broad * 5.0)
+    rock = (np.array((.36, .36, .35)) * (.86 + .3 * fine[:, None])
+            + np.array((.06, .045, .02)) * strata[:, None] * .7 + np.array((.03, .02, .0)) * (broad[:, None] - .5))
+    turf = np.array((.40, .53, .22)) * (.85 + .3 * broad[:, None]) + np.array((.05, .03, -.02)) * (fine[:, None] - .5)
+    # Turf holds on gentle ground and thins out with height; cliffs stay rock.
+    cover = np.clip((up - .66 + .16 * (fine - .5)) / .16, 0, 1) * np.clip((52 - q[:, 1] + 6 * (broad - .5)) / 8, 0, 1)
+    mixed = rock * (1 - cover[:, None]) + turf * cover[:, None]
+    out = color.copy()
+    out[touched] = color[touched] * (1 - w[touched, None]) + mixed * w[touched, None]
+    return out
+
+
 def _voxel_faces(voxels, occupied):
     """Exposed faces only, retaining architecture and water boundaries."""
     from open_world_bench.render.meshes import _CUBE_V, _CUBE_F
@@ -265,23 +356,69 @@ def _add_batch(scene, batch, faded=(), fade_triangles=None):
                           emission=emission[mask], material=name, occluder=occluder)
 
 
-VIEWS = ("presentation", "first_person")
+VIEWS = ("presentation", "chase", "first_person")
+
+#: Teyvat ``chase`` view: the orbit camera's boom shortened to this length
+#: (metres from the shoulder pivot; the policy's orbit camera sits at 7 m).
+TEYVAT_CHASE_DISTANCE = 5.0
 
 
 def teyvat_camera(native, view="presentation"):
     """Eye and target for a Teyvat presentation view; never changes the env.
 
-    ``presentation`` is the policy's own orbit camera. ``first_person`` puts the
-    eye at the active character's eye height, looking level along the
-    character's heading (its facing, not the freely orbiting camera yaw).
+    ``presentation`` is the policy's own orbit camera. ``chase`` keeps that
+    camera's direction and pivot but moves the eye in along the boom to
+    :data:`TEYVAT_CHASE_DISTANCE`, so the traveler reads larger in walkthroughs;
+    the shorter boom lies on the orbit camera's already-cleared line of sight.
+    ``first_person`` puts the eye at the active character's eye height, looking
+    level along the character's heading (its facing, not the freely orbiting
+    camera yaw).
     """
     if view == "presentation":
         return native.cam.eye.copy(), native.cam.pivot.copy()
+    if view == "chase":
+        pivot = np.asarray(native.cam.pivot, np.float32).copy()
+        boom = np.asarray(native.cam.eye, np.float32) - pivot
+        length = float(np.linalg.norm(boom))
+        scale = min(1.0, TEYVAT_CHASE_DISTANCE / length) if length > 1e-6 else 1.0
+        return (pivot + boom * scale).astype(np.float32), pivot
     if view == "first_person":
         from open_world_bench.math3d import yaw_pitch_to_dir
         eye = (native.char.pos + np.array([0.0, native.cfg.character.eye_height, 0.0])).astype(np.float32)
         return eye, (eye + yaw_pitch_to_dir(native.char.yaw, 0.0)).astype(np.float32)
     raise ValueError(f"view must be one of {VIEWS}")
+
+
+def _road_surface(island, terrain, step=2.0, lift=0.12):
+    """Triangles and colours of the island's roads and square, draped on the terrain."""
+    from open_world_bench.campaign_world import PLAZA_RADIUS, ROAD_COLOR, ROAD_EDGE, ROAD_WIDTH
+    from . import dressing
+    across = np.linspace(-1, 1, 7) * (ROAD_WIDTH / 2 + ROAD_EDGE * .5)
+    grids = []
+    for road in island.roads:
+        seg = np.linalg.norm(np.diff(road, axis=0), axis=1)
+        s = np.concatenate(((0,), np.cumsum(seg)))
+        t = np.linspace(0, s[-1], max(2, int(s[-1] / step) + 1))
+        line = np.stack((np.interp(t, s, road[:, 0]), np.interp(t, s, road[:, 1])), 1)
+        tangent = np.gradient(line, axis=0)
+        tangent /= np.maximum(np.linalg.norm(tangent, axis=1, keepdims=True), 1e-9)
+        side = np.stack((-tangent[:, 1], tangent[:, 0]), 1)
+        grids.append(line[:, None] + side[:, None] * across[None, :, None])
+    if island.town is not None:
+        angle = np.linspace(0, 2 * np.pi, 49)
+        radius = np.linspace(0, PLAZA_RADIUS + ROAD_EDGE * .5, 7)
+        centre = np.asarray(island.town) + (0.0, 3.0)
+        grids.append(centre + np.stack((radius[:, None] * np.cos(angle), radius[:, None] * np.sin(angle)), -1))
+    triangles = []
+    for xz in grids:
+        y = terrain.height_at(xz[..., 0], xz[..., 1]) + lift
+        triangles.append(_grid_triangles(np.stack((xz[..., 0], y, xz[..., 1]), -1)))
+    triangles = np.concatenate(triangles).astype(np.float32)
+    p = triangles.mean(axis=1)
+    grain = dressing.fbm(p[:, 0], p[:, 2], 3.0, octaves=3, salt=911)
+    worn = dressing.fbm(p[:, 0], p[:, 2], 17.0, octaves=2, salt=912)
+    color = np.asarray(ROAD_COLOR, np.float32) * (.86 + .2 * grain[:, None]) + np.array((.03, .02, 0)) * (worn[:, None] - .5)
+    return triangles, color.astype(np.float32)
 
 
 def _teyvat(native, size, view="presentation"):
@@ -293,11 +430,27 @@ def _teyvat(native, size, view="presentation"):
     world, terrain = native.world, native.world.terrain
     eye, target = teyvat_camera(native, view)
     keys = sky_keys_at(world.time_of_day)
+    lighting = dict(direction=world.sun_direction.tolist(), color=list(keys.sun),
+                    strength=keys.sun_strength, sky=list(keys.zenith), horizon=list(keys.horizon))
+    night = getattr(native, "presentation_night", None)
+    if night is not None:
+        # Presentation-only night: the simulated clock and the policy's
+        # observations keep the world's own time of day.
+        keys = sky_keys_at(float(night.get("time_of_day", 0.0)))
+        moon = np.asarray(night.get("moon_direction", (.45, .62, -.64)), float)
+        lighting = dict(direction=(moon / np.linalg.norm(moon)).tolist(), color=list(keys.sun),
+                        strength=keys.sun_strength, sky=list(keys.zenith), horizon=list(keys.horizon))
     scene = SceneSnapshot(dict(version=1, environment="teyvat", seed=native._episode_seed, view=view,
         time_of_day=float(world.time_of_day), coordinates="Y-up, metres", size=list(size),
         camera=dict(eye=eye.tolist(), target=target.tolist(), fov_y=native.cfg.camera.fov_y),
-        lighting=dict(direction=world.sun_direction.tolist(), color=list(keys.sun),
-                      strength=keys.sun_strength, sky=list(keys.zenith), horizon=list(keys.horizon))))
+        lighting=lighting))
+    if night is not None:
+        scene.metadata["presentation_time_of_day"] = float(night.get("time_of_day", 0.0))
+        scene.metadata["night_grade"] = dict(moon=float(night.get("moon", .55)), sky=float(night.get("sky", 1.6)),
+                                             exposure=float(night.get("exposure", 1.6)))
+        scene.metadata["night_sky"] = dict(stars=float(night.get("stars", 1.0)), seed=int(native._episode_seed))
+    # Optional presentation dressing (set pieces, ground detail); none for Teyvat yet.
+    layout = getattr(native, "presentation_layout", None)
     axis = np.linspace(-terrain.cfg.size / 2, terrain.cfg.size / 2, terrain.cfg.resolution)
     x, z = np.meshgrid(axis, axis, indexing="ij")
     triangles = _grid_triangles(np.stack((x, terrain.height, z), axis=-1))
@@ -315,14 +468,23 @@ def _teyvat(native, size, view="presentation"):
         color = color * (1 - weight[:, None]) + albedo * weight[:, None]
     if hasattr(world, "campaign"):
         from open_world_bench.campaign_tasks import SUITE_VERSION
+        from open_world_bench.campaign_world import sand_weight
         scene.metadata["campaign"] = dict(version=SUITE_VERSION, task=world.campaign.task,
             geography_scale=native.geography_scale, state_digest=native.state_digest(),
-            active_seals=deepcopy(world.architecture.active()))
-        if world.campaign.task == "desert":
-            weight = smoothstep(np.radians(30), np.radians(52), slope)[:,None]
-            color = np.array((.66,.49,.29))*(1-weight)+np.array((.49,.36,.24))*weight
+            active_seals=deepcopy(world.architecture.active()),
+            closed_seals=deepcopy(world.architecture.closed()), island=native.island.metadata())
+        # The desert is a region of the shared island, not a per-task recolour.
+        weight = smoothstep(np.radians(30), np.radians(52), slope)[:,None]
+        sand = np.array((.66,.49,.29))*(1-weight)+np.array((.49,.36,.24))*weight
+        dry = sand_weight(p[:, 0], p[:, 2], native.geography_scale)[:, None]
+        color = color*(1-dry)+sand*dry
     color = _graded_meadow(color, p)
     scene.add("Island terrain", triangles, color, smooth=True, material="terrain")
+    island = getattr(native, "island", None)
+    if island is not None and getattr(island, "roads", ()):
+        # The camp road and the town square as earth laid on the ground: the 5 m
+        # terrain cells are too coarse to carry a 7 m road's edge.
+        scene.add("Roads", *_road_surface(island, terrain), smooth=True, material="terrain")
     if world.architecture is not None:
         scene.metadata["architecture"] = dict(
             revision=1, collision="structural boxes; roofs are not traversal platforms",
@@ -331,11 +493,8 @@ def _teyvat(native, size, view="presentation"):
     plane = np.array([[[-extent, terrain.cfg.sea_level, -extent], [-extent, terrain.cfg.sea_level, extent]],
                       [[extent, terrain.cfg.sea_level, -extent], [extent, terrain.cfg.sea_level, extent]]])
     scene.add("Ocean", _grid_triangles(plane), (0.16, 0.61, 0.66), water=True)
-    course = getattr(world, "course", None)
-    layout = None
-    if course is not None:
+    if layout is not None:
         from . import dressing
-        layout = dressing.course_layout(world)
         scene.metadata["presentation_landscape"] = dressing.layout_summary(layout)
         scene.add_texture("ground_detail", layout.mask_image, **layout.mask)
         prototypes = []
@@ -347,16 +506,11 @@ def _teyvat(native, size, view="presentation"):
             prototypes.append(name)
         scene.metadata["ground_cover"] = dict(target="Island terrain", prototypes=prototypes,
                                               radius=40.0, density=10.0, seed=int(native._episode_seed))
-        _add_ridges(scene, ("teyvat-course", native._episode_seed),
-                    [dict(center=(0, 0), half_extent=300, inner_gap=40, depth=520, floor=-14, peak=92,
-                          gaps=True, shoreline=terrain.cfg.sea_level + .4),
-                     dict(center=(0, 0), half_extent=300, inner_gap=640, depth=900, floor=-10, peak=270,
-                          gaps=False, snow=205)])
-    else:
-        half = terrain.cfg.size / 2
-        _add_ridges(scene, ("teyvat-island", native._episode_seed),
-                    [dict(center=(0, 0), half_extent=half, inner_gap=half * .55, depth=half * 1.4, floor=-16,
-                          peak=150, gaps=True, shoreline=terrain.cfg.sea_level + .4, snow=230)])
+    half = terrain.cfg.size / 2
+    # Keyed to the world's identity, so a fixed island keeps its horizon.
+    _add_ridges(scene, ("teyvat-island", int(world.cfg.seed)),
+                [dict(center=(0, 0), half_extent=half, inner_gap=half * .55, depth=half * 1.4, floor=-16,
+                      peak=150, gaps=True, shoreline=terrain.cfg.sea_level + .4, snow=230)])
     scene.metadata["haze"] = dict(start=70.0, distance=1100.0, amount=.85)
     # Observation budgets must not reduce presentation geometry or vegetation.
     settings = replace(native.cfg.render, width=size[0], height=size[1],
@@ -366,11 +520,13 @@ def _teyvat(native, size, view="presentation"):
                        ground_cover=layout is None,
                        prop_draw_distance=max(260, native.cfg.render.prop_draw_distance))
     forward = _unit(target - eye)
+    from . import pose
     batch = SoftRenderer(settings)._build_meshes(
-        world, native.char, eye, forward, batch=_presentation_batch(), full_detail=True)
+        world, native.char, eye, forward, batch=_presentation_batch(), full_detail=True,
+        character_gesture=pose.teyvat_gesture(native))     # the action just taken: presentation only
     faded = set()
     head = native.char.pos + np.array((0.0, 1.25, 0.0))
-    third_person = view == "presentation"
+    third_person = view in ("presentation", "chase")
     if third_person:
         for n, entity in enumerate(world.entities.values()):
             if entity.alive and _occludes(eye, head, entity.pos[[0, 2]], entity.pos[1], 3.6, 1.15):
@@ -432,6 +588,13 @@ def _add_ridges(scene, identity, layers):
     scene.metadata.setdefault("presentation_landscape", {})["horizon_layers"] = len(layers)
 
 
+def weather_metadata(native):
+    """The simulated weather a Cycles snapshot presents; see ``blender_scene.apply_weather``."""
+    cl = native.elements.climate
+    return dict(kind=cl.weather, flash=float(cl.flash), seconds=float(native.elapsed),
+                seed=int(native._seed), wind=[float(v) for v in cl.wind])
+
+
 def _wildlands(native, size):
     from .landscape import LandscapeRenderer, _NATURAL
     from .camera import Camera, resolve_third_person
@@ -460,11 +623,22 @@ def _wildlands(native, size):
         time_of_day=float(native.elements.climate.time), coordinates="Y-up, metres", size=list(size),
         camera=dict(eye=cam.pos.tolist(), target=(cam.pos + forward).tolist(), fov_y=float(fov_y)),
         lighting=dict(direction=keys["sun"]["dir"].tolist(), color=keys["sun"]["color"].tolist(),
-                      strength=keys["sun"]["intensity"], sky=keys["zenith"].tolist(), horizon=keys["horizon"].tolist())))
-    triangles = _isosurface(renderer._density)
+                      strength=keys["sun"]["intensity"], sky=keys["zenith"].tolist(), horizon=keys["horizon"].tolist()),
+        weather=weather_metadata(native)))
+    density, relaxed = _presentation_density(renderer, native)
+    triangles = _isosurface(density)
     color = natural_terrain_colors(world.blocks_at, triangles)
+    if relaxed is not None:
+        color = _slope_colors(color, triangles, relaxed, int(native.world_seed) & 0xFFFF)
+        scene.metadata["relaxed_slopes"] = dict(columns=int((relaxed > 0).sum()), collision=False, observation=False)
     scene.add("Terrain with caves", triangles, color, smooth=True, material="terrain", blend=True)
-    triangles, block = _voxel_faces(renderer._detail.vox, renderer._detail.vox != B.AIR)
+    occupied = renderer._detail.vox != B.AIR
+    if hasattr(native, "world_seed"):
+        # Shafts the presentation redraws as round columns (dressing); still solid in the simulation.
+        from . import dressing
+        for lo, hi in dressing.wildlands_hidden_voxels(native):
+            occupied[lo[0]:hi[0] + 1, lo[1]:hi[1] + 1, lo[2]:hi[2] + 1] = False
+    triangles, block = _voxel_faces(renderer._detail.vox, occupied)
     scene.add("Architecture", triangles, P.COLOR_F[block], material="stone")
     # Presentation grade for dusk and night: a readable moonlit scene. Policy
     # observations and the simulation are unaffected.
@@ -482,7 +656,8 @@ def _wildlands(native, size):
              or e.get("kind") in ("bird", "fish", "frog")]
     pickups = native.gameplay.render_list()
     apples = [e for e in pickups if e.get("item") == "apple"]
-    entities = ([e for e in living if e not in drawn] + native.bodies.render_list()
+    loose = native.bodies.render_list()
+    entities = ([e for e in living if e not in drawn] + loose
                 + [e for e in pickups if e.get("item") != "apple"])
     if world.meta.get("theme") == "skylands":
         entities += native._extra_entities()
@@ -492,14 +667,26 @@ def _wildlands(native, size):
     riding = getattr(native, "riding", None)
     mounted = riding is not None and riding.mounted
     if cfg.render_cfg.third_person and not mounted:
+        from . import pose          # action and movement poses: presentation only
         entities.append(dict(pos=tuple(agent.pos + (0, 0.9, 0)), radius=0.35, height=1.75,
             color=(59, 128, 147), semantic=B.SEM_SELF, yaw=agent.yaw,
-            gliding=agent.gliding, phase=agent.distance_travelled * 2.5))
-    batch = renderer._meshes(world, cam.pos, forward, entities, native.ticks)
+            gliding=agent.gliding, phase=agent.distance_travelled * 2.5, pose=pose.of(native)))
+    # Human figures get the finer presentation body (open_world_bench.render.figure).
+    entities = [dict(e, fine=True) if isinstance(e, dict) else e for e in entities]
+    # Box impostors are what a policy sees. The presentation draws the same
+    # fixtures, at the same size and colour, as crafted forms (see fixtures).
+    from . import fixtures
+    boxes = [e for e in entities if fixtures.is_box(e)]
+    batch = renderer._meshes(world, cam.pos, forward, [e for e in entities if not fixtures.is_box(e)], native.ticks)
+    if settings.entity_impostors:
+        for e in boxes:
+            if np.linalg.norm(np.asarray(e["pos"]) - cam.pos) < 137 + e.get("height", 2):
+                fixtures.box_entity(batch, e, loose=any(e is body for body in loose))
+        scene.metadata["presentation_fixtures"] = dict(count=len(boxes), collision=False, observation=False)
     night = bool(native.elements.climate.is_night)
     seat = creatures.emit(batch, drawn, float(native.elapsed), night=night)
     if mounted and seat is not None and cfg.render_cfg.third_person:
-        creatures.rider(batch, seat[0], seat[1], np.array((59, 128, 147)) / 255, agent.distance_travelled)
+        creatures.rider(batch, seat[0], seat[1], np.array((59, 128, 147)) / 255, agent.distance_travelled, fine=True)
     dens = {tuple(n.data["den"]) for n in native.npcs.npcs if n.alive and n.data.get("den")}
     for den in sorted(dens):
         if np.linalg.norm(np.asarray(den) - cam.pos) < 150:
@@ -541,7 +728,10 @@ def _wildlands_landscape(scene, native, batch, eye, forward):
     half = max(world.size_x, world.size_z) / 2
     center = (world.size_x / 2, world.size_z / 2)
     sea = float(world.sea_level)
-    _add_ridges(scene, ("voxel", type(native).__name__, int(native._seed), world.size_x, world.size_z),
+    # The one Wildlands world keeps one horizon for every task and run.
+    ridge_id = (("wildlands-world", int(native.world_seed)) if hasattr(native, "world_seed")
+                else (type(native).__name__, int(native._seed)))
+    _add_ridges(scene, ("voxel",) + ridge_id + (world.size_x, world.size_z),
                 [dict(center=center, half_extent=half, inner_gap=max(10, half * .12), depth=max(200, half * 2.5),
                       floor=sea - 6, peak=sea + max(55, half * .8), gaps=True, shoreline=sea + .4),
                  dict(center=center, half_extent=half, inner_gap=max(260, half * 3.2), depth=max(420, half * 5),
@@ -556,12 +746,13 @@ def _wildlands_landscape(scene, native, batch, eye, forward):
         plane = np.array([[[a, sea + .45, b], [a, sea + .45, d]], [[c, sea + .45, b], [c, sea + .45, d]]])
         scene.add("Open sea (presentation only)", _grid_triangles(plane), (0.16, 0.61, 0.66), water=True)
     scene.metadata["haze"] = dict(start=45.0, distance=max(520.0, half * 6), amount=.82)
-    if type(native).__name__ == "WildlandsReferenceEnv":
-        key = ("wildlands-reference", int(native._seed), native.task)
+    if hasattr(native, "world_seed"):   # the one Wildlands world, with or without a course
+        key = ("wildlands-reference", int(native.world_seed))   # one world for every task and run
         layout = dressing._cached(key, lambda: dressing.wildlands_reference_layout(native))
         scene.add_texture("ground_detail", layout.mask_image, **layout.mask)
         dressing.emit_pieces(layout, batch, eye, forward, max_distance=260, near_detail=60)
         dressing.wildlands_course_trim(native, batch)
+        dressing.wildlands_structures(native, batch)
         summary = dressing.layout_summary(layout)
         scene.metadata["presentation_landscape"] = dict(scene.metadata.get("presentation_landscape", {}), **summary)
 
@@ -586,13 +777,13 @@ def capture_scene(env, *, width=960, height=540, view="presentation"):
     if isinstance(native, OpenWorldEnv):
         return _teyvat(native, (width, height), view)
     if view != "presentation":
-        raise ValueError("first-person scene export is implemented for Teyvat here; "
+        raise ValueError("chase and first-person scene export are implemented for Teyvat here; "
                          "Skylands campaigns use owb.render.skylands_campaign")
     # Deliberately exclude subclasses with extra scene content until adapted.
-    from ..env.wildlands_reference import WildlandsReferenceEnv
+    from ..env.wildlands_reference import WildlandsReferenceEnv, WildlandsWorldEnv
     from ..env.skylands import SkylandsEnv
     from ..env.skylands_reference import SkylandsReferenceEnv
-    if type(native) in (WildlandsEnv, WildlandsReferenceEnv, SkylandsEnv, SkylandsReferenceEnv):
+    if type(native) in (WildlandsEnv, WildlandsWorldEnv, WildlandsReferenceEnv, SkylandsEnv, SkylandsReferenceEnv):
         return _wildlands(native, (width, height))
     raise ValueError("scene export currently supports teyvat, wildlands, and skylands")
 

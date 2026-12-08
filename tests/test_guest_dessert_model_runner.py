@@ -1,0 +1,133 @@
+"""Guest-dessert model runner (owb/scripts/guest_dessert_model.py) with scripted policies only:
+no model API or CLI is called. Short low-level and skill episodes are logged and replayed from
+reset; the requests carry only the allowlisted observation."""
+import json
+from types import SimpleNamespace
+
+import pytest
+
+LEAKS = ("milestone", "homes", "knob_order", "wrong_opens", "stack_", "guest_dessert", "living room\": ", "seat_",
+         "orders", "door_left\"", "session_break")
+
+
+class FakeClient:
+    """Responses-shaped stand-in: base forward, close, open."""
+    timeout = 1
+
+    def __init__(self):
+        self.responses = self
+        self.requests = []
+
+    def create(self, **request):
+        self.requests.append(request)
+        n = len(self.requests)
+        payload = dict(arm_move=[0, 0, 0], arm_rotate=[0, 0, 0], torso=0.5 if n == 1 else 0.0,
+                       base=[0.5, 0, 0.3] if n == 1 else [0, 0, 0], gripper="close" if n == 2 else "open",
+                       repeat=2, memory=f"decision {n}")
+        usage = SimpleNamespace(input_tokens=1, output_tokens=1, model_dump=lambda: {})
+        return SimpleNamespace(id=f"fake-{n}", model=request["model"], status="completed",
+                               output_text=json.dumps(payload), usage=usage)
+
+
+class FakeSkillClient(FakeClient):
+    """rotate, open target 1 (an item: refused), pass through target door 9999 (invalid id)."""
+
+    def create(self, **request):
+        self.requests.append(request)
+        n = len(self.requests)
+        payload = [dict(skill="rotate", target=0, destination=0, direction="left"),
+                   dict(skill="open", target=1, destination=0, direction="none"),
+                   dict(skill="wait", target=0, destination=0, direction="none")][(n - 1) % 3]
+        payload["memory"] = f"decision {n}"
+        usage = SimpleNamespace(input_tokens=1, output_tokens=1, model_dump=lambda: {})
+        return SimpleNamespace(id=f"fake-{n}", model=request["model"], status="completed",
+                               output_text=json.dumps(payload), usage=usage)
+
+
+def test_parser_has_the_lemon_tart_options_and_a_scripted_transport():
+    from owb.scripts import guest_dessert_model as gm
+    from owb.scripts import lemon_tart_model  # noqa: F401  (same options)
+
+    p = gm.parser()
+    opts = {a.dest for a in p._actions}
+    assert {"output", "interface", "seed", "transport", "account_home", "executable", "model", "effort", "max_calls",
+            "max_actions", "wall_seconds", "timeout", "memory_chars", "stop_after_milestones", "session_break",
+            "wm_window"} <= opts
+    from owb.bench.tasks import GUEST_DESSERT_BUDGET
+
+    assert p.parse_args(["--output", "x"]).max_actions == GUEST_DESSERT_BUDGET  # the task budget, not 5000
+    transport = next(a for a in p._actions if a.dest == "transport")
+    assert set(transport.choices) == {"claude", "codex", "openai", "scripted"}
+    assert p.parse_args(["--output", "x", "--wm-window", "4096"]).wm_window == {"decisions": 4096}
+    assert p.parse_args(["--output", "x", "--wm-window", "decisions=4096,seconds=600"]).wm_window == {
+        "decisions": 4096, "seconds": 600.0}
+    with pytest.raises(SystemExit):
+        p.parse_args(["--output", "x", "--wm-window", "tokens=5"])
+    args = p.parse_args(["--output", "x", "--transport", "scripted", "--interface", "skills"])
+    assert isinstance(gm.make_client(args), gm.ScriptedClient)
+    with pytest.raises(SystemExit):  # a scripted run cannot be labelled with a model's name
+        gm.main(["--output", "x", "--transport", "scripted", "--model", "claude-fable-5-2"])
+
+
+def test_short_low_level_episode_replays(tmp_path):
+    pytest.importorskip("robocasa")
+    from owb.scripts.guest_dessert_model import run
+
+    client = FakeClient()
+    summary = run(tmp_path / "ep", client, seed=1, model="fake", max_calls=3, max_actions=20, transport="fake")
+    assert summary["stop_reason"] == "model_decision_limit" and summary["score_available"]
+    assert summary["required"] == 30 and summary["evaluator"]["memory"]["WM-GD1"]["first_attempt_correct"] is None
+    verification = json.loads((tmp_path / "ep" / "verification.json").read_text())
+    assert verification["replay_verified"]
+    request = json.loads((tmp_path / "ep" / "requests" / "0001.json").read_text())
+    sent = json.dumps(request)
+    for leak in LEAKS:
+        assert leak not in sent, leak
+    text = request["observation"]["text"]
+    assert text["room"] == "kitchen" and text["time_of_day"] == "morning" and text["name_card"] is None
+    assert text["recipe"] is None
+    feedback = json.loads((tmp_path / "ep" / "requests" / "0003.json").read_text())["observation"]["text"]["feedback"]
+    assert "gripper closes" in feedback
+    config = json.loads((tmp_path / "ep" / "config.json").read_text())
+    assert config["information_condition"] == "observation_only" and config["world"] == "guest_dessert"
+
+
+def test_short_skill_episode_replays(tmp_path):
+    pytest.importorskip("robocasa")
+    from owb.scripts.guest_dessert_model import run
+
+    client = FakeSkillClient()
+    summary = run(tmp_path / "ep", client, seed=1, model="fake", max_calls=3, max_actions=400,
+                  transport="fake", interface="skills")
+    assert summary["stop_reason"] == "model_decision_limit"
+    config = json.loads((tmp_path / "ep" / "config.json").read_text())
+    assert config["information_condition"] == "assisted_skills" and not config["observation_only"]
+    assert json.loads((tmp_path / "ep" / "verification.json").read_text())["replay_verified"]
+    request = json.loads((tmp_path / "ep" / "requests" / "0001.json").read_text())
+    assert '"pass"' in json.dumps(client.requests[0], default=str)  # pass(door) is in the skill schema
+    targets = request["observation"]["targets"]
+    assert targets and all(": " in t for t in targets)
+    sent = json.dumps(request)
+    for leak in ("stack_", "cab_", "homes", "milestone", "knob_order", "guest_dessert"):
+        assert leak not in sent, leak
+    third = json.loads((tmp_path / "ep" / "requests" / "0003.json").read_text())
+    assert "open:" in third["observation"]["text"]["feedback"]  # the refused open is reported
+
+
+def test_cli_dry_run_with_the_scripted_transport(tmp_path):
+    pytest.importorskip("robocasa")
+    from owb.scripts.guest_dessert_model import main
+
+    main(["--output", str(tmp_path), "--transport", "scripted", "--max-calls", "2", "--max-actions", "8",
+          "--session-break"])
+    folder = tmp_path / "guest-dessert-low-level-seed-1"
+    results = json.loads((tmp_path / "results.json").read_text())
+    assert results[0]["stop_reason"] == "model_decision_limit" and results[0]["model_decisions"] == 2
+    assert json.loads((folder / "verification.json").read_text())["replay_verified"]
+    config = json.loads((folder / "config.json").read_text())
+    assert config["transport"] == "scripted" and config["session_break"] is True
+    # recorded as scripted everywhere, never under a real model's name
+    summary = json.loads((folder / "summary.json").read_text())
+    for record in (config, summary, results[0]):
+        assert record["model"] == "scripted", record["model"]
+    assert summary["transport"] == results[0]["transport"] == "scripted"

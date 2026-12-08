@@ -15,6 +15,9 @@ fixture or object:
   whichever shell the `guest_dessert/doors` stream assigns (`add_furniture`);
 - the coffee machine and paper towel taken off the counter (`remove_appliances`),
   parked under the floor the way the lemon tart parks its knife block.
+- with the `door_control` matched control only: a plaque beside each door on the
+  kitchen side naming the room behind it (`add_plaques`, `plaque_near`); drawn
+  geoms only, so with the control off the model is exactly as before.
 
 The spec is `docs/guest-dessert-task.md`.
 """
@@ -644,3 +647,92 @@ def remove_appliances(env):
         if body.get("name") in roots:
             body.set("pos", PARK_POS)
     return sorted(roots)
+
+
+# ---------------------------------------------------------------- door plaques (door_control)
+# The `door_control` matched control (spec, "Matched controls"): beside each door, on the kitchen
+# side, a plaque names the room behind it. It is drawn (a texture with the room's name) and its
+# text is given when the base is within PLAQUE_RANGE of it in the kitchen. The plaques are drawn
+# geoms only (group 1, contype and conaffinity 0, no mass) and are added only with the control on,
+# so with it off the model, every reset state and the dynamics are exactly as without them.
+PLAQUE = dict(width=0.32, height=0.12, thickness=0.008, z=1.45, gap=0.18)  # m; gap: free jamb to plaque edge
+PLAQUE_RANGE = 1.0  # m, base centre to plaque centre (xy)
+PLAQUE_TEXT = "a plaque beside the door reads: {}"
+PLAQUE_PX = (512, 192)  # drawn at this width and height, saved squashed to a square
+
+
+def plaque_file(room: str) -> str:
+    """The plaque texture for `room` (the same for every door)."""
+    from pathlib import Path
+
+    return str(Path(__file__).resolve().parents[1] / "assets" / "guest_dessert" /
+               f"plaque_{room.replace(' ', '_')}.png")
+
+
+def plaque_image(room: str):
+    """The plaque's face: the room's name in dark capitals on a cream board with a thin border
+    (PIL; DejaVu Sans Bold from matplotlib). The committed PNGs were made with this."""
+    from PIL import Image, ImageDraw, ImageFont
+    import matplotlib
+
+    w, h = PLAQUE_PX
+    img = Image.new("RGB", (w, h), (238, 232, 214))
+    draw = ImageDraw.Draw(img)
+    draw.rectangle([6, 6, w - 7, h - 7], outline=(60, 50, 40), width=6)
+    font_path = f"{matplotlib.get_data_path()}/fonts/ttf/DejaVuSans-Bold.ttf"
+    text = room.upper()
+    size = 96
+    while size > 20:
+        font = ImageFont.truetype(font_path, size)
+        x0, y0, x1, y1 = draw.textbbox((0, 0), text, font=font)
+        if x1 - x0 <= w - 48 and y1 - y0 <= h - 48:
+            break
+        size -= 4
+    draw.text(((w - (x1 - x0)) / 2 - x0, (h - (y1 - y0)) / 2 - y0), text, font=font, fill=(40, 32, 24))
+    # A cube texture face is square and is stretched over the plaque's face: squash it to match.
+    # The box's +y face, the one that faces the kitchen (plaque_pose), shows its image mirrored and
+    # upside down, on every wall (checked by rendering all three doors): store it turned half round.
+    return img.resize((w, w), Image.LANCZOS).transpose(Image.ROTATE_180)
+
+
+def plaque_pose(door: str):
+    """(centre, half sizes, yaw) of the plaque beside `door`: on the kitchen face of the door's
+    wall, past the free jamb, 2 mm off the wall. The box's own +y face faces the kitchen (the
+    yaw turns it there), so every plaque shows its texture the same way round."""
+    d, p = DOORWAYS[door], PLAQUE
+    kitchen = np.array([1.0, 0.0]) if d["wall"] == "left" else np.array([-1.0, 0.0]) if d["wall"] == "right" \
+        else np.array([0.0, 1.0])
+    off = 0.5 * WALL_DEPTH + 0.5 * p["thickness"] + 0.002
+    along = d["hi"] + p["gap"] + 0.5 * p["width"]
+    xy = (np.array([d["plane"], along]) if d["along"] == "y" else np.array([along, d["plane"]])) + off * kitchen
+    yaw = float(np.arctan2(kitchen[1], kitchen[0]) - 0.5 * np.pi)  # local +y onto `kitchen`
+    half = np.array([0.5 * p["width"], 0.5 * p["thickness"], 0.5 * p["height"]])
+    return np.array([xy[0], xy[1], p["z"]]), half, yaw
+
+
+def add_plaques(model, room_by_door: dict):
+    """One drawn plaque per door naming the room behind it (door_control only)."""
+    for door in DOORS:
+        room = room_by_door[door]
+        tex, mat = f"gd_plaque_{door}_tex", f"gd_plaque_{door}"
+        f = plaque_file(room)
+        ET.SubElement(model.asset, "texture", name=tex, type="cube", fileright=f, fileleft=f, fileup=f,
+                      filedown=f, filefront=f, fileback=f)
+        ET.SubElement(model.asset, "material", name=mat, texture=tex, rgba="1 1 1 1", shininess="0.05",
+                      reflectance="0")
+        centre, half, yaw = plaque_pose(door)
+        ET.SubElement(model.worldbody, "geom", name=f"{door}_plaque_vis", type="box", pos=_fmt(centre),
+                      size=_fmt(half), euler=_fmt([0.0, 0.0, yaw]), group="1", contype="0", conaffinity="0",
+                      mass="0", material=mat)
+
+
+def plaque_near(xy, room_by_door: dict):
+    """The text of the plaque within PLAQUE_RANGE of the base at `xy` (world), or None."""
+    xy = np.asarray(xy, float)[:2]
+    best = None
+    for door in DOORS:
+        c = plaque_pose(door)[0]
+        dist = float(np.linalg.norm(c[:2] - xy))
+        if dist <= PLAQUE_RANGE and (best is None or dist < best[0]):
+            best = (dist, room_by_door[door])
+    return None if best is None else PLAQUE_TEXT.format(best[1])

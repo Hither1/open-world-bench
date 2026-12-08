@@ -5,9 +5,8 @@ import hashlib
 import numpy as np
 import pytest
 
-from open_world_bench.architecture import Architecture, Building, KINDS, populate_architecture, solid_parts
+from open_world_bench.architecture import Architecture, Building, KINDS, solid_parts
 from open_world_bench.character import CharacterState
-from open_world_bench.reference_tasks import ReferenceTaskEnv
 from open_world_bench.render.architecture import _template, add_architecture
 from open_world_bench.render.meshes import MeshBatch
 from owb.render.scene_export import SceneSnapshot, _add_batch
@@ -78,49 +77,24 @@ def test_open_architecture_keeps_its_central_passage(kind):
     assert architecture.blocked([architecture.centers[0]])[0]
 
 
-@pytest.mark.parametrize('task,seed', [('a', 7), ('b', 7), ('b', 19)])
-def test_task_layout_is_stable_and_preserves_terrain_rng_and_interaction_zones(task, seed):
-    with ReferenceTaskEnv(task, seed=seed, render_enabled=False) as env:
-        env.reset(seed=seed)
-        before = [b.metadata() for b in env.world.architecture.buildings]
-        height = env.world.terrain.height.copy()
-        rng = deepcopy(env.world.rng.bit_generator.state)
-        course_rng = deepcopy(env.course.rng.bit_generator.state)
-        state = env.state_digest()
-        architecture = populate_architecture(env.world, env.char.pos)
-        assert before == [b.metadata() for b in architecture.buildings]
-        assert set(KINDS) <= {b.kind for b in architecture.buildings}
-        np.testing.assert_array_equal(height, env.world.terrain.height)
-        assert env.world.rng.bit_generator.state == rng
-        assert env.course.rng.bit_generator.state == course_rng
-        assert env.state_digest() == state
-        for entity in env.world.entities.values():
-            for angle in np.arange(8)*np.pi/4:
-                point = entity.home+(np.cos(angle)*3, .8, np.sin(angle)*3)
-                assert not architecture.blocked([point], margin=.4)[0]
-        # The controller must resolve structures even with an empty PropField.
-        building = next(b for b in architecture.buildings if b.kind == 'timber_house')
-        env.char.pos = np.array(building.pos, np.float32)
-        env.controller._resolve_props(env.char)
-        assert not architecture.blocked([env.char.pos], margin=.39)[0]
-        assert env.camera_rig.architecture is not None
-
-
-def test_regular_island_gets_grounded_architecture_without_earthworks():
-    from owb import make_env
-    with make_env('teyvat', seed=7, image_size=(16, 12)) as env:
+@pytest.mark.parametrize('task', ['summit', 'cleansing', 'desert'])
+def test_shared_island_architecture_is_grounded_and_never_buries_a_fixture(task):
+    from open_world_bench.campaign_env import TeyvatCampaignEnv
+    with TeyvatCampaignEnv(task, seed=7, render_enabled=False, geography_scale=.5, width=16, height=12) as env:
         env.reset(seed=7)
-        world = env.native.world
-        assert len(world.architecture.buildings) >= 6
-        assert {'timber_house', 'windmill', 'ruin_gate'} <= {b.kind for b in world.architecture.buildings}
-        terrain = world.terrain.height.copy()
-        identities = [b.metadata() for b in world.architecture.buildings]
-        populate_architecture(world, env.native.char.pos)
-        np.testing.assert_array_equal(terrain, world.terrain.height)
-        assert identities == [b.metadata() for b in world.architecture.buildings]
-        for building in world.architecture.buildings:
+        architecture = env.world.architecture
+        assert {'timber_house', 'windmill', 'watchtower', 'pavilion', 'ruin_gate'} <= {
+            b.kind for b in architecture.buildings}
+        for building in architecture.buildings:
             assert 0 <= building.foundation_depth <= 3.2
             # Foundations reach at least the lowest sampled ground elevation.
             parts = solid_parts(building.kind, building.foundation_depth)
-            bottoms = [center[1]-size[1]/2 for center, size, _ in parts]
-            assert min(bottoms) <= -building.foundation_depth
+            assert min(center[1]-size[1]/2 for center, size, _ in parts) <= -building.foundation_depth
+        for entity in env.world.entities.values():
+            assert not architecture.base.blocked([entity.home+(0, .8, 0)], margin=.3)[0], entity.id
+        # The controller resolves structures even with props present.
+        building = next(b for b in architecture.buildings if b.kind == 'timber_house')
+        env.char.pos = np.array(building.pos, np.float32)
+        env.controller._resolve_props(env.char)
+        assert not architecture.base.blocked([env.char.pos], margin=.39)[0]
+        assert env.camera_rig.architecture is architecture

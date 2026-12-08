@@ -151,7 +151,15 @@ class WildlandsReferencePolicy:
     def with_horse(self,action):
         """Ride long ground legs; dismount for fixtures, jumps and glides."""
         e=self.env; r=e.riding; command=COMMANDS[int(action['command'])]
+        recent=self.__dict__.setdefault('recent',[])
+        recent.append(e.agent.pos.copy()); del recent[:-24]
         if r.mounted:
+            moving=float(np.linalg.norm(action['move']))>.2
+            if (moving and command=='none' and e.agent.on_ground and len(recent)==24
+                    and float(np.linalg.norm((recent[-1]-recent[0])[[0,2]]))<.3):
+                # The horse cannot climb a one-block step: continue on foot.
+                self.path=[]; self.path_key=None; recent.clear(); self.on_foot_until=e.steps+80
+                a=self.command('dismount'); self.explanation='Dismount: the horse cannot climb this step'; return a
             if command not in MOUNTED_OK or action['buttons'][0] or action['buttons'][3]:
                 if not e.agent.on_ground: return action
                 self.path=[]; self.path_key=None
@@ -162,6 +170,7 @@ class WildlandsReferencePolicy:
                 a=self.command('dismount'); self.explanation='Dismount and leave the horse at the site'; return a
             return action
         horse=self.horse()
+        if e.steps<getattr(self,'on_foot_until',0): return action
         if not (self.walking and command=='none' and horse is not None and e.agent.on_ground):
             return action
         remaining=len(self.path) if self.path else 0

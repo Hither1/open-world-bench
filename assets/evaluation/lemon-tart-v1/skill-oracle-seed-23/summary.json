@@ -1,0 +1,120 @@
+{
+  "seed": 23,
+  "success": true,
+  "milestones": {
+    "recipe_stowed": true,
+    "ingredients_out": true,
+    "tools_out": true,
+    "butter_cut": true,
+    "lemon_cut": true,
+    "crust_mixed": true,
+    "crust_in_pan": true,
+    "crust_loaded": true,
+    "crust_baked": true,
+    "knobs_zeroed": true,
+    "crust_out": true,
+    "curd_mixed": true,
+    "curd_started": true,
+    "tart_filled": true,
+    "tart_loaded": true,
+    "tart_baked": true,
+    "knobs_zeroed_again": true,
+    "tart_out": true,
+    "ingredients_restored": true,
+    "tools_washed": true,
+    "tools_restored": true
+  },
+  "milestones_completed": 21,
+  "milestones_required": 21,
+  "control_steps": 63165,
+  "simulated_seconds": 3158.7499999391293,
+  "skills_run": 99,
+  "final_digest": "b6b15b3e9f66b471ea08f71b1dce01452bf6e11deafcfb2b9ce305df2ecab00f",
+  "actions_sha256": "29465c51fc61af0e35a1d2e6249cd55050c54ab30787dc189374217658ba20d5",
+  "knob_memory": {
+    "phases": {
+      "up1": {
+        "wrong_turns": 0,
+        "resets": 0,
+        "solved": true,
+        "started_step": 1,
+        "solved_step": 26109,
+        "reached": true,
+        "first_attempt_correct": true,
+        "steps": 26108
+      },
+      "down1": {
+        "wrong_turns": 0,
+        "resets": 0,
+        "solved": true,
+        "started_step": 26109,
+        "solved_step": 27830,
+        "reached": true,
+        "first_attempt_correct": true,
+        "steps": 1721
+      },
+      "up2": {
+        "wrong_turns": 0,
+        "resets": 0,
+        "solved": true,
+        "started_step": 27830,
+        "solved_step": 38434,
+        "reached": true,
+        "first_attempt_correct": true,
+        "steps": 10604
+      },
+      "down2": {
+        "wrong_turns": 0,
+        "resets": 0,
+        "solved": true,
+        "started_step": 38434,
+        "solved_step": 40156,
+        "reached": true,
+        "first_attempt_correct": true,
+        "steps": 1722
+      }
+    },
+    "scored": [
+      "down1",
+      "up2",
+      "down2"
+    ],
+    "first_attempt_correct": {
+      "down1": true,
+      "up2": true,
+      "down2": true
+    },
+    "first_attempt_correct_count": 3,
+    "late_wrong_turns": 0
+  },
+  "knobs": {
+    "mode": "recipe",
+    "order": [
+      "function",
+      "temperature",
+      "time"
+    ],
+    "values": {
+      "function": 1.7953950054134463e-05,
+      "temperature": 0.004800336906065917,
+      "time": 8.718812095004945e-05
+    },
+    "free": {
+      "function": true,
+      "temperature": false,
+      "time": false
+    },
+    "free_down": {
+      "function": true,
+      "temperature": true,
+      "time": true
+    },
+    "blocked_turns": {
+      "function": 0,
+      "temperature": 0,
+      "time": 0
+    },
+    "resets": 0,
+    "last_reset": null
+  }
+}

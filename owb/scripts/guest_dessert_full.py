@@ -2493,6 +2493,12 @@ class GuestChef(FullChef):
                 return cand
         return em
 
+    def knife_hits(self, name, knife_pos, Rk):
+        """0: the lemon tart's turn of the blade off the seam (MixChef.cut, lt-align 58062b9) is
+        off here. The guest's own cut_edge_point already keeps the blade clear, and the guest
+        reference trace was recorded without the turn, so its skills stay as they were."""
+        return 0.0
+
     def cut_piece(self, name, knife_back=True):
         """Cut strawberry_k, lemon_k or butter_k lying on the counter in two (MixChef.cut with
         the guest sizes), the knife taken from the counter and laid back down after."""

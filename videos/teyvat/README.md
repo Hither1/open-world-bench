@@ -1,35 +1,32 @@
-# Teyvat demo videos
+# Teyvat task walkthroughs
 
-Both walkthroughs were regenerated with **Blender 4.5.4 Cycles on GPU**, the
-updated procedural assets, and explicit party-swap cues. Rendering uses 48
-samples per pixel at 864×486 inside a 1280×720 annotated video, without upscaling.
+Cycles walkthroughs of the two Teyvat tasks on the shared island, replayed from
+the verified seed-7 reference traces in
+`assets/evaluation/teyvat-campaign-v2/full-seed7/`:
 
-Open the **MP4** files:
+- [Frostfall Spire](frostfall-spire/walkthrough.mp4) — 74.9 s, 9 milestones
+  ([settings and chapters](frostfall-spire/walkthrough.json))
+- [Fivefold Cleansing](fivefold-cleansing/walkthrough.mp4) — 121.8 s, 17 milestones
+  ([settings and chapters](fivefold-cleansing/walkthrough.json))
 
-- [12 milestones — 60.5 seconds](../../assets/demos/teyvat-reference-cycles/task-a-seed-7/walkthrough.mp4)
-- [24 milestones — 2 minutes 46 seconds](../../assets/demos/teyvat-reference-cycles/task-b-seed-7/walkthrough.mp4)
+Both are Blender 4.5.4 Cycles on an OptiX GPU at 64 samples, native 1280 × 720,
+rendered 2026-12-05 on island `teyvat-shared-world-v2` with the finer presentation figure. They are 10× time-lapses: one frame per simulated second
+at 10 fps, with each interact, attack and skill step held for 0.4 s and each
+milestone for 1.5 s. The inset at the bottom right maps the whole
+island and names its three regions (Blightroot Valley, the Frostfall massif,
+the Zenith desert), with buildings, the task's sites, the route walked so far
+and the character's position. The desert's sand tint is drawn on this inset
+only; the policy's own map is unchanged. The camera is the policy's orbit view with its boom
+shortened to 5 m, and the character's action poses are drawn for the video
+only; policy observations are unchanged.
 
-These copies use H.264 Constrained Baseline, `yuv420p`, and fast-start metadata.
-Close and reopen any existing preview to load the regenerated file.
+Each replay is checked action by action against the trace's recorded positions,
+events and state digests. To regenerate:
 
-[Playback checks and file hashes](playback-verification.json) verify complete
-decoding, exact render/toolchain settings, and complete action replays. All 17
-and 44 party swaps are shown with labeled before/after pauses. These are compact native
-simulator reference courses driven by a scripted oracle; see the
-[scope, milestone chapters, and action replay evidence](../../docs/teyvat-reference-demos.md).
+```bash
+sbatch --array=0-5 tools/slurm/render_teyvat_walkthrough.slurm summit 6 CACHE
+python -B -m owb.scripts.teyvat_walkthrough assemble summit --cache CACHE --output videos/teyvat/frostfall-spire
+```
 
-The original CPU recordings remain archived in `assets/demos/teyvat-reference/`.
-The new Cycles evidence packages are in `assets/demos/teyvat-reference-cycles/`.
-
-## Full-scale Task B (draft)
-
-- [24 milestones on the 1,760 m island, 4 minutes 50 seconds](teyvat-fullscale-24-milestones.mp4)
-
-This is a first draft of the full-scale Task B reference run (seed 7, 8,324 actions,
-timelapse), rendered with Blender 4.5.4 Cycles (OptiX, 64 samples) in the opt-in
-stylised presentation at commit b36a90a. The file is a 1280×720 copy of the 1600×900
-recording; grass under fast motion is soft at this bitrate. The run manifest, replay
-verification, chapters and render settings are in
-`assets/demos/teyvat-fullscale-b/seed-7/`. Later look fixes (relays, vents, a closer
-camera, lighter shadows) are not in this video. See
-[the design and results](../../docs/teyvat-full-scale-task-b.md).
+Use `cleansing` and `videos/teyvat/fivefold-cleansing` for the second task. The
+website plays both from its **Reference video** panels.

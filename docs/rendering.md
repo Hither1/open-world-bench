@@ -19,7 +19,7 @@ rendering of the existing original assets. Detailed anime characters, authored
 textures, animations, and larger environmental art sets remain separate art work;
 changing the renderer alone cannot supply them.
 
-Teyvat's [procedural asset refresh](teyvat-visual-assets.md) adds seeded shape
+Teyvat's procedural asset set adds seeded shape
 variation, individual foliage, distinct task fixtures, and material groups for
 stone, bark, foliage, metal, cloth, skin, and terrain. These groups survive scene
 export; Blender assigns their different surface responses during rendering.
@@ -34,23 +34,19 @@ geometry collides or appears in policy RGB observations.
 
 | Layer | What it adds | Where |
 | --- | --- | --- |
-| Horizon ridges | Two rings of ridged terrain beyond the walkable world. The near ring has gaps and a beach line; the far ring is taller with snow. | Teyvat (course and island), Wildlands, Skylands |
+| Horizon ridges | Two rings of ridged terrain beyond the walkable world. The near ring has gaps and a beach line; the far ring is taller with snow. | Teyvat island, Wildlands, Skylands |
 | Distance haze | Camera-distance blend toward the horizon colour, so far ridges read as layered silhouettes. Subjects within about 45–90 m are unaffected. | All Cycles scenes |
-| Set pieces | Locations rather than a scatter. Each task site gets a role-specific vignette (ruined walls framing a relay court, a standing-stone cairn at a survey point, a stair-and-terrace ruin by a lift, a broken colonnade by a sentinel). Ambient clusters group trees, bushes, and grass around rock outcrops, with regional tree species. | Teyvat course, Wildlands course, Skylands campaign surface |
+| Set pieces | Locations rather than a scatter. Each task site gets a role-specific vignette (ruined walls framing a relay court, a standing-stone cairn at a survey point, a stair-and-terrace ruin by a lift, a broken colonnade by a sentinel). Ambient clusters group trees, bushes, and grass around rock outcrops, with regional tree species. | Wildlands course, Skylands full-scale surface |
 | Ground detail | A world-space texture (path wear, soil, paving, exposed rock) applied to upward-facing terrain, with noise-broken edges. Relay courts get irregular flagstones; the route between sites is a worn path. | Same as set pieces |
-| Meadow carpet | Short grass instanced by geometry nodes within 40 m of the camera, clumped by a world-space noise shared with the ground tone, and kept off paths, paving, and rock. | Teyvat course |
 | Gate trim | Bases, banded shafts, capitals, and a cornice wrapped around the Wildlands courtyard gate voxels; the voxels remain the collision geometry. | Wildlands course |
 | Occluder fading | Tall objects between the presentation camera and the character are faded for camera rays only; their shadows and bounce light are unchanged. | Teyvat presentation view, Wildlands |
 
 Set pieces stay outside protected corridors: every straight route between task
 entities (the same corridors architecture placement keeps clear), entity
-positions, buildings, courtyards, and roads. The Teyvat corridor margin is
-6.5 m because the reference controller strays up to about 5 m from straight
-routes during combat and turns.
+positions, buildings, courtyards, and roads.
 [`tests/test_presentation_landscape.py`](../tests/test_presentation_landscape.py)
-checks that every position in the committed Teyvat and Wildlands reference
-traces is more than 1 m from every set-piece footprint. The measured minimum
-is 2.5 m.
+checks that committed reference traces stay more than 1 m from every set-piece
+footprint.
 
 Layouts are pure functions of the world identity and a layout version. They
 use local hash noise and identity-seeded generators, never the simulation RNG,
@@ -61,7 +57,7 @@ mapping.
 
 The haze is an emission shader mixed into every material, so materials whose
 only emission is haze use `emission_sampling = "NONE"`. Otherwise Cycles treats
-every hazed triangle as a light: in the Skylands campaign that made the
+every hazed triangle as a light: in the Skylands full-scale tasks that made the
 ~70 million baked grass triangles light-tree emitters, and some frames exceeded
 128 GB of host memory. Rays still gather the haze, so the image is unchanged
 (re-rendered frames differ by at most one 8-bit level); genuinely glowing
@@ -75,20 +71,41 @@ of the strong green bounce in cast shadows. Blender also accepts
 `--device METAL` (Apple GPUs) alongside `CPU`, `CUDA`, and `OPTIX`; an
 unavailable device is still an error, never a silent fallback.
 
+Weather comes from the simulated climate, recorded per snapshot as
+`metadata["weather"]` (kind, lightning flash, simulated seconds, seed, wind).
+Rain and thunderstorms dim the sun to 0.4× / 0.24× and the sky to 0.88× / 0.7×,
+pull the distance haze in, and darken and gloss every surface material, with
+sheen pooling on upward-facing ground. Snow and fog thin the light and thicken
+the haze. Camera-facing streaks (rain) or small hexagonal flakes (snow) fill a
+26 m radius around the camera, skipping the nearest 2–3.5 m. They are seen only by
+camera rays and cast no shadows. Positions are hashed from world cells, the seed
+and simulated time, never drawn from the simulation RNG, so a drop keeps its
+identity as the camera moves and falls coherently between video frames. Clear
+weather leaves every frame exactly as before. Both the per-frame renderer and
+the persistent full-scale renderer apply it through `blender_scene.apply_weather`.
+
 Matched before/after Cycles renders of the committed traces, with their
 settings, are in [`assets/design/landscape-refresh`](../assets/design/landscape-refresh/):
-[Teyvat A03 before](../assets/design/landscape-refresh/teyvat-a03-before.png) /
-[after](../assets/design/landscape-refresh/teyvat-a03-after.png),
-[Teyvat A10](../assets/design/landscape-refresh/teyvat-a10-compare.png),
 [Wildlands A04](../assets/design/landscape-refresh/wildlands-a04-compare.png), and
 [Skylands](../assets/design/landscape-refresh/skylands-a-step1500-compare.png).
-The Skylands campaign camera looks steeply down at the traveler, so most of its
+The Skylands full-scale camera looks steeply down at the traveler, so most of its
 change (ridges and set pieces) is visible only in wider views.
 
 Not changed: the compact courses remain compact prototypes on the same
 terrain. A shaped valley, occluding terrain, or colliding landmarks inside the
 walkable area would change the task and need new ground-truth traces. Videos
 and previews committed before this change are not re-rendered automatically.
+
+### Glow, spot lights, and night views
+
+Snapshot meshes flagged `glow` store an absolute emission strength per triangle
+(candle flames, pools, windows), and `point_lights` entries may be `type: "SPOT"`
+with a direction and cone. Existing snapshots render as before.
+
+Night views set `presentation_night` on the env. This is a presentation-only
+time of day: moonlight direction, a night grade, and a procedural star field
+(`metadata["night_sky"]`). The simulated clock, the policy's observations, and
+`metadata["time_of_day"]` keep the world's own time.
 
 ## Render both environments
 
@@ -194,23 +211,14 @@ The selected device is recorded in presentation metadata. An unavailable GPU
 raises an error instead of switching devices. The standalone Blender script
 accepts the equivalent `--device CPU|CUDA|OPTIX|METAL` option.
 
-The reference task recorder (`owb.scripts.teyvat_reference`), screenshot script,
-and native Teyvat `render_hd()` also default to Cycles. Reference frames are
-rendered at 864×486 inside a 1280×720 annotated layout, without upscaling a
-low-resolution observation. Reference summaries and render caches record the
-backend and settings, and assembly rejects a mixture of render settings. Legacy
-CPU caches cannot be assembled as Cycles recordings.
+The screenshot script and native Teyvat `render_hd()` also default to Cycles.
 
 For an explicitly requested CPU diagnostic, use `--video-renderer cpu` on the
-benchmark runner, `--renderer cpu` on the reference or screenshot scripts, or
+benchmark runner, `--renderer cpu` on the screenshot script, or
 `render_hd(renderer="cpu")`. The Wildlands terminal script defaults to Cycles;
 its existing `--renderer landscape` and `--renderer voxel` select CPU output.
 Other environments retain their native recording path because their scenes do
 not yet have a Cycles exporter.
-
-The compact reference task geometry remains compact. A renderer change does
-not replace that course with the full island, and older videos are not
-automatically re-rendered. See the [reference demo scope](teyvat-reference-demos.md).
 
 ## Use the assets in Godot
 
@@ -231,3 +239,40 @@ the existing Python simulator, plus synchronized camera and entity identifiers.
 The same shared action and observation contract can then remain in place for
 both environments. Moving physics into Godot would be a separate change with
 different determinism and benchmark implications.
+
+## Traveler poses
+
+In Wildlands and Skylands presentation renders the traveler is drawn doing what
+the trace says. A replay names each command it applies
+([owb/render/pose.py](../owb/render/pose.py)), and the model shows it on that
+frame: one arm out to inspect or use, both hands on a control or a part, a
+braced pull while gripping or dragging, a raised blade to strike, a hand to the
+mouth to eat or whistle, a crouch to pick up or cook. Climbing, swimming,
+jumping and sprinting have their own poses, from the agent's physical state.
+Every command other than steering gets its own video frame, held for about half
+a second, so the gesture can be read at walkthrough speed.
+
+The Teyvat character has four action poses, from the buttons pressed on that
+step ([open_world_bench/render/meshes.py](../open_world_bench/render/meshes.py)):
+interact reaches out, attack swings a short blade, skill thrusts a hand forward
+with an orb in the character's element colour, and burst raises both hands
+under a larger glow. The Teyvat walkthroughs give each such step its own frame,
+held for 0.4 s.
+
+Poses are presentation only. Policy observations draw the same walk cycle as
+before, and the pose is never stored in simulation state.
+
+## Finer figures
+
+Presentation renders of all three worlds build the human figures from
+[open_world_bench/render/figure.py](../open_world_bench/render/figure.py): smooth
+slender limbs, a torso with a waist and sloped shoulders, a skirted tunic with a
+belt, collar and cuffs, tall boots, hands with a thumb, a face (eyes, brows,
+nose, mouth, ears) and hair in tapering locks. The Teyvat adventurer also wears
+one hanging cloak in place of two flat panels. The skeleton, poses, colours and
+accessories of each world's figure are unchanged, so role cues carry over.
+
+Policy observations keep the coarse figure exactly as it was: the finer body is
+built only for presentation batches (the Cycles exports), about 5,300 triangles
+against 700. The mounted rider in Wildlands and Skylands is the same body seated astride
+(`creatures.rider(..., fine=True)`), without the tunic's skirt.

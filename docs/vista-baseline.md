@@ -93,7 +93,7 @@ This needs `CLAUDE_CODE_OAUTH_TOKEN`, created interactively with
 
 Other options:
 
-- `--world skylands` runs the Skylands campaign courses.
+- `--world skylands` runs the Skylands full-scale tasks.
 - `--privileged` runs the labelled upper-bound condition.
 - `--tool-calls` bounds every tool, including `inspect` and `history`.
 

@@ -455,6 +455,7 @@ class Layout:
     relief: float = .35          # allowed ground relief, as a fraction of the radius
     pieces: list = field(default_factory=list)
     mask: dict | None = None
+    landmark: object | None = None               # optional presentation-only landmark
 
 
 def _segment_distance(points, segments):
@@ -892,64 +893,6 @@ def _cached(key, build):
     return _CACHE[key]
 
 
-def teyvat_course_layout(world):
-    """Layout for the compact Teyvat reference course (authored plateau)."""
-    course = world.course
-    terrain = world.terrain
-    entities = list(world.entities.values())
-    routes = getattr(world.architecture, "protected_routes", None)
-    if routes is None:
-        routes = np.empty((0, 2, 2))
-    points = np.array([e.home[[0, 2]] for e in entities], float).reshape(-1, 2)
-    obstacles = []
-    if world.architecture is not None:
-        from open_world_bench.architecture import RADII
-        obstacles = [(np.asarray(b.pos)[[0, 2]], RADII[b.kind]) for b in world.architecture.buildings]
-    sites, path, courts = [], [], []
-    seen = set()
-    for milestone in course.milestones:
-        for op in milestone.operations:
-            site = np.asarray(op.state["site"], float)
-            if not path or np.linalg.norm(path[-1] - site) > 1e-6:
-                path.append(site)
-            key = tuple(np.round(site, 2))
-            if key in seen:
-                continue
-            seen.add(key)
-            sites.append((op.id, site, op.kind))
-            if op.kind == "relay":
-                courts.append((site + (0, .5), 7.0, 0.0, "square"))
-            elif op.kind in ("lesson", "exchange", "survey", "collect"):
-                courts.append((site, 3.6, 0.0, "round"))
-            elif op.kind in ("sentinel", "fight"):
-                courts.append((site, 6.0, 0.0, "round"))
-            elif op.kind == "lift":
-                courts.append((site, 4.0, .3, "square"))
-    half = terrain.cfg.size / 2
-
-    def allowed(xz):
-        # Only the authored plateau; never the cliffs or the shore.
-        h = terrain.height_at(xz[:, 0], xz[:, 1])
-        return h > terrain.cfg.sea_level + 6
-
-    seed = int(world.cfg.seed)
-    layout = Layout(identity=("teyvat-course", seed, course.task, LAYOUT_VERSION), kit=TEYVAT_KIT,
-                    ground=terrain.height_at, region=(-half + 70, half - 70, -half + 70, half - 70),
-                    routes=np.asarray(routes, float).reshape(-1, 2, 2), points=points, obstacles=obstacles,
-                    sites=sites, paths=[np.asarray(path)], courts=courts, allowed=allowed,
-                    # The reference controller strays up to ~5 m from straight
-                    # routes (combat pursuit, turning); keep a wider berth.
-                    route_margin=6.5, point_margin=6.0)
-    plan_pieces(layout, ambient_spacing=27.0, ambient_density=.5)
-    return layout
-
-
-def course_layout(world):
-    key = ("teyvat-course", int(world.cfg.seed), world.course.task, len(world.entities),
-           None if world.architecture is None else len(world.architecture.buildings))
-    return _cached(key, lambda: _with_mask(teyvat_course_layout(world)))
-
-
 def _with_mask(layout):
     layout.mask_image = paint_ground(layout)
     return layout
@@ -976,17 +919,23 @@ def layout_summary(layout):
     counts = {}
     for piece in layout.pieces:
         counts[piece.kind] = counts.get(piece.kind, 0) + 1
-    return dict(version=LAYOUT_VERSION, kit=layout.kit.name, pieces=len(layout.pieces), kinds=counts,
-                route_margin=layout.route_margin, point_margin=layout.point_margin,
-                collision=False, observation=False)
+    summary = dict(version=LAYOUT_VERSION, kit=layout.kit.name, pieces=len(layout.pieces), kinds=counts,
+                   route_margin=layout.route_margin, point_margin=layout.point_margin,
+                   collision=False, observation=False)
+    if layout.landmark is not None:
+        summary["landmark"] = layout.landmark.summary()
+    return summary
 
 
 def min_clearance(layout, positions):
     """Smallest XZ distance from any trajectory position to any set-piece footprint."""
     positions = np.asarray(positions, float).reshape(-1, 2)
     best = np.inf
-    for piece in layout.pieces:
-        d = np.linalg.norm(positions - piece.xz, axis=1) - piece.radius
+    footprints = [(piece.xz, piece.radius) for piece in layout.pieces]
+    if layout.landmark is not None:
+        footprints += [(d[:2], d[2]) for d in layout.landmark.discs()]
+    for xz, radius in footprints:
+        d = np.linalg.norm(positions - xz, axis=1) - radius
         best = min(best, float(d.min()))
     return best
 
@@ -1017,25 +966,27 @@ def wildlands_reference_layout(native):
     from scipy import ndimage
     from ..env import wildlands_reference as W
     world = native.world
-    coords = [p for _, _, p in (W.A if native.task == "a" else W.B_TASK)]
-    surface, _, _ = W.course_ground(world.vox.shape[::2], set(coords), int(native._seed))
+    # One world for every task and run: keyed to the facility map and WORLD_SEED.
+    surface, _, _ = W.course_ground(world.vox.shape[::2], set(W.FACILITIES), W.WORLD_SEED)
     river = W.RIVER.mask(world.vox.shape[::2])
     # Keep pieces off the course, its banks and the river valley.
     forbid = ndimage.binary_dilation(surface, iterations=5) | ndimage.binary_dilation(river, iterations=4)
+    # ... and off natural ground level with the course and joined to it, where a
+    # rider can leave the road.
+    from ..world.organic import top_solid
+    level = top_solid(world) == int(W.Y) - 1
+    joined, _ = ndimage.label(surface | level)
+    flat = np.isin(joined, np.unique(joined[surface])) & (joined > 0)
+    forbid |= ndimage.binary_dilation(flat, iterations=5)
     roads = world.meta.get("course_roads", [])
     segments = [np.stack((np.asarray(r["points"])[:-1], np.asarray(r["points"])[1:]), 1) for r in roads]
     segments = np.concatenate(segments) if segments else np.zeros((0, 2, 2))
     # Worn wheel tracks and verges painted along each curved road.
     paths = [dict(points=r["points"], halfwidth=r["halfwidth"]) for r in roads]
-    roles = {"clue": "survey", "balance": "lift", "thermal": "crossing", "exchange": "exchange",
-             "flow": "workshop", "cook": "lesson", "calibrate": "relay", "report": "survey"}
-    sites, seen = [], set()
-    for m in native.milestones:
-        if tuple(m.site) in seen:
-            continue
-        seen.add(tuple(m.site))
-        sites.append((m.id, (m.site[0] + 1.5, m.site[1]), roles.get(m.kind, "workshop")))
-    layout = voxel_layout(native, identity=("wildlands-reference", int(native._seed), native.task, LAYOUT_VERSION),
+    roles = {"court": "survey", "balance": "lift", "thermal": "crossing", "depot": "exchange",
+             "flow": "workshop", "kitchen": "lesson", "deck": "relay"}
+    sites = [(f"{x},{z}", (x + 1.5, z), roles[kinds[0]]) for (x, z), kinds in sorted(W.FACILITIES.items())]
+    layout = voxel_layout(native, identity=("wildlands-reference", W.WORLD_SEED, LAYOUT_VERSION),
                           sites=sites, routes=np.asarray(segments, float), paths=paths,
                           region=(4, world.size_x - 4, 4, world.size_z - 4),
                           allowed=voxel_allowed(world, forbid, sea_level=world.sea_level))
@@ -1046,31 +997,143 @@ def wildlands_reference_layout(native):
     return layout
 
 
+def wildlands_hidden_voxels(native):
+    """Voxel boxes the presentation redraws itself: the courtyard gate shafts.
+
+    They stay solid in the simulation. The Cycles export leaves them out of the
+    voxel mesh and :func:`wildlands_course_trim` draws round drum columns
+    inscribed in the same 2 m square footprint."""
+    from ..env import wildlands_reference as W
+    return [((x + dx, 29, z + 6), (x + dx + 1, 33, z + 7)) for x, z in W.PADS for dx in (-5, 5)]
+
+
+#: Courtyard gate style for each facility kind (first match wins), so a gate's
+#: look says what the site is for. Sites of one kind still differ in stone
+#: tone, drum heights and weathering, keyed to the site position.
+GATE_STYLES = (("thermal", "basalt"), ("balance", "octagon"), ("flow", "cluster"),
+               ("kitchen", "rustic"), ("depot", "rustic"), ("court", "drum"))
+
+
+def gate_style(kinds):
+    return next((style for kind, style in GATE_STYLES if kind in kinds), "drum")
+
+
+def _gate_shaft(batch, rng, style, cx, cz, tone):
+    """One gate support from y = 29 to the lintel at y = 34, inside the 2 m
+    square voxel footprint (which the presentation leaves undrawn)."""
+    from .fixtures import rounded_box
+    dark = np.asarray(tone) * .82
+    if style == "rustic":
+        # A square pier of rough courses, alternately proud and recessed.
+        y, k = 29.0, 0
+        for h in rng.uniform(.52, .74, 8):
+            top = min(y + h, 33.7) if k < 7 else 33.7
+            w = 1.96 if k % 2 == 0 else 1.74
+            rounded_box(batch, (cx, (y + top) / 2, cz), (w, top - y - .025, w), _stone(rng, tone, .09), radius=.06)
+            y, k = top, k + 1
+            if y >= 33.7: break
+        rounded_box(batch, (cx, 33.85, cz), (2.3, .3, 2.3), _stone(rng, dark, .05), radius=.07)
+        return
+    rounded_box(batch, (cx, 29.18, cz), (2.9, .36, 2.9), _stone(rng, tone, .05))
+    rounded_box(batch, (cx, 29.5, cz), (2.5, .28, 2.5), _stone(rng, tone, .05))
+    if style == "cluster":
+        # Four slender shafts tied by two collars.
+        for sx in (-.52, .52):
+            for sz in (-.52, .52):
+                batch.tube((cx + sx, 29.64, cz + sz), (cx + sx, 33.4, cz + sz), .4, _stone(rng, tone, .07), end_radius=.36, sides=16)
+        for y in (31.0, 32.6):
+            rounded_box(batch, (cx, y, cz), (1.94, .16, 1.94), _stone(rng, dark, .05), radius=.06)
+    elif style == "octagon":
+        # An eight-sided pier with three iron bands.
+        batch.tube((cx, 29.64, cz), (cx, 33.4, cz), .98, _stone(rng, tone, .06), end_radius=.9, sides=8)
+        batch.current_material = METAL
+        for y in (30.4, 31.6, 32.8):
+            r = .98 - .08 * (y - 29.64) / 3.76 + .012
+            batch.tube((cx, y - .07, cz), (cx, y + .07, cz), r, (.19, .18, .17), sides=8)
+        batch.current_material = STONE
+    else:
+        # Stacked drums with entasis; "basalt" is darker, squatter and more tapered.
+        r_foot, taper = (.97, .16) if style == "basalt" else (.94, .10)
+        batch.tube((cx, 29.64, cz), (cx, 29.82, cz), r_foot + .14, _stone(rng, tone, .05), end_radius=r_foot + .03, sides=24)
+        y, drums = 29.82, (4 if style == "basalt" else 5)
+        for k, h in enumerate(rng.uniform(.8, 1.2, drums)):
+            top = min(y + h * 3.46 / drums, 33.28) if k < drums - 1 else 33.28
+            r0 = r_foot - taper * ((y - 29.82) / 3.46) ** 1.6
+            r1 = r_foot - taper * ((top - 29.82) / 3.46) ** 1.6
+            batch.tube((cx, y + .02, cz), (cx, top - .02, cz), r0, _stone(rng, tone, .08), end_radius=r1, sides=24)
+            batch.tube((cx, top - .022, cz), (cx, top + .022, cz), r1 * .955, np.asarray(tone) * .45, sides=24)   # recessed joint
+            y = top
+        batch.tube((cx, 33.16, cz), (cx, 33.26, cz), r1 + .07, _stone(rng, tone, .05), sides=24)
+    batch.tube((cx, 33.28, cz), (cx, 33.46, cz), .86, _stone(rng, tone, .05), end_radius=1.14, sides=8 if style == "octagon" else 24)
+    rounded_box(batch, (cx, 33.55, cz), (2.25, .18, 2.25), _stone(rng, dark, .05))
+    rounded_box(batch, (cx, 33.78, cz), (2.6, .3, 2.6), _stone(rng, tone, .05))
+
+
+def _gate_crown(batch, rng, style, x, z, tone):
+    """What sits on and along the lintel voxels (x-5..x+7, y 34..35, z+6..z+8)."""
+    from .fixtures import rounded_box
+    cx, cz, dark = x + 1.0, z + 7.0, np.asarray(tone) * .84
+    rounded_box(batch, (cx, 35.1, cz), (12.9, .26, 2.5), _stone(rng, tone, .05))
+    if style == "basalt":
+        # A stepped pediment with a fire bowl at each end.
+        for k, (w, h) in enumerate(((10.4, .3), (7.2, .3), (3.8, .34))):
+            rounded_box(batch, (cx, 35.38 + .31 * k, cz), (w, h, 2.1 - .3 * k), _stone(rng, dark if k % 2 else tone, .05), radius=.07)
+        for ex in (-5.6, 5.6):
+            batch.tube((cx + ex, 35.23, cz), (cx + ex, 35.5, cz), .3, _stone(rng, dark, .05), end_radius=.5, sides=16)
+    elif style == "octagon":
+        # Heavy timber beam ends through the lintel, and a ridge beam.
+        batch.current_material = BARK
+        wood = np.array((.36, .25, .15))
+        for k in range(7):
+            bx = cx - 5.4 + 1.8 * k
+            rounded_box(batch, (bx, 34.62, cz), (.34, .34, 2.9), wood * rng.uniform(.85, 1.1), radius=.07)
+        rounded_box(batch, (cx, 35.38, cz), (13.3, .3, .5), wood * .9, radius=.08)
+        batch.current_material = STONE
+    elif style == "cluster":
+        # A row of dentils under a thin double cornice.
+        for k in range(21):
+            dx = cx - 6.0 + .6 * k
+            for dz in (-1.06, 1.06):
+                rounded_box(batch, (dx, 34.84, cz + dz), (.3, .24, .16), _stone(rng, dark, .06), radius=.03)
+        rounded_box(batch, (cx, 35.3, cz), (13.2, .12, 2.8), _stone(rng, dark, .05), radius=.04)
+        rounded_box(batch, (cx, 35.43, cz), (12.6, .14, 2.3), _stone(rng, tone, .05), radius=.05)
+    elif style == "rustic":
+        # A lean-to roof of overlapping slates on timber rafters.
+        batch.current_material = BARK
+        for k in range(9):
+            rounded_box(batch, (cx - 6.0 + 1.5 * k, 35.3, cz), (.2, .18, 3.2), np.array((.33, .23, .14)) * rng.uniform(.85, 1.1), radius=.04)
+        batch.current_material = STONE
+        for row in range(4):
+            zc, yc = cz - 1.3 + .78 * row, 35.62 - .075 * row
+            xs = cx - 6.4 + (.32 if row % 2 else 0)
+            while xs < cx + 6.4:
+                w = float(rng.uniform(.5, .8))
+                rounded_box(batch, (xs + w / 2, yc, zc), (w - .03, .06, .95), _stone(rng, (.33, .35, .38), .12), radius=.02)
+                xs += w
+    else:
+        rounded_box(batch, (cx, 35.32, cz), (12.4, .18, 2.2), _stone(rng, dark, .05))
+    rounded_box(batch, (x + .5, 34.5, z + 5.94), (1.0, 1.1, .14), _stone(rng, np.clip(np.asarray(tone) * 1.12, 0, 1), .05))
+
+
 def wildlands_course_trim(native, batch):
-    """Bases, capitals and cornices around the courtyard gate voxels.
+    """Columns, bases, capitals and crowns for the courtyard gates.
 
     The voxel columns and lintel are the collision geometry and stay as they
-    are; this trim only wraps them so the gate reads as built architecture.
+    are in the simulation. The presentation draws each support inside the
+    voxel footprint in the style of its facility (:data:`GATE_STYLES`) and
+    crowns the lintel to match, so gates differ by site and by purpose.
     """
     from ..env import wildlands_reference as W
-    coords = {p for _, _, p in (W.A if native.task == "a" else W.B_TASK)}
+    tones = dict(drum=(.47, .45, .40), basalt=(.27, .28, .30), octagon=(.50, .45, .38),
+                 cluster=(.42, .47, .50), rustic=(.50, .46, .40))
     batch.current_material = STONE
-    for x, z in sorted(coords):
-        if (x, z) == (90, 96):
-            continue
-        rng = _rng("wildlands-gate", int(native._seed), x, z)
-        base = (.56, .54, .48)
+    for x, z in W.PADS:
+        rng = _rng("wildlands-gate", W.WORLD_SEED, x, z)
+        style = gate_style(W.FACILITIES[(x, z)])
+        tone = np.asarray(tones[style]) * rng.uniform(.9, 1.1) + rng.uniform(-.015, .015, 3)
         for dx in (-5, 5):
-            cx, cz = x + dx + 1.0, z + 7.0
-            batch.box((cx, 29.18, cz), (2.9, .36, 2.9), _stone(rng, base, .05))
-            batch.box((cx, 29.5, cz), (2.5, .28, 2.5), _stone(rng, base, .05))
-            batch.box((cx, 33.78, cz), (2.6, .3, 2.6), _stone(rng, base, .05))
-            batch.box((cx, 33.55, cz), (2.25, .18, 2.25), _stone(rng, (.48, .46, .41), .05))
-            for k in range(3):  # banding on the shaft
-                batch.box((cx, 30.6 + k * 1.05, cz), (2.08, .12, 2.08), _stone(rng, (.45, .44, .39), .04))
-        batch.box((x + .5, 35.1, z + 7.0), (12.9, .26, 2.5), _stone(rng, base, .05))
-        batch.box((x + .5, 35.32, z + 7.0), (12.4, .18, 2.2), _stone(rng, (.48, .46, .41), .05))
-        batch.box((x + .5, 34.5, z + 5.94), (1.0, 1.1, .14), _stone(rng, (.62, .58, .50), .05))
+            _gate_shaft(batch, rng, style, x + dx + 1.0, z + 7.0, tone)
+        _gate_crown(batch, rng, style, x, z, tone)
     # Hanging lanterns under the lintel; their glass glows after dusk.
     lit = 1.6 if hasattr(native, "lantern_positions") and (native.elements.climate.time > .72 or native.elements.climate.time < .28) else 0.0
     for lx, ly, lz in getattr(native, "lantern_positions", lambda: [])():
@@ -1081,6 +1144,201 @@ def wildlands_course_trim(native, batch):
         batch.current_material = 0
         batch.box((lx, ly + .04, lz), (.22, .44, .22), (1.0, .78, .45), emissive=lit)
     batch.current_material = 0
+
+
+def _timber_gate(batch, rng, lo, hi, wood):
+    """Dress a one-block-thick plank wall as a framed timber gate.
+
+    ``lo``/``hi`` are the wall's world bounds; it is thin along x. Boards, a
+    top rail and jambs cover every voxel face, so no flat slab shows."""
+    from .fixtures import rounded_box
+    (x0, y0, z0), (x1, y1, z1) = lo, hi
+    wood = np.asarray(wood)
+    dark, iron = wood * .55, (.17, .16, .15)
+    boards = int(round((z1 - z0) / .5))
+    width = (z1 - z0) / boards
+    for face, out in ((x0, -1), (x1, 1)):
+        batch.current_material = BARK
+        for k in range(boards):
+            tone = np.clip(wood * rng.uniform(.80, 1.08) + rng.uniform(-.02, .02, 3), 0, 1)
+            rounded_box(batch, (face + out * .03, (y0 + y1) / 2, z0 + (k + .5) * width),
+                        (.09, y1 - y0 - .02, width - rng.uniform(.015, .04)), tone, radius=.022)
+        # A diagonal brace and two iron straps with studs.
+        batch.tube((face + out * .11, y0 + .55, z0 + .45), (face + out * .11, y1 - .55, z1 - .45), .075, dark, sides=10)
+        batch.current_material = METAL
+        for y in (y0 + .62, y1 - .62):
+            rounded_box(batch, (face + out * .085, y, (z0 + z1) / 2), (.035, .17, z1 - z0 - .12), iron, radius=.012)
+            for k in range(boards):
+                batch.ellipsoid((face + out * .11, y, z0 + (k + .5) * width), (.03, .035, .035), (.30, .29, .27))
+    batch.current_material = BARK
+    cx = (x0 + x1) / 2
+    for z in (z0, z1):   # squared jambs with a cap and a chamfered foot
+        rounded_box(batch, (cx, (y0 + y1) / 2 + .2, z), (x1 - x0 + .24, y1 - y0 + .4, .34), dark * rng.uniform(.9, 1.1), radius=.05)
+        rounded_box(batch, (cx, y1 + .46, z), (x1 - x0 + .36, .12, .46), dark * .85, radius=.04)
+        rounded_box(batch, (cx, y0 + .12, z), (x1 - x0 + .36, .24, .46), dark * .85, radius=.05)
+    rounded_box(batch, (cx, y1 + .09, (z0 + z1) / 2), (x1 - x0 + .16, .2, z1 - z0 + .1), dark * rng.uniform(.95, 1.1), radius=.05)
+    batch.current_material = 0
+
+
+def _paving(batch, rng, x0, x1, z0, z1, y, base):
+    """Irregular flagstones laid in courses over a flat top."""
+    from .fixtures import rounded_box
+    rows = max(1, int(round(x1 - x0)))
+    depth = (x1 - x0) / rows
+    for i in range(rows):
+        z = z0
+        while z < z1 - 1e-6:
+            w = min(float(rng.uniform(.8, 1.7)), z1 - z)
+            if z1 - z - w < .5:
+                w = z1 - z
+            rounded_box(batch, (x0 + (i + .5) * depth, y + .02, z + w / 2),
+                        (depth - rng.uniform(.03, .07), .05, w - rng.uniform(.03, .07)), _stone(rng, base, .09), radius=.02)
+            z += w
+
+
+def _masonry_block(batch, rng, lo, hi, base=(.52, .50, .45), quoins=True):
+    """Plinth, string course, cornice, corner quoins and a paved top around a
+    solid voxel block. Everything sits on or just outside the voxel faces."""
+    from .fixtures import rounded_box
+    (x0, y0, z0), (x1, y1, z1) = lo, hi
+    cx, cz, sx, sz = (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0
+    batch.current_material = STONE
+
+    def band(y, height, out, tone):
+        # Four mitred lengths; the half inside the voxels is never seen.
+        for center, size in (((cx, y, z0), (sx + 2 * out, height, 2 * out)), ((cx, y, z1), (sx + 2 * out, height, 2 * out)),
+                             ((x0, y, cz), (2 * out, height, sz + 2 * out)), ((x1, y, cz), (2 * out, height, sz + 2 * out))):
+            rounded_box(batch, center, size, _stone(rng, tone, .04), radius=min(.05, height * .3))
+
+    tall = y1 - y0
+    if tall >= 2:
+        band(y0 + .17, .34, .2, base)
+        band(y0 + .40, .12, .12, np.asarray(base) * .9)
+        band(y0 + tall * .52, .13, .07, np.asarray(base) * .92)
+    band(y1 - .24, .14, .10, np.asarray(base) * .9)
+    band(y1 - .08, .16, .20, base)
+    if quoins and tall >= 2:
+        course = tall / max(1, int(round(tall / .5)))
+        for qx, sxn in ((x0, -1), (x1, 1)):
+            for qz, szn in ((z0, -1), (z1, 1)):
+                y, k = y0 + .46, 0
+                while y + course <= y1 - .3:
+                    long_x = k % 2 == 0
+                    lx, lz = (.9, .5) if long_x else (.5, .9)
+                    rounded_box(batch, (qx - sxn * (lx / 2 - .05), y + course / 2, qz - szn * (lz / 2 - .05)),
+                                (lx, course - .03, lz), _stone(rng, np.asarray(base) * 1.08, .06), radius=.03)
+                    y += course; k += 1
+    _paving(batch, rng, x0 + .02, x1 - .02, z0 + .02, z1 - .02, y1, np.asarray(base) * 1.05)
+    batch.current_material = 0
+
+
+def _plank_deck(batch, rng, lo, hi, wood):
+    """Boards, edge beams and joist ends over a one-block plank slab."""
+    from .fixtures import rounded_box
+    (x0, y0, z0), (x1, y1, z1) = lo, hi
+    wood = np.asarray(wood)
+    along_x = (x1 - x0) >= (z1 - z0)          # boards run across the short side
+    length, span = (x1 - x0, z1 - z0) if along_x else (z1 - z0, x1 - x0)
+    boards = max(2, int(round(length / .34)))
+    step = length / boards
+    batch.current_material = BARK
+    for k in range(boards):
+        tone = np.clip(wood * rng.uniform(.78, 1.08), 0, 1)
+        over = rng.uniform(.04, .12)
+        a = (x0 if along_x else z0) + (k + .5) * step
+        center = (a, y1 + .015, (z0 + z1) / 2) if along_x else ((x0 + x1) / 2, y1 + .015, a)
+        size = (step - .02, .07, span + 2 * over) if along_x else (span + 2 * over, .07, step - .02)
+        rounded_box(batch, center, size, tone, radius=.02)
+    dark = wood * .58
+    for side in (0, 1):                        # edge beams under the boards, both long sides
+        if along_x:
+            z = z0 if side == 0 else z1
+            rounded_box(batch, ((x0 + x1) / 2, y1 - .2, z), (length + .3, .34, .22), dark, radius=.05)
+            rounded_box(batch, ((x0 + x1) / 2, y0 + .16, z), (length + .1, .3, .16), dark * .9, radius=.05)
+        else:
+            x = x0 if side == 0 else x1
+            rounded_box(batch, (x, y1 - .2, (z0 + z1) / 2), (.22, .34, length + .3), dark, radius=.05)
+            rounded_box(batch, (x, y0 + .16, (z0 + z1) / 2), (.16, .3, length + .1), dark * .9, radius=.05)
+    for k in range(int(length) + 1):           # round joist ends through the beams
+        a = (x0 if along_x else z0) + min(k + .0, length)
+        for side in (0, 1):
+            if along_x:
+                z = z0 - .16 if side == 0 else z1 + .16
+                batch.tube((a, y1 - .52, z - .06), (a, y1 - .52, z + .06), .09, dark * 1.15, sides=10)
+            else:
+                x = x0 - .16 if side == 0 else x1 + .16
+                batch.tube((x - .06, y1 - .52, a), (x + .06, y1 - .52, a), .09, dark * 1.15, sides=10)
+    batch.current_material = 0
+
+
+def _brick_wall(batch, rng, lo, hi, brick=(.55, .33, .24)):
+    """Staggered brick courses on both long faces, end piers and coping
+    stones over a thin voxel wall (thin along x)."""
+    from .fixtures import rounded_box
+    (x0, y0, z0), (x1, y1, z1) = lo, hi
+    batch.current_material = STONE
+    courses = int(round((y1 - y0) / .25))
+    h = (y1 - y0) / courses
+    for face, out in ((x0, -1), (x1, 1)):
+        for c in range(courses):
+            z = z0 - (.3 if c % 2 else 0)
+            while z < z1 - 1e-6:
+                w = float(rng.uniform(.52, .66))
+                a, b = max(z, z0), min(z + w, z1)
+                if b - a > .08:
+                    rounded_box(batch, (face + out * .025, y0 + (c + .5) * h, (a + b) / 2), (.09, h - .03, b - a - .03),
+                                np.clip(np.asarray(brick) * rng.uniform(.78, 1.15) + rng.uniform(-.02, .02, 3), 0, 1), radius=.018)
+                z += w
+    cx, stone = (x0 + x1) / 2, (.56, .54, .49)
+    for z in (z0, z1):
+        rounded_box(batch, (cx, (y0 + y1) / 2 + .1, z), (x1 - x0 + .3, y1 - y0 + .2, .5), _stone(rng, stone, .05), radius=.06)
+        rounded_box(batch, (cx, y1 + .3, z), (x1 - x0 + .44, .2, .64), _stone(rng, stone, .05), radius=.06)
+    z = z0 + .25
+    while z < z1 - .25 - 1e-6:                  # coping stones
+        w = min(float(rng.uniform(.9, 1.3)), z1 - .25 - z)
+        rounded_box(batch, (cx, y1 + .07, z + w / 2), (x1 - x0 + .28, .16, w - .03), _stone(rng, stone, .06), radius=.05)
+        z += w
+    batch.current_material = 0
+
+
+def wildlands_structures(native, batch):
+    """Presentation dressing for the facilities' voxel structures.
+
+    Counterweight gates become framed timber gates, the service towers and
+    lift platforms get masonry courses and paving, and plank slabs get boards
+    and beams. Each piece is drawn only while its voxels are in place (a gate
+    that has opened is gone), sits on or just outside the voxel faces, and is
+    keyed to the facility's fixed position: no collision, not observed.
+    """
+    from ..env import wildlands_reference as W
+    from ..core import blocks as B
+    from . import palette as P
+    world = native.world
+    wood = np.asarray(P.COLOR_F[B.PLANK][:3], float)
+
+    def solid(cell, block):
+        return int(world.get(*cell)) == block
+
+    for (x, z), kinds in sorted(W.FACILITIES.items()):
+        if "balance" in kinds:
+            if solid((x + 6, 30, z), B.PLANK):
+                _timber_gate(batch, _rng("wildlands-balance-gate", W.WORLD_SEED, x, z),
+                             (x + 6, 29, z - 2), (x + 7, 33, z + 3), wood)
+            if "lift" in kinds:
+                for y in (29, 32):
+                    if solid((x + 8, y, z), B.BRICK):
+                        _masonry_block(batch, _rng("wildlands-lift", W.WORLD_SEED, x, z), (x + 7, y, z - 2),
+                                       (x + 11, y + 1, z + 3), base=(.55, .47, .40), quoins=False)
+        if "thermal" in kinds:
+            if solid((x + 10, 32, z), B.BRICK):
+                _masonry_block(batch, _rng("wildlands-tower", W.WORLD_SEED, x, z), (x + 8, 29, z - 3), (x + 14, 33, z + 4))
+            if solid((x + 1, 35, z + 4), B.PLANK):
+                _plank_deck(batch, _rng("wildlands-loft", W.WORLD_SEED, x, z), (x - 1, 35, z + 3), (x + 5, 36, z + 6), wood)
+    lo, hi = W.DECK_PARAPET
+    if solid(lo, B.BRICK):                      # the wind deck's parapet
+        _brick_wall(batch, _rng("wildlands-parapet", W.WORLD_SEED), lo, (hi[0] + 1, hi[1] + 1, hi[2] + 1))
+    if solid((129, 28, 96), B.PLANK):           # the storm bridge
+        _plank_deck(batch, _rng("wildlands-bridge", W.WORLD_SEED), (127, 28, 95), (132, 29, 98), wood)
 
 
 def skylands_campaign_layout(env):
@@ -1096,17 +1354,19 @@ def skylands_campaign_layout(env):
                 grown |= np.roll(road, shift, axis=axis)
         forbid |= grown
     sites = []
-    for m in env.milestones:
-        x, z = int(m.x), int(m.z)
+    # Every site in the world (all tasks' in the shared world), so the dressing
+    # does not move between tasks.
+    for sid, _, x, z, elevation in env.world_sites():
         forbid[max(0, x - 14):x + 15, max(0, z - 14):z + 15] = True
-        if abs(m.elevation - surface) < 2:
-            sites.append((m.id, (x + .5, z + .5), "workshop"))
+        if abs(elevation - surface) < 2:
+            sites.append((sid, (x + .5, z + .5), "workshop"))
     for x, z in (env.vertical_xy, env.descent_xy):
         forbid[max(0, x - 16):x + 17, max(0, z - 16):z + 17] = True
     forbid |= world.height > surface + 8   # sky islands overhead; keep the surface only
     roles = ("relay", "survey", "lift", "workshop", "sentinel", "crossing")
     sites = [(sid, xz, roles[k % len(roles)]) for k, (sid, xz, _) in enumerate(sites)]
-    layout = voxel_layout(env, identity=("skylands-campaign", int(env._seed), env.task, LAYOUT_VERSION),
+    world_id = ((int(env.world_seed),) if getattr(env, "shared_world", False) else (int(env._seed), env.task))
+    layout = voxel_layout(env, identity=("skylands-campaign", *world_id, LAYOUT_VERSION),
                           sites=sites, routes=np.empty((0, 2, 2)),
                           region=(12, world.size_x - 12, 12, world.size_z - 12),
                           allowed=voxel_allowed(world, forbid, sea_level=surface - 6))

@@ -1,0 +1,39 @@
+cff-version: 1.2.0
+message: "If you use Open-World Bench, please cite it as below."
+title: "Open-World Bench"
+type: software
+version: 0.1.0
+date-released: 2026-12-02
+license: MIT
+repository-code: "https://github.com/Hither1/open-world-bench"
+url: "https://hither1.github.io/open-world-bench/"
+authors:
+  - family-names: Su
+    given-names: Chloe
+  - family-names: Tao
+    given-names: Yiran
+  - family-names: Wu
+    given-names: Feiyang
+  - family-names: Du
+    given-names: Yilun
+keywords:
+  - benchmark
+  - embodied agents
+  - long-horizon memory
+  - open-world environments
+# Keep this title identical to the BibTeX on the blog post and to the future
+# paper, so Google Scholar counts every citation against one record.
+preferred-citation:
+  type: generic
+  title: "Open-World Bench: Benchmarking Memory in Long-Horizon Embodied Agents"
+  authors:
+    - family-names: Su
+      given-names: Chloe
+    - family-names: Tao
+      given-names: Yiran
+    - family-names: Wu
+      given-names: Feiyang
+    - family-names: Du
+      given-names: Yilun
+  year: 2026
+  url: "https://github.com/Hither1/open-world-bench"

@@ -9,12 +9,63 @@ and a single context window. OWB deliberately does not: tasks are designed so th
 information needed to act correctly was acquired long before it is needed, and must be
 recalled, re-grounded, and acted upon.
 
+## Quickstart
+
+Python 3.10+. Run a short example without model credentials, Blender, or a display:
+
+```bash
+git clone https://github.com/Hither1/open-world-bench.git
+cd open-world-bench
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+owb list
+owb run --task skylands/bridge-v1 --policy demo --max-steps 45 --output runs/first-run
+owb report runs/first-run
+```
+
+The run saves configuration, actions, a summary, and an independent replay check.
+Use a new output directory for each run. The fixed bridge demo tests the interface;
+it is not a learned baseline or a memory evaluation.
+
+For an installation check across all three shared environments:
+
+```bash
+owb evaluate --suite smoke-v1 --output runs/smoke
+```
+
+[Installation, custom agents, suites, and replay](docs/release.md) ·
+[Example agent](examples/random_agent.py) ·
+[Shared API](docs/framework.md) · [Demo gallery](docs/demos.md) ·
+[Teyvat combat](docs/teyvat-combat.md)
+
+`core-v1` is a versioned **candidate** evaluation protocol; full multi-seed
+validation is still required before a scored release. `owb list` distinguishes
+compact courses from full-scale tasks. Minecraft and RoboCasa require
+external setup and are not yet registered with the common CLI.
+
 ## Environments
 
-OWB bundles several open-world environments that span voxel crafting, large-scale
-anime-styled 3D exploration, physics-driven puzzle traversal, and real-world robot
-navigation. Each is a clean-room research environment inspired by the games below; no
-game assets or code are redistributed.
+OWB spans voxel crafting, large-scale 3D exploration, physics-driven traversal,
+and robot manipulation. Teyvat, Wildlands, and Skylands are original research
+simulators inspired by the games below. Minecraft runs the real game through
+MineStudio; mobile manipulation uses a RoboCasa kitchen and PandaOmron robot.
+
+| Teyvat | Minecraft | Mobile manipulation |
+| --- | --- | --- |
+| [![Teyvat island landscape](assets/covers/teyvat-cover.png)](docs/teyvat-long-horizon-tasks.md) | [![Minecraft forest and survival inventory](assets/covers/minecraft-cover.png)](docs/minecraft-long-horizon-tasks.md) | [![PandaOmron robot working in a kitchen](assets/covers/mobile-manipulation-cover.png)](docs/mobile-manipulation-tasks.md) |
+| **Explore. Solve. Remember.** Explore an island world of quests, elemental puzzles, and combat. Remember clues, landmarks, and earlier discoveries to unlock new paths and complete distant objectives. | **Gather. Craft. Remember.** Gather resources, craft tools, and progress from basic survival to deep mining and exploration. Remember recipes, routes, and useful procedures across long journeys. | **Navigate. Manipulate. Remember.** Navigate a kitchen, handle ingredients and tools, and carry out cooking tasks. Remember object locations, recipe instructions, and appliance controls through cleanup. |
+
+| Wildlands | Skylands |
+| --- | --- |
+| [![Wildlands: forested cliffs, mountain landmarks, and turquoise water](assets/covers/wildlands-cover.png)](docs/wildlands.md) | [![Skylands: golden trees, floating islands, and a ruined arch across a construction gap](assets/covers/skylands-cover.png)](docs/skylands.md) |
+| **Explore. Survive. Remember.** Explore a changing wilderness, manage supplies, and overcome environmental challenges. Remember landmarks, resources, and past discoveries to plan your next move. | **Build. Traverse. Remember.** Traverse floating islands, surface landscapes, and underground depths. Build crossings, transport cargo, and reuse earlier discoveries to complete journeys across all three layers. |
+
+Teyvat, Wildlands, and Skylands covers: seed 7, Blender Cycles / OptiX, native
+1920 × 1080, 128 samples. Skylands shows the introductory Aster Reach course.
+Minecraft: native 640 × 360 game capture. Mobile manipulation: a 1152 × 648 crop
+from the MuJoCo recording. Neither native capture is upscaled or rendered in Cycles.
+[Assets, scope, and render settings](assets/covers/README.md).
 
 | Environment | Inspired by | What it stresses |
 | --- | --- | --- |
@@ -24,18 +75,18 @@ game assets or code are redistributed.
 | `skylands` | The Legend of Zelda: Tears of the Kingdom | Vertical, three-layer worlds plus construction: combining parts into contraptions, reusing recipes discovered much earlier, sky/surface/depths cross-referencing. |
 | `mobile_robot` | Real indoor/outdoor mobile robots | Grounded embodied navigation: continuous control, noisy sensing, semantic mapping, revisiting places and objects after long delays. The kitchen track is a RoboCasa PandaOmron lemon tart, specified in [docs/mobile-manipulation-tasks.md](docs/mobile-manipulation-tasks.md) and not yet wired into `owb.make_env`. |
 
-[Teyvat branching campaigns](docs/teyvat-long-horizon-tasks.md) provide three
+[Teyvat branching tasks](docs/teyvat-long-horizon-tasks.md) provide three
 Genshin-inspired final goals: restore a snowy summit, cleanse five shrines and
 defeat their sealed boss, or upgrade desert clearance and revisit ancient
 archives. Use `owb.make_env("teyvat", task="cleansing", variant="full",
 max_steps=40_000)`; tasks are `summit`, `cleansing`, and `desert`. The suite uses
 persistent prerequisites and local clues, with no policy waypoint oracle.
-[Native-action validation](docs/teyvat-campaign-validation.md) records feasibility
+[Native-action validation](docs/teyvat-branching-validation.md) records feasibility
 and independent replay separately from model or memory performance.
 
 [Skylands long-horizon task designs](docs/skylands-long-horizon-tasks.md) outline
-two campaigns with 15 and 24 milestones. The
-[full-scale reference campaigns](docs/skylands-campaign-demos.md) now execute
+two tasks with 15 and 24 milestones. The
+[full-scale reference tasks](docs/skylands-full-scale-demos.md) now execute
 57.9- and 124.4-minute journeys with independently verified action traces and a
 [chaptered GPU Cycles video player](assets/demos/skylands-campaign/index.html).
 Watch the Task B [preview clip](videos/clips/skylands-b-preview-clip.mp4)
@@ -44,23 +95,14 @@ full walkthroughs exceed GitHub's file limit and are listed in
 [videos/skylands](videos/skylands/README.md). A separate
 [compact mechanics testbed](docs/skylands-reference-demos.md) supports regression checks.
 
-[Silence the Tempest Engine](docs/skylands-tempest.md) adds an original
-objective-driven Skylands campaign with open and extended goals, optional regional
-preparation, three shutdown methods, persistent replay checkpoints, and 50 detailed
-industrial buildings across ten architectural families.
-
-[Tempest Restoration](docs/skylands-restoration.md) extends this world with
-32 private diagnostic checkpoints, seed-dependent regional calibration,
-tooling cached and recovered across the expedition, a fabricated heavy pressure
-manifold, and live refuge power commissioning. It provides separate restoration
-and open objectives through the native Gymnasium interface.
-Two independently replayed restoration references complete all 32 checkpoints
-in approximately 3.4 simulated hours; unprepared open routes remain possible.
+Wildlands and the Skylands surface are set on [one shared mainland](docs/mainland.md):
+the same coast, central heartland and surrounding regions, each at its own scale.
 
 ## Evaluation results
 
 Planned task success rates (%) for each model and environment. **—** means results
-are pending; no evaluation scores are reported yet.
+are pending; no benchmark success rates are reported yet. See the pilot below for
+early milestone counts.
 
 | Model | Minecraft | Teyvat | Wildlands | Skylands | Mobile robot |
 | --- | --- | --- | --- | --- | --- |
@@ -72,91 +114,51 @@ Published results will include the task suite/version, seeds, episode counts, an
 action/model-call budgets used for comparison. Environments without a defined
 task-success criterion will remain unscored.
 
-## Latest demos
+### Pilot: memory baselines on Wildlands Task A
 
-### Videos
+A first, single-seed pilot (2026-12-01) runs each published method as released.
+Each method keeps its own agent loop, its released code, and its own embeddings
+and stores. Each places its memory in the prompt where its own agent does and
+updates it at its own moments. For example, ReasoningBank
+extracts a record after every task, and Mem0 adds to its store every turn.
 
-Each GIF is an 8-second, 480-pixel preview cut from the linked MP4; click it for
-the full video. All runs are reference controllers or model lives, not
-benchmark scores. More files and render settings are in [videos/](videos/README.md).
+All arms share OWB's per-decision model agent and episode runner. Each decision is
+one primitive action chosen from the current image, the allowlisted sensors and
+the six most recent steps. OWB's free-form memory note is removed, so the method's
+memory is the only memory. *No memory* is the same agent with nothing added.
 
-| Teyvat — full-scale Task B (draft) | Skylands — Task B preview |
-| --- | --- |
-| [![Teyvat full-scale Task B reference run](assets/demos/readme/teyvat.gif)](videos/teyvat/teyvat-fullscale-24-milestones.mp4) | [![Skylands Task B preview clip](assets/demos/readme/skylands.gif)](videos/clips/skylands-b-preview-clip.mp4) |
-| 24 milestones on the 1,760 m island, seed 7, 4 min 50 s at 4× timelapse. Privileged reference controller. Blender Cycles, OptiX, 64 spp. [MP4](videos/teyvat/teyvat-fullscale-24-milestones.mp4) · [notes](videos/teyvat/README.md) | Milestones B01–B03 and B19–B20 of 24, 2 min 3 s. Privileged reference policy. Blender Cycles, OptiX, 64 spp. [MP4](videos/clips/skylands-b-preview-clip.mp4) · [first person](videos/clips/skylands-b-preview-clip-first-person.mp4) |
-| **Wildlands — Task A preview** | **Lemon tart — mobile manipulation** |
-| [![Wildlands Task A preview clip](assets/demos/readme/wildlands.gif)](videos/clips/wildlands-a-preview-clip.mp4) | [![PandaOmron lemon-tart run](assets/demos/readme/lemon-tart.gif)](videos/lemon-tart/lemon-tart-full.mp4) |
-| Milestones A01–A05 and A09–A10 of 12, 52 s. Privileged reference controller. Blender Cycles, OptiX, 48 spp. [MP4](videos/clips/wildlands-a-preview-clip.mp4) · [notes](videos/wildlands/README.md) | RoboCasa PandaOmron, one continuous run at 6×, 7 min 41 s, 20/21 milestones. The run fails after 6:41. MuJoCo's native renderer (no Cycles exporter). [MP4](videos/lemon-tart/lemon-tart-full.mp4) · [notes](videos/lemon-tart/README.md) |
-| **Minecraft — Ender Dragon task** | |
-| [![Minecraft Ender Dragon task in The End](assets/demos/readme/minecraft-ender-dragon.gif)](videos/minecraft/ender-dragon-end-clip.mp4) | |
-| The End fight from one MFM life (Opus 5, diamond-kit diagnostic start). It destroys three end crystals using a recipe carried from the previous life, then the dragon strafes it; the dragon is not killed. Real Minecraft frames, 640×360 upscaled. [MP4](videos/minecraft/ender-dragon-end-clip.mp4) · [notes](videos/minecraft/README.md) | |
+Every arm uses GPT-6.1-Sol (Codex, high effort) on Wildlands Task A, seed 7,
+with 12 milestones. Budgets: 400 decisions, 6000 primitive actions and 10 hours of
+wall time. The agent has three continues after a death; a fourth death ends the
+episode. Every run's action log is replay-verified.
 
-### Teyvat and Wildlands — Blender renders
+| Method | Milestones | Decisions | Primitive actions | Wall (s) | Agent input tokens | Memory LLM calls | Deaths | Stop |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| No memory | **3/12** | 400 | 2857 | 9140 | 6.0M | 0 | 2 | decisions |
+| [Dynamic Cheatsheet](https://arxiv.org/abs/2504.07952) | **3/12** | 400 | 3468 | 12449 | 7.8M | 17 | 1 | decisions |
+| [ReasoningBank](https://arxiv.org/abs/2509.25140) | 2/12 | 400 | 2291 | 11641 | 6.1M | 28 | 1 | decisions |
+| [A-Mem](https://arxiv.org/abs/2502.12110) | 2/12 | 276 | 1895 | 36061 | 15.5M | 825 | 0 | wall time |
+| [ACE](https://arxiv.org/abs/2510.04618) | 1/12 | 400 | 1367 | 8770 | 6.2M | 2 | 0 | decisions |
+| [Mem0](https://arxiv.org/abs/2504.19413) | 1/12 | 400 | 812 | 14500 | 6.0M | 399 | 0 | decisions |
 
-Teyvat and Wildlands screenshots and recordings default to Blender Cycles,
-with indirect lighting, cast shadows, reflective water, and smoother geometry.
-The showcase images below use seed 7. Presentation renders use the live simulator
-state; benchmark RGB observations retain their configured sensor renderer.
-Blender failures are reported instead of silently falling back to CPU output.
-Use `--renderer cpu` (or `--video-renderer cpu` for the benchmark runner) only
-for an explicitly requested diagnostic render.
+These numbers are preliminary and do not rank the methods yet:
 
-| Teyvat — Blender Cycles | Wildlands — Blender Cycles |
-| --- | --- |
-| ![Teyvat scene rendered in Blender](assets/screenshots/teyvat-diverse-cycles.png) | ![Wildlands scene rendered in Blender](assets/screenshots/wildlands-blender.png) |
+- *Agent input tokens* counts the acting model only. *Memory LLM calls* are the
+  method's own calls to the same model. A-Mem makes about three per decision, so it
+  reached the wall-time limit after 276 decisions.
+- ACE curates its playbook only after a completed task, and it completed one, so
+  it made only two memory calls.
 
-Teyvat now uses varied botanical meshes, irregular rocks, distinct relay
-structures, and separate natural materials. See the
-[asset refresh and matched before/after views](docs/teyvat-visual-assets.md).
+Runs: `/n/netscratch/sham_lab/Lab/chloe00/mdb-runs/native-wildlands-a-20261201-65196248/`,
+from OWB `05a9107` and database-memory `70e0010`, plus the uncommitted `mdb/native`
+code archived in the run folder. Skylands Task A and Teyvat summit lanes are running.
+MIRIX and the VISTA harness are wired in and pending.
 
-```bash
-python -B -m owb.scripts.render_blender \
-  --env teyvat wildlands --seed 7 --view showcase \
-  --size 960 540 --samples 48 --blender /path/to/blender \
-  --output /tmp/owb-blender-demo
-```
+## Demos
 
-Each export produces a PNG, an editable `.blend`, and a `.glb` for importing into
-Godot. A live Godot backend and detailed authored character assets are future
-work. See the [rendering guide](docs/rendering.md) for setup, state capture,
-and current limits.
-
-### Skylands — construction demo
-
-The agent grabs two beams, places them across the gap, walks over the completed
-bridge, and activates the beacon. This seed-7 run uses the shared agent interface
-and recorder: 30 decisions at 0.2 simulated seconds each, shown in a third-person
-384 × 216 view. The policy is a scripted showcase of the introductory course.
-
-![Skylands agent building a bridge and crossing to the beacon](assets/demos/skylands.gif)
-
-[Open the Skylands recording](assets/demos/skylands.gif) ·
-[Static preview](assets/demos/skylands-preview.png) ·
-[Controls and environment guide](docs/skylands.md)
-
-<details>
-<summary>Reproduce the Skylands recording</summary>
-
-After installing the `video` extra, run this from the repository root. Choose a
-new output directory for each recording.
-
-```python
-from owb import make_env
-from owb.bench import DemoPolicy, run_episode
-from owb.env.skylands import default_config
-
-cfg = default_config(small=True)
-cfg.render_cfg.third_person = True
-cfg.render_cfg.cam_distance = 5
-cfg.render_cfg.cam_pitch_offset = -0.14
-cfg.render_cfg.hud = True
-cfg.sim_cfg.start_time = 0.38
-with make_env("skylands", native_config=cfg, image_size=(384, 216), max_steps=45) as env:
-    run_episode(env, DemoPolicy(), seed=7,
-                output_dir="/tmp/owb-skylands-readme-demo", video="gif")
-```
-
-</details>
+See the [demo gallery](docs/demos.md) for videos, Cycles screenshots, render
+settings, and reproduction commands. These demonstrations are separate from
+benchmark scores.
 
 ## Why memory
 
@@ -174,6 +176,11 @@ across them:
 
 Tasks are evaluated on task success and on memory-specific probes (targeted queries
 and detours that are only solvable with the right recollection), not on reward alone.
+
+Memory is evaluated in [two tiers](docs/memory-dimensions.md). Tier 1 is the
+integrated long tasks. Tier 2 is short, generated probe families, one per
+dimension (working, episodic, spatial, semantic, procedural), each with
+difficulty knobs and a matched control (Wildlands so far, suite `memory-v1`).
 
 ## Status
 
@@ -204,7 +211,7 @@ memory notes, latency, and token usage. It checks the observation/action loop;
 longer runs are needed to evaluate task performance. See the
 [embodied agent guide](docs/embodied-agent.md) for limits and evaluation details.
 The guide also covers `--policy codex --codex-account-home /path/to/account` for
-using a saved Codex login, including the local `roboharness04` account.
+using a saved Codex login, with the intended account profile.
 For Claude Opus 5.5 with your default Claude login, use `--policy claude
 --claude-account-home ~/.claude --model claude-opus-5-5` with the same environment
 and recording options. Gemini 4 Argon uses `--policy gemini --model gemini-4-argon`
@@ -214,10 +221,12 @@ the simulator.
 
 ### Shared and native interfaces
 
-Use `owb.make_env("teyvat")` or `owb.make_env("wildlands")` for a shared agent
-interface, mixed-environment batching, and recording. See the
-[shared framework guide](docs/framework.md). `owb.make_env("skylands")` runs the
-new construction course through the same interface (now schema version 3).
+Every runnable task uses one agent interface (schema version 4), with
+mixed-environment batching and recording: `owb.make_env("teyvat", task="desert")`,
+`owb.make_env("wildlands", task="task-a")`, `owb.make_env("skylands", task="task-b")`,
+or a task id such as `owb.make_env("wildlands/task-a-v1")`. The Wildlands and
+Skylands authored tasks add an object `target` control that Teyvat does not
+have; `control_mask` reports it. See the [shared framework guide](docs/framework.md).
 In every environment the agent can click a small map logo on screen to open a
 [fog-of-war map of the whole world](docs/framework.md#world-map); regions it has
 not explored stay in shadow.
@@ -252,96 +261,6 @@ For agents, import `owb` and use `gymnasium.make("OpenWorldBench/Wildlands-Small
 See [the Wildlands guide](docs/wildlands.md) for actions, observations, configuration,
 terminal controls, and current limitations. Rendering runs on the CPU without a display.
 
-## Installation
-
-```bash
-git clone <repo-url>
-cd open-world-bench
-pip install -e ".[gl,video,dev]"
-```
-
-Python 3.10+. Extras: `gl` (OpenGL rendering), `video` (episode recording),
-`fast` (numba-accelerated world generation), `dev` (tests).
-
-## Teyvat: party and elemental combat
-
-The anime-styled environment runs headlessly with the NumPy renderer. Its default
-party is Kestrel (ember), Maren (tide), and Wren (gale). Nym (frost), Vex (spark),
-and Boro (stone) are also available; configure one to four slots with `PartyConfig`.
-Each member keeps their own health, energy, skill cooldown, and burst cooldown when
-swapped out. Basic attacks are physical; skills and bursts apply elements.
-
-```python
-import gymnasium as gym
-import numpy as np
-import open_world_bench  # registers the Gymnasium environments
-from open_world_bench import PartyConfig
-
-env = gym.make(
-    "OpenWorldBench/Genshin-Small-v0",
-    backend="soft",
-    text_obs=True,
-    party=PartyConfig(members=("maren", "kestrel", "wren")),
-)
-obs, info = env.reset(seed=7)
-
-# Cast Maren's tide skill. Enemies within 6.5 m acquire a decaying tide aura.
-action = {
-    "move": np.zeros(2, dtype=np.float32),
-    "look": np.zeros(2, dtype=np.float32),
-    "buttons": np.array([0, 0, 0, 0, 0, 1, 0], dtype=np.int8),
-    "swap": 0,
-}
-obs, reward, terminated, truncated, info = env.step(action)
-
-# Switch to Kestrel and cast ember in the same step. A nearby soaked enemy
-# in the forward attack cone triggers Steamburst.
-action["swap"] = 2
-obs, reward, terminated, truncated, info = env.step(action)
-print(info["active_character"], info["event_details"])
-env.close()
-```
-
-| Control | Meaning |
-| --- | --- |
-| `move`, `look` | Two floats each in `[-1, 1]`; camera-relative motion and camera rotation. |
-| `buttons` | Seven bits: jump, sprint, interact, physical attack, climb, skill, burst. |
-| `swap` | `0` keeps the active character; `1..N` selects a party slot. Swaps have a one-second cooldown. |
-| `flat_actions=True` | Fifteen floats: move (2), look (2), buttons (7), swap requests (4). Buttons fire above zero; the largest positive valid-slot request wins. |
-
-Controls execute in the order swap, movement/world update, interact, attack, skill,
-burst. Attacks and abilities fire once per agent step, regardless of `action_repeat`.
-Unavailable skills, bursts, or swaps do nothing. Bursts require 60 energy, earned
-passively, on hits, and through reactions. Legacy five-button and nine-float inputs
-remain accepted; `party=None` restores the original action and observation spaces.
-
-Observations include `rgb`, `proprio`, `task`, and a 30-float `party` vector. The first
-28 values contain four padded slots of seven values: active, health fraction,
-energy fraction, skill cooldown readiness, burst cooldown readiness, element ID / 6,
-and alive. The last two are shield strength / 100 and swap cooldown readiness.
-Burst cooldown readiness alone does not imply sufficient energy. With
-`text_obs=True`, `instruction` adds the current quest text. `info["party"]` reports
-member summaries; `info["event_details"]` includes reaction names, damage, shield
-breaks, swaps, and defeats. Event slot indices are zero-based.
-
-All eight reactions are connected: Steamburst, Thaw, Glaciate, Conduit,
-Shattercharge, Overpressure, Squall, and Encase. Reactions can splash damage,
-freeze or stun enemies, spread auras, knock enemies back, or grant shields.
-Beacon guards carry elemental shields. Downed characters automatically yield to
-an alive party member; a party wipe revives the team at a waypoint by default.
-With `WorldConfig(respawn_on_death=False)`, a wipe terminates the episode.
-
-Character colors, floating enemy aura markers, shield rings, and short skill
-effects appear in RGB observations. `env.unwrapped.render_hd()` also overlays party
-health, energy, and skill readiness. Skills currently apply immediately; persistent
-fields, travelling projectiles, and combat line-of-sight checks remain future work.
-
-Run the combat and environment contract checks with:
-
-```bash
-PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider tests/test_combat.py
-```
-
 ## License
 
 MIT — see [LICENSE](LICENSE). Environments are original implementations; the games
@@ -355,7 +274,7 @@ If you use Open-World Bench in your research, please cite:
 ```bibtex
 @misc{openworldbench2026,
   title        = {Open-World Bench: Benchmarking Memory in Long-Horizon Embodied Agents},
-  author       = {Su, Chloe and Du, Yilun},
+  author       = {Su, Chloe and Tao, Yiran and Wu, Feiyang and Du, Yilun},
   year         = {2026},
   howpublished = {\url{https://github.com/Hither1/open-world-bench}}
 }

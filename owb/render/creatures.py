@@ -175,12 +175,30 @@ def quadruped(batch, e, time, *, saddled=False):
     return dict(seat=fr.p(0.05, back + by * 0.85), frame=fr)
 
 
-def rider(batch, seat, yaw, color, phase=0.0):
-    """The traveler seated astride, legs along the flanks, hands on the reins."""
+def rider(batch, seat, yaw, color, phase=0.0, fine=False):
+    """The traveler seated astride, legs along the flanks, hands on the reins.
+
+    ``fine`` (presentation only) seats the smooth, slender body of
+    open_world_bench.render.figure, the one the traveler has on foot."""
     fr = _Frame(seat, yaw)
     sid = B.SEM_SELF
     boot, skin, leather, cloth = (0.25, 0.23, 0.19), (0.82, 0.66, 0.46), (0.37, 0.27, 0.17), np.asarray(color)
     bob = 0.03 * np.sin(phase * 2)
+    if fine or getattr(batch, "presentation_detail", False):
+        from open_world_bench.render import figure
+        # Body-local (right, up, forward) with the standing figure's heights:
+        # the hips (0.80) rest just above the saddle.
+        P = lambda x, y, z=0.0: fr.p(z, y - 0.74 + bob, x)
+        legs = [(P(s * .10, .80), P(s * .33, .64, .25), P(s * .37, .24, .13)) for s in (-1, 1)]
+        arms = [(P(s * .20, 1.30), P(s * .25, 1.07, .19), P(s * .11, 1.01, .42)) for s in (-1, 1)]
+        figure.draw(batch, P, sid, legs=legs, arms=arms, hip_y=0.80, shoulder_y=1.30, neck_y=1.37, skirt=False,
+                    materials=dict(cloth=CLOTH, skin=SKIN),
+                    palette=dict(tunic=cloth, trousers=(0.63, 0.61, 0.46), boots=boot, skin=skin, hair=(0.61, 0.46, 0.23),
+                                 trim=(0.70, 0.53, 0.27), belt=leather, bracer=leather, eye=(0.15, 0.30, 0.32)))
+        batch.current_material = CLOTH     # the ochre scarf, trailing behind
+        batch.quad(P(-.17, 1.34, -.12), P(.17, 1.34, -.12), P(.13, 1.08, -.52), P(-.14, 1.12, -.48), (0.70, 0.53, 0.27), sid)
+        batch.current_material = 0
+        return
     for side in (-1, 1):
         hip = fr.p(0.0, 0.08 + bob, side * 0.14)
         knee = fr.p(0.22, -0.12 + bob, side * 0.36)
