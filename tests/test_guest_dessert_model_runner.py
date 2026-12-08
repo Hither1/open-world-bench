@@ -53,6 +53,9 @@ def test_parser_has_the_lemon_tart_options_and_a_scripted_transport():
     assert {"output", "interface", "seed", "transport", "account_home", "executable", "model", "effort", "max_calls",
             "max_actions", "wall_seconds", "timeout", "memory_chars", "stop_after_milestones", "session_break",
             "wm_window"} <= opts
+    from owb.bench.tasks import GUEST_DESSERT_BUDGET
+
+    assert p.parse_args(["--output", "x"]).max_actions == GUEST_DESSERT_BUDGET  # the task budget, not 5000
     transport = next(a for a in p._actions if a.dest == "transport")
     assert set(transport.choices) == {"claude", "codex", "openai", "scripted"}
     assert p.parse_args(["--output", "x", "--wm-window", "4096"]).wm_window == {"decisions": 4096}

@@ -28,6 +28,7 @@ import numpy as np
 
 from owb.bench.baselines import guest_dessert_model as gdm
 from owb.bench.baselines import lemon_tart_model as ltm
+from owb.bench.tasks import GUEST_DESSERT_BUDGET
 from owb.scripts.lemon_tart_model import BudgetReached, digest, plain, save, sha
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -130,7 +131,7 @@ def evaluator_summary(env):
 
 
 def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium", max_calls=200,
-        max_actions=5000, wall_seconds=3600, memory_chars=6000, transport="claude", stop_after=None,
+        max_actions=GUEST_DESSERT_BUDGET, wall_seconds=3600, memory_chars=6000, transport="claude", stop_after=None,
         interface="low_level", session_break=False, wm_window=None, door_control=False):
     from PIL import Image
     from owb.bench.baselines.claude_policy import ClaudePolicyError
@@ -403,9 +404,13 @@ def parser():
     p.add_argument("--model", help=f"Model name (default {DEFAULT_MODEL}; with --transport scripted it is "
                                     f"{SCRIPTED_MODEL}: no model is called)")
     p.add_argument("--effort", choices=("low", "medium", "high", "xhigh", "max"), default="medium")
-    p.add_argument("--max-calls", type=int, default=200)
-    p.add_argument("--max-actions", type=int, default=5000,
-                   help="Budget in 0.2 s primitives (x4 control steps); 5000 = the 20000-step pilot horizon")
+    p.add_argument("--max-calls", type=int, default=200,
+                   help=f"Model decisions (default 200, a short pilot). Each runs at most {ltm.MAX_REPEAT} "
+                        "primitives, so reaching the break (--session-break) or the end takes thousands")
+    p.add_argument("--max-actions", type=int, default=GUEST_DESSERT_BUDGET,
+                   help=f"Budget in 0.2 s primitives (x4 control steps); default {GUEST_DESSERT_BUDGET:,} = the "
+                        "task's provisional budget (GUEST_DESSERT_BUDGET), twice the about 150,000 control steps "
+                        "the skill oracle needs; the break comes after milestone 20 of 30")
     p.add_argument("--wall-seconds", type=float, default=3600)
     p.add_argument("--timeout", type=float, default=120)
     p.add_argument("--memory-chars", type=int, default=6000)
