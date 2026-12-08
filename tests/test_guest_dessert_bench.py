@@ -93,17 +93,43 @@ def test_guest_dessert_common_interface(env):
 
 
 def test_same_initial_state_as_the_skill_oracle(env):
-    """The bench builds GuestDessert as the oracle's traces do by default (offscreen renderer on,
-    plus a camera), so a verified trace's actions replay through make_env. (The offscreen
-    renderer itself changes the reset state: a --no-offscreen trace starts elsewhere.)"""
+    """The bench builds GuestDessert exactly as the oracle's make_env does by default, without the
+    offscreen renderer (as the --no-offscreen seed-1 reference trace), and attaches the camera's
+    renderer only after reset, which changes nothing: a verified trace's actions replay through
+    make_env and its bank restores there. (The offscreen renderer at construction changes the reset
+    state: seed 1 starts at b1486f... without it, b3546f... with it.)"""
     from owb.scripts.guest_dessert_skill_oracle import digest, make_env
 
     env.reset(seed=1)
-    oracle = make_env(1, offscreen=True)
+    assert env.native.state_digest().startswith("b1486f7ffa20")
+    assert not env.native.offscreen_at_build and env.native.env.sim._render_context_offscreen is not None
+    oracle = make_env(1)
     try:
         assert digest(oracle) == env.native.state_digest()
     finally:
         oracle.close()
+
+
+def test_a_bank_recorded_with_the_offscreen_renderer_is_built_with_it(tmp_path):
+    """A bank's checkpoints.json says how its trace was built; the bench follows it."""
+    pytest.importorskip("robocasa")
+    import json
+
+    from owb.scripts.guest_dessert_skill_oracle import digest, make_env
+    from owb.tasks.guest_dessert_bench import GuestDessertBenchEnv, GuestDessertConfig
+
+    (tmp_path / "checkpoints.json").write_text(json.dumps(dict(has_offscreen_renderer=True)))
+    bench = GuestDessertBenchEnv(GuestDessertConfig(seed=1, width=32, height=24, checkpoint_bank=str(tmp_path)))
+    oracle = make_env(1, offscreen=True)
+    try:
+        obs, _ = bench.reset()
+        assert bench.offscreen_at_build and obs["rgb"].shape == (24, 32, 3)
+        assert bench.state_digest() == digest(oracle) and digest(oracle).startswith("b3546f2b6b99")
+    finally:
+        oracle.close()
+        bench.close()
+    with pytest.raises(FileNotFoundError, match="index the verified trace"):
+        GuestDessertBenchEnv(GuestDessertConfig(seed=1, checkpoint_bank=str(tmp_path / "none"))).reset()
 
 
 def test_evaluator_state_and_memory_report(env):

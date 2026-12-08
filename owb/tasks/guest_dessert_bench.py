@@ -73,11 +73,32 @@ class GuestDessertBenchEnv(LemonTartBenchEnv):
         if self.env is not None:
             self.env.close()
         c = self.cfg
-        # The skill oracle's construction (guest_dessert_skill_oracle.make_env), plus the camera.
-        self.env = GuestDessert(has_renderer=False, has_offscreen_renderer=True, use_camera_obs=True,
-                                camera_names=[c.camera], camera_widths=c.width, camera_heights=c.height,
-                                seed=seed, horizon=HORIZON, renderer="mujoco", **native_kwargs(c))
+        # Exactly the skill oracle's construction (guest_dessert_skill_oracle.make_env), so a reference
+        # trace's actions replay here and its bank restores here. The offscreen renderer changes the
+        # reset state (robosuite's render context runs an mj_forward while the scene is being reset;
+        # seed 1: b1486f... without, b3546f... with), so it is on at construction only when the bank's
+        # trace was recorded with it (checkpoints.json `has_offscreen_renderer`); otherwise the camera's
+        # renderer is attached after reset (attach_renderer, which changes nothing in the simulation).
+        self.offscreen_at_build = self._bank_offscreen()
+        self.env = GuestDessert(has_renderer=False, has_offscreen_renderer=self.offscreen_at_build,
+                                use_camera_obs=False, seed=seed, horizon=HORIZON, renderer="mujoco",
+                                **native_kwargs(c))
         self.seed = seed
+
+    def _bank_offscreen(self):
+        """The bank's trace construction: has_offscreen_renderer from its checkpoints.json (False,
+        the oracle's default and the --no-offscreen reference trace's, without a bank)."""
+        bank = self.cfg.checkpoint_bank
+        if not bank:
+            return False
+        from pathlib import Path
+
+        from ..scripts.guest_dessert_checkpoints import INDEX, load_index
+
+        if not (Path(bank) / INDEX).exists():
+            raise FileNotFoundError(f"{bank} has no {INDEX}: index the verified trace first "
+                                    "(python -m owb.scripts.guest_dessert_checkpoints index DIR)")
+        return bool(load_index(bank).get("has_offscreen_renderer", True))
 
     def reset(self, *, seed=None, options=None):
         obs, info = super().reset(seed=seed, options=options)
@@ -90,12 +111,7 @@ class GuestDessertBenchEnv(LemonTartBenchEnv):
 
         if not self.cfg.checkpoint_bank:
             raise ValueError("start_milestones needs checkpoint_bank (a verified trace directory)")
-        camera = f"{self.cfg.camera}_image"
-        self.env.modify_observable(camera, "active", False)  # no rendering while replaying
-        try:
-            entry = restore(self.env, self.cfg.checkpoint_bank, int(self.cfg.start_milestones))
-        finally:
-            self.env.modify_observable(camera, "active", True)
+        entry = restore(self.env, self.cfg.checkpoint_bank, int(self.cfg.start_milestones))  # no camera yet
         self.checkpoint = dict(bank=str(self.cfg.checkpoint_bank), milestones=entry["milestones"],
                                milestone=entry["milestone"], actions=entry["actions"], digest=entry["digest"],
                                restored_by=entry.get("restored_by", "replay"))
@@ -144,6 +160,9 @@ class GuestDessertBenchEnv(LemonTartBenchEnv):
         return out
 
     def _observation(self, raw):
+        attach_renderer(self.env)  # after reset and any checkpoint restore
+        raw = dict(raw)
+        raw[f"{self.cfg.camera}_image"] = camera_image(self.env, self.cfg.camera, self.cfg.width, self.cfg.height)
         obs = super()._observation(raw)  # the task text and the recipe card, as in the lemon tart
         env = self.env
         text = obs["instruction"]
@@ -161,6 +180,33 @@ class GuestDessertBenchEnv(LemonTartBenchEnv):
         """The guest dessert's memory scores in the shared summary format of the other tasks
         (docs/working-memory-probes.md, contract section 7). Evaluator-only."""
         return memory_report(self.env.evaluator_state())
+
+
+def attach_renderer(env):
+    """robosuite's offscreen render context for an environment built without one, made without the
+    mj_forward its constructor runs: the simulation (state, derived data, warm start) is left exactly
+    as it is. Same visual options as robosuite's own (visual meshes, no collision meshes)."""
+    sim = env.sim
+    if sim._render_context_offscreen is not None:
+        return
+    from robosuite.utils.binding_utils import MjRenderContextOffscreen
+
+    sim.forward = lambda: None  # shadows MjSim.forward for the constructor only
+    try:
+        context = MjRenderContextOffscreen(sim, device_id=env.render_gpu_device_id)
+    finally:
+        del sim.forward
+    context.vopt.geomgroup[0] = 1 if env.render_collision_mesh else 0
+    context.vopt.geomgroup[1] = 1 if env.render_visual_mesh else 0
+
+
+def camera_image(env, camera, width, height):
+    """What robosuite's `<camera>_image` observable returns (its camera_rgb sensor)."""
+    from robosuite import macros
+    from robosuite.utils.mjcf_utils import IMAGE_CONVENTION_MAPPING
+
+    img = env.sim.render(camera_name=camera, width=width, height=height, depth=False)
+    return img[::IMAGE_CONVENTION_MAPPING[macros.IMAGE_CONVENTION]]
 
 
 def _delay(d):

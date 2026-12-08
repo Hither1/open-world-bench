@@ -1,11 +1,12 @@
 """Guest-dessert checkpoint starts (owb/scripts/guest_dessert_checkpoints.py) on a short
 synthetic trace: 90 native actions in three rows, two milestones claimed at the ends of rows 2
-and 3. The real bank needs the verified seed-1 reference trace, which does not exist yet.
+and 3, recorded as the seed-1 reference trace is (the oracle's make_env without the offscreen
+renderer, `--no-offscreen`). The real bank needs the verified reference trace, not done yet.
 
 Checked: the index (entries, segments), the saved states (`build` replays and checks every
 row), a restore by state continues bit for bit like the run that recorded the trace, a restore
 by replay reaches the same digest, a wrong bank is refused, and a checkpoint start through
-owb.make_env. About 3 minutes (five environments are built).
+owb.make_env, continuing there like the recording. About 4 minutes (six environments are built).
 """
 import gzip
 import hashlib
@@ -32,7 +33,7 @@ def _actions(n, seed=0):
 def _env():
     from owb.scripts.guest_dessert_skill_oracle import make_env
 
-    return make_env(1, offscreen=True)
+    return make_env(1, offscreen=False)  # as the --no-offscreen reference trace
 
 
 @pytest.fixture(scope="module")
@@ -45,7 +46,7 @@ def bank(tmp_path_factory):
     env = _env()
     try:
         manifest = dict(task="guest_dessert", seed=1, initial_digest=digest(env), environment_horizon=250_000,
-                        code_commit="synthetic", environment=dict(has_offscreen_renderer=True))
+                        code_commit="synthetic", environment=dict(has_offscreen_renderer=False))
         (out / "manifest.json").write_text(json.dumps(manifest))
         acts, step, lines = _actions(ROWS * PER_ROW), 0, []
         for i in range(ROWS):
@@ -76,7 +77,7 @@ def test_index(bank):
     (out / gc.INDEX).write_text(json.dumps(index))
     ks = [(e["milestones"], e["milestone"], e["actions"], e["segment_actions"]) for e in index["checkpoints"]]
     assert ks == [(0, None, 0, 60), (1, "living_room_found", 60, 30), (2, "cards_read", 90, None)]
-    assert index["task"] == TASK and index["has_offscreen_renderer"] is True
+    assert index["task"] == TASK and index["has_offscreen_renderer"] is False
     assert index["checkpoints"][2]["done"] == ["cards_read", "living_room_found"]
 
 
@@ -129,3 +130,24 @@ def test_checkpoint_start_through_make_env(bank):
         assert ck["milestones"] == 2 and ck["restored_by"] == "state" and ck["actions"] == 90
         assert env.native.state_digest() == index["checkpoints"][2]["digest"]
         env.step(dict(owb.bench.neutral_action()))
+
+
+def test_checkpoint_start_continues_like_the_recording(bank):
+    """The bench (built as the bank's trace, its camera attached after the restore) continues from
+    a checkpoint start exactly as the environment that recorded the trace did."""
+    from owb.scripts.guest_dessert_checkpoints import digest
+    from owb.tasks.guest_dessert_bench import GuestDessertBenchEnv, GuestDessertConfig
+
+    out, after = bank
+    bench = GuestDessertBenchEnv(GuestDessertConfig(seed=1, width=32, height=24, action_repeat=1,
+                                                    checkpoint_bank=str(out), start_milestones=2))
+    try:
+        obs, info = bench.reset()
+        assert info["checkpoint"]["restored_by"] == "state" and obs["rgb"].shape == (24, 32, 3)
+        got = []
+        for a in _actions(30, seed=1):
+            bench.step(a)
+            got.append(digest(bench.env))
+        assert got == after
+    finally:
+        bench.close()
