@@ -534,6 +534,20 @@ class GuestChef(FullChef):
                 return k
         return None
 
+    EGG_STRAIGHT_DEG = 12.0
+
+    def pick(self, name, pitch_deg=30.0, heading=(0.0, 1.0), **kw):
+        """MixChef.pick; the egg's box, standing within EGG_STRAIGHT_DEG of square, is taken
+        straight ahead (+y) rather than along its own axis. Its fourth pour (seed-1 segment G4,
+        skill 147: the box turned 3 deg, heading (0.05, 1)) closed the fingers at 31 mm on the
+        wall and knocked it off the worktop onto the floor; from the same state, straight ahead,
+        at 30 deg pitch, or from a stance 5 cm nearer, all three took it (60 mm) and poured."""
+        if name == "egg" and not isinstance(heading, str):
+            h = np.asarray(heading, float)
+            if np.degrees(abs(np.arctan2(h[0], h[1]))) < self.EGG_STRAIGHT_DEG:
+                heading = (0.0, 1.0)
+        return super().pick(name, pitch_deg, heading, **kw)
+
     def free_slot_of_row(self, k):
         """Slot k's row partner (k ^ 1) if it is free, else None."""
         j = k ^ 1
