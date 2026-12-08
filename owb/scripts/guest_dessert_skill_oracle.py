@@ -121,7 +121,7 @@ def kitchen_sequence(env, orders, living):
     seq = [S("open", box("recipe_card")), S("read", ("item", "recipe_card")), S("close", box("recipe_card"))]
     # ---- tools (tools_out), then the ingredients (ingredients_out)
     pans = list(gprep.SAUCEPANS) + list(gprep.TART_PANS)
-    for n in ("knife", "whisk", "bowl"):
+    for n in ("knife", "whisk"):
         if homes[n] != "dishwasher":
             seq += fetch([n], n)
     seq += fetch(pans, "saucepan")
@@ -129,9 +129,6 @@ def kitchen_sequence(env, orders, living):
     # the worktops cannot hold them, the tart pans and every ingredient and fruit piece at once
     # (spec, Phase 6 development log)
     seq += [S("put", ("item", s), ("fixture", "stove")) for s in gprep.SAUCEPANS]
-    in_dw = [n for n in ("bowl", "whisk") if homes[n] == "dishwasher"]
-    if in_dw:
-        seq += fetch(in_dw, in_dw[0])
     for n in ("flour", "sugar"):
         seq += fetch([n], n)
     lemons = list(gprep.LEMONS[:need["lemon"]])
@@ -148,6 +145,14 @@ def kitchen_sequence(env, orders, living):
     # the pans stand on the counter until then
     seq += [S("cut", ("item", b)) for b in gprep.BUTTERS]
     seq += [S("cut", ("item", n)) for n in lemons]
+    # the bowl only now, after the knife's last stroke of the morning: the knife lies at
+    # KNIFE_SPOT, just in front of the bowl's spot, and the open hand coming down on it pushed
+    # the bowl 6 cm back, out of the whisk's reach (phase 6 trace: the stir failed 3 times)
+    if homes["bowl"] != "dishwasher":
+        seq += fetch(["bowl"], "bowl")
+    in_dw = [n for n in ("bowl", "whisk") if homes[n] == "dishwasher"]
+    if in_dw:
+        seq += fetch(in_dw, in_dw[0])
     for k, pan in enumerate(gprep.TART_PANS):
         seq += [S("pour", ("item", "flour"), ("item", "bowl")), S("pour", ("item", "sugar"), ("item", "bowl")),
                 S("add", ("half", f"{gprep.BUTTERS[k]}:1"), ("item", "bowl")), S("stir", ("item", "bowl")),
