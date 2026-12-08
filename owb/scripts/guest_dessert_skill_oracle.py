@@ -562,6 +562,18 @@ def main():
         said = skills.run(action) + senses.update()
         record(i, 0, skill, target, dest, direction, said)
         for retry in range(args.retries):
+            if (is_punnet and retry > 0 and skills.last_error == "refused: it is shut away"):
+                # a failed pick from the punnet can push the fridge drawer (or the door) shut
+                # (phase 6 dev D10, the fourth strawberry): open them again and take once more
+                for box in (("fixture", "fridge"), ("fixture", "fridge_drawer")):
+                    if not skills._is_open(box):
+                        a = dict(skill="open", target=ids[box], destination=0, direction="none")
+                        got = skills.run(a) + senses.update()
+                        record(i, retry, "open", box, None, "none", got)
+                        print(json.dumps(dict(i=i, reopen=box[1], feedback=got, error=skills.last_error)), flush=True)
+                said = skills.run(action) + senses.update()
+                record(i, retry + 1, skill, target, dest, direction, said)
+                continue
             if not skills.last_error or skills.last_error.startswith("refused"):
                 break
             print(json.dumps(dict(i=i, retry=retry + 1, error=skills.last_error, trace=skills.driver.said[-6:])), flush=True)
