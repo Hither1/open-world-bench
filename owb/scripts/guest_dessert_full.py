@@ -784,6 +784,7 @@ class GuestChef(FullChef):
     SIDE_PITCH = 50.0  # deg below horizontal; the hand comes in from the robot's side (+y)
     SIDE_OPEN = 0.03  # finger opening before the pinch (the outer finger stays near the wall)
     SIDE_CLEAR = 0.03  # free worktop needed outside the pinched wall
+    SIDE_ALONG = 0.018  # a tart pan's side pinch retried this far along its wall (away from the dough)
     SIDE_POT_DEPTH = 0.016  # a saucepan's side pinch this far under the rim
     SIDE_POT_PITCH = 60.0  # and pitched this much (into the upper shelf: 2 of 2 at 60/16 mm; 40-50 deg, 12-16 mm dropped the first)
     BACK_SLIDE_Z = 0.035  # the pan's bottom this far over its resting height while it slides in
@@ -822,12 +823,31 @@ class GuestChef(FullChef):
         R = self.side_R(self.SIDE_POT_PITCH if name in gprep.SAUCEPANS else None)
         approach = R[:, 2]
         r = self.pan_r(name)
-        for attempt in range(2):
+        shifts = [0.0, 0.0]
+        for attempt in range(3):
+            if attempt >= len(shifts):
+                break
+            if attempt == 1 and name not in gprep.SAUCEPANS:
+                # a tart pan with its crust: the inner finger came down on the dough lump lying
+                # near the pinched wall (scout, oven load after a real crust tip: the hand stopped
+                # 13 mm high and missed twice). After a miss, pinch the wall further along, away
+                # from the lump (toward the robot first); the first try is unchanged
+                lump = self.lump_of(name)
+                sim = self.env.sim
+                ly = (float(sim.data.body_xpos[sim.model.body_name2id(lump)][1] - d.obj_pos(name)[1])
+                      if lump is not None else 0.0)
+                away = -1.0 if ly >= -0.004 else 1.0
+                shifts = [0.0, away * self.SIDE_ALONG, -away * self.SIDE_ALONG]
+            dy = shifts[attempt]
             z0 = float(d.obj_pos(name)[2])
             zoff = 0.004
             if name in gprep.SAUCEPANS:  # the cup's wall, SIDE_POT_DEPTH under its rim
                 zoff = float(self.env._env.vessel_geometry(name)["rim"]) - self.SIDE_POT_DEPTH
-            c = self.pan_mid(name) + np.array([sx * (r - 0.0035), 0.0, zoff])
+            wx = r
+            if dy:
+                wx = float(np.sqrt(max(r * r - dy * dy, 0.0)))
+                d.say(f"{name}: side pinch {1000 * dy:+.0f} mm along the wall")
+            c = self.pan_mid(name) + np.array([sx * (wx - 0.0035), dy, zoff])
             pre = c - approach * back
             d.set_gripper(False, steps=4)
             d.arm_to(pre, R, max_steps=140, tol=0.02, quiet=True)
