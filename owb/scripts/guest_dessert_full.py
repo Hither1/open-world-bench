@@ -786,6 +786,7 @@ class GuestChef(FullChef):
     SIDE_OPEN = 0.03  # finger opening before the pinch (the outer finger stays near the wall)
     SIDE_CLEAR = 0.03  # free worktop needed outside the pinched wall
     SIDE_POT_X_MAX = 4.00  # a saucepan's pinched wall left of this (the open fridge door is 10 cm right of the hand)
+    SIDE_POT_CLEAR = 0.09  # free worktop needed outside a saucepan's pinched wall (the hand is 20 cm across)
     SIDE_POT_W_MAX = 0.0085  # a saucepan's side pinch closing wider than this holds more than its wall
     SIDE_ALONG = 0.018  # a tart pan's side pinch retried this far along its wall (away from the dough)
     SIDE_POT_DEPTH = 0.016  # a saucepan's side pinch this far under the rim
@@ -804,14 +805,16 @@ class GuestChef(FullChef):
             return d.obj_pos(name) + d.obj_R(name) @ np.asarray(self.env._env.vessel_geometry(name)["centre"], float)
         return d.obj_pos(name)
 
-    def side_free(self, name, sx):
-        """Is the worktop free for SIDE_CLEAR outside the pan's left (sx -1) or right (+1) wall?"""
+    def side_free(self, name, sx, clear=None, band=0.045):
+        """Is the worktop free for `clear` (SIDE_CLEAR) outside the pan's left (sx -1) or right
+        (+1) wall, within `band` of its middle in y?"""
         d = self.d
+        clear = self.SIDE_CLEAR if clear is None else clear
         p = self.pan_mid(name)  # (a tart pan's origin; a saucepan's cup centre)
         x0 = p[0] + sx * self.pan_r(name)
         pts = self.worktop_points(skip=(name,))
         u = (pts[:, 0] - x0) * sx
-        sel = (np.abs(pts[:, 1] - p[1]) < 0.045) & (u > -0.002) & (u < self.SIDE_CLEAR + 0.01)
+        sel = (np.abs(pts[:, 1] - p[1]) < band) & (u > -0.002) & (u < clear + 0.01)
         return not bool(sel.any())
 
     def side_R(self, pitch=None):
@@ -898,10 +901,12 @@ class GuestChef(FullChef):
             # posed restore). Such a saucepan is first set down where its wall has room outside
             # it, with the hand left of SIDE_POT_X_MAX
             wall_x = float(self.pan_mid(name)[0]) + sx * self.pan_r(name)
-            if not self.side_free(name, sx) or wall_x > self.SIDE_POT_X_MAX:
+            # The hand's far side reaches ~10 cm past the wall: set down 4.5 cm from saucepan_1, the
+            # pinch met saucepan_1's cup and filling and closed to 11-13 mm on every try (scout G2)
+            if not self.side_free(name, sx, clear=self.SIDE_POT_CLEAR, band=0.07) or wall_x > self.SIDE_POT_X_MAX:
                 d.say(f"{name}: no room for the hand at its {'left' if sx < 0 else 'right'} wall; moving it first")
                 zones = [(x0, min(x1, self.SIDE_POT_X_MAX), y0, y1) for x0, x1, y0, y1 in self.WORKTOP]
-                self.saucepan_to_counter(name, gap=self.SIDE_CLEAR + 0.015, zones=zones)
+                self.saucepan_to_counter(name, gap=self.SIDE_POT_CLEAR + 0.005, zones=zones)
         self.home()
         self.torso_down()
         p = self.pan_mid(name)
