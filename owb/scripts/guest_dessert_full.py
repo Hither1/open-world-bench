@@ -2047,9 +2047,13 @@ class GuestChef(FullChef):
     # Back into the fridge, on the upper shelf's back row, at the home of the lemon that was
     # taken (lemon_1 and lemon_2 stay at the other two): FullChef.half_into's fridge slot
     # (4.56, -0.57) lies where the guest saucepans' front row goes (slot 2), and the lemon
-    # tart's egg slot (4.74, -0.50) on lemon_2. The egg goes to the left of the half.
+    # tart's egg slot (4.74, -0.50) on lemon_2. The egg goes to the right of the half, behind
+    # the tart pans' slots 1-2: at x 4.345 the hand (20 cm across, finger axis along x) met the
+    # fridge's left wall (inside from x 4.27, front y -0.75) with the egg 4 cm short of the
+    # shelf, and let go there: the egg fell onto the freezer door's handle and the fridge would
+    # not shut (scout F1, F8, F9). At x 4.62 the hand is clear of the wall and, 4 cm, of the half.
     HALF_FRIDGE_SLOT = (4.455, -0.50)
-    EGG_FRIDGE_SLOT = (4.345, -0.50)
+    EGG_FRIDGE_SLOT = (4.62, -0.50)
 
     @contextmanager
     def _half_fridge_slot(self):
