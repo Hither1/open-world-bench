@@ -129,7 +129,8 @@ class GuestDessertBenchEnv(LemonTartBenchEnv):
         before = self._base()
         reward, done, steps, raw, native, broke = 0.0, False, 0, None, {}, False
         for _ in range(self.cfg.action_repeat):
-            raw, r, done, native = self.env.step(action)
+            # a fresh copy each control step: robosuite rotates the base command in place
+            raw, r, done, native = self.env.step(action.copy())
             reward += float(r)
             steps += 1
             broke = broke or bool(native.get("session_break"))

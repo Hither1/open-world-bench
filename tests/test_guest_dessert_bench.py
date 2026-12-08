@@ -132,6 +132,28 @@ def test_a_bank_recorded_with_the_offscreen_renderer_is_built_with_it(tmp_path):
         GuestDessertBenchEnv(GuestDessertConfig(seed=1, checkpoint_bank=str(tmp_path / "none"))).reset()
 
 
+def test_a_decision_is_action_repeat_native_steps_after_a_turn(env):
+    """robosuite rotates the base command in place; each of a decision's control steps gets a fresh
+    copy, so a turned base then driven forward moves as native steps with fresh copies do."""
+    from owb.scripts.guest_dessert_skill_oracle import digest, make_env
+
+    env.reset(seed=1)
+    bench = env.native
+    oracle = make_env(1)
+    try:
+        assert digest(oracle) == bench.state_digest()
+        turn, ahead = np.zeros(12), np.zeros(12)
+        turn[9], ahead[7], turn[11], ahead[11] = 1.0, 1.0, 1.0, 1.0
+        for a in [turn] * 15 + [ahead] * 3:
+            bench.step(a)
+            for _ in range(bench.cfg.action_repeat):
+                oracle.step(a.copy())
+            assert bench.state_digest() == digest(oracle)
+        assert abs(bench.base_yaw) > 0.5  # the base did turn
+    finally:
+        oracle.close()
+
+
 def test_evaluator_state_and_memory_report(env):
     env.reset(seed=1)
     ev = env.native.evaluator_state()

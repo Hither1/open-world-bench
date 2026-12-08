@@ -160,7 +160,8 @@ class LemonTartBenchEnv:
         before = self._base()
         reward, done, steps, raw, native = 0.0, False, 0, None, {}
         for _ in range(self.cfg.action_repeat):
-            raw, r, done, native = self.env.step(action)
+            # a fresh copy each control step: robosuite rotates the base command in place
+            raw, r, done, native = self.env.step(action.copy())
             reward += float(r)
             steps += 1
             if done:

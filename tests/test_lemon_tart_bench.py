@@ -55,3 +55,26 @@ def test_schema_4_recordings_restore_without_robot():
         old = {k: (v.tolist() if hasattr(v, "tolist") else v) for k, v in neutral_action().items() if k != "robot"}
         action = restore_action(env.action_space, old)
         assert env.action_space.contains(action) and not action["robot"].any()
+
+
+def test_a_decision_is_action_repeat_native_steps_after_a_turn():
+    """robosuite rotates the base command in place; each of a decision's control steps gets a fresh
+    copy, so a turned base then driven forward moves as native steps with fresh copies do."""
+    from owb.tasks.lemon_tart_bench import LemonTartBenchEnv, LemonTartConfig
+
+    cfg = LemonTartConfig(seed=3, width=32, height=24)
+    bench, native = LemonTartBenchEnv(cfg), LemonTartBenchEnv(cfg)
+    try:
+        bench.reset()
+        native.reset()
+        assert bench.state_digest() == native.state_digest()
+        turn, ahead = np.zeros(12), np.zeros(12)
+        turn[9], ahead[7], turn[11], ahead[11] = 1.0, 1.0, 1.0, 1.0
+        for a in [turn] * 15 + [ahead] * 3:
+            bench.step(a)
+            for _ in range(cfg.action_repeat):
+                native.env.step(a.copy())
+            assert bench.state_digest() == native.state_digest()
+    finally:
+        bench.close()
+        native.close()
