@@ -167,9 +167,15 @@ def kitchen_sequence(env, orders, living):
     seq += [S("close", fridge)]
 
     def oven_in():
+        # the rack fills back row first, left to right (GuestChef.free_oven_slot), each pan pinched
+        # by its outer wall. tart_pan_3 goes in third, to slot 2 by its left wall: by its right
+        # wall (slot 3) on its zone-2 spot, the hand (20 cm across) knocked over the egg cup
+        # standing at its counter spot 13.5 cm to the right, and the fillings' pour(egg) failed
+        # (scout, from a real crust state: 3 of 3 runs)
+        order = [gprep.TART_PANS[0], gprep.TART_PANS[1], gprep.TART_PANS[3], gprep.TART_PANS[2]]
         return ([S("press", ("fixture", "oven_button")), S("open", ("fixture", "oven_door")),
                  S("slide", ("fixture", "oven_rack"), None, "out")]
-                + [S("put", ("item", p), ("fixture", "oven_door")) for p in gprep.TART_PANS]
+                + [S("put", ("item", p), ("fixture", "oven_door")) for p in order]
                 + [S("close", ("fixture", "oven_door"))])
 
     def oven_out():
