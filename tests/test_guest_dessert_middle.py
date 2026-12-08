@@ -47,13 +47,29 @@ def test_reset_digest_is_the_reference_construction(bench):
     assert bench.state_digest().startswith("b1486f7ffa20")
 
 
-def test_listing_is_id_and_kind_only_and_walls_hide_other_rooms(bench):
+def test_listing_is_id_and_kind_only(bench):
     listing = bench.listing()
     for entry in listing["within_reach"] + listing["in_view"]:
         tid, kind = entry.split(": ", 1)
         assert tid.isdigit() and not any(c.isdigit() for c in kind) and "_" not in kind
-    # the living room's cards are behind a shut door: not listed from the kitchen
-    assert not any("name card" in e for e in listing["in_view"])
+
+
+def _cards(listing):
+    return [e for e in listing["within_reach"] + listing["in_view"] if "name card" in e]
+
+
+def _teleport(ui, x, y, yaw):
+    for _ in range(4):  # teleport_base is one linear (Newton) step: a large turn needs a few
+        ui.teleport_base(x, y, yaw)
+
+
+def _kitchen_stance(ui, env):
+    from owb.tasks import guest_dessert_world as world
+    door = next(d for d, r in env.room_by_door.items() if r == "living room")
+    g = world.door_geometry(door)
+    stance = g["origin"] - (world.WALL_DEPTH + 0.62) * g["u"]
+    _teleport(ui, stance[0], stance[1], g["room_yaw"])
+    return door, g
 
 
 def test_unknown_id_gets_the_unified_refusal(bench):
@@ -61,15 +77,25 @@ def test_unknown_id_gets_the_unified_refusal(bench):
     assert info["feedback"][0] == f"take: {lti.FAR}"
 
 
-def test_room_door_opens_away_and_a_card_is_read_only_when_pinched(bench):
+def test_walls_hide_other_rooms_doors_open_away_and_a_card_is_read_only_when_pinched(bench):
     from owb.tasks import guest_dessert_world as world
     ui, env = bench.middle, bench.env
-    door = next(d for d, r in env.room_by_door.items() if r == "living room")
-    g = world.door_geometry(door)
-    stance = g["origin"] - (world.WALL_DEPTH + 0.62) * g["u"]
-    ui.teleport_base(stance[0], stance[1], g["room_yaw"])
+    # in the kitchen, facing the shut living-room door, a card within in_view range: the wall
+    # (transparent to rays) hides it, and only the room gate does (ungated, it would be listed)
+    door, g = _kitchen_stance(ui, env)
+    _step(bench)
+    assert env.base_room == "kitchen" and not _cards(bench.listing())
+    gate = ui.targets.room_visible
+    ui.targets.room_visible = lambda p: True
+    try:
+        assert _cards(bench.listing())
+    finally:
+        ui.targets.room_visible = gate
     _, _, _, _, info = _step(bench, "open", ("door", door))
-    assert info["feedback"][0] == "open: done" and abs(ui.door_angle(door)) > world.DOOR_OPENED
+    angle = ui.door_angle(door)
+    assert info["feedback"][0] == "open: done" and abs(angle) > world.DOOR_OPENED
+    assert np.sign(angle) == g["into_room"]  # from the kitchen side it swings into the room
+    assert _cards(bench.listing())  # seen through the open doorway
     _, _, _, _, info = _step(bench, "open", ("door", door))
     assert info["feedback"][0] == "open: it is already open"
     card = "name_card_0"
@@ -88,6 +114,18 @@ def test_room_door_opens_away_and_a_card_is_read_only_when_pinched(bench):
     assert info["feedback"][0] == "put: done"
     c = env._sense_flow()["cards"][card]
     assert c["upright"] and c["moved"] < 0.08 and not info["name_card"]
+
+    # from the room side, the door swings into the kitchen (away from the robot again)
+    world.set_door(env, door, 0.0)  # (set-up: shut it as it was)
+    env.sim.forward()
+    xy = g["origin"] + 0.62 * g["u"]
+    _teleport(ui, xy[0], xy[1], g["room_yaw"] + np.pi)
+    _step(bench)
+    assert env.base_room == "living room"
+    _, _, _, _, info = _step(bench, "open", ("door", door))
+    angle = ui.door_angle(door)
+    assert info["feedback"][0] == "open: done" and abs(angle) > world.DOOR_OPENED
+    assert np.sign(angle) == -g["into_room"]
 
 
 @pytest.mark.parametrize("name", ["flour", "egg"])

@@ -140,7 +140,8 @@ def test_checkpoint_start_continues_like_the_recording(bank):
 
     out, after = bank
     bench = GuestDessertBenchEnv(GuestDessertConfig(seed=1, width=32, height=24, action_repeat=1,
-                                                    checkpoint_bank=str(out), start_milestones=2))
+                                                    checkpoint_bank=str(out), start_milestones=2,
+                                                    interface="native"))  # the bank trace is native
     try:
         obs, info = bench.reset()
         assert info["checkpoint"]["restored_by"] == "state" and obs["rgb"].shape == (24, 32, 3)
