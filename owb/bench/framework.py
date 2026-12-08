@@ -552,9 +552,12 @@ def _lemon_tart(config, native_config):
 
 class GuestDessertAdapter(LemonTartAdapter):
     """The RoboCasa guest dessert (owb/tasks/guest_dessert_bench.py): the lemon tart's
-    interface (the `robot` control, `robot_state`, the base's velocity in `proprio`), with
-    the guest dessert's text channels (the held name card, the room, the time of day)
-    appended to `instruction`, and 30 milestones."""
+    interface, with the guest dessert's text channels (the held name card, the room, the time
+    of day) appended to `instruction`, and 30 milestones. As for the lemon tart, the default
+    middle interface (GuestDessertConfig(interface="middle"), docs/guest-middle-interface.md)
+    takes `move`/`look` for the base and the `target` and `option` controls (the listing is appended to
+    `instruction`); interface="native" takes the `robot` control (`robot_state`, the base's
+    velocity in `proprio`)."""
 
 
 def _guest_dessert_task(config, native_config, task):

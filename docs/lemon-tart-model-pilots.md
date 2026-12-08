@@ -134,28 +134,19 @@ smoke run does not: it was logged after `env.step` and is kept only as the recor
 bug. These are integration checks, not results.
 
 Skills: the skill oracle (`owb.scripts.lemon_tart_skill_oracle`, a failed skill retried up
-to twice as a model could) now latches all 21 milestones from reset in the fixed kitchen.
-Its traces on seeds 7, 1 and 19 (and 23, see
-[lemon-tart-status.md](lemon-tart-status.md)) replay-verify: the logged native actions alone
-reach the same state digest after every skill and 21/21
-([`assets/evaluation/lemon-tart-v1/`](../assets/evaluation/lemon-tart-v1/README.md)).
-An earlier run (`runs/dev/skill-oracle-05.log`) stopped at 19 of 21, missing
-`tools_washed` and `tools_restored`; the controller fixes since are listed in the status
-file. These traces show that the skills can do the whole task; they say nothing about a
-model. Whether an
-item is on the oven or dishwasher rack is decided by contact with the rack. Sliding the
-oven rack and turning knobs can brush a knob or the door, so the feedback line sometimes
-said a knob will not turn, or the door is locked, when that was not the action. Since a
-wrong turn resets all three knobs, only a knob held between both fingers and twisted
-against its stop counts as one; a brush does not.
-Skills: the skill oracle now reaches 21/21 from reset on seeds 1, 7, 19 and 23, and each
-of those traces replay-verifies (they are the checkpoint banks in
-`assets/evaluation/lemon-tart-v1/`; see [lemon-tart-status.md](lemon-tart-status.md)). The
-earlier 19/21 (`runs/dev/skill-oracle-05.log`) missed `tools_washed` and `tools_restored`
-because the scripted controller could not pick the bowl off the counter or the whisk and
-saucepan off the rack; that is fixed. Whether an item is on the oven or dishwasher rack is
-decided by contact with the rack. Since a wrong turn resets all three knobs, only a knob
-held between both fingers and twisted against its stop counts as one; a brush does not.
+to twice as a model could) reaches 21/21 from reset on seeds 1, 7, 19 and 23, and each of
+those traces replay-verifies: the logged native actions alone reach the same state digest
+after every skill and 21/21 (they are the checkpoint banks in
+[`assets/evaluation/lemon-tart-v1/`](../assets/evaluation/lemon-tart-v1/README.md); see
+[lemon-tart-status.md](lemon-tart-status.md)). These traces show that the skills can do the
+whole task; they say nothing about a model. The earlier 19/21 (`runs/dev/skill-oracle-05.log`)
+missed `tools_washed` and `tools_restored` because the scripted controller could not pick the
+bowl off the counter or the whisk and saucepan off the rack; that is fixed. Whether an item is
+on the oven or dishwasher rack is decided by contact with the rack. Sliding the oven rack and
+turning knobs can brush a knob or the door, so the feedback line sometimes said a knob will not
+turn, or the door is locked, when that was not the action. Since a wrong turn resets all three
+knobs, only a knob held between both fingers and twisted against its stop counts as one; a
+brush does not.
 A 12-decision `claude-fable-5-2` smoke run
 (`runs/fable52-lemon-tart-skills-smoke-01`) opened the visible drawer, read the recipe,
 put the card back and closed it (`recipe_stowed`), then took the fridge items and went to
@@ -165,7 +156,6 @@ the dishwasher; it replay-verifies (6,126 control steps). Successful skills now 
 Seed 1 is the default because its homes were checked first with the scripted controller;
 the skill oracle has since done seeds 7, 1, 19 and 23 in full. No model run beyond the
 smoke runs above.
-Seed 1 is the default.
 
 Middle: the middle oracle (`python -m owb.scripts.lemon_tart_middle_oracle`) reaches 21/21
 on seeds 1, 7, 19 and 23 through the same interface a model gets, and each run

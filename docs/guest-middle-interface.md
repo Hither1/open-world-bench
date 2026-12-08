@@ -1,4 +1,4 @@
-# Guest dessert: the middle interface (design; the default once built)
+# Guest dessert: the middle interface (the default)
 
 The guest dessert gets the lemon tart's middle interface ([middle-interface.md](middle-interface.md)),
 with the same command vocabulary, so that results on the two tasks line up. This page is the
@@ -8,8 +8,8 @@ subclassed), the same constants.
 
 | Interface | `GuestDessertConfig(interface=...)` | Information condition | Where |
 |---|---|---|---|
-| `middle` (default, once built) | `"middle"` | `assisted_interactions` | `owb/bench/baselines/guest_dessert_interact.py` (to build) |
-| `native` | `"native"` | `native_observation` | the 12-D PandaOmron action (today's default) |
+| `middle` (default) | `"middle"` | `assisted_interactions` | `owb/bench/baselines/guest_dessert_interact.py`; model runner `--interface middle` (default; scripted transport only until the budgets are set) |
+| `native` | `"native"` | `native_observation` | the 12-D PandaOmron action (selectable; model runner `--interface low_level`) |
 | `skills` | (model runner only) | `assisted_skills` | `owb/bench/baselines/guest_dessert_skills_full.py` |
 
 ## Same as the lemon middle
@@ -31,7 +31,8 @@ subclassed), the same constants.
   `KnobOrder.free/free_down/trip()`, the oven lock and `press`.
 - **Feedback** strings and **observation** allowlist: the lemon's, plus the guest's own text
   channels that the guest model policies already allow (`text.name_card`, `text.room`,
-  `text.time_of_day`). Ids are stable per episode, "id: kind" only (kinds as
+  `text.time_of_day`), applied by `guest_dessert_model.describe_middle` (`GuestMiddlePolicy`,
+  run by `owb/scripts/guest_dessert_model.py --interface middle`). Ids are stable per episode, "id: kind" only (kinds as
   `guest_dessert_skills.item_kind`: "saucepan", "tart pan", "strawberry", never an index).
 - **Accounting and budgets**: calls, decisions (base + interaction), control steps; budgets 2x
   the largest verified middle-oracle run; wall clock = budgeted calls x 24 s (a cap, not a budget).
@@ -106,12 +107,28 @@ Built (branch `yirantao/guest-middle`):
 - `owb/scripts/guest_dessert_middle_oracle.py`: `GuestOracle(lemon Oracle)`, stages `rooms` ...
   `serve`, `--trace/--verify/--save-states/--resume`; verify checks every call's digest, decisions,
   control steps and milestones, and every latch's call, decision, control step and digest.
-- `tests/test_guest_dessert_middle.py` (7 pass, the trace test skips until the trace exists).
+- `tests/test_guest_dessert_middle.py` (10 pass, the trace test skips until the trace exists).
+- Model runner: `owb/scripts/guest_dessert_model.py` has `--interface middle` (the default,
+  `GuestMiddlePolicy` with `MIDDLE_GUIDE`, the lemon repeat rule, replay through a fresh
+  `GuestMiddleInterface`). While `gdi.BUDGET` is unset, a middle run with a model transport is
+  refused; `--transport scripted` runs it on the provisional task budget (labelled in config.json).
 
-Checked on seed 1 so far (oracle, one continuous run from reset): the door search, the four cards
+Review fixes (2026-12-08, after 1821a21): a carried flour, sugar or egg container lost all its
+grains (grain sleep's (0, 0) contact flags saved at take, restored at the put after the carry had
+woken them: they fell through the world, and every later pour was refused). `attach` now wakes the
+grains in place first, and `prep.keep_awake` (the held container) keeps grain sleep off a carry.
+`tip` stacks on a lump already in the pan instead of writing into it.
+
+Checked on seed 1 so far (oracle; rooms .. tools in one run from reset, ingredients resumed from
+that prefix): the door search, the four cards
 (read through real pad contacts, put back with `moved` 0.0), `living_room_found`, `cards_read`,
 `back_in_kitchen`, `recipe_stowed`; the tools stage moved knife, whisk, the four saucepans (all four
-onto the stovetop row) and the tart pans to the counter. Rules seen working: room door open away from
+onto the stovetop row) and the tart pans to the counter; after the grain fix the ingredients stage
+runs through (every pour moves a dose; `ingredients_out` latches at call 885, decision 1627, control
+step 8444; prefix saved in `runs/gmo/s3`, digest f7da68112e42). Milestones latched: 6 of 30
+(`living_room_found`, `cards_read`, `back_in_kitchen`, `recipe_stowed`, `tools_out`,
+`ingredients_out`). The cut stage then stops at call 897: after cutting one butter, `cut butter_2`
+is refused "it has to be out on a worktop" (`runs/gmo/run3.log`); not investigated yet. Rules seen working: room door open away from
 the robot (-1.5 rad), pinch read, put(seat) for cards, put(stove) row, drawers.
 
 Not done yet: the rest of the seed-1 trace (ingredients onward), `--verify` at 30/30, the budgets
@@ -130,6 +147,8 @@ exact pose (Newton steps): one linear step is wrong for a large turn.
         --seed 1 --save-states runs/gmo/s1 --stop-after ingredients      # development, per stage
     # resume a stage from the saved prefix (exact replay):
     ...guest_dessert_middle_oracle --seed 1 --resume runs/gmo/s1 --start-stage ingredients --save-states runs/gmo/s2
+    # next (after the grain fix): the cut stage from the saved ingredients prefix
+    ...guest_dessert_middle_oracle --seed 1 --resume runs/gmo/s3 --start-stage cut --save-states runs/gmo/s4
     # final: one run from reset, then replay
     ...guest_dessert_middle_oracle --seed 1 --trace assets/evaluation/guest-dessert-middle-v1/middle-oracle-seed-1
 
