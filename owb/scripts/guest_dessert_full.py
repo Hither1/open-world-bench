@@ -1467,6 +1467,15 @@ class GuestChef(FullChef):
                        quiet=True)
             d.wait(5)
             p = d.obj_pos(name)
+        if again and self.in_knife_way(p) and np.linalg.norm(p - d.eef_pos()) > 0.04 and 0.85 < p[2] < 1.2:
+            # come to rest where the hand takes the knife up (phase 6 trace R15: a strawberry
+            # there, and the next cut ran the knife into it and dropped it on the floor)
+            d.say(f"{name} came to rest in the knife's way at {np.round(p, 3)}; picking it up again")
+            self.home()
+            self.drive(self.stand_x(p[0]), self.STANCE_Y)
+            self.take_top(name, self.piece_points(skip=(name,), near=p))
+            self.carry(fwd=0.40)
+            return self.piece_down(name, self.piece_spot(name), again=False)
         if (np.linalg.norm(p[:2] - np.asarray(spot)) < 0.06 and abs(p[2] - (z - 0.003)) < 0.035 and np.linalg.norm(p - d.eef_pos()) > 0.06):
             return  # on the worktop near its spot (tilted, or leaning on a neighbour)
         if self.on_worktop_now(name):
@@ -1481,6 +1490,15 @@ class GuestChef(FullChef):
                 self.carry(fwd=0.40)
                 return self.piece_down(name, self.piece_spot(name), again=False)
             raise Failed(f"the {name} did not end up at {np.round(spot, 3)}: it is at {np.round(p, 3)}")
+
+    def in_knife_way(self, p):
+        """Is xy `p` where the hand comes down to take the resting knife up (KNIFE_HAND_HALF about
+        its grip, 2 cm more)?"""
+        ks, kh = self.KNIFE_SPOT, self.KNIFE_HAND_HALF
+        k = self.d.obj_pos("knife")
+        if np.linalg.norm(k[:2] - np.asarray(ks)) > 0.05 or k[2] < 0.85:
+            return False  # the knife is not at its rest
+        return bool(abs(p[0] - ks[0]) < kh[0] + 0.02 and p[1] < ks[1] + kh[1] + 0.02)
 
     def piece_into(self, name, vessel):
         """The held piece (or half: then `name` is the half's own body) let go over the
