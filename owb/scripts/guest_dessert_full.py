@@ -2061,8 +2061,43 @@ class GuestChef(FullChef):
             object.__setattr__(view, "_alias", saved)
             self._forget(m)
 
+    # The guest stirs eight times, and the whisk is laid down where it lay each time. After a
+    # stir whose wrist was unwound while levelling (FullChef.whisk_out_and_down), it lay turned
+    # 167 deg, head towards the robot and 42 deg off; the next stir could not stand it up (rot
+    # error 0.35), and it was let go over the drawer fronts (phase 6 dev D8, the third crust).
+    # Turning it back where it lies put it at the worktop's back edge, out of the next pick's
+    # reach. So it is turned back in the air before it is laid down: held level at the height
+    # FullChef.stir turns it at when it takes it, about the hand's axis, to the heading it had
+    # before the first stir.
+    WHISK_YAW_TOL = np.deg2rad(20.0)
+    WHISK_TURN_STEP = np.deg2rad(30.0)  # (FullChef.stir's half turn: 6 x 30 deg)
+
+    def whisk_yaw(self):
+        h = self.whisk_head()
+        return float(np.arctan2(h[1], h[0]))
+
+    def lay_whisk(self, pos, above=0.12, tol=0.03, tries=3):
+        d = self.d
+        yaw0 = self.__dict__.get("whisk_yaw0")
+        if yaw0 is not None and self.held("whisk", 0.12):
+            dyaw = float((yaw0 - self.whisk_yaw() + np.pi) % (2 * np.pi) - np.pi)
+            if abs(dyaw) > self.WHISK_YAW_TOL:
+                d.say(f"whisk held {np.degrees(-dyaw):.0f} deg off its first heading; turning it back before laying it down")
+                e = d.eef_pos()
+                d.arm_line([e[0], e[1], 1.16], self.grasp_R, speed=0.012, max_steps=40, tol=0.02, quiet=True)
+                R0, p0 = d.goal_R.copy(), d.eef_pos().copy()
+                n = int(np.ceil(abs(dyaw) / self.WHISK_TURN_STEP))
+                for k in range(1, n + 1):
+                    d.arm_to(p0, axis_rot([0.0, 0.0, 1.0], dyaw * k / n) @ R0, max_steps=40, tol=0.03, rot_tol=0.08,
+                             quiet=True)
+                self.grasp_R = d.goal_R.copy()
+                d.say(f"whisk now at {np.degrees(self.whisk_yaw()):.0f} deg (first {np.degrees(yaw0):.0f})")
+        return super().lay_whisk(pos, above=above, tol=tol, tries=tries)
+
     def stir_in(self, vessel, rest=None):
         """FullChef.stir in the bowl or saucepan_j; the whisk is laid down at `rest`."""
+        if self.__dict__.get("whisk_yaw0") is None:
+            self.whisk_yaw0 = self.whisk_yaw()
         rest = tuple(self.d.obj_pos("whisk")[:2]) if rest is None else rest
         if vessel in gprep.SAUCEPANS and vessel != "saucepan":
             with self.alias(saucepan=vessel):
