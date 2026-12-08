@@ -103,7 +103,7 @@ class GuestSkillsFull(GuestNavSkills, GuestSkills):
         if key is not None and key[0] == "item" and key[1] in gprep.SAUCEPANS and self.chef.nav_holding() is None:
             self._target(action["target"], "item")
             if key[1] in self.raw_env._sense_flow()["on_stove"]:
-                self.chef.saucepan_to_counter(key[1])
+                self.chef.saucepan_to_counter(key[1], roomy=getattr(self.chef, "POT_ROOM", None))
                 return
         if (key is not None and key[0] == "item" and key[1] in gprep.SAUCEPANS + gprep.TART_PANS
                 and self.chef.nav_holding() is None and self._where(key[1]) == "fridge"):
