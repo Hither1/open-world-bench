@@ -85,11 +85,15 @@ def test_guest_dessert_common_interface(env):
     moved.update(move=np.ones(2, np.float32), command=1)
     _, _, _, _, info = env.step(moved)
     assert dict(type="action_unavailable", command="interact") in info["events"]
+    # the tracker's delays in decisions count the bench's decisions, as the model runner's do
+    assert env.native.env.decision_count == env.native.decisions == 5
+    assert env.native.env._sense_flow()["decision"] == 5  # what the tracker's events carry
     # nothing privileged in the native info: milestones (for scoring), feedback, text channels
     assert set(info["native"]) == {"milestones", "success", "feedback", "control_steps", "recipe_card", "name_card",
                                    "room", "time_of_day"}
     env.reset(seed=1)
     assert env.native.state_digest() == start  # every reset rebuilds the same episode
+    assert env.native.env.decision_count == 0
 
 
 def test_same_initial_state_as_the_skill_oracle(env):

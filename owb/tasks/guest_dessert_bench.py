@@ -102,6 +102,10 @@ class GuestDessertBenchEnv(LemonTartBenchEnv):
 
     def reset(self, *, seed=None, options=None):
         obs, info = super().reset(seed=seed, options=options)
+        # the agent's decisions, for the tracker's delays in decisions (as the model runner counts
+        # them: events in decision n carry n; the reset and a checkpoint's prefix are decision 0 / None)
+        self.decisions = 0
+        self.env.decision_count = 0
         self.info.update(self._text_info())
         info.update(self._text_info())
         return obs, info
@@ -127,6 +131,8 @@ class GuestDessertBenchEnv(LemonTartBenchEnv):
         action = np.clip(action, -1.0, 1.0)
         self._grip.command(1.0 if action[10] > 0 else -1.0)
         before = self._base()
+        self.decisions += 1
+        self.env.decision_count = self.decisions
         reward, done, steps, raw, native, broke = 0.0, False, 0, None, {}, False
         for _ in range(self.cfg.action_repeat):
             # a fresh copy each control step: robosuite rotates the base command in place
