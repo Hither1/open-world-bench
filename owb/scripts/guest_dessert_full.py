@@ -1513,8 +1513,13 @@ class GuestChef(FullChef):
         def in_lane(p):
             return any(abs(p[1] - q[1]) < self.LANE_HALF and abs(p[0] - q[0]) < self.LANE_LONG for q in lanes)
 
+        ks, kh = self.KNIFE_SPOT, self.KNIFE_HAND_HALF
+
         def free(p, m=0.015, sep=None):
             if p[0] > self.PIECE_X_MAX or in_lane(p):
+                return False
+            # nor where the hand comes down to take the knife up again
+            if abs(p[0] - ks[0]) < kh[0] + own and p[1] < ks[1] + kh[1] + own:
                 return False
             if len(pts) and np.min(np.linalg.norm(pts - p, axis=1)) < own + m:
                 return False
@@ -2282,7 +2287,11 @@ class GuestChef(FullChef):
         return upright
 
     # ======================================================================== the knife
-    KNIFE_SPOT = (3.60, -0.62)  # FullChef.KNIFE_REST
+    # FullChef.KNIFE_REST is (3.60, -0.62), in front of the bowl's spot: the open hand coming
+    # down on the knife there (its fingers span 20 cm front to back) pushed the bowl 6 cm back,
+    # out of the whisk's reach (phase 6 trace). Here the hand comes down right of the bowl.
+    KNIFE_SPOT = (3.76, -0.62)  # the blade then reaches x 3.94, short of the butters (x 3.96 on)
+    KNIFE_HAND_HALF = (0.05, 0.11)  # the open hand over the knife's grip, half-sizes in x and y
 
     def knife_up(self):
         """Skills.do_cut's knife pick: from the counter, the blade turned to point along +x."""
