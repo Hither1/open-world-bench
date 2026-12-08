@@ -13,7 +13,8 @@ What the agent gets each decision:
 - `instruction`: the task text, then the guest dessert's text channels
   (docs/guest-dessert-task.md, Observation): the recipe card while it is
   legible, the held name card while it can be read, the room the base is in
-  and the time of day;
+  and the time of day; with the `door_control` matched control, also the door
+  plaque's text while the base is within 1 m of one;
 - `robot_state`: ROBOT_STATE_NAMES;
 - `info["feedback"]`: what the robot felt or heard during the decision;
   `info["name_card"]`, `info["recipe_card"]`, `info["room"]`,
@@ -136,8 +137,11 @@ class GuestDessertBenchEnv(LemonTartBenchEnv):
     # ---- observing ----
     def _text_info(self):
         env = self.env
-        return dict(recipe_card=env.read_recipe(), name_card=env.read_name_card(), room=env.base_room,
-                    time_of_day=env.time_of_day)
+        out = dict(recipe_card=env.read_recipe(), name_card=env.read_name_card(), room=env.base_room,
+                   time_of_day=env.time_of_day)
+        if env.door_control:
+            out["door_plaque"] = env.read_plaque()
+        return out
 
     def _observation(self, raw):
         obs = super()._observation(raw)  # the task text and the recipe card, as in the lemon tart
@@ -146,6 +150,9 @@ class GuestDessertBenchEnv(LemonTartBenchEnv):
         card = env.read_name_card()
         if card:
             text += "\n\nThe name card reads: " + card
+        plaque = env.read_plaque()  # door_control only
+        if plaque:
+            text += "\n\n" + plaque[0].upper() + plaque[1:] + "."
         text += f"\n\nRoom: {env.base_room}. Time of day: {env.time_of_day}."
         obs["instruction"] = text
         return obs
