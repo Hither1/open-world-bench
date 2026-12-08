@@ -53,12 +53,16 @@ SCRIPTED_MODEL = "scripted"  # what a --transport scripted run is recorded as: n
 
 
 def build_env(seed, horizon, session_break=False, wm_window=None, door_control=False):
-    """GuestDessert as the skill oracle builds it (guest_dessert_skill_oracle.make_env)."""
+    """GuestDessert as the skill oracle builds it (guest_dessert_skill_oracle.make_env: no offscreen
+    renderer, so the reset state is the reference trace's), with the camera's renderer attached after
+    reset by the bench's attach_renderer, which leaves the simulation unchanged."""
+    from owb.tasks.guest_dessert_bench import attach_renderer
     from owb.tasks.guest_dessert_env import GuestDessert
-    env = GuestDessert(has_renderer=False, has_offscreen_renderer=True, use_camera_obs=False, seed=seed,
+    env = GuestDessert(has_renderer=False, has_offscreen_renderer=False, use_camera_obs=False, seed=seed,
                        horizon=horizon, renderer="mujoco", session_break=session_break, wm_window=wm_window,
                        door_control=door_control)
     env.reset()
+    attach_renderer(env)
     return env
 
 
