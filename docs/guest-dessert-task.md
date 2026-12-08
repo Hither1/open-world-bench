@@ -573,6 +573,12 @@ Checked on vector: the posed check (`guest_dessert_sensing_check.py --seeds S --
 
 ## Open risks
 
+- **Middle interface (2026-12-08, in progress).** The middle interface is now the guest dessert's
+  default, as for the lemon tart (`GuestDessertConfig(interface="middle")`; the native 12-D control
+  and the skills stay selectable): [guest-middle-interface.md](guest-middle-interface.md). Its seed-1
+  reference trace is being recorded (`owb/scripts/guest_dessert_middle_oracle.py`; milestones 1-4 latch
+  from reset so far); until it is verified, the task budget stays the provisional 75,000 decisions.
+
 1. **The lemon-tart controllers are not yet reliable.** The latest fixed-kitchen oracle runs reach 2–4 of 21 milestones. The best earlier run reached 19 of 21. Every guest skill reuses those controllers, so a guest reference trace waits on phase 0.
 2. **Fitting four of everything.** The 2 × 2 oven rack leaves 5 cm of slack front to back and 9 cm across, and the back row sits 2–4 cm inside the oven with the rack pulled out. The posed placement fits (Phase 2 as built); it has not been tested with the hand. Fallback: a fixed four-pan insert on the rack that the pans drop into. The dishwasher rack does not take four pots in a row (measured); the saucepans go in two batches of at most three, allowed by the per-item washed flags.
 3. **Mini saucepans and small fruit.** A 9 cm pot has about 35% of today's pot area. With the smaller strawberries and butter (Objects) every filling fits one layer, about 46 of an estimated 50 cm² for the strawberry filling, but stirring may still push pieces out. The real floor is 62 cm² (measured), so this fits. Had it been smaller, shrink the strawberries again or load the saucepans in two dishwasher batches so that a 10–11 cm pot can be used (four 11 cm pots in a row need 0.44 m of the rack's 0.46 m).

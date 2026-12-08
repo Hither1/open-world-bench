@@ -165,12 +165,15 @@ class LemonTartBenchEnv:
         self.senses = Senses(self.env, self._grip)
         self.middle = None
         if self.cfg.interface == "middle":
-            from ..bench.baselines.lemon_tart_interact import MiddleInterface
-
-            self.middle = MiddleInterface(self.env, decision_steps=self.cfg.action_repeat)
+            self.middle = self._middle_class()(self.env, decision_steps=self.cfg.action_repeat)
         self.info = dict(milestones=dict(self.env.tracker.public_state()["milestones"]), success=False,
                          feedback=[], control_steps=0, checkpoint=self.checkpoint)
         return self._observation(raw), dict(self.info)
+
+    def _middle_class(self):
+        from ..bench.baselines.lemon_tart_interact import MiddleInterface
+
+        return MiddleInterface
 
     def _start_from_checkpoint(self):
         from ..scripts.lemon_tart_checkpoints import restore

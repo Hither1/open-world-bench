@@ -39,6 +39,9 @@ from .lemon_tart_bench import ACTION_DIM, CONTROL_DT, LemonTartBenchEnv, LemonTa
 # The skill oracle needs about 150,000 control steps (spec, "What one reference trace needs"):
 # robosuite's own horizon is far above that; the common interface's max_steps ends the episode.
 HORIZON = 1_000_000
+# The native 12-D interface's episode budget in 0.2 s decisions (provisional: 2x the skill
+# oracle's estimate); the middle interface's is the task's own (owb/bench/tasks.py).
+NATIVE_MAX_STEPS = 75000
 TEXT_CHANNELS = ("recipe_card", "name_card", "room", "time_of_day")
 
 
@@ -55,14 +58,15 @@ class GuestDessertConfig(LemonTartConfig):
     # The agent's declared recent-context window, for fruit_counts.wm_valid (evaluator only):
     # limits by unit, e.g. {"decisions": 4096} or {"seconds": 600}; a bare number is decisions.
     wm_window: dict[str, float] | None = None
-    # The lemon tart's config defaults to its middle interface; the guest dessert has only the
-    # native 12-D control until its own middle interface is ported (docs/guest-middle-interface.md).
-    interface: str = "native"
+    # "middle" (default; docs/guest-middle-interface.md): model-driven base, rule-resolved
+    # interactions on target ids, as the lemon tart's; "native": the PandaOmron's 12-D action.
+    interface: str = "middle"
 
     @property
     def task_max_steps(self):
-        """None: the task's own budget (owb/bench/tasks.py GUEST_DESSERT_BUDGET)."""
-        return None
+        """The episode budget make_env uses when none is given: None means the task's own (the
+        middle interface's, owb/bench/tasks.py); the native interface keeps NATIVE_MAX_STEPS."""
+        return NATIVE_MAX_STEPS if self.interface == "native" else None
 
     def __post_init__(self):
         from .guest_dessert_flow import window_limits
@@ -136,10 +140,17 @@ class GuestDessertBenchEnv(LemonTartBenchEnv):
                                restored_by=entry.get("restored_by", "replay"))
         return self.env._get_observations(force_update=True)
 
+    def _middle_class(self):
+        from ..bench.baselines.guest_dessert_interact import GuestMiddleInterface
+
+        return GuestMiddleInterface
+
     # ---- acting ----
     def step(self, action):
         if self.env is None:
             raise RuntimeError("call reset() first")
+        if self.middle is not None:
+            return self._step_middle(action)
         action = np.asarray(action, np.float64)
         if action.shape != (ACTION_DIM,):
             raise ValueError(f"the PandaOmron action is {ACTION_DIM}-D; got shape {action.shape}")
@@ -173,6 +184,36 @@ class GuestDessertBenchEnv(LemonTartBenchEnv):
         # two-session runner continues this same native env with the agent's context cleared)
         truncated = bool((done or broke) and not success)
         return self._observation(raw), reward, terminated, truncated, dict(self.info)
+
+    def _step_middle(self, action):
+        """One middle-interface decision (the lemon tart's, without the camera observable: the guest
+        renders its camera itself, after the decision)."""
+        if not isinstance(action, dict):
+            raise ValueError("the middle interface takes dict(base, command, target, option)")
+        env = self.env
+        before, done_before = self._base(), sum(env.tracker.done.values())
+        steps0, t0 = self.middle.control_steps, float(env.sim.data.time)
+        morning = env.time_of_day
+        self.decisions += 1
+        env.decision_count = self.decisions
+        feedback = self.middle.step(action)
+        raw = env._get_observations(force_update=True)
+        steps = self.middle.control_steps - steps0
+        seconds = float(env.sim.data.time) - t0
+        self.elapsed = float(env.sim.data.time) - self.t0
+        self._fingers = tuple(raw["robot0_gripper_qpos"])
+        self.base_velocity = (self._base() - before) / seconds if seconds > 0 else np.zeros(3)
+        self._pose()
+        public = env.tracker.public_state()
+        success = bool(public["success"])
+        reward = float(sum(public["milestones"].values()) - done_before)
+        self.info = dict(milestones=dict(public["milestones"]), success=success, feedback=feedback,
+                         control_steps=steps, **self._text_info())
+        broke = bool(self.cfg.session_break and env.time_of_day != morning)
+        if broke:
+            self.info["session_break"] = True
+        truncated = bool((env.done or broke) and not success)
+        return self._observation(raw), reward, success, truncated, dict(self.info)
 
     # ---- observing ----
     def _text_info(self):

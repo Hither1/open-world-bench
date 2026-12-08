@@ -55,7 +55,10 @@ def test_longest_instruction_fits_the_text_space():
 @pytest.fixture(scope="module")
 def env():
     pytest.importorskip("robocasa")
-    with owb.make_env(TASK, seed=1, image_size=(64, 48)) as env:
+    from owb.tasks.guest_dessert_bench import GuestDessertConfig
+
+    # these tests are about the native 12-D control (the middle default: test_guest_dessert_middle.py)
+    with owb.make_env(TASK, seed=1, image_size=(64, 48), native_config=GuestDessertConfig(interface="native")) as env:
         yield env
 
 
@@ -123,7 +126,8 @@ def test_a_bank_recorded_with_the_offscreen_renderer_is_built_with_it(tmp_path):
     from owb.tasks.guest_dessert_bench import GuestDessertBenchEnv, GuestDessertConfig
 
     (tmp_path / "checkpoints.json").write_text(json.dumps(dict(has_offscreen_renderer=True)))
-    bench = GuestDessertBenchEnv(GuestDessertConfig(seed=1, width=32, height=24, checkpoint_bank=str(tmp_path)))
+    bench = GuestDessertBenchEnv(GuestDessertConfig(seed=1, width=32, height=24, checkpoint_bank=str(tmp_path),
+                                                    interface="native"))
     oracle = make_env(1, offscreen=True)
     try:
         obs, _ = bench.reset()
@@ -234,7 +238,7 @@ def test_native_config_flags_reach_the_environment():
     pytest.importorskip("robocasa")
     from owb.tasks.guest_dessert_bench import GuestDessertConfig
 
-    cfg = GuestDessertConfig(count_control=True, session_break=True, wm_window=500)
+    cfg = GuestDessertConfig(count_control=True, session_break=True, wm_window=500, interface="native")
     with owb.make_env(TASK, seed=2, image_size=(32, 24), native_config=cfg) as env:
         obs, _ = env.reset()
         native = env.native.env

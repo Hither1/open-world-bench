@@ -429,19 +429,17 @@ class MiddleInterface:
     Replays are deterministic: the same actions from the same state give the same
     simulator state (the interface reads only the simulator)."""
 
-    def __init__(self, env, *, decision_steps=DECISION_STEPS):
-        from owb.scripts.lemon_tart_full import FullChef
-        from owb.scripts.lemon_tart_reference import Driver
-        from owb.scripts.lemon_tart_sensing_check import Bench
+    # what the gripper is commanded to do while time runs (a subclass may pinch with it)
+    gripper = "open"
 
+    def __init__(self, env, *, decision_steps=DECISION_STEPS):
         self.env, self.sim = env, env.sim
         self.m, self.d = env.sim.model, env.sim.data
         self.mm, self.dd = self.m._model, self.d._data
         self.decision_steps = int(decision_steps)
         self.ctl = Control(env)
         self.ctl.grip = -1.0
-        self.bench = Bench(env)
-        self.chef = FullChef(Driver(env, None, verbose=False))
+        self.bench, self.chef = self._helpers()
         self.held = None  # dict(name, joint, body, grains, free, rel_R, saved, [weld])
         self.pins = {}
         self._warm = None  # the warm start at the end of the last decision
@@ -461,7 +459,7 @@ class MiddleInterface:
         self._fixture_dofs = [int(mm.jnt_dofadr[j]) for j in fixture_joints]
         self._fixture_qadr = np.array([int(mm.jnt_qposadr[j]) for j in fixture_joints], int)
         self._fixture_body = [int(mm.jnt_bodyid[j]) for j in fixture_joints]
-        self.targets = MiddleTargets(self)
+        self.targets = self._make_targets()
         self.senses = Senses(env, _OpenHand())
         raw = env._pre_action
 
@@ -471,8 +469,23 @@ class MiddleInterface:
 
         env._pre_action = pre_action
         self._warnings = self._bad_warnings()
-        self.diag = Diagnostics(self)
+        self.diag = self._make_diagnostics()
         self._warm = self.dd.qacc_warmstart.copy()
+
+    # the task's own pieces (a subclass for another task builds its own)
+    def _helpers(self):
+        """(bench, chef): the posing bench's writers and the skill chef's geometry, read only."""
+        from owb.scripts.lemon_tart_full import FullChef
+        from owb.scripts.lemon_tart_reference import Driver
+        from owb.scripts.lemon_tart_sensing_check import Bench
+
+        return Bench(self.env), FullChef(Driver(self.env, None, verbose=False))
+
+    def _make_targets(self):
+        return MiddleTargets(self)
+
+    def _make_diagnostics(self):
+        return Diagnostics(self)
 
     # ------------------------------------------------------------------ decisions
     def step(self, action):
@@ -522,7 +535,7 @@ class MiddleInterface:
 
     # ------------------------------------------------------------------ time
     def _steps(self, n, base=(0.0, 0.0, 0.0)):
-        self.ctl.begin(dict(arm_move=[0, 0, 0], arm_rotate=[0, 0, 0], torso=0.0, base=list(base), gripper="open"))
+        self.ctl.begin(dict(arm_move=[0, 0, 0], arm_rotate=[0, 0, 0], torso=0.0, base=list(base), gripper=self.gripper))
         for _ in range(int(n)):
             if self.env.done:
                 break

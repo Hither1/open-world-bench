@@ -1,0 +1,127 @@
+"""The guest dessert's middle interface (the default): the lemon tart's contract on the guest scene,
+its guest-specific rules (room doors, pinched name cards, seats), and the common interface."""
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from owb.bench.baselines import guest_dessert_interact as gdi
+from owb.bench.baselines import lemon_tart_interact as lti
+
+ROOT = Path(__file__).resolve().parents[1]
+TRACE = ROOT / "assets/evaluation/guest-dessert-middle-v1/middle-oracle-seed-1"
+
+
+# ---- the action contract: the lemon tart's, unchanged (no simulator) ----
+
+def test_vocabulary_is_the_lemon_tarts():
+    assert gdi.COMMANDS == lti.COMMANDS and gdi.OPTIONS == lti.OPTIONS and gdi.MAX_REPEAT == lti.MAX_REPEAT
+    assert gdi.schema is lti.schema and gdi.decode is lti.decode and gdi.describe is lti.describe
+
+
+def test_kind_of_names_no_index():
+    assert gdi.kind_of("saucepan_3") == "saucepan" and gdi.kind_of("saucepan") == "saucepan"
+    assert gdi.kind_of("strawberry_7") == "strawberry" and gdi.kind_of("tart_pan_2") == "tart_pan"
+    assert gdi.kind_of("whisk") == "whisk"
+
+
+# ---- the rules on the scene ----
+
+@pytest.fixture(scope="module")
+def bench():
+    from owb.tasks.guest_dessert_bench import GuestDessertBenchEnv, GuestDessertConfig
+    b = GuestDessertBenchEnv(GuestDessertConfig(seed=1, width=32, height=24))
+    b.reset()
+    yield b
+    b.close()
+
+
+def _step(b, command="none", key=None, option=0, base=(0.0, 0.0, 0.0)):
+    tid = 0 if key is None else b.middle.targets.ids[key]
+    return b.step(dict(base=list(base), command=command, target=tid, option=option))
+
+
+def test_reset_digest_is_the_reference_construction(bench):
+    # built without the offscreen renderer, the renderer attached after reset (seed 1: b1486f...)
+    assert bench.state_digest().startswith("b1486f7ffa20")
+
+
+def test_listing_is_id_and_kind_only_and_walls_hide_other_rooms(bench):
+    listing = bench.listing()
+    for entry in listing["within_reach"] + listing["in_view"]:
+        tid, kind = entry.split(": ", 1)
+        assert tid.isdigit() and not any(c.isdigit() for c in kind) and "_" not in kind
+    # the living room's cards are behind a shut door: not listed from the kitchen
+    assert not any("name card" in e for e in listing["in_view"])
+
+
+def test_unknown_id_gets_the_unified_refusal(bench):
+    _, _, _, _, info = bench.step(dict(base=[0, 0, 0], command="take", target=500, option=0))
+    assert info["feedback"][0] == f"take: {lti.FAR}"
+
+
+def test_room_door_opens_away_and_a_card_is_read_only_when_pinched(bench):
+    from owb.tasks import guest_dessert_world as world
+    ui, env = bench.middle, bench.env
+    door = next(d for d, r in env.room_by_door.items() if r == "living room")
+    g = world.door_geometry(door)
+    stance = g["origin"] - (world.WALL_DEPTH + 0.62) * g["u"]
+    ui.teleport_base(stance[0], stance[1], g["room_yaw"])
+    _, _, _, _, info = _step(bench, "open", ("door", door))
+    assert info["feedback"][0] == "open: done" and abs(ui.door_angle(door)) > world.DOOR_OPENED
+    _, _, _, _, info = _step(bench, "open", ("door", door))
+    assert info["feedback"][0] == "open: it is already open"
+    card = "name_card_0"
+    p = np.asarray(ui.targets.point(("item", card)))
+    f = -(np.asarray(ui.seat("seat_0")["mat"]) - p[:2])
+    f = -f / np.linalg.norm(f)
+    xy = p[:2] - 0.6 * f
+    ui.teleport_base(xy[0], xy[1], float(np.arctan2(f[1], f[0])))
+    _step(bench)
+    assert bench.env.base_room == "living room"
+    _, _, _, _, info = _step(bench, "take", ("item", card))
+    assert info["feedback"][0] == "take: done" and info["name_card"]
+    pads = env._sense_flow()["cards"][card]["pads"]
+    assert pads == {"finger_1", "finger_2"}  # real contacts with both finger pads, not a patched predicate
+    _, _, _, _, info = _step(bench, "put", ("seat", "seat_0"))
+    assert info["feedback"][0] == "put: done"
+    c = env._sense_flow()["cards"][card]
+    assert c["upright"] and c["moved"] < 0.08 and not info["name_card"]
+
+
+# ---- the reference trace and budgets ----
+
+@pytest.mark.skipif(not TRACE.exists(), reason="the seed-1 guest middle trace is not recorded yet")
+def test_reference_trace_is_verified_and_budgets_are_twice_it():
+    summary = json.loads((TRACE / "summary.json").read_text())
+    verification = json.loads((TRACE / "verification.json").read_text())
+    assert verification["verified"] and verification["success"]
+    assert verification["milestones_completed"] == verification["milestones_required"] == 30
+    b = gdi.BUDGET
+    assert b["calls"] == 2 * summary["calls"] and b["decisions"] == 2 * summary["decisions"]
+    assert b["control_steps"] == 2 * summary["control_steps"]
+    from owb.bench.tasks import TASKS
+    spec = next(t for t in TASKS if t.name == "mobile_manipulation/guest-dessert-v1")
+    assert spec.max_steps == b["decisions"]
+
+
+def test_make_env_default_is_the_middle_interface():
+    import owb
+    from owb.bench.framework import CONTROLS
+    from owb.tasks.guest_dessert_bench import GuestDessertConfig
+    env = owb.make_env("mobile_manipulation/guest-dessert-v1", seed=1)
+    try:
+        obs, info = env.reset(seed=1)
+        assert dict(zip(CONTROLS, obs["control_mask"])) == dict(target=1, option=1, vector=0, robot=0)
+        assert "Within reach:" in obs["instruction"] and "Room: kitchen" in obs["instruction"]
+    finally:
+        env.close()
+    native = owb.make_env("mobile_manipulation/guest-dessert-v1", seed=1,
+                          native_config=GuestDessertConfig(interface="native"))
+    try:
+        obs, _ = native.reset(seed=1)
+        assert dict(zip(CONTROLS, obs["control_mask"])) == dict(target=0, option=0, vector=0, robot=1)
+        assert native.config.max_steps == 75000
+    finally:
+        native.close()

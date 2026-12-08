@@ -91,13 +91,54 @@ does nothing for it except keep its carry and pins consistent with what the env 
 8. **The fridge drawer** (the punnets) is a drawer target (open/close); fruit is taken piece by
    piece. A fruit can be put straight into a saucepan.
 
-## Status
+## Status (2026-12-08, work in progress)
 
-- Merged `yirantao/middle-interface` into `yirantao/guest-middle`; the guest config keeps
-  `interface="native"` until the guest middle exists (the lemon config's new default is middle).
-- Not built yet: `guest_dessert_interact.py`, `guest_dessert_middle_oracle.py`, the trace, budgets,
-  video and bank. See "Continue" below.
+Built (branch `yirantao/guest-middle`):
+- `owb/bench/baselines/guest_dessert_interact.py`: `GuestMiddleInterface(MiddleInterface)` and its
+  targets (`GuestTargetsFull`'s ids plus "counter"), the generalisations above. The lemon module gained
+  only construction hooks (`_helpers`, `_make_targets`, `_make_diagnostics`) and a `gripper`
+  attribute (default "open"); the lemon tart's behaviour is unchanged (seed-1 middle trace re-verified
+  after the change, see the commit message).
+- `GuestDessertConfig(interface="middle")` is the default; `interface="native"` keeps the 12-D
+  control and its 75,000-decision budget (`NATIVE_MAX_STEPS`). `GuestDessertBenchEnv._step_middle`
+  (no camera observable: the guest renders after the decision); `make_env` gives target/option
+  controls through the lemon adapter.
+- `owb/scripts/guest_dessert_middle_oracle.py`: `GuestOracle(lemon Oracle)`, stages `rooms` ...
+  `serve`, `--trace/--verify/--save-states/--resume`; verify checks every call's digest, decisions,
+  control steps and milestones, and every latch's call, decision, control step and digest.
+- `tests/test_guest_dessert_middle.py` (7 pass, the trace test skips until the trace exists).
+
+Checked on seed 1 so far (oracle, one continuous run from reset): the door search, the four cards
+(read through real pad contacts, put back with `moved` 0.0), `living_room_found`, `cards_read`,
+`back_in_kitchen`, `recipe_stowed`; the tools stage moved knife, whisk, the four saucepans (all four
+onto the stovetop row) and the tart pans to the counter. Rules seen working: room door open away from
+the robot (-1.5 rad), pinch read, put(seat) for cards, put(stove) row, drawers.
+
+Not done yet: the rest of the seed-1 trace (ingredients onward), `--verify` at 30/30, the budgets
+(`gdi.BUDGET` is still None; the task's `max_steps` is still the provisional 75,000), the video
+(`guest_dessert_middle_video.py`), the checkpoint bank for the middle trace.
+
+Living-room driving (oracle only, not a rule): the base turns only at a station on the open floor
+between the doorway and the table, then slides (holonomic base) along side lanes probed clear with
+6 cm to spare; turning beside the table or the walls hits them. Planning probes put the base at the
+exact pose (Newton steps): one linear step is wrong for a large turn.
 
 ## Continue
 
-(filled in at the end of each session: the exact next command and where it stopped)
+    cd ~/long-horizon/owb-wt-guest-middle
+    MUJOCO_GL=egl PYTHONPATH=. ~/miniforge3/envs/robocasa/bin/python -m owb.scripts.guest_dessert_middle_oracle \
+        --seed 1 --save-states runs/gmo/s1 --stop-after ingredients      # development, per stage
+    # resume a stage from the saved prefix (exact replay):
+    ...guest_dessert_middle_oracle --seed 1 --resume runs/gmo/s1 --start-stage ingredients --save-states runs/gmo/s2
+    # final: one run from reset, then replay
+    ...guest_dessert_middle_oracle --seed 1 --trace assets/evaluation/guest-dessert-middle-v1/middle-oracle-seed-1
+
+Then: set `guest_dessert_interact.BUDGET` to 2x the trace (calls, decisions, control steps; wall =
+calls x 24 s), `owb/bench/tasks.py` guest `max_steps` = the decision budget (keep 75,000 for native),
+the core-v1 entry, drop the trace test's skip; adapt `lemon_tart_middle_video.py`.
+
+Known risks ahead: wall time (planning probes are slow: about a minute per take-and-put in the
+kitchen; cache stances or use one linear probe step near the counters' heading); the fridge holding
+eight vessels and the 2 x 2 oven rack through the generic packer (fall back to the posed grids of
+`guest_dessert_sensing_check.Bench.fridge_spots/oven_spots`, which are geometry, not homes); counter
+room for eight vessels in the afternoon.
