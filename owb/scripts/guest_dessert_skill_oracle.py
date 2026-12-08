@@ -180,24 +180,26 @@ def kitchen_sequence(env, orders, living):
         seq += [S("close", fdrawer)]
     seq += [S("close", fridge)]
 
-    def oven_in():
+    def oven_in(tag):
+        # the k-th pan in: chosen when the first put is reached (Oracle.oven_order), so that
+        # each slot's pinched wall has room for the hand
         return ([S("press", ("fixture", "oven_button")), S("open", ("fixture", "oven_door")),
                  S("slide", ("fixture", "oven_rack"), None, "out")]
-                + [S("put", ("item", p), ("fixture", "oven_door")) for p in gprep.TART_PANS]
+                + [S("put", ("item", f"<{tag}:{k}>"), ("fixture", "oven_door")) for k in range(len(gprep.TART_PANS))]
                 + [S("close", ("fixture", "oven_door"))])
 
-    def oven_out():
-        # slots fill back row first (tart_pan, tart_pan_1), so the front row comes out first
-        order = list(gprep.TART_PANS[2:]) + list(gprep.TART_PANS[:2])
+    def oven_out(tag):
+        # slots fill back row first, so the front row (the third and fourth pans in) comes out first
+        order = [2, 3, 0, 1]
         return ([S("press", ("fixture", "oven_button")), S("open", ("fixture", "oven_door")),
                  S("slide", ("fixture", "oven_rack"), None, "out")]
-                + [S("take", ("item", p)) for p in order] + [S("close", ("fixture", "oven_door"))])
+                + [S("take", ("item", f"<{tag}:{k}>")) for k in order] + [S("close", ("fixture", "oven_door"))])
 
     def bake():
         return ([S("turn", ("knob", k), None, "up") for k in knobs]
                 + [S("turn", ("knob", k), None, "down") for k in reversed(knobs)])
 
-    seq += oven_in() + bake() + oven_out()
+    seq += oven_in("oven_a") + bake() + oven_out("oven_a")
     # ---- four fillings: saucepan_j for seat_j's kind
     lemon_halves = [f"{n}:{i}" for n in lemons for i in (0, 1)]
     straw_halves = [f"{s}:{i}" for s in straws for i in (0, 1)]
@@ -243,7 +245,7 @@ def kitchen_sequence(env, orders, living):
         seq += [S("take", ("item", s)), S("put", ("item", s), ("fixture", "stove"))]
     seq += [S("take", ("item", p)) for p in gprep.TART_PANS] + [S("close", fridge)]
     seq += [S("tip", ("item", s), ("item", p)) for s, p in zip(gprep.SAUCEPANS, gprep.TART_PANS)]
-    seq += oven_in() + bake() + oven_out()
+    seq += oven_in("oven_b") + bake() + oven_out("oven_b")
     # ---- saucepans through the dishwasher one at a time, and home: with three on the rack the
     # second one's handle pick failed and it fell off the rack (phase 6 log); alone, each goes to
     # the rack's first spot, which loads and unloads
@@ -547,16 +549,56 @@ class Oracle:
         self.reads = []  # (card, feedback) of every name-card read
         self.punnet = {"strawberry": [], "blueberry": []}  # pieces in the order the punnet gave them
         self.living = None
+        self.oven = {}  # oven load tag -> the tart pans in the order they go in
 
     def resolve(self, key):
-        """`<strawberry:i>`: the i-th strawberry the punnet gave."""
+        """`<strawberry:i>`: the i-th strawberry the punnet gave; `<oven_a:k>`: the k-th tart pan
+        into the oven (`oven_order`)."""
         if key is None:
             return None
         cls, name = key
         m = re.fullmatch(r"<(strawberry|blueberry):(\d+)>(.*)", name)
         if m:
             return (cls, self.punnet[m.group(1)][int(m.group(2))] + m.group(3))
+        m = re.fullmatch(r"<(oven_[ab]):(\d+)>", name)
+        if m:
+            return (cls, self.oven_order(m.group(1))[int(m.group(2))])
         return key
+
+    def oven_order(self, tag):
+        """The order the tart pans go into the oven, chosen when the first of them is put in
+        (and kept): slots fill one after the other (back row left, right, then the front row),
+        each pan pinched by its slot's outer wall, so the pans are matched to the slots that
+        put the hand where nothing tall stands (GuestChef.side_hand_clear), keeping the
+        default order where that does not matter. The egg standing 9 cm outside tart_pan_3's
+        right wall was pushed over by the hand (seed-1 segment G2). Pans already on the rack
+        (a resumed run) keep their slots."""
+        import itertools
+
+        from owb.tasks import guest_dessert_prep as gprep
+
+        if tag in self.oven:
+            return self.oven[tag]
+        chef, d = self.skills.chef, self.skills.driver
+        pans = list(gprep.TART_PANS)
+        placed = {}
+        for p in pans:
+            for k in range(4):
+                if np.linalg.norm(d.obj_pos(p)[:2] - np.asarray(chef.oven_slot(k))[:2]) < 0.06:
+                    placed[k] = p
+        rest = [p for p in pans if p not in placed.values()]
+        free = [k for k in range(4) if k not in placed]
+        best = None
+        for perm in itertools.permutations(rest):
+            clear = sum(chef.side_hand_clear(p, -1.0 if k % 2 == 0 else 1.0) for p, k in zip(perm, free))
+            key = (-clear, [pans.index(p) for p in perm])
+            if best is None or key < best[0]:
+                best = (key, list(perm))
+        order = [placed[k] for k in sorted(placed)] + best[1]
+        print(json.dumps(dict(oven_order=tag, order=order, already_in={str(k): p for k, p in placed.items()},
+                              clear_sides=-best[0][0], of=len(free))), flush=True)
+        self.oven[tag] = order
+        return order
 
     def leftovers(self):
         """Whole strawberries out of the fridge that no filling uses (left by a failed punnet
@@ -693,6 +735,7 @@ def main():
             raise SystemExit(f"latched {sorted(env.tracker.latch_order)}, the latch steps know {sorted(pre_latch)}")
         oracle.orders = extra.get("orders")
         oracle.punnet = extra.get("punnet", oracle.punnet)
+        oracle.oven = dict(extra.get("oven") or {})
         oracle.reads = extra.get("reads", [])
         start = extra["next"]
     elif args.resume:
@@ -700,6 +743,7 @@ def main():
         extra = snap.get("extra", {})
         oracle.orders = extra.get("orders")
         oracle.punnet = extra.get("punnet", oracle.punnet)
+        oracle.oven = dict(extra.get("oven") or {})
         oracle.reads = extra.get("reads", [])
         start = extra.get("next", 0) if args.start is None else args.start
         print(f"resumed {args.resume}: next skill {start}, milestones {sum(milestones(env).values())}", flush=True)
@@ -777,7 +821,7 @@ def main():
         os.makedirs(args.save_states, exist_ok=True)
 
     def extra(nxt):
-        return dict(next=nxt, orders=oracle.orders, punnet=oracle.punnet, reads=oracle.reads, seed=args.seed,
+        return dict(next=nxt, orders=oracle.orders, punnet=oracle.punnet, reads=oracle.reads, oven=oracle.oven, seed=args.seed,
                     rows=rows_written, steps=steps, digest=digest(env), latch_steps=dict(latch_steps),
                     latch_digests=dict(latch_digests))
 
