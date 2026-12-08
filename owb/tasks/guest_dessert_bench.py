@@ -19,7 +19,8 @@ What the agent gets each decision:
 - `info["feedback"]`: what the robot felt or heard during the decision;
   `info["name_card"]`, `info["recipe_card"]`, `info["room"]`,
   `info["time_of_day"]`: the text channels on their own; `info["session_break"]`
-  on the decision in which the break happened, with `session_break=True` only.
+  on the decision in which the break happened, with `session_break=True` only:
+  that decision is then truncated (the first session ends there).
 
 `info["milestones"]` is the public 30-milestone state the common interface
 scores from. Homes, guest orders, the door mapping, the knob order and object
@@ -49,7 +50,7 @@ class GuestDessertConfig(LemonTartConfig):
     order_control: bool = False
     count_control: bool = False
     door_control: bool = False
-    # End the session at the break (info["session_break"] on that decision).
+    # End the session at the break: that decision is truncated, with info["session_break"].
     session_break: bool = False
     # The agent's declared recent-context window, for fruit_counts.wm_valid (evaluator only):
     # limits by unit, e.g. {"decisions": 4096} or {"seconds": 600}; a bare number is decisions.
@@ -157,10 +158,12 @@ class GuestDessertBenchEnv(LemonTartBenchEnv):
         success = bool(public["success"])
         self.info = dict(milestones=dict(public["milestones"]), success=success,
                          feedback=self.senses.update(), control_steps=steps, **self._text_info())
-        if broke:
+        if broke:  # session_break=True only (the native env flags the break only then)
             self.info["session_break"] = True
         terminated = success
-        truncated = bool(done and not success)
+        # the first session ends at the break: truncated (the task goes on in the afternoon; a
+        # two-session runner continues this same native env with the agent's context cleared)
+        truncated = bool((done or broke) and not success)
         return self._observation(raw), reward, terminated, truncated, dict(self.info)
 
     # ---- observing ----

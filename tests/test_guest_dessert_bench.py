@@ -204,6 +204,13 @@ def test_native_config_flags_reach_the_environment():
         native = env.native.env
         assert native.count_control and native.session_break and native.seed == 2
         assert native.tracker.wm_window == {"decisions": 500}
+        # the first session ends at the break: truncated, flagged; the native env goes on
+        native.tracker.break_due = True
+        obs, _, terminated, truncated, info = env.step(neutral_action())
+        assert truncated and not terminated and info["native"]["session_break"] is True
+        assert obs["instruction"].endswith("Time of day: afternoon.")
+        _, _, terminated, truncated, info = env.native.step(np.zeros(12))
+        assert not (terminated or truncated) and "session_break" not in info and info["time_of_day"] == "afternoon"
         assert "Take out" in obs["instruction"]
     with pytest.raises(TypeError):
         owb.make_env(TASK, seed=2, image_size=(32, 24), native_config=object())
