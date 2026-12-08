@@ -168,15 +168,42 @@ def test_evaluator_state_and_memory_report(env):
     assert report["WM-GD1"]["first_attempt_correct"] is None and report["door_return"]["first_attempt_correct"] is None
 
 
+def test_wm_window_is_limits_by_unit():
+    from owb.tasks.guest_dessert_bench import GuestDessertConfig
+
+    assert GuestDessertConfig().wm_window is None
+    assert GuestDessertConfig(wm_window=4096).wm_window == {"decisions": 4096}  # a bare number: decisions
+    assert GuestDessertConfig(wm_window={"seconds": 600}).wm_window == {"seconds": 600}
+    with pytest.raises(ValueError, match="unknown units"):
+        GuestDessertConfig(wm_window={"tokens": 10})
+
+
+def test_wm_valid_through_make_env(env):
+    """A window in decisions is judged on the bench's decision count; a declared unit with no
+    measurement gives None (unknown), not False."""
+    env.reset(seed=1)
+    tracker = env.native.env.tracker
+    tracker.wm_window = {"decisions": 10, "steps": 100}
+    tracker.card_read_before_fetch = {"step": 0, "time": 0.0, "decision": None}
+    tracker.first_fetch = {"step": 50, "time": 2.5, "decision": None}
+    assert tracker.fruit_counts()["wm_valid"] is None
+    tracker.card_read_before_fetch["decision"], tracker.first_fetch["decision"] = 0, 5
+    assert tracker.fruit_counts()["wm_valid"] is True
+    tracker.first_fetch["step"] = 500
+    assert tracker.fruit_counts()["wm_valid"] is False
+    env.reset(seed=1)
+
+
 def test_native_config_flags_reach_the_environment():
     pytest.importorskip("robocasa")
     from owb.tasks.guest_dessert_bench import GuestDessertConfig
 
-    cfg = GuestDessertConfig(count_control=True, session_break=True)
+    cfg = GuestDessertConfig(count_control=True, session_break=True, wm_window=500)
     with owb.make_env(TASK, seed=2, image_size=(32, 24), native_config=cfg) as env:
         obs, _ = env.reset()
         native = env.native.env
         assert native.count_control and native.session_break and native.seed == 2
+        assert native.tracker.wm_window == {"decisions": 500}
         assert "Take out" in obs["instruction"]
     with pytest.raises(TypeError):
         owb.make_env(TASK, seed=2, image_size=(32, 24), native_config=object())

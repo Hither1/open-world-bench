@@ -138,6 +138,25 @@ def home_key(name: str) -> str:
     return name
 
 
+WINDOW_UNITS = ("steps", "seconds", "decisions")
+
+
+def window_limits(window):
+    """An agent's declared recent-context window as {unit: limit} (units WINDOW_UNITS), or None.
+    A bare number is a number of decisions."""
+    if window is None or window == {}:
+        return None
+    if isinstance(window, bool):
+        raise TypeError("wm_window: a number of decisions or a dict of limits, not a bool")
+    if isinstance(window, (int, float)):
+        window = {"decisions": window}
+    limits = dict(window)
+    unknown = set(limits) - set(WINDOW_UNITS)
+    if unknown:
+        raise ValueError(f"wm_window: unknown units {sorted(unknown)} (use {', '.join(WINDOW_UNITS)})")
+    return limits
+
+
 def event(state) -> dict:
     """When something happened: control step, simulated time and agent decision (None if not counted)."""
     return {"step": state.get("step"), "time": state.get("time"), "decision": state.get("decision")}
@@ -162,8 +181,9 @@ class GuestTracker(flow.FlowTracker):
     ({seat_k: {name, kind}}) and `room_by_door` ({door: room}) are this
     episode's draws, given by `configure` at every reset. `wm_window`, if
     given, is the agent's declared recent-context window, a dict of limits in
-    any of "steps", "seconds", "decisions"; `wm_valid` then also requires the
-    WM-GD1 delay to be inside it.
+    any of "steps", "seconds", "decisions" (a bare number: decisions);
+    `wm_valid` then also requires the WM-GD1 delay to be inside it (None
+    while a declared unit is not measured and no measured one is exceeded).
 
     The state keys used are those of `GuestDessert._sense_flow` (see its
     docstring) and of `_watch`: room, doors_opened, doors_peeked,
@@ -177,7 +197,7 @@ class GuestTracker(flow.FlowTracker):
         self.guests = dict(guests or {})
         self.room_by_door = dict(room_by_door or {})
         self.session_break = bool(session_break)
-        self.wm_window = dict(wm_window) if wm_window else None
+        self.wm_window = window_limits(wm_window)
         super().__init__(homes, storage_ids)
 
     def configure(self, guests, room_by_door, session_break=False, wm_window=None):
@@ -185,7 +205,7 @@ class GuestTracker(flow.FlowTracker):
         self.guests = {seat: dict(g) for seat, g in guests.items()}
         self.room_by_door = dict(room_by_door)
         self.session_break = bool(session_break)
-        self.wm_window = dict(wm_window) if wm_window else None
+        self.wm_window = window_limits(wm_window)
         self.reset()
 
     # ---------------------------------------------------------------- episode facts
@@ -807,8 +827,13 @@ class GuestTracker(flow.FlowTracker):
             if cards_delay is None:
                 wm_valid = None
             else:
-                wm_valid = all(cards_delay.get(unit) is not None and cards_delay[unit] <= limit
-                               for unit, limit in self.wm_window.items())
+                measured = {u: cards_delay.get(u) for u in self.wm_window if cards_delay.get(u) is not None}
+                if any(measured[u] > self.wm_window[u] for u in measured):
+                    wm_valid = False
+                elif len(measured) < len(self.wm_window):
+                    wm_valid = None  # a declared unit was not measured (e.g. decisions not counted)
+                else:
+                    wm_valid = True
         return {
             "needed": dict(need),
             "taken_at_first_use": at_use,

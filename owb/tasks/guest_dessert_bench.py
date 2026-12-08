@@ -51,8 +51,14 @@ class GuestDessertConfig(LemonTartConfig):
     door_control: bool = False
     # End the session at the break (info["session_break"] on that decision).
     session_break: bool = False
-    # The agent's declared recent-context window, for fruit_counts.wm_valid (evaluator only).
-    wm_window: int | None = None
+    # The agent's declared recent-context window, for fruit_counts.wm_valid (evaluator only):
+    # limits by unit, e.g. {"decisions": 4096} or {"seconds": 600}; a bare number is decisions.
+    wm_window: dict[str, float] | None = None
+
+    def __post_init__(self):
+        from .guest_dessert_flow import window_limits
+
+        self.wm_window = window_limits(self.wm_window)
 
 
 def native_kwargs(cfg: GuestDessertConfig) -> dict:

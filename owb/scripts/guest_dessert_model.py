@@ -141,6 +141,8 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
         (directory / name).mkdir()
     max_control = max_actions * ltm.CONTROL_STEPS
     horizon = max_control + 10  # the runner's budgets end the episode, not robosuite
+    from owb.tasks.guest_dessert_flow import window_limits
+    wm_window = window_limits(wm_window)
     env = build_env(seed, horizon, session_break, wm_window, door_control)
     control = ltm.Control(env)
     senses = ltm.Senses(env, control)
@@ -370,6 +372,22 @@ def make_client(args):
     return OpenAI(timeout=args.timeout, max_retries=0)
 
 
+def wm_window_arg(text):
+    """--wm-window: "4096" (decisions) or "unit=limit[,unit=limit...]"."""
+    from owb.tasks.guest_dessert_flow import window_limits
+
+    try:
+        if "=" not in text:
+            return window_limits(int(text))
+        limits = {}
+        for part in text.split(","):
+            unit, _, value = part.partition("=")
+            limits[unit.strip()] = float(value) if unit.strip() == "seconds" else int(value)
+        return window_limits(limits)
+    except (TypeError, ValueError) as error:
+        raise argparse.ArgumentTypeError(str(error)) from None
+
+
 def parser():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--output", type=Path, required=True)
@@ -390,7 +408,9 @@ def parser():
     p.add_argument("--memory-chars", type=int, default=6000)
     p.add_argument("--stop-after-milestones", type=int)
     p.add_argument("--session-break", action="store_true", help="End the run at the break (first session)")
-    p.add_argument("--wm-window", type=int, help="The agent's declared recent-context window (fruit_counts.wm_valid)")
+    p.add_argument("--wm-window", type=wm_window_arg,
+                   help="The agent's declared recent-context window, for fruit_counts.wm_valid: N decisions, "
+                        "or limits by unit such as decisions=4096,seconds=600 (units: steps, seconds, decisions)")
     p.add_argument("--door-control", action="store_true",
                    help="Matched control: plaques beside the doors name the rooms (diagnostic only)")
     return p

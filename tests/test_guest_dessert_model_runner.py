@@ -55,6 +55,11 @@ def test_parser_has_the_lemon_tart_options_and_a_scripted_transport():
             "wm_window"} <= opts
     transport = next(a for a in p._actions if a.dest == "transport")
     assert set(transport.choices) == {"claude", "codex", "openai", "scripted"}
+    assert p.parse_args(["--output", "x", "--wm-window", "4096"]).wm_window == {"decisions": 4096}
+    assert p.parse_args(["--output", "x", "--wm-window", "decisions=4096,seconds=600"]).wm_window == {
+        "decisions": 4096, "seconds": 600.0}
+    with pytest.raises(SystemExit):
+        p.parse_args(["--output", "x", "--wm-window", "tokens=5"])
     args = p.parse_args(["--output", "x", "--transport", "scripted", "--interface", "skills"])
     assert isinstance(gm.make_client(args), gm.ScriptedClient)
 
