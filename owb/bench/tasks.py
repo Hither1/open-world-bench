@@ -39,10 +39,10 @@ class TaskSpec:
     def metadata(self):
         return asdict(self)
 
-    def make(self, seed=7):
+    def make(self, seed=7, native_config=None):
         from .framework import make_env
         size = WORLD_IMAGE_SIZE if self.backend in WORLD_BACKENDS else AUTHORED_IMAGE_SIZE
-        return make_env(self.id, seed=seed, image_size=size)
+        return make_env(self.id, seed=seed, image_size=size, native_config=native_config)
 
 
 TASKS = (
@@ -75,7 +75,9 @@ TASKS = (
     # 58,000 control steps (14,500 decisions).
     TaskSpec("mobile_manipulation/lemon-tart-v1", "mobile_manipulation", "lemon_tart", "lemon-tart",
              "Make a lemon tart from a recipe card and put the kitchen back (21 milestones)",
-             30000, "full-scale task", memory_gb=4),
+             # middle-interface decisions: 2x its oracle (lemon_tart_interact.BUDGET); the native
+             # interface sets its own 30,000 (LemonTartConfig(interface="native"))
+             3276, "full-scale task", memory_gb=4),
     # The long task of the pair (docs/guest-dessert-task.md): four tarts, three rooms, a break.
     # PROVISIONAL budget: 2x the skill oracle's estimate (about 150,000 control steps, 37,500
     # decisions at 0.2 s), to be set from the verified seed-1 reference trace

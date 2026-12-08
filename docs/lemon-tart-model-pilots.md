@@ -2,27 +2,31 @@
 
 A model runner for the 21-milestone lemon tart ([task](mobile-manipulation-tasks.md)).
 It evaluates model actions, not the scripted controllers in `owb/scripts/lemon_tart_*.py`.
-The protocol follows the [Wildlands model pilots](wildlands-model-pilots.md). There are two
+The protocol follows the [Wildlands model pilots](wildlands-model-pilots.md). There are three
 action interfaces, and their results are reported separately.
 
 | `--interface` | Condition | What the model controls |
 | --- | --- | --- |
-| `low_level` (default) | `observation_only` | Arm, torso, base and gripper primitives |
+| `middle` (default) | `assisted_interactions` | The base, frame by frame; one named interaction at a time on a visible, reachable target, carried out by rule ([middle-interface.md](middle-interface.md)) |
+| `low_level` | `observation_only` | Arm, torso, base and gripper primitives |
 | `skills` | `assisted_skills` | Object-level skills run by the scripted controllers, which read simulator state |
 
 ```bash
-MUJOCO_GL=egl python -u -B -m owb.scripts.lemon_tart_model --interface low_level \
+MUJOCO_GL=egl python -u -B -m owb.scripts.lemon_tart_model \
   --transport claude --account-home ~/.claude --model claude-fable-5-2 --effort medium \
-  --max-calls 200 --max-actions 5000 --wall-seconds 3600 --timeout 120 \
-  --memory-chars 6000 --output runs/fable52-lemon-tart-pilot
+  --wall-seconds 3600 --timeout 120 --memory-chars 6000 --output runs/fable52-lemon-tart-pilot
 ```
+
+The middle interface's call, decision and control-step budgets default to twice its
+verified oracle (`lemon_tart_interact.BUDGET`); the low-level and skills interfaces keep
+`--max-calls 200 --max-actions 5000`.
 
 `--transport codex --account-home ~/.codex-roboharness04` and `--transport openai` use the
 same policies. The Claude transport is `ClaudeClient` from
 [embodied-agent.md](embodied-agent.md): Claude Code with tools, MCP and settings disabled,
 and the exact model checked on every response.
 
-## What the model gets (both interfaces)
+## What the model gets (all interfaces)
 
 - One RGB image per decision: three 256 × 256 views side by side, `robot0_agentview_left`,
   `robot0_agentview_right` (both fixed to the base, behind the arm) and `robot0_eye_in_hand`.
@@ -50,6 +54,20 @@ and the exact model checked on every response.
 It never gets object poses (off in the environment), fixture names of homes, `info`,
 milestones, `evaluator_state()`, `wrong_opens`, or a simulator handle. `describe()` is an
 explicit allowlist, and tests check that requests contain no milestone, home or fixture names.
+
+## Middle interface (default)
+
+The spec is [middle-interface.md](middle-interface.md). The model returns
+`{move, turn, command, target, option, repeat, memory}`: with `command: "none"`, `move` and
+`turn` drive the base for one 0.2 s decision (through `Control`, with a bumper); otherwise
+one of open, close, take, put, pour, cut, stir, tip, press, turn, slide on one target id
+from `targets.within_reach`, resolved by rule (reach, hand, lock and knob-order checks
+first). It also gets `targets` in two tiers (`within_reach`, `in_view`) and
+`proprio.holding`. A repeat (1–30, `none` only) stops early only when a milestone latches,
+the episode ends or a budget runs out. Runs record `information_condition:
+assisted_interactions` and `interactions_resolved_by_rule: true`. Verification re-runs the
+recorded decisions through a fresh interface (the rule-applied changes are not native
+actions) and compares the milestones and the final digest.
 
 ## Low-level interface
 
@@ -92,8 +110,10 @@ native control steps (`--max-actions` × 4), and a skill that runs past it is cu
 
 ## Budgets, logs, replay
 
-Defaults: 200 decisions, 5,000 primitives (20,000 control steps, the pilot horizon) and one
-wall-clock hour. The Wildlands, Skylands and Teyvat pilots use 200 decisions, 6,000
+Defaults for `low_level` and `skills`: 200 decisions, 5,000 primitives (20,000 control steps,
+the pilot horizon) and one wall-clock hour; `middle` uses `lemon_tart_interact.BUDGET`
+(1,786 calls, 3,276 decisions, 17,698 control steps, and a 12-hour wall-clock cap, set so
+that the call budget, not the clock, ends a run). The Wildlands, Skylands and Teyvat pilots use 200 decisions, 6,000
 primitives, one hour, a 90 s timeout, seed 7, and `--stop-after-milestones 3` for the
 first-N pilots. Up to three consecutive transient transport failures are retried, each
 counting against the decision budget. A failure before any action sets
@@ -128,6 +148,14 @@ oven rack and turning knobs can brush a knob or the door, so the feedback line s
 said a knob will not turn, or the door is locked, when that was not the action. Since a
 wrong turn resets all three knobs, only a knob held between both fingers and twisted
 against its stop counts as one; a brush does not.
+Skills: the skill oracle now reaches 21/21 from reset on seeds 1, 7, 19 and 23, and each
+of those traces replay-verifies (they are the checkpoint banks in
+`assets/evaluation/lemon-tart-v1/`; see [lemon-tart-status.md](lemon-tart-status.md)). The
+earlier 19/21 (`runs/dev/skill-oracle-05.log`) missed `tools_washed` and `tools_restored`
+because the scripted controller could not pick the bowl off the counter or the whisk and
+saucepan off the rack; that is fixed. Whether an item is on the oven or dishwasher rack is
+decided by contact with the rack. Since a wrong turn resets all three knobs, only a knob
+held between both fingers and twisted against its stop counts as one; a brush does not.
 A 12-decision `claude-fable-5-2` smoke run
 (`runs/fable52-lemon-tart-skills-smoke-01`) opened the visible drawer, read the recipe,
 put the card back and closed it (`recipe_stowed`), then took the fridge items and went to
@@ -137,3 +165,10 @@ the dishwasher; it replay-verifies (6,126 control steps). Successful skills now 
 Seed 1 is the default because its homes were checked first with the scripted controller;
 the skill oracle has since done seeds 7, 1, 19 and 23 in full. No model run beyond the
 smoke runs above.
+Seed 1 is the default.
+
+Middle: the middle oracle (`python -m owb.scripts.lemon_tart_middle_oracle`) reaches 21/21
+on seeds 1, 7, 19 and 23 through the same interface a model gets, and each run
+replay-verifies through `make_env` (traces in `assets/evaluation/lemon-tart-middle-v1`;
+860-893 calls, 1,583-1,638 decisions, 8,629-8,849 control steps; no refusals, bumps or doors moved by contact). The budgets are twice the
+largest: 1,786 model calls, 3,276 decisions and 17,698 control steps. No model pilot has been run on it yet (no paid model calls).

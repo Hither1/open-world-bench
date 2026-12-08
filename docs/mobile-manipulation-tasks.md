@@ -131,18 +131,27 @@ Pour the saucepan into the tart pan. Bake it again the same way: unlock, open, p
 
 ```python
 import owb
-from owb.bench import neutral_action
+from owb.bench import COMMANDS, neutral_action
+from owb.tasks.lemon_tart_bench import LemonTartConfig
 
-env = owb.make_env("mobile_manipulation/lemon-tart-v1", seed=7)  # or make_env("mobile_manipulation")
+env = owb.make_env("mobile_manipulation/lemon-tart-v1", seed=7)  # the middle interface (default)
 obs, info = env.reset(seed=7)
 action = neutral_action()
-action["robot"][:] = ...  # the PandaOmron's 12-D action, below
+action["move"][:] = [1.0, 0.0]  # drive forward for 0.2 s; or:
+action.update(command=COMMANDS.index("open"), target=12)  # one interaction on a listed target
 obs, reward, terminated, truncated, info = env.step(action)
+
+native = owb.make_env("mobile_manipulation/lemon-tart-v1", seed=7,
+                      native_config=LemonTartConfig(interface="native"))
+action = neutral_action()
+action["robot"][:] = ...  # the PandaOmron's 12-D action, below
 ```
+
+**Default: the middle interface.** Schema 6 makes the lemon tart's default the middle interface of [middle-interface.md](middle-interface.md): the agent drives the base (`move` forward/right, `look[0]` turn, one 0.2 s decision) and names one interaction (`command` one of none, open, close, take, put, pour, cut, stir, tip, press, turn, slide; `target` an id; `option` 0 up, 1 down, 2 out, 3 in), which a rule carries out after checking reach, the hand, the oven lock and the knob order. The instruction ends with what the hand holds and the two target tiers ("Within reach: 16: fridge, 28: drawer, 32: counter", "In view: ..."). `control_mask` is target and option, `command_mask` the twelve; `max_steps` (decisions) is twice the middle oracle's. Its information condition is `assisted_interactions`: the manipulation is solved, so middle scores are not low-level scores. The interface's evaluator-only diagnostics are in `env.native.evaluator_state()["interface"]`. The rest of this section is the native interface, `LemonTartConfig(interface="native")` (30,000 steps), which the recorded reference traces use.
 
 It needs robosuite and robocasa (on vector: `~/miniforge3/envs/robocasa`, `MUJOCO_GL=egl`). `owb list`, `owb run --task mobile_manipulation/lemon-tart-v1` and the `core-v1` suite (seeds 7, 19, 23) reach it like any other task. The native env is `owb.tasks.lemon_tart_bench.LemonTartBenchEnv` (`env.native`), around `LemonTart(flow="full")` built exactly as the reference traces build it; every `reset` rebuilds it, so a seed always gives the same episode.
 
-**Action: `robot`.** Schema 5 adds one control, `robot`, a `float64` box in `[-1, 1]^12` passed to the controller unchanged (float64 so that native traces replay bit for bit). The layout is `owb.bench.framework.ROBOT_ACTION_LAYOUT`, RoboCasa's `HYBRID_MOBILE_BASE` controller for the PandaOmron:
+**Native action: `robot`.** Schema 5 added one control, `robot`, a `float64` box in `[-1, 1]^12` passed to the controller unchanged (float64 so that native traces replay bit for bit). The layout is `owb.bench.framework.ROBOT_ACTION_LAYOUT`, RoboCasa's `HYBRID_MOBILE_BASE` controller for the PandaOmron:
 
 | Index | Name | Meaning at +1 |
 |---|---|---|
@@ -159,7 +168,7 @@ One decision holds the action for `decision_seconds / 0.05` control steps (20 Hz
 
 **Info.** `info["native"]["feedback"]` lists what the robot felt or heard during the decision, the phrases of the model pilots' low-level interface: the gripper closing on something or nothing (said once the fingers stop), something slipping out, the oven's clicks, a locked door, a knob that will not turn (all three go back), a cut, and doors opening and closing. `info["metrics"]["milestones"]` lists the milestones reached; `task_progress` is that count over 21 and `success` is all 21, which ends the episode (`terminated`). `env.native.evaluator_state()` has what only the evaluator sees: homes, `opens_during_restore`, `wrong_opens` and `knob_memory`.
 
-Checked: the seed-7 reference trace, fed through `make_env(..., decision_seconds=0.05)` one native action per decision, reaches the same state digest after every skill, the same final digest and 21/21 (58,377 decisions). `tests/test_lemon_tart_bench.py` covers the spaces, masks, feedback and resets.
+Checked: the seed-7 reference trace, fed through `make_env(..., native_config=LemonTartConfig(interface="native"), decision_seconds=0.05)` one native action per decision, reaches the same state digest after every skill, the same final digest and 21/21 (58,377 decisions). `tests/test_lemon_tart_bench.py` covers the spaces, masks, feedback and resets.
 
 ### Checkpoint starts
 
@@ -172,7 +181,7 @@ env = owb.make_env("mobile_manipulation/lemon-tart-v1", seed=7, native_config=cf
 obs, info = env.reset(seed=7)  # info["native"]["checkpoint"] says where it starts
 ```
 
-Reset replays the prefix with the camera off (the per-step sensing still runs: about 13 control steps a second on vector, so checkpoint 3 of seed 7, 14,009 steps, takes 18 minutes and the last ones over an hour) and checks the initial digest and the digest at the checkpoint; a bank from another seed or initial state is refused. The agent never sees the prefix. `task_progress` counts the prefix's milestones too: report the milestones gained after the start, and label checkpoint episodes apart from full ones (`start_milestones` is in the recorded native config). `python -m owb.scripts.lemon_tart_checkpoints check DIR --milestones 3 9` restores by replay and checks. `owb run` starts from reset only; the observation-only model runner has no checkpoint starts yet.
+Checkpoint starts work with either interface: reset replays the prefix (native actions) with the camera off (the per-step sensing still runs: about 13 control steps a second on vector, so checkpoint 3 of seed 7, 14,009 steps, takes 18 minutes and the last ones over an hour) and checks the initial digest and the digest at the checkpoint, and then the chosen interface takes over; a bank from another seed or initial state is refused. The agent never sees the prefix. `task_progress` counts the prefix's milestones too: report the milestones gained after the start, and label checkpoint episodes apart from full ones (`start_milestones` is in the recorded native config). `python -m owb.scripts.lemon_tart_checkpoints check DIR --milestones 3 9` restores by replay and checks. `owb run` starts from reset only; the observation-only model runner has no checkpoint starts yet.
 
 ### Memory reporting
 

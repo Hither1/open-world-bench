@@ -26,7 +26,11 @@ from ..sim.construction import MAX_PARTS, PART_COLUMNS, BUILD_STATE_NAMES, BUILD
 #    native 12-D action, passed through), the `robot_state` modality, and room
 #    for the recipe card in `instruction` (max_length 4096). Appended, so earlier
 #    indices are unchanged.
-SCHEMA_VERSION = 5
+# 6: the lemon tart's middle interface, its default: the base driven by `move`
+#    ([forward, right]) and `look[0]` (turn, positive right), and the interaction
+#    commands open, close, put, pour, cut, stir, tip, press, turn and slide
+#    (appended; `take` already existed) on a `target` with an `option`.
+SCHEMA_VERSION = 6
 BUTTONS = ("jump", "sprint", "climb", "glide", "dive", "crouch")
 # Interactions of the Wildlands and Skylands authored tasks, then riding.
 TASK_COMMANDS = (
@@ -34,7 +38,12 @@ TASK_COMMANDS = (
     "pick", "mount", "turn_part", "load", "unload", "drive", "use", "take", "cache", "retrieve",
     "reverse", "cancel", "haul", "release",
     "feed", "ride", "dismount", "whistle",
+    # the lemon tart's middle interface (schema 6); with "none" and "take" above
+    "open", "close", "put", "pour", "cut", "stir", "tip", "press", "turn", "slide",
 )
+# The lemon tart's middle-interface commands (owb/bench/baselines/lemon_tart_interact.py).
+LEMON_TART_COMMANDS = ("none", "open", "close", "take", "put", "pour", "cut", "stir", "tip", "press", "turn",
+                       "slide")
 COMMANDS = ("none", "interact", "attack", "skill", "burst", "eat", "cook", "equip", "stow") + BUILD_COMMANDS + TASK_COMMANDS
 MODALITIES = ("party", "inventory", "survival", "minimap", "goal", "construction", "build_state", "robot_state")
 # Controls that only some tasks accept. `target` names an object by the id the
@@ -462,20 +471,44 @@ def _skylands_task(config, native_config, task):
 
 
 class LemonTartAdapter(NativeAdapter):
-    """The RoboCasa lemon tart (owb/tasks/lemon_tart_bench.py).
+    """The RoboCasa lemon tart (owb/tasks/lemon_tart_bench.py), in one of two interfaces.
 
-    The agent acts only through `robot`, the PandaOmron's native 12-D action;
-    `move`, `look`, buttons and commands do nothing. `proprio` reports the base's
-    velocity on the floor; health and stamina are 1 and the robot is grounded.
-    `robot_state` has the arm, gripper, torso and base (ROBOT_STATE_NAMES). The
-    recipe card's text is appended to `instruction` while the card is readable.
+    Middle (the default, docs/middle-interface.md): `move` = [forward, right] and
+    `look[0]` (turn, positive right) drive the base for one 0.2 s decision with
+    command "none"; any other of LEMON_TART_COMMANDS is one rule-resolved
+    interaction on `target` (an id the instruction lists as within reach) with
+    `option` (0 up, 1 down for turn; 2 out, 3 in for slide). Ids the scene does not
+    have are refused by the task ("out of reach or blocked from here").
+    Native (LemonTartConfig(interface="native")): the agent acts only through
+    `robot`, the PandaOmron's native 12-D action; `move`, `look`, buttons and
+    commands do nothing.
+
+    `proprio` reports the base's velocity on the floor; health and stamina are 1
+    and the robot is grounded. `robot_state` has the arm, gripper, torso and base
+    (ROBOT_STATE_NAMES). The recipe card's text is appended to `instruction` while
+    the card is readable; in the middle interface also what the hand holds and the
+    targets within reach and in view.
     """
-    commands = ("none",)
     buttons = ()
     modalities = ("robot_state",)
-    controls = ("robot",)
+
+    def __init__(self, native, config):
+        super().__init__(native, config)
+        self.middle = getattr(native.cfg, "interface", "native") == "middle"
+        if self.middle:
+            self.commands = LEMON_TART_COMMANDS
+            self.controls = ("target", "option")
+            self.target_count = MAX_TARGETS
+        else:
+            self.commands = ("none",)
+            self.controls = ("robot",)
 
     def translate(self, action):
+        if self.middle:
+            move, look = np.asarray(action["move"], float), np.asarray(action["look"], float)
+            return dict(base=[float(move[0]), -float(move[1]), -float(look[0])],
+                        command=COMMANDS[int(action["command"])], target=int(action["target"]),
+                        option=int(action["option"]))
         return np.asarray(action["robot"], np.float64).copy()
 
     def state(self):
@@ -506,6 +539,7 @@ def _lemon_tart_task(config, native_config, task):
         raise ValueError(f"unknown mobile_manipulation task {task!r}")
     if native_config is not None and not isinstance(native_config, LemonTartConfig):
         raise TypeError("mobile_manipulation native_config must be owb.tasks.lemon_tart_bench.LemonTartConfig")
+    # LemonTartConfig() is the middle interface; LemonTartConfig(interface="native") the 12-D robot action
     cfg = deepcopy(native_config) if native_config is not None else LemonTartConfig()
     cfg.seed, (cfg.width, cfg.height) = config.seed, config.image_size
     cfg.action_repeat = _repeat(config.decision_seconds, CONTROL_DT)
@@ -545,8 +579,9 @@ class EnvironmentSpec:
     #: Task backends (TaskSpec.backend) built by their own factory instead of
     #: `factory`: backend -> (factory(config, native_config, native_task), adapter).
     task_backends: dict = field(default_factory=dict)
-    #: "character" (move/look/buttons/commands, PROPRIO_NAMES) or "robot" (the
-    #: `robot` control and `robot_state`; move, look, buttons and commands do nothing).
+    #: "character" (move/look/buttons/commands, PROPRIO_NAMES) or "robot" (`robot_state`;
+    #: by default the lemon tart's middle interface: move/look drive the base and the
+    #: commands act on `target`; with interface="native", the `robot` control only).
     embodiment: str = "character"
 
     @property
@@ -624,7 +659,9 @@ def make_env(environment: str, *, config: BenchmarkConfig | None = None,
         cfg = replace(cfg, max_steps=cfg.max_steps or DEFAULT_MAX_STEPS)
         adapter, native = spec.adapter, spec.factory(cfg, native_config)
     else:
-        cfg = replace(cfg, task=task_spec.name, max_steps=cfg.max_steps or task_spec.max_steps)
+        # a native config may set its own default budget (the lemon tart's native interface)
+        budget = getattr(native_config, "task_max_steps", None)
+        cfg = replace(cfg, task=task_spec.name, max_steps=cfg.max_steps or budget or task_spec.max_steps)
         if task_spec.backend in spec.task_backends:
             factory, adapter = spec.task_backends[task_spec.backend]
             native = factory(cfg, native_config, task_spec.task)

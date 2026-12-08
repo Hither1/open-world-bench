@@ -122,18 +122,45 @@ def state_digest(env, observation, info):
     return digest(dict(state=method() if method else None, observation=observation, info=info))
 
 
-def run_task(task_id, output, *, agent="random", seed=7, max_steps=None, suite=None):
+def native_config_record(native_config):
+    """A native config passed to run_task, as config.json keeps it (verify_task rebuilds it)."""
+    from dataclasses import asdict
+    if native_config is None:
+        return None
+    cls = type(native_config)
+    return dict(type=f"{cls.__module__}:{cls.__qualname__}", fields=plain(asdict(native_config)))
+
+
+def make_task_env(spec, seed, native_config=None):
+    """spec.make, with the native config only when there is one (TaskSpec.make stand-ins
+    that take only the seed keep working)."""
+    return spec.make(seed) if native_config is None else spec.make(seed, native_config=native_config)
+
+
+def native_config_from(record):
+    if not record:
+        return None
+    module, name = record["type"].split(":")
+    return getattr(importlib.import_module(module), name)(**record["fields"])
+
+
+def run_task(task_id, output, *, agent="random", seed=7, max_steps=None, suite=None, native_config=None):
+    """`native_config` reaches a task's non-default native setup (the lemon tart's 12-D control:
+    LemonTartConfig(interface="native")); its own budget (task_max_steps) is then the ceiling."""
     spec = get_task(task_id)
-    limit = spec.max_steps if max_steps is None else max_steps
-    if type(limit) is not int or not 0 < limit <= spec.max_steps:
-        raise ValueError(f"max_steps must be between 1 and {spec.max_steps}")
+    ceiling = getattr(native_config, "task_max_steps", None) or spec.max_steps
+    limit = ceiling if max_steps is None else max_steps
+    if type(limit) is not int or not 0 < limit <= ceiling:
+        raise ValueError(f"max_steps must be between 1 and {ceiling}")
     if agent == "demo" and not spec.demo_supported:
         raise ValueError("demo supports shared-interface tasks only; use random or a custom agent")
     factory = agent_factory(agent)
     output = Path(output)
     output.mkdir(parents=True, exist_ok=False)
     config = dict(format_version=FORMAT_VERSION, task=spec.metadata(), seed=seed,
-                  agent=agent, max_steps=limit, information_condition="native_observation",
+                  agent=agent, max_steps=limit,
+                  information_condition=getattr(native_config, "information_condition", "native_observation"),
+                  native_config_override=native_config_record(native_config),
                   start="reset", memory="reset_each_episode", suite=suite,
                   observation_renderer="native sensor renderer", presentation_renderer=None,
                   provenance=provenance())
@@ -144,7 +171,7 @@ def run_task(task_id, output, *, agent="random", seed=7, max_steps=None, suite=N
     write_json(output / "config.json", config)
     steps = 0
     try:
-        with spec.make(seed) as env:
+        with make_task_env(spec, seed, native_config) as env:
             # The agent owns this copy; seeding or editing it cannot mutate the simulator.
             policy = factory(deepcopy(env.action_space))
             if not callable(policy) or not callable(getattr(policy, "reset", None)):
@@ -155,6 +182,9 @@ def run_task(task_id, output, *, agent="random", seed=7, max_steps=None, suite=N
             from dataclasses import asdict
             native = getattr(env, "native", env)
             config["native_config"] = asdict(native.cfg)
+            # the default lemon tart is the middle interface: assisted_interactions, as its runner says
+            config["information_condition"] = getattr(native.cfg, "information_condition", "native_observation")
+            config["action_interface"] = getattr(native.cfg, "interface", "common")
             write_json(output / "config.json", config)
             episode_return = 0.0
             terminated = truncated = False
@@ -202,7 +232,7 @@ def verify_task(directory):
     spec = get_task(config["task"]["id"])
     if spec.metadata() != config["task"]:
         raise ValueError("Task specification changed")
-    with spec.make(config["seed"]) as env:
+    with make_task_env(spec, config["seed"], native_config_from(config.get("native_config_override"))) as env:
         obs, info = env.reset(seed=config["seed"])
         if state_digest(env, obs, info) != config["initial_digest"]:
             raise ValueError("Initial state differs")

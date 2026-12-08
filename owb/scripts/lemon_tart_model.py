@@ -1,9 +1,12 @@
 """Run a bounded model episode on the 21-milestone lemon tart.
 
-Two action interfaces:
-- `low_level` (default, observation-only): arm/torso/base/gripper primitives.
-- `skills` (labelled assisted condition): object-level skills that run the
-  scripted controllers, which read simulator state. Report separately.
+Three action interfaces, each its own information condition (report them apart):
+- `middle` (default, `assisted_interactions`): the model drives the base and names
+  one interaction (open, take, put, pour, ...) per decision; interactions are
+  resolved by rule (owb/bench/baselines/lemon_tart_interact.py, docs/middle-interface.md).
+- `low_level` (`observation_only`): arm/torso/base/gripper primitives.
+- `skills` (`assisted_skills`): object-level skills that run the scripted
+  controllers, which read simulator state.
 
 Same protocol as the Wildlands/Skylands/Teyvat model pilots: allowlisted
 observations, model-authored memory, six recent records, decision/action/wall
@@ -32,8 +35,12 @@ SOURCES = ("owb/tasks/lemon_tart_env.py", "owb/tasks/lemon_tart_flow.py", "owb/t
 SKILL_SOURCES = ("owb/bench/baselines/lemon_tart_skills.py", "owb/scripts/lemon_tart_full.py",
                  "owb/scripts/lemon_tart_mix.py", "owb/scripts/lemon_tart_oven_lock.py",
                  "owb/scripts/lemon_tart_reference.py")
+MIDDLE_SOURCES = ("owb/bench/baselines/lemon_tart_interact.py", "owb/bench/baselines/lemon_tart_skills.py",
+                  "owb/scripts/lemon_tart_sensing_check.py", "owb/scripts/lemon_tart_full.py",
+                  "owb/scripts/lemon_tart_reference.py")
 TRANSIENT = ("timed out", "inference failed")
-INTERFACES = ("low_level", "skills")
+INTERFACES = ("middle", "low_level", "skills")
+CONDITIONS = {"middle": "assisted_interactions", "low_level": "observation_only", "skills": "assisted_skills"}
 
 
 class BudgetReached(BaseException):
@@ -95,21 +102,40 @@ def observe(env, control, feedback, targets=None):
     return obs
 
 
+def observe_middle(env, ui, feedback):
+    obs = ui.observation(feedback)
+    obs["rgb"] = render(env)
+    return obs
+
+
 def verify_run(directory):
+    """Replay from reset: native actions for low_level and skills; the logged decisions
+    through a fresh MiddleInterface for middle (its rule-applied changes are not native
+    actions). Every digest, the final state and the milestones have to match."""
     config = json.loads((directory / "config.json").read_text())
     summary = json.loads((directory / "summary.json").read_text())
     if sha(directory / "actions.jsonl") != summary["actions_sha256"]:
         raise RuntimeError("Action log hash differs")
     env = build_env(config["seed"], config["environment_horizon"])
+    middle = config.get("action_interface") == "middle"
     try:
         if digest(env) != config["initial_digest"]:
             raise RuntimeError("Initial state differs on replay")
         count = 0
+        ui = None
+        if middle:
+            from owb.bench.baselines.lemon_tart_interact import MiddleInterface
+            ui = MiddleInterface(env)
         for line in (directory / "actions.jsonl").read_text().splitlines():
             row = json.loads(line)
-            for native in row["native"]:
-                env.step(np.array(native, dtype=np.float64))
-                count += 1
+            if middle:
+                before = ui.control_steps
+                ui.step(row["action"])
+                count += ui.control_steps - before
+            else:
+                for native in row["native"]:
+                    env.step(np.array(native, dtype=np.float64))
+                    count += 1
             if "digest" in row and digest(env) != row["digest"]:
                 raise RuntimeError(f"Replay diverged at control step {row['control_step']}")
         if digest(env) != summary["final_digest"]:
@@ -124,26 +150,54 @@ def verify_run(directory):
         env.close()
 
 
-def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium", max_calls=200,
-        max_actions=5000, wall_seconds=3600, memory_chars=6000, transport="claude", stop_after=None,
-        interface="low_level"):
+def budgets(interface):
+    """Default (max_calls, max_actions, max_control) per interface. The middle interface's are
+    twice its verified oracle (lemon_tart_interact.BUDGET); a middle decision is one base
+    decision or one interaction, of varying length, so it has its own control-step budget."""
+    if interface == "middle":
+        from owb.bench.baselines.lemon_tart_interact import BUDGET
+        return BUDGET["calls"], BUDGET["decisions"], BUDGET["control_steps"]
+    return 200, 5000, None
+
+
+def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium", max_calls=None,
+        max_actions=None, wall_seconds=None, memory_chars=6000, transport="claude", stop_after=None,
+        interface="middle", max_control=None):
     from PIL import Image
     from owb.bench.baselines.claude_policy import ClaudePolicyError
     from owb.bench.baselines.codex_policy import CodexPolicyError
 
     if interface not in INTERFACES:
         raise ValueError(f"Unknown interface {interface}")
+    default_calls, default_actions, default_control = budgets(interface)
+    max_calls = default_calls if max_calls is None else max_calls
+    max_actions = default_actions if max_actions is None else max_actions
+    middle = interface == "middle"
+    if wall_seconds is None:  # the middle oracle alone needs 522-607 s of wall time: one hour would end a run early
+        from owb.bench.baselines.lemon_tart_interact import BUDGET
+        wall_seconds = BUDGET["wall_seconds"] if middle else 3600
     directory.mkdir(parents=True, exist_ok=False)
     for name in ("observations", "requests", "responses"):
         (directory / name).mkdir()
-    max_control = max_actions * ltm.CONTROL_STEPS
-    horizon = max_control + 10  # the runner's budgets end the episode, not robosuite
+    if max_control is None:
+        max_control = default_control if middle else max_actions * ltm.CONTROL_STEPS
+    horizon = max_control + 1000  # the runner's budgets end the episode, not robosuite
     env = build_env(seed, horizon)
-    control = ltm.Control(env)
+    ui = None
+    if middle:
+        from owb.bench.baselines import lemon_tart_interact as lti
+        ui = lti.MiddleInterface(env)
+        control = ui.ctl
+    else:
+        control = ltm.Control(env)
     senses = ltm.Senses(env, control)
     mission = env.instruction()
     skills = targets = None
-    if interface == "skills":
+    if middle:
+        policy = lti.LemonTartMiddlePolicy(client, model=model, effort=effort, memory_chars=memory_chars,
+                                           max_calls=max_calls)
+        condition = CONDITIONS["middle"]
+    elif interface == "skills":
         from owb.bench.baselines import lemon_tart_skills as lts
         skills = lts.Skills(env)
         targets = skills.targets
@@ -154,19 +208,24 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
         policy = ltm.LemonTartModelPolicy(client, model=model, effort=effort, memory_chars=memory_chars,
                                           max_calls=max_calls)
         condition = "observation_only"
-    sources = SOURCES + (SKILL_SOURCES if skills else ())
+    sources = SOURCES + (SKILL_SOURCES if skills else ()) + (MIDDLE_SOURCES if middle else ())
     config = dict(world="lemon_tart", task="lemon_tart_21", seed=seed, model=model, transport=transport,
                   reasoning_effort=effort, max_model_decisions=max_calls, max_primitive_actions=max_actions,
                   max_control_steps=max_control, max_wall_seconds=wall_seconds, memory_chars=memory_chars,
                   history_steps=6, control_steps_per_action=ltm.CONTROL_STEPS,
                   max_action_repeat=ltm.MAX_REPEAT if not skills else 1,
                   seconds_per_action=ltm.CONTROL_STEPS / ltm.CONTROL_HZ, environment_horizon=horizon,
+                  seconds_per_base_decision=ltm.CONTROL_STEPS / ltm.CONTROL_HZ,
+                  repeat_stops_on="milestone, episode end or budget" if middle else
+                  ("feedback change, milestone, episode end or budget" if not skills else None),
+                  budget_source=(lti.BUDGET["source"] if middle else None),
                   max_consecutive_transport_errors=3, request_timeout_seconds=getattr(client, "timeout", None),
                   output_token_limit_enforced=transport == "openai",
                   observation_cameras=list(ltm.CAMERAS), observation_tile_size=list(ltm.CAMERA_SIZE),
                   observation_renderer="MuJoCo native offscreen renderer (no Cycles exporter for RoboCasa)",
                   action_interface=interface, recipe_channel="text_when_legible",
                   skills_read_simulator_state=bool(skills),
+                  interactions_resolved_by_rule=middle,
                   observation_only=condition == "observation_only", information_condition=condition,
                   oracle_supplied=False,
                   initial_digest=digest(env), sources={p: sha(ROOT / p) for p in sources},
@@ -175,7 +234,10 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
                   scope="Single-seed pilot; not a full long-horizon memory benchmark or an ablation."
                         + (f" Scored on the first {stop_after} milestones only." if stop_after else "")
                         + (" Assisted skills: scripted controllers with simulator state execute each skill;"
-                           " report separately from observation-only runs." if skills else ""))
+                           " report separately from observation-only runs." if skills else "")
+                        + (" Assisted interactions: the model drives the base; each interaction is resolved by"
+                           " rule from simulator state (docs/middle-interface.md); report separately." if middle
+                           else ""))
     save(directory / "config.json", config)
     (directory / "control-guide.txt").write_text(policy.guide)
     started = time.monotonic()
@@ -189,7 +251,8 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
     raw_step = env.step
 
     def logged_step(action):
-        if counts["control"] >= max_control:
+        # (the middle interface checks its budget between decisions: a decision is never cut)
+        if counts["control"] >= max_control and not middle:
             raise BudgetReached()
         action = np.asarray(action, dtype=np.float64)
         natives.append(action.tolist())
@@ -237,7 +300,7 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
                         reason = "milestone_target_reached"; break
                     if skills:
                         control.grip = skills.driver.grip
-                    obs = observe(env, control, feedback, targets)
+                    obs = observe_middle(env, ui, feedback) if middle else observe(env, control, feedback, targets)
                     call = policy.calls + 1
                     Image.fromarray(obs["rgb"]).save(directory / "observations" / f"{call:04}.png")
                     try:
@@ -256,7 +319,19 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
                         if policy.last_response is not None:
                             save(directory / "responses" / f"{call:04}.json", policy.last_response)
                     feedback = []
-                    if skills:
+                    if middle:
+                        # repeat (for "none" only) stops on a milestone, the episode's end or the
+                        # budget, not on feedback (Wildlands parity)
+                        for _ in range(min(repeat, max_actions - counts["primitives"])):
+                            before = done_count()
+                            heard = ui.step(action)
+                            counts["primitives"] += 1
+                            feedback.extend(heard)
+                            latched = done_count() > before
+                            write_row(stream, call, action, heard, latched)
+                            if env.done or latched or counts["control"] >= max_control:
+                                break
+                    elif skills:
                         before, said = done_count(), []
                         try:
                             said = skills.run(action)
@@ -306,7 +381,8 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
                        # evaluator-only counts: never shown to the model
                        evaluator=dict(opens_during_restore=state.get("opens_during_restore"),
                                       wrong_opens=state.get("wrong_opens"), oven_lock=env.lock_state(),
-                                      knobs=env.knob_state(), knob_memory=state.get("knob_memory")),
+                                      knobs=env.knob_state(), knob_memory=state.get("knob_memory"),
+                                      interface=ui.evaluator() if middle else None),
                        score_available=counts["control"] > 0)
         save(directory / "summary.json", summary)
         save(directory / "status.json", summary)
@@ -333,23 +409,28 @@ def make_client(args):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--output", type=Path, required=True)
-    p.add_argument("--interface", choices=INTERFACES, default="low_level",
-                   help="low_level: observation-only primitives; skills: labelled assisted condition")
+    p.add_argument("--interface", choices=INTERFACES, default="middle",
+                   help="middle (default): model-driven base, rule-resolved interactions (assisted_interactions); "
+                        "low_level: observation-only primitives; skills: assisted skills")
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--transport", choices=("claude", "codex", "openai"), default="claude")
     p.add_argument("--account-home", type=Path, help="Saved CLI login (~/.claude for claude, a CODEX_HOME for codex)")
     p.add_argument("--executable", help="CLI executable for the claude or codex transport")
     p.add_argument("--model", default="claude-fable-5-2")
     p.add_argument("--effort", choices=("low", "medium", "high", "xhigh", "max"), default="medium")
-    p.add_argument("--max-calls", type=int, default=200)
-    p.add_argument("--max-actions", type=int, default=5000,
-                   help="Budget in 0.2 s primitives (x4 control steps); 5000 = the 20000-step pilot horizon")
-    p.add_argument("--wall-seconds", type=float, default=3600)
+    p.add_argument("--max-calls", type=int, default=None,
+                   help="Model calls; default: middle 2x its oracle (lemon_tart_interact.BUDGET), others 200")
+    p.add_argument("--max-actions", type=int, default=None,
+                   help="Decisions (middle: base decisions and interactions; others: 0.2 s primitives); "
+                        "default: middle 2x its oracle, others 5000")
+    p.add_argument("--wall-seconds", type=float, default=None,
+                   help="Wall-clock cap; default: middle 12 h (lemon_tart_interact.BUDGET), others 1 h")
     p.add_argument("--timeout", type=float, default=120)
     p.add_argument("--memory-chars", type=int, default=6000)
     p.add_argument("--stop-after-milestones", type=int)
     args = p.parse_args()
-    if min(args.max_calls, args.max_actions, args.wall_seconds, args.timeout, args.memory_chars,
+    wall = 1 if args.wall_seconds is None else args.wall_seconds
+    if min(args.max_calls or 1, args.max_actions or 1, wall, args.timeout, args.memory_chars,
            args.stop_after_milestones or 1) <= 0:
         p.error("Limits must be positive")
     if args.transport == "codex" and args.account_home is None:

@@ -2,7 +2,7 @@
 
 Running status of aligning the RoboCasa lemon tart (PandaOmron, 21 milestones,
 `owb/tasks/lemon_tart_env.py` + `owb/tasks/lemon_tart_flow.py`) with the other OWB
-environments. Updated 2026-12-07.
+environments. Updated 2026-12-08.
 
 ## 1. Reference traces (skill oracle, from reset)
 
@@ -75,6 +75,78 @@ Done (3b3c146). `evaluator_state()` has `knob_memory`, `working_memory` (`WM-LT1
 `videos/lemon-tart/oracle/`: seeds 7, 1 and 19 at 6x, rendered by
 `owb/scripts/lemon_tart_render_trace.py` from the verified traces (digest checked after
 every skill). `lemon-tart-full.mp4` (20/21) is superseded.
+## 6. Middle interface (the default)
+
+Branch yirantao/middle-interface. Spec: [middle-interface.md](middle-interface.md); design
+and alternatives: [middle-interface-panel.md](middle-interface-panel.md). The middle
+interface (`owb/bench/baselines/lemon_tart_interact.py`) is now the default for the model
+runner (`--interface middle`) and for `make_env` (schema 6); the native 12-D control is
+`LemonTartConfig(interface="native")`, the low level `--interface low_level`.
+
+Oracle (`python -m owb.scripts.lemon_tart_middle_oracle --seed S --trace DIR`), each run
+replay-verified through `make_env` (the common interface: the recorded `move`/`look`/command
+actions, digest and milestones checked after every call). Traces:
+[assets/evaluation/lemon-tart-middle-v1](../assets/evaluation/lemon-tart-middle-v1/README.md);
+seed 1 rendered by replay: [video](../videos/lemon-tart/middle/lemon-tart-middle-seed-1.mp4).
+
+| Seed | Calls | Decisions (base + interactions) | Control steps | Simulated s | Milestones | Refused, bumped | Contact door moves | Replay |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 860 | 1,583 (1,437 + 146) | 8,629 | 432.0 | 21/21 | 0, 0 | 0 | verified (every call + final) |
+| 7 | 893 | 1,623 (1,477 + 146) | 8,789 | 440.0 | 21/21 | 0, 0 | 0 | verified (every call + final) |
+| 19 | 877 | 1,583 (1,437 + 146) | 8,629 | 432.0 | 21/21 | 0, 0 | 0 | verified (every call + final) |
+| 23 | 878 | 1,638 (1,492 + 146) | 8,849 | 443.0 | 21/21 | 0, 0 | 0 | verified (every call + final) |
+
+No wrong opens, no unstable steps, and the evaluator's `max_robot_penetration_m` is 0 on
+all four. A run takes 9-10 minutes of wall time (four in parallel on vector), and its replay
+about as long again.
+
+Budgets (`lti.BUDGET`, twice the largest): 2 x 893 = 1,786 model calls, 2 x 1,638 = 3,276
+decisions and 2 x 8,849 = 17,698 control steps. The task's `max_steps` in
+`owb/bench/tasks.py` and `core-v1.json` is the decision budget.
+
+Choices made while building it, beyond the panel's settled defaults:
+
+- The counter is one extra target ("counter"), appended after the `Targets` ids; a put on
+  it takes the free spot nearest 0.55 m ahead of the base.
+- `put` of the whisk or the knife into the bowl or saucepan is allowed (the oracle washes
+  the whisk lying in the bowl); the dishwasher's raised cutlery tray is a put surface.
+- Spots inside storage are squared up with the robot and turned to the narrower side; at
+  most 20 are tried, each physically (set down, released, checked for overlap).
+- Every fixture's reach is 1.0 m (the panel had it for doors only); drawers come out 0.55 m.
+- A door's opening angle is drawn from a fixed generator, and each decision restores the
+  solver's warm start and refreshes positions from qpos, so a planner's look-ahead does not
+  change the episode (needed for bit-exact replay).
+- Fridge puts keep 8 cm clear behind the door; a door or drawer may not end up more than
+  6 mm into a loose thing, nor be shut against the robot at all (seed 23's fridge handle was
+  shut onto the gripper and pulled open again as the robot backed off).
+- Stir settles 1.2 s (1.0 s head down, then 0.2 s).
+- The bumper predicts by moving the base joints rigidly on a copy of the state.
+- `pour` takes the bowl, the saucepan or the tart pan, the three the assisted pour skill
+  accepts. In the skills interface a pour into the tart pan passes the check and then fails,
+  because `vessel_geometry` finds no mesh in the authored tin. In the middle interface the
+  grains go in, using the tin's authored frame, and travel with the pan.
+- `in_view` is a listing only, and it is line of sight within 3.2 m from the three camera
+  positions with no field-of-view check, so it can list things behind the robot. Skylands'
+  second tier (6 m) can still be acted on, and neither Skylands nor Wildlands limits the
+  bearing.
+- `first_home_approached` is measured on the restore trip, from `tart_out`. The base has to
+  come within reach distance of the door, and the door must then be reachable by the full
+  rule. A door already that close when the trip begins does not count, so turning on the
+  spot is not an approach. The first version opened the window at `ingredients_out` and
+  used distance and bearing only. It fired about 25 decisions into the cooking on every
+  seed, and on seed 19 it scored the oracle as wrong. An open command on the trip before
+  any approach also counts (`by: "open"`; on seed 1 the first return is beside the oven).
+  On the re-recorded traces (315f6cf) it names a correct home on all four seeds. The
+  actions, digests and milestones are identical to the b7510d4 recording.
+- The model runner's wall-clock cap for the middle interface is 12 h
+  (`BUDGET["wall_seconds"]`). The old one-hour default would have cut a run off long before
+  its 1,786 calls.
+
+Open: oracle wall time is about 10 minutes a seed (plus as long again for the replay);
+checkpoint starts still replay the native prefix (slow for late checkpoints).
+`owb.bench.evaluation.run_task` now records `assisted_interactions` and `action_interface`
+for the default lemon tart and reaches the native control with `native_config`. The `owb
+run` / `owb evaluate` command line has no flag for it yet.
 
 ## Decisions taken without asking
 

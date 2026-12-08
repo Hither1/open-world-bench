@@ -1,0 +1,459 @@
+{
+ "seed": 19,
+ "interface": "middle",
+ "failure": null,
+ "success": true,
+ "milestones": [
+  "recipe_stowed",
+  "ingredients_out",
+  "tools_out",
+  "butter_cut",
+  "lemon_cut",
+  "crust_mixed",
+  "crust_in_pan",
+  "crust_loaded",
+  "crust_baked",
+  "knobs_zeroed",
+  "crust_out",
+  "curd_mixed",
+  "curd_started",
+  "tart_filled",
+  "tart_loaded",
+  "tart_baked",
+  "knobs_zeroed_again",
+  "tart_out",
+  "ingredients_restored",
+  "tools_washed",
+  "tools_restored"
+ ],
+ "milestones_completed": 21,
+ "milestones_required": 21,
+ "latched": {
+  "recipe_stowed": {
+   "call": 12,
+   "decision": 39,
+   "control_step": 220
+  },
+  "tools_out": {
+   "call": 188,
+   "decision": 356,
+   "control_step": 1904
+  },
+  "ingredients_out": {
+   "call": 249,
+   "decision": 432,
+   "control_step": 2336
+  },
+  "butter_cut": {
+   "call": 251,
+   "decision": 434,
+   "control_step": 2376
+  },
+  "lemon_cut": {
+   "call": 252,
+   "decision": 435,
+   "control_step": 2396
+  },
+  "crust_mixed": {
+   "call": 343,
+   "decision": 625,
+   "control_step": 3376
+  },
+  "crust_in_pan": {
+   "call": 362,
+   "decision": 684,
+   "control_step": 3670
+  },
+  "crust_loaded": {
+   "call": 406,
+   "decision": 750,
+   "control_step": 4038
+  },
+  "crust_baked": {
+   "call": 409,
+   "decision": 753,
+   "control_step": 4074
+  },
+  "knobs_zeroed": {
+   "call": 412,
+   "decision": 756,
+   "control_step": 4110
+  },
+  "crust_out": {
+   "call": 436,
+   "decision": 796,
+   "control_step": 4358
+  },
+  "curd_mixed": {
+   "call": 520,
+   "decision": 949,
+   "control_step": 5206
+  },
+  "curd_started": {
+   "call": 520,
+   "decision": 949,
+   "control_step": 5206
+  },
+  "tart_filled": {
+   "call": 548,
+   "decision": 1010,
+   "control_step": 5508
+  },
+  "tart_loaded": {
+   "call": 592,
+   "decision": 1075,
+   "control_step": 5872
+  },
+  "tart_baked": {
+   "call": 595,
+   "decision": 1078,
+   "control_step": 5908
+  },
+  "knobs_zeroed_again": {
+   "call": 598,
+   "decision": 1081,
+   "control_step": 5944
+  },
+  "tart_out": {
+   "call": 622,
+   "decision": 1121,
+   "control_step": 6192
+  },
+  "ingredients_restored": {
+   "call": 723,
+   "decision": 1286,
+   "control_step": 7076
+  },
+  "tools_washed": {
+   "call": 794,
+   "decision": 1442,
+   "control_step": 7860
+  },
+  "tools_restored": {
+   "call": 877,
+   "decision": 1583,
+   "control_step": 8629
+  }
+ },
+ "calls": 877,
+ "decisions": 1583,
+ "base_decisions": 1437,
+ "interactions": 146,
+ "refused": 0,
+ "bumped": 0,
+ "control_steps": 8629,
+ "simulated_seconds": 431.95,
+ "max_repeat_used": 28,
+ "stages": {
+  "recipe": {
+   "calls": 12,
+   "decisions": 39,
+   "control_steps": 220
+  },
+  "fetch": {
+   "calls": 237,
+   "decisions": 393,
+   "control_steps": 2116
+  },
+  "cut": {
+   "calls": 14,
+   "decisions": 15,
+   "control_steps": 124
+  },
+  "crust": {
+   "calls": 109,
+   "decisions": 247,
+   "control_steps": 1266
+  },
+  "bake_crust": {
+   "calls": 64,
+   "decisions": 102,
+   "control_steps": 632
+  },
+  "curd": {
+   "calls": 122,
+   "decisions": 224,
+   "control_steps": 1206
+  },
+  "bake_tart": {
+   "calls": 64,
+   "decisions": 101,
+   "control_steps": 628
+  },
+  "ingredients_home": {
+   "calls": 101,
+   "decisions": 165,
+   "control_steps": 884
+  },
+  "wash": {
+   "calls": 71,
+   "decisions": 156,
+   "control_steps": 784
+  },
+  "tools_home": {
+   "calls": 83,
+   "decisions": 141,
+   "control_steps": 769
+  }
+ },
+ "wall_seconds": 639.4,
+ "initial_digest": "62cb2453ffc741186f665628f21c92a7f4c97c16237ff0cc31a501ee30acdcdf",
+ "final_digest": "d8377e348656fcc892ee9181a507ff33d910b9077ebb2fe8c2ecf2e37c99251e",
+ "interface_evaluator": {
+  "decisions": {
+   "base": 1437,
+   "interaction": 146,
+   "refused": 0,
+   "bumped": 0
+  },
+  "control_steps": 8629,
+  "max_robot_penetration_m": 0.0,
+  "unstable_steps": 0,
+  "first_door_requested": {
+   "decision": 35,
+   "place": "stack_1_main_group_4"
+  },
+  "first_requested_home": {
+   "decision": 1137,
+   "place": "cab_2_main_group",
+   "correct": true
+  },
+  "first_home_approached": {
+   "decision": 1129,
+   "place": "cab_2_main_group",
+   "correct": true,
+   "by": "approach"
+  },
+  "restore_trip_started": 1120,
+  "door_moves": [
+   {
+    "decision": 35,
+    "place": "stack_1_main_group_4",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 38,
+    "place": "stack_1_main_group_4",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 39,
+    "place": "stack_1_main_group_2",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 81,
+    "place": "stack_1_main_group_2",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 82,
+    "place": "stack_1_main_group_3",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 107,
+    "place": "stack_1_main_group_3",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 115,
+    "place": "cab_1_main_group",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 165,
+    "place": "cab_1_main_group",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 166,
+    "place": "cab_2_main_group",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 208,
+    "place": "cab_2_main_group",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 226,
+    "place": "cab_main_main_group",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 268,
+    "place": "cab_main_main_group",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 275,
+    "place": "dishwasher",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 355,
+    "place": "dishwasher",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 375,
+    "place": "fridge",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 431,
+    "place": "fridge",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 1137,
+    "place": "cab_2_main_group",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 1168,
+    "place": "cab_2_main_group",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 1176,
+    "place": "stack_1_main_group_2",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 1219,
+    "place": "stack_1_main_group_2",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 1254,
+    "place": "fridge",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 1285,
+    "place": "fridge",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 1304,
+    "place": "dishwasher",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 1441,
+    "place": "dishwasher",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 1442,
+    "place": "dishwasher",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 1458,
+    "place": "stack_1_main_group_3",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 1503,
+    "place": "stack_1_main_group_3",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 1511,
+    "place": "cab_1_main_group",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 1543,
+    "place": "cab_1_main_group",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 1565,
+    "place": "cab_main_main_group",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 1581,
+    "place": "cab_main_main_group",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 1582,
+    "place": "dishwasher",
+    "opened": false,
+    "cause": "interaction"
+   }
+  ],
+  "door_moves_by_contact": 0,
+  "requests": 40
+ },
+ "evaluator": {
+  "wrong_opens": 0,
+  "knobs": {
+   "mode": "recipe",
+   "order": [
+    "time",
+    "function",
+    "temperature"
+   ],
+   "values": {
+    "function": 0.02999871806671083,
+    "temperature": 0.0300010819313569,
+    "time": 0.02999946287886689
+   },
+   "free": {
+    "function": false,
+    "temperature": false,
+    "time": true
+   },
+   "free_down": {
+    "function": true,
+    "temperature": true,
+    "time": true
+   },
+   "blocked_turns": {
+    "function": 0,
+    "temperature": 0,
+    "time": 0
+   },
+   "resets": 0,
+   "last_reset": null
+  }
+ },
+ "actions_sha256": "0cd29444b179d435d3611c5fcb2212a1e464a7c71e504cf813c986386a90bfc8"
+}

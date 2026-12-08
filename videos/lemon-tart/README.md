@@ -13,6 +13,16 @@ The current task is [mobile-manipulation-tasks.md](../../docs/mobile-manipulatio
   the scripted controllers; they are not evidence of planning or memory.
 
 - **Superseded** by the oracle videos above: [lemon-tart-full.mp4](lemon-tart-full.mp4) is one continuous run of that procedure from `reset`, at 6x, 7 minutes 41 seconds, MuJoCo's own renderer. Log: [lemon-tart-full.json](lemon-tart-full.json), 20/21 milestones, `success` false.
+- [middle/lemon-tart-middle-seed-1.mp4](middle/lemon-tart-middle-seed-1.mp4) is the middle
+  interface (the default), seed 1, 21/21 milestones: the middle oracle's verified trace
+  ([assets/evaluation/lemon-tart-middle-v1/middle-oracle-seed-1](../../assets/evaluation/lemon-tart-middle-v1/README.md))
+  rendered by replay with the state digest checked after every call. 960x540, 3x simulated
+  time, 2 minutes 27 seconds, MuJoCo's own renderer. The base moves by the recorded
+  decisions; interactions are applied by rule, so held things move with the tucked hand and
+  the arm does not reach. Milestone times (control step, simulated and video seconds):
+  [middle/lemon-tart-middle-seed-1.json](middle/lemon-tart-middle-seed-1.json).
+
+- [lemon-tart-full.mp4](lemon-tart-full.mp4) is one continuous run of that procedure from `reset`, at 6x, 7 minutes 41 seconds, MuJoCo's own renderer. Log: [lemon-tart-full.json](lemon-tart-full.json), 20/21 milestones, `success` false.
   From 0:00 to about 6:07 are the first 19 milestones, through `ingredients_restored` at step 44087.
   From 6:07 to 6:41 the tools go into the dishwasher. `tools_washed` latches at step 48075, but the rack placement in this stretch was changed after the recording.
   After 6:41 the run fails: the whisk does not come off the rack, and the last caption says the run stopped. Do not treat that stretch as a result.

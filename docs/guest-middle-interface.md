@@ -1,0 +1,103 @@
+# Guest dessert: the middle interface (design; the default once built)
+
+The guest dessert gets the lemon tart's middle interface ([middle-interface.md](middle-interface.md)),
+with the same command vocabulary, so that results on the two tasks line up. This page is the
+port's design and its status. Everything not listed under "Generalised" is the lemon middle,
+unchanged: the same code where the lemon middle factored it (`lemon_tart_interact.MiddleInterface`,
+subclassed), the same constants.
+
+| Interface | `GuestDessertConfig(interface=...)` | Information condition | Where |
+|---|---|---|---|
+| `middle` (default, once built) | `"middle"` | `assisted_interactions` | `owb/bench/baselines/guest_dessert_interact.py` (to build) |
+| `native` | `"native"` | `native_observation` | the 12-D PandaOmron action (today's default) |
+| `skills` | (model runner only) | `assisted_skills` | `owb/bench/baselines/guest_dessert_skills_full.py` |
+
+## Same as the lemon middle
+
+- **Action** `{move, turn, command, target, option, repeat, memory}`; the 12 commands
+  none, open, close, take, put, pour, cut, stir, tip, press, turn, slide; `option` 0 up, 1 down
+  (turn), 2 out, 3 in (slide); `repeat` 1-30 for base motion only, stopping on a milestone, the
+  episode's end or a budget; one decision = 0.2 s = 4 control steps.
+- **Hold-then-act**: take(X) puts X in the hand; put/pour/tip act with what is held; cut needs the
+  knife, stir the whisk; open, close, take, press, turn, slide need an empty hand.
+- **Reach**: items 0.9 m, fixtures (doors, drawers, rack, knobs) 1.0 m, planar from the base
+  centre, within +-60 degrees of the heading, a clear camera ray. `in_view`: 3.2 m, a clear ray from
+  one of the three cameras, listing only. Unified refusal "<command>: out of reach or blocked
+  from here"; no refusal names a home.
+- **Rules**: settle times, the bumper (3 mm), the door/drawer guards (2 cm into the robot, 6 mm
+  into a loose thing, never shut against the robot), the 8 cm fridge-door inset, kinematic carry
+  with contacts off, the put packer (from the robot's left, nearest first, 20 tries, 5 cm
+  exclusion, at most 4 cm above the surface, gripper 0.3 m clear after a put), knobs through
+  `KnobOrder.free/free_down/trip()`, the oven lock and `press`.
+- **Feedback** strings and **observation** allowlist: the lemon's, plus the guest's own text
+  channels that the guest model policies already allow (`text.name_card`, `text.room`,
+  `text.time_of_day`). Ids are stable per episode, "id: kind" only (kinds as
+  `guest_dessert_skills.item_kind`: "saucepan", "tart pan", "strawberry", never an index).
+- **Accounting and budgets**: calls, decisions (base + interaction), control steps; budgets 2x
+  the largest verified middle-oracle run; wall clock = budgeted calls x 24 s (a cap, not a budget).
+- **Replay**: the oracle's `--verify` replays the common actions through
+  `make_env("mobile_manipulation/guest-dessert-v1")` and matches every call's digest (time, qpos,
+  qvel), milestones and decisions; the warm-start discipline of the lemon middle is inherited.
+- **Milestones come from the task's own evaluator** (`GuestTracker`), on real sim state. The
+  interface never writes a latch.
+
+## Command mapping
+
+| Milestones | Calls (per unit) |
+|---|---|
+| living_room_found, back_in_kitchen, living_room_returned | none (drive), open / close(room door) |
+| cards_read | take(name card), then put(seat) at its own seat |
+| recipe_stowed | open(drawer/cabinet), take(recipe card), put(that storage), close |
+| ingredients_out, tools_out | open(fridge / fridge drawer / drawer / cabinet / dishwasher), take, put(counter), close |
+| butter_cut, fruit_cut | take(knife), cut(butter / lemon / strawberry) |
+| crusts_in_pans (x4) | take(flour), pour(bowl); take(sugar), pour(bowl); take(butter half), put(bowl); take(whisk), stir(bowl); take(bowl), tip(tart pan) |
+| crusts_loaded, crusts_baked, knobs_zeroed, crusts_out (and the second bake) | press(button), open(oven door), slide(rack, out), take(tart pan), put(rack), slide(in), close; turn(knob, up/down) |
+| fillings_mixed (x4) | pour egg and sugar into saucepan_j; put(saucepan) the butter half and the fruit pieces; stir(saucepan) |
+| fillings_cooking, fillings_off_stove | take(saucepan), put(stove) / put(counter) |
+| food_chilled, ingredients_restored, tools_washed, tools_restored | put(fridge), put(home storage), put(dishwasher), close / open |
+| food_out, tarts_filled | take(pan / saucepan) out of the fridge, put(counter); take(saucepan_j), tip(tart pan) |
+| saucepans_washed, saucepans_restored | put(dishwasher) in batches (3 + 1), put(drawer) |
+| tarts_served | take(tart pan), put(seat) |
+
+The break (fridge everything, doors shut, cards parked) is the task's own event; the interface
+does nothing for it except keep its carry and pins consistent with what the env moved.
+
+## Generalised (no new command; each because a guest step cannot be said otherwise)
+
+1. **Indexed objects.** The lemon middle tests names (`name in CUPS`, `== "tart_pan"`); the guest
+   has four saucepans, four tart pans, four butters and 33 fruit pieces. Every such test goes
+   through one `kind_of(name)` hook (identity for the lemon tart, so its traces replay unchanged).
+2. **Room doors** are targets ("door"), moved only by open / close (settled). Open swings the
+   unsprung panel to the side away from the robot, to the lemon's guarded change (bumper and
+   item guards), and leaves it at rest; close shuts it, refused if the robot is in the swing.
+3. **Seats** are targets ("seat"; one per placemat, living room only). put(seat) sets a held tart
+   pan on that placemat's centre, or a held name card on the seat's card spot (where the cards
+   stand), by geometry; no home or order is involved. A seat is the only way to say "serve here".
+4. **Name cards are pinched, not hung.** The task reads a card only between both finger pads and
+   lifted 2 cm (spec step 2), so take(name card) closes the gripper on the card instead of the
+   kinematic hang below the gripper; the card's contacts with the pads stay on. Everything else is
+   carried as in the lemon tart.
+5. **Pour amount.** The lemon pours the assisted skill's share; the guest's bags are poured in
+   doses (4 flour, 8 sugar, 4 egg doses of `DOSE` grains), so one pour moves one dose, again the
+   assisted pour skill's amount for this task.
+6. **Several pieces in one vessel.** A filling takes 4 strawberry halves or 5 blueberries; put into a
+   saucepan places each piece on the free floor spot of the cup (the lemon packer inside the cup),
+   instead of the lemon's one half upright on the floor.
+7. **Multi-vessel destinations** (2 x 2 tart pans on the rack, a row of four saucepans on the
+   stovetop, eight vessels in the fridge, saucepans on the dishwasher rack and in their drawer):
+   the lemon packer unchanged, with destination-specific candidate grids where the packer's
+   general spots do not reach the measured slots (spec, Phase 2 as built: the rack has under 2 cm
+   per gap).
+8. **The fridge drawer** (the punnets) is a drawer target (open/close); fruit is taken piece by
+   piece. A fruit can be put straight into a saucepan.
+
+## Status
+
+- Merged `yirantao/middle-interface` into `yirantao/guest-middle`; the guest config keeps
+  `interface="native"` until the guest middle exists (the lemon config's new default is middle).
+- Not built yet: `guest_dessert_interact.py`, `guest_dessert_middle_oracle.py`, the trace, budgets,
+  video and bank. See "Continue" below.
+
+## Continue
+
+(filled in at the end of each session: the exact next command and where it stopped)

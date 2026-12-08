@@ -78,7 +78,8 @@ def test_short_episode_replays(tmp_path):
     pytest.importorskip("robocasa")
     from owb.scripts.lemon_tart_model import run
     client = FakeClient()
-    summary = run(tmp_path / "ep", client, seed=1, model="fake", max_calls=3, max_actions=20, transport="fake")
+    summary = run(tmp_path / "ep", client, seed=1, model="fake", max_calls=3, max_actions=20, transport="fake",
+                  interface="low_level")
     assert summary["stop_reason"] == "model_decision_limit" and summary["score_available"]
     verification = json.loads((tmp_path / "ep" / "verification.json").read_text())
     assert verification["replay_verified"]

@@ -22,10 +22,12 @@ def test_unrepresentable_decision_duration_is_rejected():
         owb.make_env("mobile_manipulation/lemon-tart-v1", image_size=(32, 24), decision_seconds=0.07)
 
 
-def test_lemon_tart_common_interface():
+def test_lemon_tart_native_interface():
+    from owb.tasks.lemon_tart_bench import LemonTartConfig
     spec = get_task("mobile_manipulation/lemon-tart-v1")
     assert spec.environment == "mobile_manipulation" and not spec.demo_supported
-    with owb.make_env(spec.id, seed=7, image_size=(64, 48)) as env:
+    native = LemonTartConfig(interface="native")
+    with owb.make_env(spec.id, seed=7, image_size=(64, 48), native_config=native) as env:
         obs, info = env.reset(seed=7)
         assert env.observation_space.contains(obs)
         assert dict(zip(CONTROLS, obs["control_mask"])) == dict(target=0, option=0, vector=0, robot=1)
@@ -62,7 +64,7 @@ def test_a_decision_is_action_repeat_native_steps_after_a_turn():
     copy, so a turned base then driven forward moves as native steps with fresh copies do."""
     from owb.tasks.lemon_tart_bench import LemonTartBenchEnv, LemonTartConfig
 
-    cfg = LemonTartConfig(seed=3, width=32, height=24)
+    cfg = LemonTartConfig(seed=3, width=32, height=24, interface="native")
     bench, native = LemonTartBenchEnv(cfg), LemonTartBenchEnv(cfg)
     try:
         bench.reset()

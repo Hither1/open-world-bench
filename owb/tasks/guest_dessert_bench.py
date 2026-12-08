@@ -55,6 +55,14 @@ class GuestDessertConfig(LemonTartConfig):
     # The agent's declared recent-context window, for fruit_counts.wm_valid (evaluator only):
     # limits by unit, e.g. {"decisions": 4096} or {"seconds": 600}; a bare number is decisions.
     wm_window: dict[str, float] | None = None
+    # The lemon tart's config defaults to its middle interface; the guest dessert has only the
+    # native 12-D control until its own middle interface is ported (docs/guest-middle-interface.md).
+    interface: str = "native"
+
+    @property
+    def task_max_steps(self):
+        """None: the task's own budget (owb/bench/tasks.py GUEST_DESSERT_BUDGET)."""
+        return None
 
     def __post_init__(self):
         from .guest_dessert_flow import window_limits

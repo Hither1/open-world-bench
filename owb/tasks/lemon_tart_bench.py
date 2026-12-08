@@ -2,18 +2,31 @@
 
 `owb.make_env("mobile_manipulation/lemon-tart-v1")` wraps this class in a
 BenchmarkEnv through `owb.bench.framework.LemonTartAdapter`. It can also be used
-on its own: `reset(seed=...)` and `step(action)` follow gymnasium, where
-`action` is the PandaOmron's native 12-D vector (ROBOT_ACTION_LAYOUT in
-owb/bench/framework.py, documented in docs/mobile-manipulation-tasks.md).
+on its own: `reset(seed=...)` and `step(action)` follow gymnasium.
+
+Two interfaces (`LemonTartConfig.interface`):
+- "middle" (the default; docs/middle-interface.md): `action` is a dict
+  base=[forward, left, turn_left] in [-1, 1], command (one of
+  lemon_tart_interact.COMMANDS), target (an id from the listing) and option
+  (0 up, 1 down, 2 out, 3 in). "none" drives the base for one decision;
+  any other command is one rule-resolved interaction
+  (owb/bench/baselines/lemon_tart_interact.py, information condition
+  `assisted_interactions`).
+- "native": `action` is the PandaOmron's native 12-D vector (ROBOT_ACTION_LAYOUT
+  in owb/bench/framework.py, documented in docs/mobile-manipulation-tasks.md),
+  held for `action_repeat` control steps.
 
 What the agent gets each decision:
 - `rgb`: one camera (default robot0_agentview_center), the right way up;
 - `instruction`: the task text, plus the recipe card's text while the card is
-  legible (in the hand, or in its home with that door open);
+  legible (in the hand, or in its home with that door open); in the middle
+  interface also what the hand holds and the targets within reach and in view;
 - `robot_state`: ROBOT_STATE_NAMES;
 - `info["feedback"]`: what the robot felt or heard during the decision (gripper,
   oven clicks, knob stops, doors, cuts), the same phrases as the model pilots'
-  low-level interface (owb/bench/baselines/lemon_tart_model.py, `Senses`).
+  low-level interface (owb/bench/baselines/lemon_tart_model.py, `Senses`); in
+  the middle interface, first the interaction's own outcome ("take: done", or a
+  neutral reason it did not happen).
 
 Homes, milestones' internals and the knob order are never in the observation.
 `info["milestones"]` is the public 21-milestone state the common interface
@@ -31,6 +44,10 @@ ACTION_DIM = 12
 # The skill oracle uses about 58,000 control steps; robosuite's own horizon is
 # set far above that, and the common interface's max_steps ends the episode.
 HORIZON = 1_000_000
+INTERFACES = ("middle", "native")
+# The native 12-D interface's episode budget in 0.2 s decisions (the middle interface's
+# is the task's own, twice its oracle: owb/bench/tasks.py).
+NATIVE_MAX_STEPS = 30000
 GRIPPER_EMPTY = 0.004  # finger opening (m) below which a closed gripper holds nothing
 TORSO_JOINT = "mobilebase0_joint_torso_height"
 
@@ -50,6 +67,20 @@ class LemonTartConfig:
     # Label such episodes apart from full ones (it is in the recorded native config).
     checkpoint_bank: str | None = None
     start_milestones: int = 0
+    # "middle" (default): model-driven base, rule-resolved interactions on target ids;
+    # "native": the PandaOmron's 12-D action.
+    interface: str = "middle"
+
+    @property
+    def task_max_steps(self):
+        """The episode budget make_env uses when none is given: None means the task's own."""
+        return NATIVE_MAX_STEPS if self.interface == "native" else None
+
+    @property
+    def information_condition(self):
+        """The label a run records, as the model runner does: the middle interface resolves
+        interactions by rule from simulator state; the native 12-D control does not."""
+        return "assisted_interactions" if self.interface == "middle" else "native_observation"
 
 
 FINGERS_STILL = 0.01  # finger speed (m/s) below which a commanded grip has settled
@@ -86,6 +117,9 @@ class LemonTartBenchEnv:
         self.cfg = cfg or LemonTartConfig()
         if self.cfg.action_repeat < 1:
             raise ValueError("action_repeat must be at least 1")
+        if self.cfg.interface not in INTERFACES:
+            raise ValueError(f"interface must be one of {INTERFACES}")
+        self.middle = None
         self.env = None
         self._fingers = (0.0, 0.0)
         self.base_velocity = np.zeros(3)
@@ -129,6 +163,11 @@ class LemonTartBenchEnv:
 
         self._grip = _Grip(self)
         self.senses = Senses(self.env, self._grip)
+        self.middle = None
+        if self.cfg.interface == "middle":
+            from ..bench.baselines.lemon_tart_interact import MiddleInterface
+
+            self.middle = MiddleInterface(self.env, decision_steps=self.cfg.action_repeat)
         self.info = dict(milestones=dict(self.env.tracker.public_state()["milestones"]), success=False,
                          feedback=[], control_steps=0, checkpoint=self.checkpoint)
         return self._observation(raw), dict(self.info)
@@ -152,6 +191,8 @@ class LemonTartBenchEnv:
     def step(self, action):
         if self.env is None:
             raise RuntimeError("call reset() first")
+        if self.middle is not None:
+            return self._step_middle(action)
         action = np.asarray(action, np.float64)
         if action.shape != (ACTION_DIM,):
             raise ValueError(f"the PandaOmron action is {ACTION_DIM}-D; got shape {action.shape}")
@@ -179,6 +220,36 @@ class LemonTartBenchEnv:
         truncated = bool(done and not success)  # robosuite's own horizon (not reached in practice)
         return self._observation(raw), reward, terminated, truncated, dict(self.info)
 
+    def _step_middle(self, action):
+        if not isinstance(action, dict):
+            raise ValueError("the middle interface takes dict(base, command, target, option)")
+        before, done_before = self._base(), sum(self.env.tracker.done.values())
+        steps0, t0 = self.middle.control_steps, float(self.env.sim.data.time)
+        camera = f"{self.cfg.camera}_image"
+        self.env.modify_observable(camera, "active", False)  # render once, after the decision
+        try:
+            feedback = self.middle.step(action)
+        finally:
+            self.env.modify_observable(camera, "active", True)
+        raw = self.env._get_observations(force_update=True)
+        steps = self.middle.control_steps - steps0
+        seconds = float(self.env.sim.data.time) - t0
+        self.elapsed = float(self.env.sim.data.time) - self.t0
+        self._fingers = tuple(raw["robot0_gripper_qpos"])
+        self.base_velocity = (self._base() - before) / seconds if seconds > 0 else np.zeros(3)
+        self._pose()
+        public = self.env.tracker.public_state()
+        success = bool(public["success"])
+        reward = float(sum(public["milestones"].values()) - done_before)
+        self.info = dict(milestones=dict(public["milestones"]), success=success, feedback=feedback,
+                         control_steps=steps)
+        truncated = bool(self.env.done and not success)
+        return self._observation(raw), reward, success, truncated, dict(self.info)
+
+    def listing(self):
+        """The middle interface's targets: {"within_reach": [...], "in_view": [...]} ("id: kind")."""
+        return self.middle.targets.listing() if self.middle is not None else None
+
     # ---- observing ----
     def _base(self):
         return np.array(self.env.sim.data.site_xpos[self._center])
@@ -195,6 +266,11 @@ class LemonTartBenchEnv:
         recipe = env.read_recipe()
         if recipe:
             text += "\n\nThe recipe card reads:\n" + recipe
+        if self.middle is not None:
+            listing = self.middle.targets.listing()
+            text += ("\n\nHolding: " + (self.middle.holding_label() or "nothing")
+                     + "\nWithin reach: " + (", ".join(listing["within_reach"]) or "nothing")
+                     + "\nIn view: " + (", ".join(listing["in_view"]) or "nothing"))
         q = env.sim.data.qpos
         base = self._base()
         state = np.concatenate([
@@ -215,8 +291,12 @@ class LemonTartBenchEnv:
 
     def evaluator_state(self):
         """Milestones plus what only the evaluator sees: homes, restore door opens,
-        the spatial wrong_opens and the knob-memory summary."""
-        return self.env.evaluator_state()
+        the spatial wrong_opens and the knob-memory summary; in the middle interface also
+        its own diagnostics (`interface`: first requests, door moves, refusals)."""
+        state = self.env.evaluator_state()
+        if self.middle is not None:
+            state = dict(state, interface=self.middle.evaluator())
+        return state
 
     def close(self):
         if self.env is not None:
