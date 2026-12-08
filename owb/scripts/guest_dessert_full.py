@@ -865,9 +865,19 @@ class GuestChef(FullChef):
         self.drive(self.stand_x(p[0] + sx * self.pan_r(name)), self.STANCE_Y)
         R = self.side_pick(name, sx)
         d.arm_line(d.eef_pos() + np.array([0.0, -0.06, 0.10]), R, speed=0.012, max_steps=60, tol=0.02, quiet=True)
+        # a pan picked far back on the worktop (the tart pans' back row, y -0.37) leaves the arm
+        # nearly straight, and the oven's slide-in then ran the elbow onto its stop and let the
+        # pan down on the oven door (phase 6 dev, oven loading from the pans' worktop spots):
+        # draw the hand in first
+        ahead = float((d.eef_pos() - d.base_pos())[:2] @ d.base_R()[:2, 0])
+        if ahead > self.SIDE_CARRY_FWD + 0.03:
+            d.arm_line(d.eef_pos() - np.append(d.base_R()[:2, 0] * (ahead - self.SIDE_CARRY_FWD), 0.0), R,
+                       speed=0.010, max_steps=80, tol=0.02, quiet=True)
         if not self.held(name, 0.12):
             raise Failed(f"lost the {name} on the way up")
         return R
+
+    SIDE_CARRY_FWD = 0.45
 
     def pan_to_back_slot(self, name, k):
         """Pan `name` onto back-row slot k (0 left, 1 right), pinched by its outer wall: lined up
