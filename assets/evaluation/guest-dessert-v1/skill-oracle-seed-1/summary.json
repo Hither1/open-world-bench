@@ -2,32 +2,24 @@
   "seed": 1,
   "success": false,
   "stopped_before_skill": null,
-  "stopped_at_failure": {
-    "i": 86,
-    "skill": "cut",
-    "target": [
-      "item",
-      "strawberry_0"
-    ],
-    "error": "Failed: the knife is not on the counter: it is at [ 3.65  -0.661  0.011]"
-  },
+  "stopped_at_failure": null,
   "milestones": {
     "living_room_found": true,
     "cards_read": true,
     "back_in_kitchen": true,
     "recipe_stowed": true,
-    "ingredients_out": false,
+    "ingredients_out": true,
     "tools_out": true,
-    "butter_cut": false,
-    "fruit_cut": false,
-    "crusts_in_pans": false,
-    "crusts_loaded": false,
-    "crusts_baked": false,
-    "knobs_zeroed": false,
-    "crusts_out": false,
-    "fillings_mixed": false,
-    "fillings_cooking": false,
-    "fillings_off_stove": false,
+    "butter_cut": true,
+    "fruit_cut": true,
+    "crusts_in_pans": true,
+    "crusts_loaded": true,
+    "crusts_baked": true,
+    "knobs_zeroed": true,
+    "crusts_out": true,
+    "fillings_mixed": true,
+    "fillings_cooking": true,
+    "fillings_off_stove": true,
     "food_chilled": false,
     "ingredients_restored": false,
     "tools_washed": false,
@@ -43,26 +35,48 @@
     "living_room_returned": false,
     "tarts_served": false
   },
-  "milestones_completed": 5,
+  "milestones_completed": 16,
   "milestones_required": 30,
-  "control_steps": 56747,
-  "simulated_seconds": 2837.8499999467176,
+  "control_steps": 135522,
+  "simulated_seconds": 6776.600000463076,
   "latch_steps": {
     "living_room_found": 241,
     "cards_read": 2529,
     "back_in_kitchen": 3036,
     "recipe_stowed": 3949,
-    "tools_out": 15883
+    "tools_out": 15883,
+    "ingredients_out": 63744,
+    "butter_cut": 63744,
+    "fruit_cut": 63744,
+    "crusts_in_pans": 63744,
+    "crusts_loaded": 68639,
+    "crusts_baked": 70024,
+    "knobs_zeroed": 71158,
+    "crusts_out": 75507,
+    "fillings_mixed": 120817,
+    "fillings_cooking": 121969,
+    "fillings_off_stove": 123853
   },
   "latch_digests": {
     "living_room_found": "f1cbe1a11c482c4211bfe17a54ff3dc8b8eb1a50ca1f7592420d13752e93b96e",
     "cards_read": "c4a02b315c015b62dda7060cf91842457af61cec2fa0ef11f80ff6a360e16dda",
     "back_in_kitchen": "2fdecb5d3bba9773cd05e71a9f6a8c5f67745718ec40d687b099876c82ad35a5",
     "recipe_stowed": "e37bede06edf8c9d0810ab53db194057aac374d2353bac74e577947fc6c64f7e",
-    "tools_out": "0b015187e371202c2fbf44b8d22db2848d3a3de05b5123873648984e61b0a1e9"
+    "tools_out": "0b015187e371202c2fbf44b8d22db2848d3a3de05b5123873648984e61b0a1e9",
+    "ingredients_out": "57cfaaa283f36f3cd219574eec06e73df9d826a90a542fd54e55609928f9f6d2",
+    "butter_cut": "57cfaaa283f36f3cd219574eec06e73df9d826a90a542fd54e55609928f9f6d2",
+    "fruit_cut": "57cfaaa283f36f3cd219574eec06e73df9d826a90a542fd54e55609928f9f6d2",
+    "crusts_in_pans": "57cfaaa283f36f3cd219574eec06e73df9d826a90a542fd54e55609928f9f6d2",
+    "crusts_loaded": "0599435c65967306017142b4f1a9104cc1a71b7f2499b707f2d9b85c1c4acaa2",
+    "crusts_baked": "f88a86bb60ece41eda1b6e5713344d91a81bdd2a66bed0c5c34040115c6549b3",
+    "knobs_zeroed": "c04fb083194f32fb19b83cd5e2d807e6742ea1f99fff34bdb0007f930030a0c3",
+    "crusts_out": "624cd26c240d78282878c1002020b92d9a93f34327779d25103da5a823ce603c",
+    "fillings_mixed": "57b1f34c5ef5beda3ef9ec9e6c289d30dfcf902115effa965bb086cb3f23aff7",
+    "fillings_cooking": "8c3bf8f03fbe868caf76aeec07dbdca6820926fefecb25eba10fec0f485d1c28",
+    "fillings_off_stove": "cd44a1c21cced311bcd9026d9adcd036393766c4adee40abef99cd5e52ffdaa6"
   },
-  "final_digest": "520612dad47f342b6340d347a40499f768e5ab10a1894724d85253d3d80e0467",
-  "actions_sha256": "24c13fc24c2f77a6eee9656a70c0aece703ca908b65310dfef3573f90b7a6c4c",
+  "final_digest": "8be0349ac1baec0a46477c323e5f0830be72a1fddd3d0e1819076884973687e1",
+  "actions_sha256": "22db3a8a9bab7cd28276353d42f3dcddcbcf19003f9cfdb140f4cd74aab1dced",
   "orders": {
     "seat_0": "blueberry",
     "seat_1": "strawberry",
@@ -79,23 +93,23 @@
       "taken_at_first_use": {
         "lemon": 1,
         "strawberry": 1,
-        "blueberry": null
+        "blueberry": 5
       },
       "taken_total": {
         "lemon": 1,
-        "strawberry": 3,
-        "blueberry": 0
+        "strawberry": 4,
+        "blueberry": 5
       },
-      "taken_total_provisional": true,
+      "taken_total_provisional": false,
       "over": {
         "lemon": 0,
         "strawberry": 0,
-        "blueberry": null
+        "blueberry": 0
       },
       "under": {
         "lemon": 0,
         "strawberry": 3,
-        "blueberry": null
+        "blueberry": 0
       },
       "over_total": {
         "lemon": 0,
@@ -104,20 +118,20 @@
       },
       "under_total": {
         "lemon": 0,
-        "strawberry": 1,
-        "blueberry": 5
+        "strawberry": 0,
+        "blueberry": 0
       },
-      "exact_total": null,
-      "exact_at_first_use": null,
-      "count_penalty": null,
+      "exact_total": true,
+      "exact_at_first_use": false,
+      "count_penalty": 3,
       "staged": {
         "lemon": true,
         "strawberry": false,
-        "blueberry": null
+        "blueberry": true
       },
       "refetches": {
         "lemon": 0,
-        "strawberry": 2,
+        "strawberry": 3,
         "blueberry": 0
       },
       "taken_before_cards": {
@@ -134,6 +148,11 @@
         "strawberry": {
           "step": 51252,
           "time": 2563.0999999532146,
+          "decision": null
+        },
+        "blueberry": {
+          "step": 82575,
+          "time": 4129.24999992374,
           "decision": null
         }
       },

@@ -1,11 +1,21 @@
 {
   "verified": true,
   "seed": 1,
-  "code_commit": "02fa2882b186c209298bf7fe71ed05b6a2c08759",
-  "actions_sha256": "24c13fc24c2f77a6eee9656a70c0aece703ca908b65310dfef3573f90b7a6c4c",
+  "code_commit": "042f3e1ffeb292a50bea469a2d8791e12f370766",
+  "chain": [
+    "runs/seg/G1",
+    "runs/seg/G2",
+    "runs/seg/G3",
+    "runs/seg/G6",
+    "runs/seg/G7",
+    "runs/seg/G8",
+    "runs/seg/G9",
+    "runs/seg/FINAL"
+  ],
+  "actions_sha256": "22db3a8a9bab7cd28276353d42f3dcddcbcf19003f9cfdb140f4cd74aab1dced",
   "success": false,
-  "checked_rows": 92,
-  "checked_control_steps": 56747,
+  "checked_rows": 187,
+  "checked_control_steps": 135522,
   "checked_state_digests": true,
   "checked_milestones_per_skill": true,
   "latch_steps": {
@@ -13,12 +23,23 @@
     "cards_read": 2529,
     "back_in_kitchen": 3036,
     "recipe_stowed": 3949,
-    "tools_out": 15883
+    "tools_out": 15883,
+    "ingredients_out": 63744,
+    "butter_cut": 63744,
+    "fruit_cut": 63744,
+    "crusts_in_pans": 63744,
+    "crusts_loaded": 68639,
+    "crusts_baked": 70024,
+    "knobs_zeroed": 71158,
+    "crusts_out": 75507,
+    "fillings_mixed": 120817,
+    "fillings_cooking": 121969,
+    "fillings_off_stove": 123853
   },
   "checked_latch_digests": true,
-  "final_digest": "520612dad47f342b6340d347a40499f768e5ab10a1894724d85253d3d80e0467",
-  "milestones_completed": 5,
+  "final_digest": "8be0349ac1baec0a46477c323e5f0830be72a1fddd3d0e1819076884973687e1",
+  "milestones_completed": 16,
   "milestones_required": 30,
-  "replayed_utc": "2026-12-08T10:03:25.133489+00:00",
+  "replayed_utc": "2026-12-08T17:32:37.634133+00:00",
   "scope": "Feasibility and deterministic replay of the scripted skill oracle; not evidence of learned planning or memory"
 }

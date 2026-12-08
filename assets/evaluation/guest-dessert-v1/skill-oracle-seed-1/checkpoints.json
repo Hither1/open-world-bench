@@ -1,0 +1,340 @@
+{
+  "task": "mobile_manipulation/guest-dessert-v1",
+  "seed": 1,
+  "trace_actions_sha256": "22db3a8a9bab7cd28276353d42f3dcddcbcf19003f9cfdb140f4cd74aab1dced",
+  "initial_digest": "b1486f7ffa208257284c8b83394f4bf784fe7fac661153fdd6a6548aa0bddd02",
+  "code_commit": "042f3e1ffeb292a50bea469a2d8791e12f370766",
+  "environment_horizon": 250000,
+  "has_offscreen_renderer": false,
+  "start": "end of the skill in which the K-th milestone latched",
+  "checkpoints": [
+    {
+      "milestones": 0,
+      "milestone": null,
+      "skill": null,
+      "actions": 0,
+      "digest": "b1486f7ffa208257284c8b83394f4bf784fe7fac661153fdd6a6548aa0bddd02",
+      "simulated_seconds": 0.0,
+      "done": [],
+      "segment_actions": 366
+    },
+    {
+      "milestones": 1,
+      "milestone": "living_room_found",
+      "skill": 0,
+      "actions": 366,
+      "digest": "bc0b03414688db4360f2a7b782d89de8cf2c10e72b3d3bc6332444e6285eb83d",
+      "simulated_seconds": 18.3,
+      "done": [
+        "living_room_found"
+      ],
+      "segment_actions": 2192
+    },
+    {
+      "milestones": 2,
+      "milestone": "cards_read",
+      "skill": 12,
+      "actions": 2558,
+      "digest": "e62cd2d00b226f5fb1fb8f5cfd283b2cb5746292c8526a09ab068c7ed203487a",
+      "simulated_seconds": 127.9,
+      "done": [
+        "cards_read",
+        "living_room_found"
+      ],
+      "segment_actions": 562
+    },
+    {
+      "milestones": 3,
+      "milestone": "back_in_kitchen",
+      "skill": 13,
+      "actions": 3120,
+      "digest": "ab6d62e514cf9788b96ffbc511dd73041d0351942e8996aa036d7981f745c4e4",
+      "simulated_seconds": 156.0,
+      "done": [
+        "back_in_kitchen",
+        "cards_read",
+        "living_room_found"
+      ],
+      "segment_actions": 886
+    },
+    {
+      "milestones": 4,
+      "milestone": "recipe_stowed",
+      "skill": 16,
+      "actions": 4006,
+      "digest": "75b5dcc9252e66e4491b78b2788cc4dc83e7e4c180c7821aeb2c21f3afb313a9",
+      "simulated_seconds": 200.3,
+      "done": [
+        "back_in_kitchen",
+        "cards_read",
+        "living_room_found",
+        "recipe_stowed"
+      ],
+      "segment_actions": 11952
+    },
+    {
+      "milestones": 5,
+      "milestone": "tools_out",
+      "skill": 39,
+      "actions": 15958,
+      "digest": "b1bbabc73feb45bc78578c72b2e5e4067d4fb1e1820408382578b81ff015287e",
+      "simulated_seconds": 797.9,
+      "done": [
+        "back_in_kitchen",
+        "cards_read",
+        "living_room_found",
+        "recipe_stowed",
+        "tools_out"
+      ],
+      "segment_actions": 47835
+    },
+    {
+      "milestones": 6,
+      "milestone": "ingredients_out",
+      "skill": 95,
+      "actions": 63793,
+      "digest": "d196d7cd0d351dd6f8159851bea01ca9c581b2008271e32e5c878c95545c47a6",
+      "simulated_seconds": 3189.65,
+      "done": [
+        "back_in_kitchen",
+        "butter_cut",
+        "cards_read",
+        "crusts_in_pans",
+        "fruit_cut",
+        "ingredients_out",
+        "living_room_found",
+        "recipe_stowed",
+        "tools_out"
+      ],
+      "segment_actions": 0
+    },
+    {
+      "milestones": 7,
+      "milestone": "butter_cut",
+      "skill": 95,
+      "actions": 63793,
+      "digest": "d196d7cd0d351dd6f8159851bea01ca9c581b2008271e32e5c878c95545c47a6",
+      "simulated_seconds": 3189.65,
+      "done": [
+        "back_in_kitchen",
+        "butter_cut",
+        "cards_read",
+        "crusts_in_pans",
+        "fruit_cut",
+        "ingredients_out",
+        "living_room_found",
+        "recipe_stowed",
+        "tools_out"
+      ],
+      "segment_actions": 0
+    },
+    {
+      "milestones": 8,
+      "milestone": "fruit_cut",
+      "skill": 95,
+      "actions": 63793,
+      "digest": "d196d7cd0d351dd6f8159851bea01ca9c581b2008271e32e5c878c95545c47a6",
+      "simulated_seconds": 3189.65,
+      "done": [
+        "back_in_kitchen",
+        "butter_cut",
+        "cards_read",
+        "crusts_in_pans",
+        "fruit_cut",
+        "ingredients_out",
+        "living_room_found",
+        "recipe_stowed",
+        "tools_out"
+      ],
+      "segment_actions": 0
+    },
+    {
+      "milestones": 9,
+      "milestone": "crusts_in_pans",
+      "skill": 95,
+      "actions": 63793,
+      "digest": "d196d7cd0d351dd6f8159851bea01ca9c581b2008271e32e5c878c95545c47a6",
+      "simulated_seconds": 3189.65,
+      "done": [
+        "back_in_kitchen",
+        "butter_cut",
+        "cards_read",
+        "crusts_in_pans",
+        "fruit_cut",
+        "ingredients_out",
+        "living_room_found",
+        "recipe_stowed",
+        "tools_out"
+      ],
+      "segment_actions": 4896
+    },
+    {
+      "milestones": 10,
+      "milestone": "crusts_loaded",
+      "skill": 103,
+      "actions": 68689,
+      "digest": "a7f7d60f91a93f05893cf266df2c8c5d4959009924b9df6c79231c59be0ce2dd",
+      "simulated_seconds": 3434.45,
+      "done": [
+        "back_in_kitchen",
+        "butter_cut",
+        "cards_read",
+        "crusts_in_pans",
+        "crusts_loaded",
+        "fruit_cut",
+        "ingredients_out",
+        "living_room_found",
+        "recipe_stowed",
+        "tools_out"
+      ],
+      "segment_actions": 1420
+    },
+    {
+      "milestones": 11,
+      "milestone": "crusts_baked",
+      "skill": 106,
+      "actions": 70109,
+      "digest": "9e8885b60fa67b1e2102b5495462d89b0f0e059bdee576a5e326ff7a3de240b9",
+      "simulated_seconds": 3505.45,
+      "done": [
+        "back_in_kitchen",
+        "butter_cut",
+        "cards_read",
+        "crusts_baked",
+        "crusts_in_pans",
+        "crusts_loaded",
+        "fruit_cut",
+        "ingredients_out",
+        "living_room_found",
+        "recipe_stowed",
+        "tools_out"
+      ],
+      "segment_actions": 1192
+    },
+    {
+      "milestones": 12,
+      "milestone": "knobs_zeroed",
+      "skill": 109,
+      "actions": 71301,
+      "digest": "d84adaf16b4df276c12ca03950d5282513c21c39b1e6ff86c09a86e79259e76a",
+      "simulated_seconds": 3565.05,
+      "done": [
+        "back_in_kitchen",
+        "butter_cut",
+        "cards_read",
+        "crusts_baked",
+        "crusts_in_pans",
+        "crusts_loaded",
+        "fruit_cut",
+        "ingredients_out",
+        "knobs_zeroed",
+        "living_room_found",
+        "recipe_stowed",
+        "tools_out"
+      ],
+      "segment_actions": 4256
+    },
+    {
+      "milestones": 13,
+      "milestone": "crusts_out",
+      "skill": 117,
+      "actions": 75557,
+      "digest": "f71dcc61d1ea1deac0f36540cb301879fc3acc15c6349a57faa58e017a2bd58f",
+      "simulated_seconds": 3777.85,
+      "done": [
+        "back_in_kitchen",
+        "butter_cut",
+        "cards_read",
+        "crusts_baked",
+        "crusts_in_pans",
+        "crusts_loaded",
+        "crusts_out",
+        "fruit_cut",
+        "ingredients_out",
+        "knobs_zeroed",
+        "living_room_found",
+        "recipe_stowed",
+        "tools_out"
+      ],
+      "segment_actions": 45944
+    },
+    {
+      "milestones": 14,
+      "milestone": "fillings_mixed",
+      "skill": 154,
+      "actions": 121501,
+      "digest": "372ea6d1029db0f1531def13e45ff563474b8291ba171f23bff8887eca3f0c03",
+      "simulated_seconds": 6075.05,
+      "done": [
+        "back_in_kitchen",
+        "butter_cut",
+        "cards_read",
+        "crusts_baked",
+        "crusts_in_pans",
+        "crusts_loaded",
+        "crusts_out",
+        "fillings_mixed",
+        "fruit_cut",
+        "ingredients_out",
+        "knobs_zeroed",
+        "living_room_found",
+        "recipe_stowed",
+        "tools_out"
+      ],
+      "segment_actions": 536
+    },
+    {
+      "milestones": 15,
+      "milestone": "fillings_cooking",
+      "skill": 155,
+      "actions": 122037,
+      "digest": "45746209b04ce86904e8006c8916ea00d3bb778601311884d66ff89e72643bb4",
+      "simulated_seconds": 6101.85,
+      "done": [
+        "back_in_kitchen",
+        "butter_cut",
+        "cards_read",
+        "crusts_baked",
+        "crusts_in_pans",
+        "crusts_loaded",
+        "crusts_out",
+        "fillings_cooking",
+        "fillings_mixed",
+        "fruit_cut",
+        "ingredients_out",
+        "knobs_zeroed",
+        "living_room_found",
+        "recipe_stowed",
+        "tools_out"
+      ],
+      "segment_actions": 1894
+    },
+    {
+      "milestones": 16,
+      "milestone": "fillings_off_stove",
+      "skill": 159,
+      "actions": 123931,
+      "digest": "426f5ba3db9cf6ad7e1674eaaf26709ca62e80b4e455ede6898cabf9a484480e",
+      "simulated_seconds": 6196.55,
+      "done": [
+        "back_in_kitchen",
+        "butter_cut",
+        "cards_read",
+        "crusts_baked",
+        "crusts_in_pans",
+        "crusts_loaded",
+        "crusts_out",
+        "fillings_cooking",
+        "fillings_mixed",
+        "fillings_off_stove",
+        "fruit_cut",
+        "ingredients_out",
+        "knobs_zeroed",
+        "living_room_found",
+        "recipe_stowed",
+        "tools_out"
+      ],
+      "segment_actions": null
+    }
+  ]
+}

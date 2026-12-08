@@ -236,3 +236,6 @@ videos/skylands/skylands-15-milestones-first-person.mp4
 assets/demos/skylands-campaign-first-person/task-a-seed-7/walkthrough.mp4
 _site/
 assets/evaluation/checkpoint-bank/**/resume.pkl
+
+# guest dessert checkpoint bank states (built with owb.scripts.guest_dessert_checkpoints build, ~2 MB each)
+assets/evaluation/guest-dessert-v1/*/states/
