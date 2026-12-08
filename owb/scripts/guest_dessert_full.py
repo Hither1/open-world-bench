@@ -1966,10 +1966,35 @@ class GuestChef(FullChef):
         guest sizes in."""
         kind = gprep.kind_of(piece)
         as_name = "lemon" if kind == "lemon" else "butter"
+        return self._half_to(piece, which, vessel, aside, kind, as_name)
+
+    # FullChef.half_into takes a butter half only if the fingers close to more than its width
+    # (2 x prep.BUTTER[0], 16 mm) less 8 mm; on the guest butter half they close to 7 mm every
+    # time (phase 6 trace: ten tries, all refused as askew), as the whole guest butter closes to
+    # 9-10 mm (GRIP_NARROWER). The check is given a 13 mm width for the halves: 5 mm and up.
+    HALF_GRIP_SEMI_X = 0.0065
+
+    @contextmanager
+    def _half_grip_width(self, kind):
+        from owb.scripts import lemon_tart_full as ltf
+
+        view = ltf.prep
+        over = getattr(view, "_over", None)
+        if kind != "butter" or over is None or "BUTTER" not in over:
+            yield
+            return
+        saved = over["BUTTER"]
+        over["BUTTER"] = (self.HALF_GRIP_SEMI_X,) + tuple(saved[1:])
+        try:
+            yield
+        finally:
+            over["BUTTER"] = saved
+
+    def _half_to(self, piece, which, vessel, aside, kind, as_name):
         if vessel == "fridge":
             with self.alias(**{as_name: piece}), self.sizes_of(**{as_name: piece}), self._half_fridge_slot():
                 return self.half_into(as_name, which, "fridge", aside=aside)
-        with self.alias(**{as_name: piece}), self.sizes_of(**{as_name: piece}):
+        with self.alias(**{as_name: piece}), self.sizes_of(**{as_name: piece}), self._half_grip_width(kind):
             v = vessel
             if v in gprep.SAUCEPANS and v != "saucepan":
                 with self._alias_more(saucepan=v):
