@@ -36,6 +36,10 @@ def main():
     p.add_argument("--chain", action="store_true",
                    help="render a trace recorded segment by segment while it is recorded, from the first segment's "
                         "directory on through each one's NEXT (as --verify --chain)")
+    p.add_argument("--replay-from", default=None,
+                   help="an exact (version 3) checkpoint the recorder saved at the end of a row of this trace: "
+                        "start there instead of replaying the rows before it (no frames for them; the frames after "
+                        "are those a render from reset draws, so the two can be joined)")
     args = p.parse_args()
 
     import cv2
@@ -60,6 +64,16 @@ def main():
     cams = args.cameras.split(",")
     writer = imageio.get_writer(args.out, fps=args.fps, codec="libx264", quality=7, macro_block_size=8)
     steps = frames = rows = 0
+    skip = 0
+    if args.replay_from:
+        from owb.bench.baselines.guest_dessert_skills_full import GuestSkillsFull
+        from owb.scripts import guest_dessert_checkpoint as ckpt
+
+        snap = ckpt.load(args.replay_from, env, GuestSkillsFull(env))
+        extra = snap.get("extra") or {}
+        skip, steps = int(extra["rows"]), int(extra["steps"])
+        if digest(env) != extra["digest"]:
+            raise SystemExit("the checkpoint's state is not the digest it was saved with")
 
     def frame(label):
         views = []
@@ -81,6 +95,11 @@ def main():
         with contextlib.closing(src) as f:
             for line in f:
                 row = line if args.chain else json.loads(line)
+                if rows < skip:  # before the checkpoint: its state is the end of row `skip`
+                    rows += 1
+                    if rows == skip and row["digest"] != extra["digest"]:
+                        raise SystemExit(f"the checkpoint is not the state after row {skip} of the trace")
+                    continue
                 label = f"{row['i']}: {row['skill']}({row['target'][1]}" + (f", {row['destination'][1]})" if row.get("destination") else ")")
                 for native in row["native"]:
                     env.step(np.array(native, dtype=np.float64))
