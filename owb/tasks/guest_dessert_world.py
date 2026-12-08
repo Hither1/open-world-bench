@@ -462,6 +462,8 @@ TABLE = dict(u=2.4, v=0.0, len_v=1.2, len_u=0.8, top=0.75, slab=0.04, leg=0.05)
 PLACEMAT = dict(along=0.30, across=0.22, inset=0.15, thickness=0.003)
 SEAT_COLOURS = ("teal", "purple", "grey", "white")
 CHAIR = dict(seat=0.42, seat_z=0.45, back_z=0.85, out=0.25)
+# The user removed the chairs on 2026-12-08: the living room has the table and placemats only.
+CHAIRS_ENABLED = False
 
 
 def seats() -> list:
@@ -498,7 +500,7 @@ def _furniture_body(model, name, door, u, v, extra_yaw=0.0):
 
 
 def _living_room(model, door):
-    """Dining table with four placemats, four chairs, a bookcase, a sideboard, a floor lamp and a plant."""
+    """Dining table with four placemats (chairs only if CHAIRS_ENABLED), a bookcase, a sideboard, a floor lamp and a plant."""
     t = TABLE
     bodies = []
     table = _furniture_body(model, "gd_living_table", door, t["u"], t["v"])
@@ -516,7 +518,7 @@ def _living_room(model, door):
     bodies.append(table)
     chairs = []
     c = CHAIR
-    for seat in seats():
+    for seat in (seats() if CHAIRS_ENABLED else ()):
         k = seat["name"][-1]
         fu, fv = seat["facing"]
         yaw = float(np.arctan2(fv, fu))  # chair's local +x faces the table

@@ -174,14 +174,9 @@ def test_scene_has_doors_rooms_and_no_coffee_machine(env):
     assert world.room_at(table, env.room_by_door) == "living room"
 
 
-def test_chairs_do_not_collide_with_the_robot(env):
+def test_no_chairs(env):
     m = env.sim.model
-    robot = {m.body_id2name(b) for b in range(m.nbody)
-             if (m.body_id2name(b) or "").startswith(("robot0_", "mobilebase0_", "gripper0_"))}
-    pairs = {frozenset((m.body_id2name(s >> 16), m.body_id2name(s & 0xFFFF))) for s in m.exclude_signature}
-    for k in range(4):
-        for body in robot:
-            assert frozenset((f"gd_chair_{k}", body)) in pairs
+    assert not any((m.body_id2name(b) or "").startswith("gd_chair_") for b in range(m.nbody))
 
 
 def test_doors_stay_shut_without_a_push(env):
