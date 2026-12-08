@@ -534,6 +534,12 @@ class GuestChef(FullChef):
                 return k
         return None
 
+    def free_slot_of_row(self, k):
+        """Slot k's row partner (k ^ 1) if it is free, else None."""
+        j = k ^ 1
+        xy = self.oven_slot(j)
+        return j if all(np.linalg.norm(self.d.obj_pos(p)[:2] - xy) > 0.06 for p in gprep.TART_PANS) else None
+
     PAN_HEADING = (1.0, 0.0)  # FullChef.pick_pan's hand yaw for the near-wall pinch
 
     def pick_pan(self, back=0.10):
@@ -610,6 +616,14 @@ class GuestChef(FullChef):
             raise Failed("the oven rack is full")
         _, _, top = self.oven_tray()
         self.tray_to(top)
+        # each slot's pan is pinched by its outer wall (left slots by the left wall): if something
+        # tall stands outside that wall and the row's other slot is free, with room outside the
+        # other wall, the pan goes there instead
+        sx = -1.0 if k % 2 == 0 else 1.0
+        if (k ^ 1) == self.free_slot_of_row(k) and not self.side_hand_clear(name, sx) and self.side_hand_clear(name, -sx):
+            d.say(f"{name}: something tall stands outside its {'left' if sx < 0 else 'right'} wall; "
+                  f"slot {k ^ 1} instead of {k}")
+            k = k ^ 1
         if k < 2:
             return self.pan_to_back_slot(name, k)
         if self.MOVE_FULL_SIDE and self.lump_of(name) is not None:
@@ -810,6 +824,29 @@ class GuestChef(FullChef):
         u = (pts[:, 0] - x0) * sx
         sel = (np.abs(pts[:, 1] - p[1]) < 0.045) & (u > -0.002) & (u < self.SIDE_CLEAR + 0.01)
         return not bool(sel.any())
+
+    # the open hand of a side pinch, 20 cm long across its fingers, reaches this far out from the
+    # pinched wall, this far either side of the pan's middle in y, over things this tall
+    SIDE_HAND_X, SIDE_HAND_Y, SIDE_HAND_Z = 0.12, 0.07, 0.045
+
+    def side_hand_clear(self, name, sx):
+        """Does nothing tall (SIDE_HAND_Z over the worktop) stand where the hand comes down for a
+        side pinch of pan `name`'s sx wall? The egg, standing 9 cm out from tart_pan_3's right
+        wall, was pushed over by the hand on its way in (seed-1 segment G2, skill 102), and the
+        fillings then could not pour from it."""
+        d = self.d
+        p = d.obj_pos(name)
+        x0 = p[0] + sx * self.pan_r(name)
+        for n in self.env.objects:
+            q = d.obj_pos(n)
+            if n == name or not (0.85 < q[2] < 1.25 and -0.75 < q[1] < 0.0) or abs(q[0] - x0) > 0.35:
+                continue
+            pts = self.object_points(n)
+            pts = pts[pts[:, 2] > self.COUNTER_Z + self.SIDE_HAND_Z]
+            u = (pts[:, 0] - x0) * sx
+            if np.any((u > -0.01) & (u < self.SIDE_HAND_X) & (np.abs(pts[:, 1] - p[1]) < self.SIDE_HAND_Y)):
+                return False
+        return True
 
     def side_R(self, pitch=None):
         a = np.deg2rad(self.SIDE_PITCH if pitch is None else pitch)

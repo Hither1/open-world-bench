@@ -391,10 +391,10 @@ class ChainRows:
     """The final rows of a trace recorded segment by segment, while it is recorded (--verify
     --follow --chain). Rows of skill i are given out once a row of a later skill is there (the
     rows of the skill in progress may be cut: a segment that stopped at a failed skill is
-    continued from the end of the skill before it). When a directory's summary says it stopped
-    short, the rows go on in the directory its file NEXT names (written by --continue), whose
-    first rows must be the ones given out so far (checked row by row: index, retry, control
-    step, digest and actions); at the end `directory` is the last one, and `check_final()`
+    continued from the end of the skill before it, or earlier). Once a directory has a file
+    NEXT (written by --continue), its rows are given out up to the row the next directory goes
+    on from, and then those of the next directory, whose first rows must be the ones given out
+    so far (checked row by row: index, retry, control step, digest and actions); at the end `directory` is the last one, and `check_final()`
     compares every row of its action log with the rows given out."""
 
     def __init__(self, directory, poll=20.0):
@@ -412,8 +412,36 @@ class ChainRows:
             return [json.loads(x) for x in lines if x.endswith("\n")], None
         return [], None
 
+    def _limit(self):
+        """The rows of this directory that the next one keeps (its NEXT's last segment's first
+        row), if a NEXT is there."""
+        nxt = self.directory / "NEXT"
+        if not nxt.exists():
+            return None, None
+        path = Path(nxt.read_text().strip())
+        if not (path / "manifest.json").exists():
+            return None, None
+        return path, json.loads((path / "manifest.json").read_text())["segments"][-1]["first_row"]
+
     def __iter__(self):
         while True:
+            nxt, limit = self._limit()
+            if nxt is not None:
+                # the next segment goes on from row `limit` of this one: replay up to there, switch
+                rows = trace_rows(self.directory) if not (self.directory / PLAIN).exists() else self._rows()[0]
+                if len(self.given) > limit:
+                    raise RuntimeError(f"{nxt} goes on from row {limit} of {self.directory}, "
+                                       f"but {len(self.given)} rows were replayed already")
+                for k, row in enumerate(rows[:len(self.given)]):
+                    if row_key(row) != self.given[k]:
+                        raise RuntimeError(f"{self.directory}: row {k + 1} differs from the row replayed before")
+                for row in rows[len(self.given):limit]:
+                    self.given.append(row_key(row))
+                    yield row
+                print(f"chain: {self.directory} is continued from its row {limit} in {nxt}", flush=True)
+                self.directory = nxt
+                self.dirs.append(str(nxt))
+                continue
             rows, summary = self._rows()
             for k, row in enumerate(rows[:len(self.given)]):
                 if row_key(row) != self.given[k]:
@@ -428,12 +456,6 @@ class ChainRows:
                 yield row
             if done:
                 return
-            if summary is not None and (self.directory / "NEXT").exists():
-                nxt = Path((self.directory / "NEXT").read_text().strip())
-                print(f"chain: {self.directory} stopped short; going on in {nxt}", flush=True)
-                self.directory = nxt
-                self.dirs.append(str(nxt))
-                continue
             time.sleep(self.poll)
 
     def close(self):
