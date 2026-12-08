@@ -969,6 +969,14 @@ def main():
                        if "guest_dessert" in ev else None)
         write_json(out / "summary.json", summary)
         os.remove(out / PLAIN)
+        if src_manifest is not None and rows_written == len(prefix):
+            # nothing recorded (e.g. --steps at the first skill: a whole copy of a trace that
+            # was stopped, to close it): no new segment
+            manifest["segments"] = manifest["segments"][:-1]
+            manifest["closed_from"] = str(args.cont)
+            last = manifest["segments"][-1]
+            manifest.update(code_commit=last["code_commit"], code_dirty=last["code_dirty"], sources=last["sources"])
+            write_json(out / "manifest.json", manifest)
         print("trace written to", out, flush=True)
 
 
