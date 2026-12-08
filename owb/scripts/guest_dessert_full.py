@@ -300,6 +300,7 @@ class GuestChef(FullChef):
     OVEN_COLS = 0.14  # centre to centre across the rack (4.5 cm between the columns: room for the fingertips)
     OVEN_ROWS = 0.105  # front to back
     BACK_ROW_HEADING = (-1.0, 0.0)  # the hand's yaw for back-row pans (pick_pan)
+    FRONT_ROW_STANCE_Y = -1.20  # (FullChef's pan_to_oven stance)
     BACK_ROW_STANCE_Y = -1.12  # the base this close for the back row (FullChef: -1.20; the arm is 6 cm short there)
     OVEN_EDGE_GAP = 0.015  # the front row's near rim this far behind the tray's front edge
     TRAY_HOOK_X = 0.0  # from the rack's middle: where the fingertips drag and push the tray (between the columns)
@@ -316,6 +317,10 @@ class GuestChef(FullChef):
     # another's rim)
     TART_PAN_SPOTS = {"tart_pan": (1.80, -0.37), "tart_pan_1": (1.945, -0.37),
                       "tart_pan_2": (1.80, -0.535), "tart_pan_3": (1.945, -0.535)}
+    # the flour and sugar bags wait left of the sink, not among the tart pans over the dishwasher
+    # (phase 6 trace D5: the flour stood in the middle of the pans' 2 x 2, and a pan with its
+    # crust, set back on its spot by a side pinch, came down on the bag)
+    BAG_SPOTS = {"flour": (0.38, -0.40), "sugar": (0.52, -0.40)}
     TIP_STAGE_DX = 0.20  # the empty tart pan this far right of the bowl for the crust tip
     TIP_NEAR = 0.32  # a pan this near the bowl is tipped onto where it stands
 
@@ -324,6 +329,7 @@ class GuestChef(FullChef):
             raise TypeError("GuestChef needs a GuestDriver (an EnvView of the environment)")
         super().__init__(driver, usable=usable)
         self.view = driver.env
+        self.SPOTS.update(self.BAG_SPOTS)
         self.VESSELS = ("bowl",) + gprep.SAUCEPANS
         self.HOLD_TOL = dict(self.HOLD_TOL, **{s: self.HOLD_TOL["saucepan"] for s in gprep.SAUCEPANS})
 
@@ -606,6 +612,14 @@ class GuestChef(FullChef):
         self.tray_to(top)
         if k < 2:
             return self.pan_to_back_slot(name, k)
+        if self.MOVE_FULL_SIDE and self.lump_of(name) is not None:
+            # a pan with its crust: by its outer wall, pitched, as the back row (the pinch from
+            # above puts the inner finger on the crust; phase 6 trace)
+            edge, _, _ = self.oven_tray()
+            self.pan_slide_in(name, lambda: self.oven_slot(k), edge[2], self.oven_front_y(), edge[1],
+                              self.FRONT_ROW_STANCE_Y, -1.0 if k == 2 else 1.0)
+            self.check_on_slot(name, k)
+            return k
         self.tart_pan_up(name)
         with self.alias(tart_pan=name):
             xy = self.oven_slot(k)
@@ -1045,6 +1059,10 @@ class GuestChef(FullChef):
         self.tray_to(top)
         if back:
             return self.pan_from_back_slot(name, back[0], spot=spot)
+        if self.MOVE_FULL_SIDE and self.lump_of(name) is not None:
+            k = min((2, 3), key=lambda j: np.linalg.norm(p[:2] - self.oven_slot(j)))
+            return self.pan_slide_out(name, -1.0 if k == 2 else 1.0, self.oven_front_y(), self.FRONT_ROW_STANCE_Y,
+                                      spot=spot)
         heading = (1.0, 0.0)
         with self.alias(tart_pan=name):
             self.home()
