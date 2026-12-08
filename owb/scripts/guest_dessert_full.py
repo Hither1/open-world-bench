@@ -487,13 +487,25 @@ class GuestChef(FullChef):
             raise Failed(f"the {name} is not on the stove")
         return k
 
-    def saucepan_to_counter(self, name, spot=None, gap=0.015, zones=None):
+    # a saucepan coming off the stove for its filling keeps this clear of everything if it can:
+    # set down 1.3 cm from blueberry_4 on zone 2, the blueberry's top grasp then met the cup
+    # wall on every axis and failed twelve times (scout E3, put(<blueberry:4>, saucepan))
+    POT_ROOM = 0.04
+
+    def saucepan_to_counter(self, name, spot=None, gap=0.015, zones=None, roomy=None):
         """Saucepan `name` from the stove (or wherever it stands) to a free place on the counter
-        (`gap` clear around it, in `zones` if given)."""
+        (`gap` clear around it, `roomy` if there is such a place, in `zones` if given)."""
         self.saucepan_up(name)
         if spot is None:
             R = self.d.obj_R(name)
-            spot = self.counter_spot(name, R=R, prefer=(3.70, -0.50), gap=gap, zones=zones)
+            spot = None
+            if roomy is not None:
+                try:
+                    spot = self.counter_spot(name, R=R, prefer=(3.70, -0.50), gap=roomy, zones=zones)
+                except Failed:
+                    spot = None
+            if spot is None:
+                spot = self.counter_spot(name, R=R, prefer=(3.70, -0.50), gap=gap, zones=zones)
             spot = self.cup_xy_of_origin(name, spot)
         self.saucepan_down(name, spot, self.COUNTER_Z, above=0.12)
         self.home()
