@@ -1453,6 +1453,7 @@ class GuestChef(FullChef):
             raise Failed(f"dropped the {name} on the way to the counter (it is at {np.round(d.obj_pos(name), 3)})")
         self.grasp_off = d.obj_pos(name) - d.eef_pos()
         z = self.COUNTER_Z + 0.5 * float(self.env.objects[name].size[2]) + 0.003
+        self.seam_across(name)
         self.place(name, [spot[0], spot[1], z], above=0.06, retreat=(0, 0, 0.10))
         d.wait(5)
         p = d.obj_pos(name)
@@ -1499,6 +1500,30 @@ class GuestChef(FullChef):
         if np.linalg.norm(k[:2] - np.asarray(ks)) > 0.05 or k[2] < 0.85:
             return False  # the knife is not at its rest
         return bool(abs(p[0] - ks[0]) < kh[0] + 0.02 and p[1] < ks[1] + kh[1] + 0.02)
+
+    SEAM_TURN_MIN = np.deg2rad(15.0)
+
+    def seam_across(self, name):
+        """A held strawberry is turned (the wrist, about the vertical) so that it is set down
+        with its seam's normal along y: the knife, which lies along x, then comes down on the
+        seam without turning. A strawberry set down with its seam along x (phase 6 traces R15
+        and R17, strawberry_0) wanted the blade turned 87 deg and the hand 13 cm behind it, out
+        towards the back wall: four tries timed out short of it, and the knife ended on the
+        floor. Sets grasp_R and grasp_off for the turned hand."""
+        if gprep.kind_of(name) != "strawberry" or self.env.prep.cut.get(name):
+            return
+        d = self.d
+        seam = d.obj_R(name)[:, 1]
+        if np.hypot(seam[0], seam[1]) < 0.5:
+            return  # lying on its side: no seam to turn
+        ang = float(np.arctan2(seam[1], seam[0]))
+        turn = (np.pi / 2 - ang + np.pi / 2) % np.pi - np.pi / 2  # to +y or -y, whichever is nearer
+        if abs(turn) < self.SEAM_TURN_MIN:
+            return
+        Rz = axis_rot([0.0, 0.0, 1.0], turn)
+        d.say(f"{name}: turned {np.degrees(turn):+.0f} deg in the hand, its seam across the knife")
+        self.grasp_R = Rz @ self.grasp_R
+        self.grasp_off = Rz @ self.grasp_off
 
     def piece_into(self, name, vessel):
         """The held piece (or half: then `name` is the half's own body) let go over the

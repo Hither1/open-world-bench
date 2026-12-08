@@ -28,6 +28,19 @@ the orders. `--resume FILE` starts from one (with `--start I` to override the ne
 skill with the state digest after it, a manifest with the code commit and source hashes);
 `--verify DIR` replays it in a new environment and writes DIR/verification.json, as in
 the lemon tart.
+
+A trace can be recorded segment by segment: `--trace NEW --continue OLD [--rows N]` copies
+OLD's first N rows and appends the rows it records, starting from either
+- `--resume FILE`, an exact (version 3) checkpoint that a recording saved at the end of row N
+  (its extra holds the row count, control step, digest and latch steps; all are checked), or
+- `--graft FILE`: the N rows are replayed from reset (every row's digest checked), and only
+  the skills' own Python state is taken from FILE, a checkpoint of any version saved after the
+  same skill by the recording of those rows.
+The manifest lists one entry per segment (first row, first skill, control step, code commit,
+dirty flag, source hashes). The code may differ between segments: earlier rows are fixed by
+their logged actions, and since a version 3 restore is bit-identical, the whole trace is the
+same as one continuous run. That is what `--verify` checks: all actions from reset in one new
+process, every row's digest and milestones and every latch.
 """
 from __future__ import annotations
 
@@ -269,6 +282,75 @@ def milestones(env):
     return dict(env.evaluator_state()["milestones"])
 
 
+def trace_rows(directory):
+    """The rows of a trace (gzipped, or the plain file of one still being written or cut short)."""
+    directory = Path(directory)
+    if (directory / ACTIONS).exists():
+        with gzip.open(directory / ACTIONS, "rt") as f:
+            return [json.loads(line) for line in f]
+    with open(directory / PLAIN) as f:
+        return [json.loads(line) for line in f if line.endswith("\n")]
+
+
+def replay_rows(env, rows, say=print, first=0, steps=0, latch_steps=None, latch_digests=None):
+    """Step the logged native actions of `rows[first:]` from the environment's current state (a
+    fresh reset, or the exact state at the end of row `first` - 1, after `steps` control steps
+    and these latches), checking every row's control step, state digest and milestones as
+    --verify does. Returns (control steps, latch steps, latch digests)."""
+    latch_steps, latch_digests = dict(latch_steps or {}), dict(latch_digests or {})
+    t0 = time.time()
+    for k, row in enumerate(rows):
+        if k < first:
+            continue
+        for native in row["native"]:
+            env.step(np.array(native, dtype=np.float64))
+            steps += 1
+            lo = env.tracker.latch_order
+            if len(lo) > len(latch_steps):
+                for m in lo:
+                    if m not in latch_steps:
+                        latch_steps[m] = steps
+                        latch_digests[m] = digest(env)
+        if steps != row["control_step"]:
+            raise RuntimeError(f"row {k + 1}: control step {steps}, recorded {row['control_step']}")
+        if digest(env) != row["digest"]:
+            raise RuntimeError(f"replay diverged by the end of skill {row['i']} (row {k + 1}, step {steps})")
+        if sorted(m for m, v in milestones(env).items() if v) != sorted(row["milestones"]):
+            raise RuntimeError(f"milestones differ after skill {row['i']} (row {k + 1})")
+        if (k + 1) % 10 == 0:
+            say(f"replayed {k + 1} of {len(rows)} rows ({steps} control steps, {time.time() - t0:.0f} s)", flush=True)
+    return steps, latch_steps, latch_digests
+
+
+def graft(path, skills):
+    """The skills' own Python state (the chef's attributes; the driver's goals, step count,
+    latched list and logs) from a checkpoint saved after the same skill by the recording whose
+    actions were just replayed. The simulation and the environment's own state come from the
+    replay, exactly; the checkpoint (of any version, also one that does not restore exactly)
+    only gives the skills what they had in mind. Returns the checkpoint's extra."""
+    import copy
+    import pickle
+
+    with open(path, "rb") as f:
+        snap = pickle.load(f)
+    d = skills.driver
+    steps, grip, goal_pos, goal_R, latched = snap["drv"]
+    d.steps, d.grip, d.latched = steps, grip, list(latched)
+    d.goal_pos, d.goal_R = np.array(goal_pos, float), np.array(goal_R, float)
+    for k, v in snap["chef"].items():
+        setattr(skills.chef, k, copy.deepcopy(v))
+    extra = snap.get("driver_extra", {})
+    if hasattr(d, "said"):
+        d.said = list(extra.get("said", []))
+    for k in ("info", "log"):
+        if extra.get(k) is not None and hasattr(d, k):
+            setattr(d, k, copy.deepcopy(extra[k]))
+    view = getattr(skills, "env", None)
+    if view is not None and hasattr(view, "_cache"):
+        object.__setattr__(view, "_cache", (None, None))
+    return snap.get("extra", {})
+
+
 PLAIN = "actions.jsonl"  # written row by row (flushed) while recording; gzipped to ACTIONS at the end
 
 
@@ -423,6 +505,17 @@ def main():
     p.add_argument("--stop-on-fail", action="store_true", help="Stop at the first skill that still fails after retries")
     p.add_argument("--no-offscreen", action="store_true", help="Build without the offscreen renderer (no GPU)")
     p.add_argument("--trace", default=None, help="Directory: record a reference trace from reset")
+    p.add_argument("--continue", dest="cont", default=None,
+                   help="With --trace: an earlier trace to go on from. Its first --rows rows are copied as they are, "
+                        "and the new rows appended (one more segment in the manifest). Start from --resume (an exact "
+                        "checkpoint saved at the end of the last kept row) or --graft")
+    p.add_argument("--rows", type=int, default=None, help="With --continue: the rows kept (default all)")
+    p.add_argument("--graft", default=None,
+                   help="With --continue: replay the kept rows from reset, then take the skills' own state from this "
+                        "checkpoint, saved after the same skill by the recording of those rows (any version)")
+    p.add_argument("--replay-from", default=None,
+                   help="With --graft: an exact (version 3) checkpoint of the state at the end of one of the kept rows "
+                        "(found by its digest), saved while replaying them: the replay goes on from there")
     p.add_argument("--verify", default=None, help="Directory of a trace: replay it and write verification.json")
     p.add_argument("--follow", action="store_true", help="With --verify: replay a trace while it is being recorded")
     p.add_argument("--verbose", action="store_true")
@@ -430,8 +523,14 @@ def main():
     if args.verify:
         print(json.dumps(verify_trace(args.verify, offscreen=not args.no_offscreen, follow=args.follow), indent=2), flush=True)
         return
-    if args.trace and args.resume:
-        p.error("--trace records a run from reset: no --resume")
+    if args.trace and args.resume and not args.cont:
+        p.error("--trace records a run from reset: no --resume (go on from a trace with --continue)")
+    if (args.rows is not None or args.graft) and not args.cont:
+        p.error("--rows and --graft go with --continue")
+    if args.cont and (not args.trace or bool(args.graft) == bool(args.resume)):
+        p.error("--continue needs --trace (a new directory) and one of --resume, --graft")
+    if args.cont and Path(args.cont).resolve() == Path(args.trace).resolve():
+        p.error("--continue: write the continued trace to a new directory")
     env = make_env(args.seed, offscreen=not args.no_offscreen)
     skills = GuestSkillsFull(env, verbose=args.verbose)
     senses = ltm.Senses(skills.env, ltm.Control(env))
@@ -442,7 +541,61 @@ def main():
           json.dumps(meta["guest_dessert_doors"]), flush=True)
     oracle = Oracle(env, skills, args)
     start = 0
-    if args.resume:
+    initial = digest(env)
+    prefix, src_manifest = [], None
+    pre_steps, pre_latch, pre_latch_digests = 0, None, None
+    if args.cont:
+        src_manifest = json.loads((Path(args.cont) / "manifest.json").read_text())
+        rows_all = trace_rows(args.cont)
+        prefix = rows_all[:len(rows_all) if args.rows is None else args.rows]
+        if not prefix:
+            raise SystemExit("--continue: no rows to keep (record from reset instead)")
+        if initial != src_manifest["initial_digest"] or src_manifest["seed"] != args.seed:
+            raise SystemExit("--continue: this environment does not reset to the trace's initial state "
+                             "(seed, or --no-offscreen as recorded?)")
+        last = prefix[-1]
+        print(f"continuing {args.cont}: {len(prefix)} of {len(rows_all)} rows kept, the last after skill {last['i']} "
+              f"(control step {last['control_step']})", flush=True)
+        if args.graft:
+            t0 = time.time()
+            first, s0, l0, d0 = 0, 0, {}, {}
+            if args.replay_from:
+                # an exact checkpoint taken while replaying these rows: go on from there
+                ckpt.load(args.replay_from, env, skills)
+                now = digest(env)
+                hit = [k for k, r in enumerate(prefix) if r["digest"] == now]
+                if not hit:
+                    raise SystemExit(f"--replay-from: the state of {args.replay_from} is not at the end of a kept row")
+                first, s0 = hit[-1] + 1, prefix[hit[-1]]["control_step"]
+                # the latches before it, from the earlier recording's summary (their steps and digests)
+                src_summary = json.loads((Path(args.cont) / "summary.json").read_text())
+                l0 = {k: v for k, v in src_summary["latch_steps"].items() if v is not None and v <= s0}
+                d0 = {k: src_summary["latch_digests"][k] for k in l0}
+                if sorted(l0) != sorted(env.tracker.latch_order):
+                    raise SystemExit("--replay-from: the latches at the checkpoint differ from the summary's")
+                print(f"replay from {args.replay_from}: the state after row {first - 1} (step {s0})", flush=True)
+            pre_steps, pre_latch, pre_latch_digests = replay_rows(env, prefix, first=first, steps=s0,
+                                                                  latch_steps=l0, latch_digests=d0)
+            print(f"replayed the kept rows in {time.time() - t0:.0f} s", flush=True)
+            extra = graft(args.graft, skills)
+            if extra.get("next") != last["i"] + 1:
+                raise SystemExit(f"--graft: the checkpoint is before skill {extra.get('next')}, the kept rows end "
+                                 f"after skill {last['i']}")
+            print(f"grafted the skills' state from {args.graft} (driver steps {skills.driver.steps}, "
+                  f"replayed {pre_steps})", flush=True)
+        else:
+            extra = ckpt.load(args.resume, env, skills).get("extra", {})
+            if digest(env) != last["digest"] or extra.get("steps") != last["control_step"]:
+                raise SystemExit("--resume: the checkpoint is not the state at the end of the last kept row")
+            pre_steps, pre_latch = last["control_step"], dict(extra["latch_steps"])
+            pre_latch_digests = dict(extra["latch_digests"])
+        if sorted(pre_latch) != sorted(env.tracker.latch_order):
+            raise SystemExit(f"latched {sorted(env.tracker.latch_order)}, the latch steps know {sorted(pre_latch)}")
+        oracle.orders = extra.get("orders")
+        oracle.punnet = extra.get("punnet", oracle.punnet)
+        oracle.reads = extra.get("reads", [])
+        start = extra["next"]
+    elif args.resume:
         snap = ckpt.load(args.resume, env, skills)
         extra = snap.get("extra", {})
         oracle.orders = extra.get("orders")
@@ -450,13 +603,16 @@ def main():
         oracle.reads = extra.get("reads", [])
         start = extra.get("next", 0) if args.start is None else args.start
         print(f"resumed {args.resume}: next skill {start}, milestones {sum(milestones(env).values())}", flush=True)
-    steps = 0
+    steps = pre_steps
     raw = env.step
     natives = []
-    initial = digest(env)
+    rows_written = len(prefix)
 
-    latch_steps = {k: None for k in env.tracker.latch_order}  # (latched before a resume: step unknown)
-    latch_digests = {}
+    if pre_latch is not None:
+        latch_steps, latch_digests = dict(pre_latch), dict(pre_latch_digests)
+    else:
+        latch_steps = {k: None for k in env.tracker.latch_order}  # (latched before a resume: step unknown)
+        latch_digests = {}
 
     def counted(a):
         nonlocal steps
@@ -490,17 +646,44 @@ def main():
                         initial_digest=initial, code_commit=commit, code_dirty=dirty,
                         sources={q: sha(ROOT / q) for q in TRACE_SOURCES}, actions_file=ACTIONS,
                         recorded_utc=datetime.now(timezone.utc).isoformat())
+        now = dict(code_commit=commit, code_dirty=dirty, sources=manifest["sources"], recorded_utc=manifest["recorded_utc"])
+        if src_manifest is None:
+            manifest["segments"] = [dict(first_row=0, first_skill=0, control_step=0, start="reset", **now)]
+        else:
+            # rows before a segment's first row are fixed by their logged actions: a later
+            # segment's code may differ (fixes for later skills); --verify replays all from reset
+            segs = src_manifest.get("segments") or [dict(
+                first_row=0, first_skill=0, control_step=0, start="reset", code_commit=src_manifest.get("code_commit"),
+                code_dirty=src_manifest.get("code_dirty"), sources=src_manifest.get("sources"),
+                recorded_utc=src_manifest.get("recorded_utc"))]
+            segs = [s for s in segs if s["first_row"] < len(prefix)]
+            how = (f"replayed rows 0-{len(prefix) - 1} from reset"
+                   + (f" (from row {first} on, after the exact checkpoint {args.replay_from})" if args.replay_from else "")
+                   + f", the skills' state grafted from {args.graft}"
+                   if args.graft else f"exact checkpoint {args.resume} (the state at the end of row {len(prefix) - 1})")
+            segs.append(dict(first_row=len(prefix), first_skill=start, control_step=pre_steps, start=how,
+                             continued_from=str(args.cont), **now))
+            manifest.update(recorded_utc=segs[0]["recorded_utc"], continued_utc=now["recorded_utc"], segments=segs)
+            if src_manifest.get("retries_per_skill") != args.retries:
+                manifest["retries_per_skill"] = [src_manifest.get("retries_per_skill"), args.retries]
         write_json(out / "manifest.json", manifest)
         stream = open(out / PLAIN, "w")
+        for row in prefix:
+            stream.write(json.dumps(row, allow_nan=False) + "\n")
+        stream.flush()
     if args.save_states:
         os.makedirs(args.save_states, exist_ok=True)
 
     def extra(nxt):
-        return dict(next=nxt, orders=oracle.orders, punnet=oracle.punnet, reads=oracle.reads, seed=args.seed)
+        return dict(next=nxt, orders=oracle.orders, punnet=oracle.punnet, reads=oracle.reads, seed=args.seed,
+                    rows=rows_written, steps=steps, digest=digest(env), latch_steps=dict(latch_steps),
+                    latch_digests=dict(latch_digests))
 
     def record(i, retry, skill, target, dest, direction, said):
+        nonlocal rows_written
         if stream is None:
             return
+        rows_written += 1
         done = [k for k, v in milestones(env).items() if v]
         stream.write(json.dumps(dict(i=i, retry=retry, skill=skill, target=list(target), destination=list(dest) if dest else None,
                                      direction=direction, feedback=said, error=skills.last_error, control_step=steps,
