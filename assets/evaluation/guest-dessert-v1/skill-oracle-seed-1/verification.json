@@ -1,0 +1,24 @@
+{
+  "verified": true,
+  "seed": 1,
+  "code_commit": "02fa2882b186c209298bf7fe71ed05b6a2c08759",
+  "actions_sha256": "24c13fc24c2f77a6eee9656a70c0aece703ca908b65310dfef3573f90b7a6c4c",
+  "success": false,
+  "checked_rows": 92,
+  "checked_control_steps": 56747,
+  "checked_state_digests": true,
+  "checked_milestones_per_skill": true,
+  "latch_steps": {
+    "living_room_found": 241,
+    "cards_read": 2529,
+    "back_in_kitchen": 3036,
+    "recipe_stowed": 3949,
+    "tools_out": 15883
+  },
+  "checked_latch_digests": true,
+  "final_digest": "520612dad47f342b6340d347a40499f768e5ab10a1894724d85253d3d80e0467",
+  "milestones_completed": 5,
+  "milestones_required": 30,
+  "replayed_utc": "2026-12-08T10:03:25.133489+00:00",
+  "scope": "Feasibility and deterministic replay of the scripted skill oracle; not evidence of learned planning or memory"
+}

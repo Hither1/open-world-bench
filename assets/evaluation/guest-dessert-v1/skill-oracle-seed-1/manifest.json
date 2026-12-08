@@ -1,0 +1,82 @@
+{
+  "task": "guest_dessert",
+  "milestones_required": 30,
+  "seed": 1,
+  "policy": "scripted skill oracle (owb.scripts.guest_dessert_skill_oracle)",
+  "retries_per_skill": 4,
+  "target_visibility": "bypassed (execution only)",
+  "environment": {
+    "cls": "owb.tasks.guest_dessert_env.GuestDessert",
+    "seed": 1,
+    "horizon": 250000,
+    "renderer": "mujoco",
+    "has_offscreen_renderer": false
+  },
+  "environment_horizon": 250000,
+  "homes": {
+    "butter": "fridge",
+    "egg": "fridge",
+    "lemon": "fridge",
+    "bowl": "dishwasher",
+    "flour": "cab_main_main_group",
+    "sugar": "cab_1_main_group",
+    "recipe_card": "stack_4_main_group_2",
+    "knife": "stack_1_main_group_2",
+    "whisk": "stack_1_main_group_3",
+    "saucepan": "stack_1_main_group_4",
+    "tart_pan": "stack_1_main_group_4"
+  },
+  "knob_order": [
+    "function",
+    "time",
+    "temperature"
+  ],
+  "doors": {
+    "door_left": "storeroom",
+    "door_front": "bedroom",
+    "door_right": "living room"
+  },
+  "guests": {
+    "seat_0": {
+      "name": "Kenji",
+      "kind": "blueberry"
+    },
+    "seat_1": {
+      "name": "Ana",
+      "kind": "strawberry"
+    },
+    "seat_2": {
+      "name": "Chloe",
+      "kind": "lemon"
+    },
+    "seat_3": {
+      "name": "Felix",
+      "kind": "strawberry"
+    }
+  },
+  "action_dim": 12,
+  "control_hz": 20.0,
+  "initial_digest": "b1486f7ffa208257284c8b83394f4bf784fe7fac661153fdd6a6548aa0bddd02",
+  "code_commit": "02fa2882b186c209298bf7fe71ed05b6a2c08759",
+  "code_dirty": false,
+  "sources": {
+    "owb/tasks/guest_dessert_env.py": "b0ac20542288471702ddb28f5b017302bc84e1bf48bcb3039471e4dd1dfe3298",
+    "owb/tasks/guest_dessert_flow.py": "8ae3e4e359b52613e4215fcd61de8437ab306742586fde8e0325dade17486e8f",
+    "owb/tasks/guest_dessert_mix.py": "3d3d04b63e1aedfdacfaed5ca6ba29c547c5a8f7ee31bb8da72202e5a863c3e2",
+    "owb/tasks/guest_dessert_prep.py": "2353107a74c40a6ad8b2eadc27fe10e02c3910e8f2510606c05937df201aa236",
+    "owb/tasks/guest_dessert_world.py": "1ab8b816e2729a8390cbd31a7ae868d63e1ef0f7affaa6872737d12fc944062c",
+    "owb/bench/baselines/guest_dessert_skills.py": "d938f5b5fb4597bcd45cd72e463918b6115424868088813c3b326a9e36b914aa",
+    "owb/bench/baselines/guest_dessert_skills_full.py": "820584b26c5e18fbf1db3378c91b93e137b9e65ea628f1dae92214a08c38b058",
+    "owb/scripts/guest_dessert_full.py": "ba5475e28b820d12e6b6746925568f8bf6469b4e67a7bfadf543bfc7f5e979cc",
+    "owb/scripts/guest_dessert_nav.py": "df34d62cc069e6710257a9fdb455a899a8acaf17e17d20b800cce5b6d849209f",
+    "owb/scripts/guest_dessert_checkpoint.py": "70268a0ef0ca237ec422bb627b8c5835abf0b20861dceb36326864ebb07e7f66",
+    "owb/scripts/guest_dessert_skill_oracle.py": "334bdf8bc44e8f4dc2a7346938e5341bc72341fe6200e58d240d2982b2c29524",
+    "owb/tasks/lemon_tart_env.py": "b420c056503d106304e3df1b456acb7255eb751fcb70b176975ae8d9030d2c8d",
+    "owb/tasks/lemon_tart_flow.py": "8f10dfc181b55d1f10b506d5c32a9e43daca72d77061ffc9b7bf875f672776d3",
+    "owb/bench/baselines/lemon_tart_skills.py": "729ba4cdc64c44ab3bb881ee0cc10166e4044f2fc89e08d277f4a6b7c6a40570",
+    "owb/scripts/lemon_tart_full.py": "173ad49f281b8250eb221218962a3c3bffc0f589879233d5595e5bace78d7078",
+    "owb/scripts/lemon_tart_reference.py": "68045db94833e5b99c5efa0605ce48d61bb509abb394ac94729b648c71648a6f"
+  },
+  "actions_file": "actions.jsonl.gz",
+  "recorded_utc": "2026-12-08T08:49:53.422029+00:00"
+}

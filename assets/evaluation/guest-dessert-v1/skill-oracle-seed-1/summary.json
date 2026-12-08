@@ -1,0 +1,177 @@
+{
+  "seed": 1,
+  "success": false,
+  "stopped_before_skill": null,
+  "stopped_at_failure": {
+    "i": 86,
+    "skill": "cut",
+    "target": [
+      "item",
+      "strawberry_0"
+    ],
+    "error": "Failed: the knife is not on the counter: it is at [ 3.65  -0.661  0.011]"
+  },
+  "milestones": {
+    "living_room_found": true,
+    "cards_read": true,
+    "back_in_kitchen": true,
+    "recipe_stowed": true,
+    "ingredients_out": false,
+    "tools_out": true,
+    "butter_cut": false,
+    "fruit_cut": false,
+    "crusts_in_pans": false,
+    "crusts_loaded": false,
+    "crusts_baked": false,
+    "knobs_zeroed": false,
+    "crusts_out": false,
+    "fillings_mixed": false,
+    "fillings_cooking": false,
+    "fillings_off_stove": false,
+    "food_chilled": false,
+    "ingredients_restored": false,
+    "tools_washed": false,
+    "tools_restored": false,
+    "food_out": false,
+    "tarts_filled": false,
+    "tarts_loaded": false,
+    "tarts_baked": false,
+    "knobs_zeroed_again": false,
+    "tarts_out": false,
+    "saucepans_washed": false,
+    "saucepans_restored": false,
+    "living_room_returned": false,
+    "tarts_served": false
+  },
+  "milestones_completed": 5,
+  "milestones_required": 30,
+  "control_steps": 56747,
+  "simulated_seconds": 2837.8499999467176,
+  "latch_steps": {
+    "living_room_found": 241,
+    "cards_read": 2529,
+    "back_in_kitchen": 3036,
+    "recipe_stowed": 3949,
+    "tools_out": 15883
+  },
+  "latch_digests": {
+    "living_room_found": "f1cbe1a11c482c4211bfe17a54ff3dc8b8eb1a50ca1f7592420d13752e93b96e",
+    "cards_read": "c4a02b315c015b62dda7060cf91842457af61cec2fa0ef11f80ff6a360e16dda",
+    "back_in_kitchen": "2fdecb5d3bba9773cd05e71a9f6a8c5f67745718ec40d687b099876c82ad35a5",
+    "recipe_stowed": "e37bede06edf8c9d0810ab53db194057aac374d2353bac74e577947fc6c64f7e",
+    "tools_out": "0b015187e371202c2fbf44b8d22db2848d3a3de05b5123873648984e61b0a1e9"
+  },
+  "final_digest": "520612dad47f342b6340d347a40499f768e5ab10a1894724d85253d3d80e0467",
+  "actions_sha256": "24c13fc24c2f77a6eee9656a70c0aece703ca908b65310dfef3573f90b7a6c4c",
+  "orders": {
+    "seat_0": "blueberry",
+    "seat_1": "strawberry",
+    "seat_2": "lemon",
+    "seat_3": "strawberry"
+  },
+  "scores": {
+    "fruit_counts": {
+      "needed": {
+        "lemon": 1,
+        "strawberry": 4,
+        "blueberry": 5
+      },
+      "taken_at_first_use": {
+        "lemon": 1,
+        "strawberry": 1,
+        "blueberry": null
+      },
+      "taken_total": {
+        "lemon": 1,
+        "strawberry": 3,
+        "blueberry": 0
+      },
+      "taken_total_provisional": true,
+      "over": {
+        "lemon": 0,
+        "strawberry": 0,
+        "blueberry": null
+      },
+      "under": {
+        "lemon": 0,
+        "strawberry": 3,
+        "blueberry": null
+      },
+      "over_total": {
+        "lemon": 0,
+        "strawberry": 0,
+        "blueberry": 0
+      },
+      "under_total": {
+        "lemon": 0,
+        "strawberry": 1,
+        "blueberry": 5
+      },
+      "exact_total": null,
+      "exact_at_first_use": null,
+      "count_penalty": null,
+      "staged": {
+        "lemon": true,
+        "strawberry": false,
+        "blueberry": null
+      },
+      "refetches": {
+        "lemon": 0,
+        "strawberry": 2,
+        "blueberry": 0
+      },
+      "taken_before_cards": {
+        "lemon": 0,
+        "strawberry": 0,
+        "blueberry": 0
+      },
+      "first_use": {
+        "lemon": {
+          "step": 49892,
+          "time": 2495.0999999548226,
+          "decision": null
+        },
+        "strawberry": {
+          "step": 51252,
+          "time": 2563.0999999532146,
+          "decision": null
+        }
+      },
+      "delay_since_cards": {
+        "steps": 47324,
+        "seconds": 2366.2,
+        "decisions": null
+      },
+      "recipe_reads_before_fetch": 1,
+      "cards_left_room": [],
+      "wm_window": null,
+      "wm_valid": true
+    },
+    "door_return": {
+      "first_door": null,
+      "first_door_correct": null,
+      "before_tarts_out": null,
+      "entered_through_open_door": false,
+      "wrong_opens": 0,
+      "wrong_opens_later_trips": 0,
+      "serving_trips": 0,
+      "delay": null,
+      "delay_since_living_room": null
+    },
+    "seat_binding": {
+      "correct": 0,
+      "first_placement": {},
+      "first_placement_correct_count": 0,
+      "chance": 1.5,
+      "orders": {
+        "seat_0": "blueberry",
+        "seat_1": "strawberry",
+        "seat_2": "lemon",
+        "seat_3": "strawberry"
+      },
+      "pan_kind": {},
+      "moves": 0,
+      "delay": null
+    }
+  }
+}
