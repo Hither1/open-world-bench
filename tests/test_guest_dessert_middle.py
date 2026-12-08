@@ -162,3 +162,41 @@ def test_make_env_default_is_the_middle_interface():
         assert native.config.max_steps == 75000
     finally:
         native.close()
+
+
+def test_tip_stacks_on_a_lump_already_in_the_pan():
+    """A second tip into one tart pan (or a filling onto an unbaked dough) lands on top of the lump
+    already there, never inside it."""
+    from owb.tasks import guest_dessert_mix as mix
+    from owb.tasks.guest_dessert_bench import GuestDessertBenchEnv, GuestDessertConfig
+    b = GuestDessertBenchEnv(GuestDessertConfig(seed=1, width=32, height=24))
+    try:
+        b.reset()
+        ui, env = b.middle, b.env
+        pan = "tart_pan"
+        pt = np.asarray(ui.counter_point(), float)
+        _, R = ui.obj_pose(pan)
+        ui.move_with_contents(pan, np.array([pt[0], pt[1], pt[2] + 0.03]), gdi.rz(gdi.yaw_of(R)))
+        for _ in range(3):
+            _step(b)
+        assert ui.is_out(pan)
+        p, _ = ui.obj_pose(pan)
+        env.mixer._lump_live("dough_0", True)  # a dough already in the pan
+        ui.write_free("dough_0_joint", p + np.array([0.0, 0.0, 0.012]), np.eye(3))
+        env.mixer._lump_live("dough_1", True)  # and one in the bowl
+        bp, bR = ui.obj_pose("bowl")
+        joint = env.prep._free_joint("bowl")
+        env.mixer._lump_into("dough_1", "bowl")
+        env.sim.forward()
+        ui.sense(fresh=True)
+        ui.attach(("item", "bowl"), "bowl", joint, ui._jbody(joint))
+        assert any(f[0] == "dough_1_joint" for f in ui.held["free"])
+        ui._do_tip(("item", pan), 0)
+        z0, z1 = ui.lump_centre("dough_0")[2], ui.lump_centre("dough_1")[2]
+        assert z1 >= z0 + 2 * mix.LUMP_HALF  # on top of it
+        col = {env.sim.model.geom_name2id(f"dough_{k}_col") for k in (0, 1)}
+        d = env.sim.data
+        assert not any({int(d.contact[i].geom1), int(d.contact[i].geom2)} == col and d.contact[i].dist < -0.001
+                       for i in range(d.ncon))
+    finally:
+        b.close()

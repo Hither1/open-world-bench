@@ -718,8 +718,16 @@ class GuestMiddleInterface(MiddleInterface):
             raise Refusal(NOTHING_POURS)
         pan = key[1]
         p, R = self.obj_pose(pan)
-        for k, lump in enumerate(lumps):
-            self.write_free(f"{lump}_joint", p + np.array([0.0, 0.0, 0.012 + 0.02 * k]), np.eye(3))
+        # on the pan's floor, or stacked on what already lies in it (a lump tipped onto an
+        # unbaked dough, or a second tip): never written into another lump
+        z = p[2] + 0.012 - mix.LUMP_HALF
+        for lump in mix.LUMPS:
+            c = self.lump_centre(lump)
+            if lump not in lumps and c[2] > -1.0 and np.linalg.norm(c[:2] - p[:2]) < _g().TART_PAN_RADIUS + mix.LUMP_RADIUS:
+                z = max(z, c[2] + mix.LUMP_HALF + 0.001)
+        for lump in lumps:
+            self.write_free(f"{lump}_joint", np.array([p[0], p[1], z + mix.LUMP_HALF]), np.eye(3))
+            z += 2 * mix.LUMP_HALF + 0.001
         self.drop_content(lambda e: not (e[0] == "free" and e[1][:-6] in lumps))
         self.sim.forward()
 
