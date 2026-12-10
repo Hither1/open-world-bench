@@ -92,72 +92,92 @@ does nothing for it except keep its carry and pins consistent with what the env 
 8. **The fridge drawer** (the punnets) is a drawer target (open/close); fruit is taken piece by
    piece. A fruit can be put straight into a saucepan.
 
-## Status (2026-12-08, work in progress)
+## Status (2026-12-10: seed-1 reference recorded and verified, 30/30)
 
 Built (branch `yirantao/guest-middle`):
 - `owb/bench/baselines/guest_dessert_interact.py`: `GuestMiddleInterface(MiddleInterface)` and its
   targets (`GuestTargetsFull`'s ids plus "counter"), the generalisations above. The lemon module gained
   only construction hooks (`_helpers`, `_make_targets`, `_make_diagnostics`) and a `gripper`
   attribute (default "open"); the lemon tart's behaviour is unchanged (seed-1 middle trace re-verified
-  after the change, see the commit message).
+  after that change; nothing in the lemon module changed since).
 - `GuestDessertConfig(interface="middle")` is the default; `interface="native"` keeps the 12-D
-  control and its 75,000-decision budget (`NATIVE_MAX_STEPS`). `GuestDessertBenchEnv._step_middle`
-  (no camera observable: the guest renders after the decision); `make_env` gives target/option
-  controls through the lemon adapter.
+  control and its 75,000-decision budget (`NATIVE_MAX_STEPS`, `tasks.GUEST_DESSERT_NATIVE_BUDGET`).
 - `owb/scripts/guest_dessert_middle_oracle.py`: `GuestOracle(lemon Oracle)`, stages `rooms` ...
-  `serve`, `--trace/--verify/--save-states/--resume`; verify checks every call's digest, decisions,
-  control steps and milestones, and every latch's call, decision, control step and digest.
-- `tests/test_guest_dessert_middle.py` (10 pass, the trace test skips until the trace exists).
-- Model runner: `owb/scripts/guest_dessert_model.py` has `--interface middle` (the default,
-  `GuestMiddlePolicy` with `MIDDLE_GUIDE`, the lemon repeat rule, replay through a fresh
-  `GuestMiddleInterface`). While `gdi.BUDGET` is unset, a middle run with a model transport is
-  refused; `--transport scripted` runs it on the provisional task budget (labelled in config.json).
+  `serve`, `--trace/--verify/--save-states/--resume/--start-stage/--stop-after`.
+- Model runner `owb/scripts/guest_dessert_model.py --interface middle` (default) runs on the budgets
+  below with every transport (the scripted-only refusal is gone; the budgets are enforced).
+- `owb/scripts/guest_dessert_middle_video.py`: replay of the recorded actions only, in a fresh env,
+  digest checked after every call.
 
-Review fixes (2026-12-08, after 1821a21): a carried flour, sugar or egg container lost all its
-grains (grain sleep's (0, 0) contact flags saved at take, restored at the put after the carry had
-woken them: they fell through the world, and every later pour was refused). `attach` now wakes the
-grains in place first, and `prep.keep_awake` (the held container) keeps grain sleep off a carry.
-`tip` stacks on a lump already in the pan instead of writing into it.
+**Reference traces** (`assets/evaluation/guest-dessert-middle-v1/`), one continuous run from reset each:
 
-Checked on seed 1 so far (oracle; rooms .. tools in one run from reset, ingredients resumed from
-that prefix): the door search, the four cards
-(read through real pad contacts, put back with `moved` 0.0), `living_room_found`, `cards_read`,
-`back_in_kitchen`, `recipe_stowed`; the tools stage moved knife, whisk, the four saucepans (all four
-onto the stovetop row) and the tart pans to the counter; after the grain fix the ingredients stage
-runs through (every pour moves a dose; `ingredients_out` latches at call 885, decision 1627, control
-step 8444; prefix saved in `runs/gmo/s3`, digest f7da68112e42). Milestones latched: 6 of 30
-(`living_room_found`, `cards_read`, `back_in_kitchen`, `recipe_stowed`, `tools_out`,
-`ingredients_out`). The cut stage then stops at call 897: after cutting one butter, `cut butter_2`
-is refused "it has to be out on a worktop" (`runs/gmo/run3.log`); not investigated yet. Rules seen working: room door open away from
-the robot (-1.5 rad), pinch read, put(seat) for cards, put(stove) row, drawers.
+| seed | calls | decisions | base / interactions | control steps | simulated s | milestones | verify |
+|---|---|---|---|---|---|---|---|
+| 1 | 2950 | 5494 | 5092 / 402 | 28,693 | 1435.2 | 30/30, success | verified (2950 calls, 30 latches, final digest f13a76cf) |
+| 7 | 2941 | 5597 | 5211 / 386 | 28,849 | 1443.0 | 30/30, success | verified (2941 calls, final digest f41c85ec) |
 
-Not done yet: the rest of the seed-1 trace (ingredients onward), `--verify` at 30/30, the budgets
-(`gdi.BUDGET` is still None; the task's `max_steps` is still the provisional 75,000), the video
-(`guest_dessert_middle_video.py`), the checkpoint bank for the middle trace.
+`--verify` replays `actions.jsonl.gz` from reset through `owb.make_env` in a fresh process and checks
+every call's digest, decisions, control steps and milestones, every latch's call, decision, control
+step and digest, and the final digest. Seed 1: 0 refusals, 1 bumper stop, max repeat 27, max robot
+penetration 4.3 mm, 0 unstable steps; wall 1889 s to record. Evaluator (seed 1): success; fruit
+`exact_total` true (lemon 1, strawberry 4, blueberry 5 = the need; `exact_at_first_use` false);
+seat binding 4/4 correct, all first placements, no moves; door return: first door the living room
+(`door_right`), 0 wrong opens; `fillings_match_orders` true; restore opens 3, 0 wrong.
+Seed 7 ran the same oracle unchanged (not seed-specific): fruit exact_total true (lemon 1, strawberry 2,
+blueberry 5), seats 4/4 first time, first door the living room (`door_front`), 0 wrong opens.
+Video: `videos/guest-dessert/middle/guest-dessert-middle-seed-1.mp4` (replay of the recorded actions
+only, digest checked after every call; a frame every 10 control steps at 20 fps, 10x, 146 s, 18.6 MB).
+
+**Budgets** (`guest_dessert_interact.BUDGET`, twice the larger of seeds 1 and 7, as the lemon tart's):
+5900 calls, 11,194 decisions (= the task's `max_steps`, `owb/bench/tasks.py`, core-v1), 57,698
+control steps, wall 141,600 s (24 s a call, a safety cap that does not bind before the calls).
+The two trace manifests were written before `BUDGET` was set (their `budget` field was filled in
+afterwards, `budget_note`); the actions, digests and summaries are the recorded ones.
+
+What the stages after `ingredients` needed (2026-12-10):
+- *Interface* (a rule refused something legitimate or broke): (1) `contents()` of a taken half_b
+  (`butter_half_b`) looked up a cut flag only whole pieces have (KeyError at the first crust);
+  (2) put on the oven rack: the generic packer put two tart pans diagonally and found the back row
+  never flat (rays from the box top hit the oven's front frame, under which the back of the
+  drawn-out rack stays), so only two or three pans fitted; the rack's corners now come first,
+  probed from just above the pan (`_slot_candidates`, oven only); (3) put a piece into a cup: the
+  piece's bottom, not its centre, has to be inside the rim, so a lemon half stacks on the butter
+  half in the shallow (4.5 cm) saucepan. The lemon module is untouched.
+- *Oracle*: the arm swept `butter_2` over on the counter while driving (call 831): a piece not
+  upright is taken and put back before it is cut (the cut rule asks for it upright on a worktop,
+  as the lemon's); a stance whose way in the bumper blocks gives way to the next; the dishwasher
+  rack takes two saucepans, so two washes (washed = shut in the dishwasher), each batch straight
+  home; the break shut the living-room door, so it is opened with the hand empty before serving.
+
+Stage costs (seed 1, calls): rooms 139, recipe 15, tools 258, ingredients 473, cut 50, crusts 425,
+bake_crusts 184, fillings 311, off_stove 35, before_break 284, afternoon_out 115, fill_tarts 23,
+bake_tarts 183, saucepans 177, serve 278.
 
 Living-room driving (oracle only, not a rule): the base turns only at a station on the open floor
 between the doorway and the table, then slides (holonomic base) along side lanes probed clear with
 6 cm to spare; turning beside the table or the walls hits them. Planning probes put the base at the
 exact pose (Newton steps): one linear step is wrong for a large turn.
 
+Open: a checkpoint bank for the middle trace (index at the first call after each latch, v3 state
+pkls; not built: usage limit); more seeds (19, 23); model pilots (none run in this phase).
+
 ## Continue
 
     cd ~/long-horizon/owb-wt-guest-middle
+    # verify a trace (fresh process; writes verification.json)
     MUJOCO_GL=egl PYTHONPATH=. ~/miniforge3/envs/robocasa/bin/python -m owb.scripts.guest_dessert_middle_oracle \
-        --seed 1 --save-states runs/gmo/s1 --stop-after ingredients      # development, per stage
-    # resume a stage from the saved prefix (exact replay):
-    ...guest_dessert_middle_oracle --seed 1 --resume runs/gmo/s1 --start-stage ingredients --save-states runs/gmo/s2
-    # next (after the grain fix): the cut stage from the saved ingredients prefix
-    ...guest_dessert_middle_oracle --seed 1 --resume runs/gmo/s3 --start-stage cut --save-states runs/gmo/s4
-    # final: one run from reset, then replay
-    ...guest_dessert_middle_oracle --seed 1 --trace assets/evaluation/guest-dessert-middle-v1/middle-oracle-seed-1
+        --verify assets/evaluation/guest-dessert-middle-v1/middle-oracle-seed-1
+    # record another seed (from reset; verifies at the end)
+    ...guest_dessert_middle_oracle --seed 19 --trace assets/evaluation/guest-dessert-middle-v1/middle-oracle-seed-19
+    # development: save the action prefix per stage, resume a stage from it (exact replay)
+    ...guest_dessert_middle_oracle --seed 1 --save-states runs/gmo/s1 --stop-after ingredients
+    ...guest_dessert_middle_oracle --seed 1 --resume runs/gmo/s1 --start-stage cut --save-states runs/gmo/s2
+    # the video (replay only, digest per call)
+    ...guest_dessert_middle_video --trace assets/evaluation/guest-dessert-middle-v1/middle-oracle-seed-1 \
+        --out videos/guest-dessert/middle/guest-dessert-middle-seed-1.mp4 --every 10 --fps 20
 
-Then: set `guest_dessert_interact.BUDGET` to 2x the trace (calls, decisions, control steps; wall =
-calls x 24 s), `owb/bench/tasks.py` guest `max_steps` = the decision budget (keep 75,000 for native),
-the core-v1 entry, drop the trace test's skip; adapt `lemon_tart_middle_video.py`.
+A new seed with a larger count than 2950 calls / 5597 decisions / 28,849 control steps raises
+`BUDGET` (2x the largest) and the task's `max_steps` with it (the trace test checks this).
 
-Known risks ahead: wall time (planning probes are slow: about a minute per take-and-put in the
-kitchen; cache stances or use one linear probe step near the counters' heading); the fridge holding
-eight vessels and the 2 x 2 oven rack through the generic packer (fall back to the posed grids of
-`guest_dessert_sensing_check.Bench.fridge_spots/oven_spots`, which are geometry, not homes); counter
-room for eight vessels in the afternoon.
+Debugging aid used here: replay a prefix once in a long-lived process and `os.fork()` a child per
+experiment (the parent keeps the state), so each try costs the stage, not the 10-minute replay.
