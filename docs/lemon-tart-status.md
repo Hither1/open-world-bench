@@ -49,6 +49,7 @@ Done (3b3c146). `checkpoints.json` beside each verified trace
 (`owb.scripts.lemon_tart_checkpoints index`), restored by replay with digest
 checks; behind `make_env` via `LemonTartConfig(checkpoint_bank=..., start_milestones=K)`.
 Replay is slow (about 13 control steps a second): late checkpoints take over an hour.
+Since then the middle interface has its own banks with exact saved states (section 7).
 
 ## 5. Memory-probe reporting
 
@@ -124,11 +125,34 @@ Choices made while building it, beyond the panel's settled defaults:
   (`BUDGET["wall_seconds"]`). The old one-hour default would have cut a run off long before
   its 1,786 calls.
 
-Open: oracle wall time is about 10 minutes a seed (plus as long again for the replay);
-checkpoint starts still replay the native prefix (slow for late checkpoints).
-`owb.bench.evaluation.run_task` now records `assisted_interactions` and `action_interface`
-for the default lemon tart and reaches the native control with `native_config`. The `owb
-run` / `owb evaluate` command line has no flag for it yet.
+Open: oracle wall time is about 10 minutes a seed (plus as long again for the replay).
+`owb.bench.evaluation.run_task` records `assisted_interactions` and `action_interface`
+for the default lemon tart and reaches the native control with `native_config`; `owb run`
+has `--lemon-interface` (section 7).
+
+## 7. Fast checkpoint starts, the interface flag, budgets
+
+- **Exact checkpoint starts for the middle interface.** `owb/tasks/lemon_tart_state.py`
+  (snapshot / restore, the guest dessert's version-3 checkpoints made generic: every MjData
+  array, the contacts, run-time model arrays, and the Python state found by walking the
+  object graph) and `owb/scripts/lemon_tart_middle_checkpoints.py` (index, build, check).
+  `checkpoints.json` is committed beside each middle trace; `states/kNN.pkl` (21 a seed,
+  about 36 MB a seed) are git-ignored and rebuilt by `build` (11-12 minutes a seed). A
+  checkpoint start through `make_env` from a middle bank takes about 7 s at any K, against
+  19 minutes for K = 3 and about 70 minutes for K = 21 with the old native replay
+  (skill-oracle banks, still supported and unchanged). Without states, or with
+  `checkpoint_replay=True`, a middle bank replays its calls (616 s for K = 21).
+  Restore + continue is bit-identical to the uninterrupted trace: seed 1 from K = 5 and
+  K = 15 to the end, plus spot checks on all four seeds
+  ([middle-interface.md](middle-interface.md#checkpoint-starts)). The offscreen renderer does
+  not change the lemon tart's reset (seed 7: 8355a95747c9 with and without it; a test), so
+  the bank is built and restored with `make_env`'s own construction.
+- **`owb run --lemon-interface {middle,native,skills}`** (`owb/cli.py`): middle and native
+  become `native_config`; skills is refused with a pointer to the model runner, where it lives.
+- **Budgets of the non-default interfaces**: skills 2x the skill oracle (200 calls, 31,584
+  primitives, 126,330 control steps, 4 h wall; `lemon_tart_skills.BUDGET`, used by
+  `lemon_tart_model.budgets`); native keeps its 30,000-decision cap (no native oracle exists).
+  Table in [middle-interface.md](middle-interface.md#budgets-per-interface).
 
 ## Decisions taken without asking
 
@@ -150,10 +174,13 @@ were the choices:
 
 ## Not done / known issues
 
-- Checkpoint restore by snapshot instead of replay (would make late checkpoints fast).
+- Skill-oracle banks still restore by replay (states could be built for them with the same
+  snapshot, about 70 minutes of replay per seed). Middle banks restore from saved states.
+- `owb evaluate` has no interface flag (`owb run --lemon-interface` has); the skills
+  interface runs only in the model runner.
 - The observation-only model runner (`owb/scripts/lemon_tart_model.py`) still runs
   outside `make_env` and has no checkpoint starts. No paid model pilots were run.
-- `owb run` / `owb evaluate` start from reset only (no native config there).
+- `owb run` / `owb evaluate` start from reset only (no checkpoint starts there).
 - Seed 1 resumed segment: at skill 90 the saucepan was grabbed together with the
   whisk lying at the rack front (the clean seed-1 trace is unaffected).
 - Pre-existing failures unrelated to the lemon tart: `test_gym_contract_and_seeded_replay`

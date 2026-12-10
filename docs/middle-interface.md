@@ -171,8 +171,8 @@ between decisions; `make_env` uses the decision budget as the task's `max_steps`
 runner's wall-clock cap for the middle interface is `BUDGET["wall_seconds"]`, 12 hours. That
 is a safety cap, not a budget: 1,786 calls at 24 s each, which allows about 1.4 s of
 simulation per call (twice the oracle's 0.64-0.73 s) and about 22 s for the model to answer. The
-old one-hour default would have ended a run long before the call budget. The low-level and
-skills interfaces keep one hour.
+old one-hour default would have ended a run long before the call budget. The skills
+interface's cap is 4 hours (`lemon_tart_skills.BUDGET`); the low-level interface keeps one hour.
 
 A middle run is replayed by re-running its recorded decisions on the same seed (the
 rule-applied changes are not native actions). The oracle's `--verify DIR` sends the recorded
@@ -204,5 +204,66 @@ rebuilds it. `run_task` records `information_condition` from the native config:
 `assisted_interactions` for the middle interface (as the model runner labels it) and
 `native_observation` for the native control, plus `action_interface`. The core-v1 entry for
 the lemon tart says `assisted_interactions`, so its results are reported apart from
-native-observation runs. Checkpoint starts work in both: the
-prefix is replayed in native actions, then the middle interface takes over at the checkpoint.
+native-observation runs.
+
+`owb run --task mobile_manipulation/lemon-tart-v1 --lemon-interface {middle,native,skills}`
+chooses the interface from the command line (default: the task's own, the middle interface):
+`middle` and `native` become the `native_config` above; `skills` (`assisted_skills`) has no
+common-action form and is refused with a pointer to its runner,
+`python -m owb.scripts.lemon_tart_model --interface skills`.
+
+### Budgets per interface
+
+| Interface | Selected by | Budget | Source |
+|---|---|---|---|
+| middle (default) | `LemonTartConfig()` / `--interface middle` | 1,786 calls, 3,276 decisions (`max_steps`), 17,698 control steps, 12 h wall | 2x the largest middle oracle (`lti.BUDGET`) |
+| skills | model runner `--interface skills` | 200 skill calls, 31,584 primitives (0.2 s), 126,330 control steps, 4 h wall | 2x the largest skill oracle: 100 skills (seed 19), 63,165 control steps (seed 23) (`lemon_tart_skills.BUDGET`) |
+| native 12-D | `LemonTartConfig(interface="native")` | 30,000 decisions of 0.2 s (`NATIVE_MAX_STEPS`) | a cap, kept: no oracle has been recorded through the native interface |
+
+The skills interface's calls count the skill oracle's composite steps (`full_sequence`);
+a model also spends calls on goto, rotate and move, so 200 is tight for it. The old default
+(200 calls, 5,000 primitives, so 20,000 control steps) stopped even the oracle a third of
+the way through. The native cap stays at 30,000: no native oracle exists. The skill oracle's
+63,165 control steps would be 15,792 decisions if its actions could be held for 0.2 s (they
+change every control step), and twice that, 31,584, is close to the cap. The model runner's
+`low_level` interface keeps 200 calls and 5,000 primitives.
+
+### Checkpoint starts
+
+Checkpoint starts work in both interfaces. Two kinds of bank:
+
+- **Middle-oracle banks** (the default interface's own): the verified middle traces in
+  `assets/evaluation/lemon-tart-middle-v1/middle-oracle-seed-S/` with `checkpoints.json`
+  (committed) and `states/kNN.pkl` (git-ignored, about 1.8 MB each), built by
+  `owb/scripts/lemon_tart_middle_checkpoints.py`. Checkpoint K is the end of the call in
+  which the K-th milestone latched. Reset loads the saved exact snapshot
+  (`owb/tasks/lemon_tart_state.py`): every MjData array as the last step left it, the
+  contacts, the run-time model arrays and the task's and interface's Python state, so the
+  episode goes on bit for bit as the uninterrupted oracle did. Without `states/` (or with
+  `LemonTartConfig(checkpoint_replay=True)`) it replays the calls instead. Either way it
+  checks the initial digest and the digest at the checkpoint, and
+  `info["native"]["checkpoint"]["restored_by"]` says which. The middle interface's own
+  counters and diagnostics continue from the trace's; the episode's steps and simulated
+  seconds start at 0. Middle banks need the middle interface.
+- **Skill-oracle banks** (`assets/evaluation/lemon-tart-v1/skill-oracle-seed-S`): the
+  native prefix is replayed (slow), then the chosen interface takes over.
+
+```bash
+python -m owb.scripts.lemon_tart_middle_checkpoints index assets/evaluation/lemon-tart-middle-v1/middle-oracle-seed-*
+python -m owb.scripts.lemon_tart_middle_checkpoints build assets/evaluation/lemon-tart-middle-v1/middle-oracle-seed-1
+python -m owb.scripts.lemon_tart_middle_checkpoints check DIR --milestones 5 15 [--calls N] [--replay]
+```
+
+`build` replays the trace once through `make_env`, checks every call and saves the 21
+snapshots. Taking a snapshot only reads: the run that took them still ends in the trace's
+final state. `check` starts through `make_env` and replays the rest of the trace against
+it.
+
+Measured on vector (seed 1, through `make_env`, shared machine under load): a saved-state
+start takes about 7 s, build and reset included, at any K (K = 21: 7.1 s). Replaying the
+middle calls takes 616 s (10 minutes) for K = 21. The old native-prefix replay from the skill-oracle bank
+took 1,138 s (19 minutes) for K = 3 (13,738 control steps) and about 70 minutes for K = 21.
+Checked: each seed's build matched its trace to the end after taking all 21 snapshots;
+seed-1 starts at K = 5 and K = 15 replayed the remaining 614 and 264 calls to 21/21 with
+every digest equal to the uninterrupted trace's; starts at K = 1 (60 calls), seed 7 K = 12,
+seed 19 K = 8 and seed 23 K = 18 (40 calls each) matched too.
