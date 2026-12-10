@@ -291,7 +291,7 @@ class GuestMiddleInterface(MiddleInterface):
                         free.append(self._free_entry(joint, p, R))
         if name in mix.VESSELS or kind == "tart_pan":
             free += [self._free_entry(f"{lump}_joint", p, R) for lump, where in st["lumps"].items() if where == name]
-        if kind in CUTTABLE and not env.prep.cut[name]:
+        if kind in CUTTABLE and name in env.prep.cut and not env.prep.cut[name]:  # (a half_b unit has no cut flag)
             free.append(self._free_entry(f"{name}_half_b_joint", p, R))
         return grains, free
 
@@ -635,6 +635,32 @@ class GuestMiddleInterface(MiddleInterface):
                 if z is not None:
                     yield x, y, z[0]
             return
+        if self.place_of(dest) == "toaster_oven":
+            # four tart pans go on the rack two by two: its corners first (robot's left, then the
+            # nearer), stepping inward where the wires do not give a flat footing; then the
+            # generic packing (which, packing from one side, can leave room for only three)
+            ext = (np.abs(R) @ half)[:2]
+            yaw = self.ctl.base_yaw()
+            left = np.array([-math.sin(yaw), math.cos(yaw)])
+            fwd = np.array([math.cos(yaw), math.sin(yaw)])
+            base = self.ctl.base_pos()[:2]
+            for lo, hi in self._storage_boxes("toaster_oven"):
+                if hi[2] - lo[2] < 2 * half[2] + 0.01:
+                    continue
+                a, b = lo[:2] + ext + 0.005, hi[:2] - ext - 0.005
+                corners = [np.array([x, y]) for x in (a[0], b[0]) for y in (a[1], b[1])]
+                corners.sort(key=lambda c: (round(-float(c @ left), 2), round(float((c - base) @ fwd), 2)))
+                for c in corners:
+                    inward = np.sign(0.5 * (a + b) - c)
+                    for d in (0.0, 0.01, 0.02):
+                        xy = c + d * inward
+                        # (rays from just above the pan, under the oven front frame that the
+                        # back half of the drawn-out rack stays beneath)
+                        z = self._flat(xy, ext, lo[2] + 2 * half[2] + 0.03, lambda g: self.static_geom[g],
+                                       (lo[2] - 0.03, lo[2] + 0.06), 0.012)
+                        if z is not None:
+                            yield xy[0], xy[1], z
+                            break
         yield from super()._slot_candidates(dest, half, bottom, R)
 
     def _put_piece(self, vessel):
@@ -665,7 +691,7 @@ class GuestMiddleInterface(MiddleInterface):
         for extra in (0.0, 0.01, 0.02, 0.03, 0.045):
             for dx, dy in spots:
                 centre = pos + Rv @ np.array([dx, dy, bottom + 0.004 + lift + extra])
-                if centre[2] > pos[2] + rim:
+                if centre[2] - lift > pos[2] + rim:  # (its bottom inside: stacked, it may stand above the rim)
                     continue
                 snap = self._snapshot()
                 done = self.release(centre - R @ offset, R)
