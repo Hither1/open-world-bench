@@ -157,7 +157,21 @@ def budgets(interface):
     if interface == "middle":
         from owb.bench.baselines.lemon_tart_interact import BUDGET
         return BUDGET["calls"], BUDGET["decisions"], BUDGET["control_steps"]
+    if interface == "skills":  # twice the skill oracle (lemon_tart_skills.BUDGET)
+        from owb.bench.baselines.lemon_tart_skills import BUDGET
+        return BUDGET["calls"], BUDGET["primitives"], BUDGET["control_steps"]
     return 200, 5000, None
+
+
+def wall_budget(interface):
+    """Default wall-clock cap: the middle and skills interfaces' own (their BUDGET), else 1 h."""
+    if interface == "middle":
+        from owb.bench.baselines.lemon_tart_interact import BUDGET
+        return BUDGET["wall_seconds"]
+    if interface == "skills":
+        from owb.bench.baselines.lemon_tart_skills import BUDGET
+        return BUDGET["wall_seconds"]
+    return 3600
 
 
 def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium", max_calls=None,
@@ -174,13 +188,12 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
     max_actions = default_actions if max_actions is None else max_actions
     middle = interface == "middle"
     if wall_seconds is None:  # the middle oracle alone needs 522-607 s of wall time: one hour would end a run early
-        from owb.bench.baselines.lemon_tart_interact import BUDGET
-        wall_seconds = BUDGET["wall_seconds"] if middle else 3600
+        wall_seconds = wall_budget(interface)
     directory.mkdir(parents=True, exist_ok=False)
     for name in ("observations", "requests", "responses"):
         (directory / name).mkdir()
     if max_control is None:
-        max_control = default_control if middle else max_actions * ltm.CONTROL_STEPS
+        max_control = default_control if default_control is not None else max_actions * ltm.CONTROL_STEPS
     horizon = max_control + 1000  # the runner's budgets end the episode, not robosuite
     env = build_env(seed, horizon)
     ui = None
@@ -218,7 +231,7 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
                   seconds_per_base_decision=ltm.CONTROL_STEPS / ltm.CONTROL_HZ,
                   repeat_stops_on="milestone, episode end or budget" if middle else
                   ("feedback change, milestone, episode end or budget" if not skills else None),
-                  budget_source=(lti.BUDGET["source"] if middle else None),
+                  budget_source=(lti.BUDGET["source"] if middle else lts.BUDGET["source"] if skills else None),
                   max_consecutive_transport_errors=3, request_timeout_seconds=getattr(client, "timeout", None),
                   output_token_limit_enforced=transport == "openai",
                   observation_cameras=list(ltm.CAMERAS), observation_tile_size=list(ltm.CAMERA_SIZE),
@@ -419,12 +432,13 @@ def main():
     p.add_argument("--model", default="claude-fable-5-2")
     p.add_argument("--effort", choices=("low", "medium", "high", "xhigh", "max"), default="medium")
     p.add_argument("--max-calls", type=int, default=None,
-                   help="Model calls; default: middle 2x its oracle (lemon_tart_interact.BUDGET), others 200")
+                   help="Model calls; default: middle and skills 2x their oracle (lemon_tart_interact.BUDGET, "
+                        "lemon_tart_skills.BUDGET), low_level 200")
     p.add_argument("--max-actions", type=int, default=None,
                    help="Decisions (middle: base decisions and interactions; others: 0.2 s primitives); "
-                        "default: middle 2x its oracle, others 5000")
+                        "default: middle and skills 2x their oracle, low_level 5000")
     p.add_argument("--wall-seconds", type=float, default=None,
-                   help="Wall-clock cap; default: middle 12 h (lemon_tart_interact.BUDGET), others 1 h")
+                   help="Wall-clock cap; default: middle 12 h, skills 4 h (their BUDGET), low_level 1 h")
     p.add_argument("--timeout", type=float, default=120)
     p.add_argument("--memory-chars", type=int, default=6000)
     p.add_argument("--stop-after-milestones", type=int)
