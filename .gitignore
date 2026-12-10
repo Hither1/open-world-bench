@@ -236,3 +236,6 @@ videos/skylands/skylands-15-milestones-first-person.mp4
 assets/demos/skylands-campaign-first-person/task-a-seed-7/walkthrough.mp4
 _site/
 assets/evaluation/checkpoint-bank/**/resume.pkl
+
+# lemon tart middle checkpoint bank states (owb.scripts.lemon_tart_middle_checkpoints build, ~2 MB each)
+assets/evaluation/lemon-tart-middle-v1/*/states/

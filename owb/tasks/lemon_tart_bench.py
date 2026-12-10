@@ -65,8 +65,13 @@ class LemonTartConfig:
     # Checkpoint start (docs/checkpoint-starts.md): replay a verified trace directory's
     # prefix to the state after `start_milestones` milestones before the agent acts.
     # Label such episodes apart from full ones (it is in the recorded native config).
+    # A middle-oracle bank (assets/evaluation/lemon-tart-middle-v1/middle-oracle-seed-S,
+    # owb/scripts/lemon_tart_middle_checkpoints.py) restores its saved exact state, or replays the
+    # middle calls with checkpoint_replay=True or without saved states; a skill-oracle bank
+    # (owb/scripts/lemon_tart_checkpoints.py) replays its native prefix.
     checkpoint_bank: str | None = None
     start_milestones: int = 0
+    checkpoint_replay: bool = False
     # "middle" (default): model-driven base, rule-resolved interactions on target ids;
     # "native": the PandaOmron's 12-D action.
     interface: str = "middle"
@@ -152,13 +157,16 @@ class LemonTartBenchEnv:
         self._torso_qadr = m.get_joint_qpos_addr(TORSO_JOINT)
         self._center = m.site_name2id("mobilebase0_center")
         self.checkpoint = None
+        middle_bank = False
         if self.cfg.start_milestones:
-            raw = self._start_from_checkpoint()
+            from ..scripts.lemon_tart_middle_checkpoints import is_middle_bank
+
+            if not self.cfg.checkpoint_bank:
+                raise ValueError("start_milestones needs checkpoint_bank (a verified trace directory)")
+            middle_bank = is_middle_bank(self.cfg.checkpoint_bank)
+            if not middle_bank:
+                raw = self._start_from_checkpoint()
         self._fingers = tuple(raw["robot0_gripper_qpos"])
-        self.t0 = float(self.env.sim.data.time)
-        self.elapsed = 0.0
-        self.base_velocity = np.zeros(3)
-        self._pose()
         from ..bench.baselines.lemon_tart_model import Senses
 
         self._grip = _Grip(self)
@@ -168,6 +176,13 @@ class LemonTartBenchEnv:
             from ..bench.baselines.lemon_tart_interact import MiddleInterface
 
             self.middle = MiddleInterface(self.env, decision_steps=self.cfg.action_repeat)
+        if middle_bank:
+            raw = self._start_from_middle_checkpoint()
+            self._fingers = tuple(raw["robot0_gripper_qpos"])
+        self.t0 = float(self.env.sim.data.time)
+        self.elapsed = 0.0
+        self.base_velocity = np.zeros(3)
+        self._pose()
         self.info = dict(milestones=dict(self.env.tracker.public_state()["milestones"]), success=False,
                          feedback=[], control_steps=0, checkpoint=self.checkpoint)
         return self._observation(raw), dict(self.info)
@@ -175,8 +190,6 @@ class LemonTartBenchEnv:
     def _start_from_checkpoint(self):
         from ..scripts.lemon_tart_checkpoints import restore
 
-        if not self.cfg.checkpoint_bank:
-            raise ValueError("start_milestones needs checkpoint_bank (a verified trace directory)")
         camera = f"{self.cfg.camera}_image"
         self.env.modify_observable(camera, "active", False)  # no rendering while replaying
         try:
@@ -184,7 +197,43 @@ class LemonTartBenchEnv:
         finally:
             self.env.modify_observable(camera, "active", True)
         self.checkpoint = dict(bank=str(self.cfg.checkpoint_bank), milestones=entry["milestones"],
-                               milestone=entry["milestone"], actions=entry["actions"], digest=entry["digest"])
+                               milestone=entry["milestone"], actions=entry["actions"], digest=entry["digest"],
+                               restored_by="replay")
+        return self.env._get_observations(force_update=True)
+
+    def _start_from_middle_checkpoint(self):
+        """A middle-oracle bank: the saved exact state, or the trace's calls replayed through the
+        middle interface (owb/scripts/lemon_tart_middle_checkpoints.py)."""
+        from ..scripts import lemon_tart_middle_checkpoints as mc
+
+        if self.middle is None:
+            raise ValueError("a middle-oracle checkpoint bank needs the middle interface")
+        bank, k = self.cfg.checkpoint_bank, int(self.cfg.start_milestones)
+        index = mc.load_index(bank)
+        entry = mc.entry_of(index, k)
+        if index["seed"] != self.seed or self.state_digest() != index["initial_digest"]:
+            raise RuntimeError("Bank was collected from a different initial state")
+        camera = f"{self.cfg.camera}_image"
+        if mc.state_path(bank, k).exists() and not self.cfg.checkpoint_replay:
+            from .lemon_tart_state import restore
+
+            restore(mc.load_state(bank, k, index), self)
+            restored_by = "state"
+        else:
+            from ..scripts.lemon_tart_middle_oracle import read_rows
+
+            self.t0 = float(self.env.sim.data.time)  # (the replayed decisions read it)
+            self.env.modify_observable(camera, "active", False)  # no rendering while replaying
+            try:
+                mc.replay_calls(self, [r for r in read_rows(bank) if r["call"] <= entry["call"]])
+            finally:
+                self.env.modify_observable(camera, "active", True)
+            restored_by = "replay"
+        if self.state_digest() != entry["digest"]:
+            raise RuntimeError(f"checkpoint {k}: restored state differs from the bank")
+        self.checkpoint = dict(bank=str(bank), milestones=entry["milestones"], milestone=entry["milestone"],
+                               calls=entry["call"], decisions=entry["decisions"],
+                               actions=entry["control_steps"], digest=entry["digest"], restored_by=restored_by)
         return self.env._get_observations(force_update=True)
 
     # ---- acting ----
