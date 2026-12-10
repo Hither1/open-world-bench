@@ -716,7 +716,10 @@ def verify_trace(directory):
     if sha(directory / ACTIONS) != summary["actions_sha256"]:
         raise RuntimeError("action log hash differs from the summary")
     seed = manifest["seed"]
+    verify_commit, verify_dirty = git_commit()
     result = dict(verified=False, seed=seed, code_commit=manifest["code_commit"],
+                  verify_code_commit=verify_commit, verify_code_dirty=verify_dirty,
+                  verify_sources={q: sha(ROOT / q) for q in TRACE_SOURCES},
                   actions_sha256=summary["actions_sha256"], replayed_through=f'owb.make_env("{TASK_ID}")')
     t0 = time.time()
     env = owb.make_env(TASK_ID, seed=seed)
@@ -800,7 +803,9 @@ def evaluator_scores(state):
     keep = lambda d, ks: {k: d.get(k) for k in ks}  # noqa: E731
     return dict(
         success=state.get("success"), wrong_opens=state.get("wrong_opens"),
-        fruit_counts=keep(fruit, ("exact_total", "exact_at_first_use", "taken", "needed", "wm_valid")),
+        # (review fix: fruit_counts has no "taken"; keep the counts that explain exact_at_first_use)
+        fruit_counts=keep(fruit, ("exact_total", "exact_at_first_use", "taken_total", "taken_at_first_use",
+                                  "needed", "staged", "refetches", "wm_valid")),
         seat_binding=keep(seats, ("correct", "first_placement_correct_count", "moves", "chance")),
         door_return=keep(door, ("first_door", "first_door_correct", "wrong_opens", "entered_through_open_door")),
         fillings_match_orders=g.get("fillings_match_orders"),

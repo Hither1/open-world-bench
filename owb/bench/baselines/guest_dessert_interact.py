@@ -769,7 +769,7 @@ class GuestMiddleInterface(MiddleInterface):
         cls, name = key
         if cls != "item" or kind_of(name) not in CUTTABLE:
             raise Refusal(NOT_THIS)
-        if self.env.prep.cut[name]:
+        if self.env.prep.cut.get(name, True):  # a *_half_b has no cut flag: it is a half, so already cut
             raise Refusal("it is already cut")
         if not self.is_out(name):
             raise Refusal("it has to be out on a worktop")

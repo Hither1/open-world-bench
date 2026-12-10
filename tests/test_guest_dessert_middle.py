@@ -1,5 +1,6 @@
 """The guest dessert's middle interface (the default): the lemon tart's contract on the guest scene,
 its guest-specific rules (room doors, pinched name cards, seats), and the common interface."""
+import hashlib
 import json
 from pathlib import Path
 
@@ -11,6 +12,10 @@ from owb.bench.baselines import lemon_tart_interact as lti
 
 ROOT = Path(__file__).resolve().parents[1]
 TRACE = ROOT / "assets/evaluation/guest-dessert-middle-v1/middle-oracle-seed-1"
+
+
+def sha256(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
 # ---- the action contract: the lemon tart's, unchanged (no simulator) ----
@@ -70,6 +75,23 @@ def _kitchen_stance(ui, env):
     stance = g["origin"] - (world.WALL_DEPTH + 0.62) * g["u"]
     _teleport(ui, stance[0], stance[1], g["room_yaw"])
     return door, g
+
+
+def test_cut_on_a_half_is_refused_not_a_key_error(bench):
+    """A *_half_b has no cut flag (prep.cut holds whole pieces only); cutting one is a Refusal,
+    as is cutting through the half key, never a KeyError (review fix)."""
+    ui = bench.middle
+    prep = ui.env.prep
+    assert "butter_half_b" not in prep.cut and "butter" in prep.cut
+    held, cut = ui.held, dict(prep.cut)
+    ui.held = dict(name="knife")  # only the hand check reads it; nothing is moved
+    try:
+        for key in (("item", "butter_half_b"), ("item", "strawberry_0_half_b"), ("half", "butter:1")):
+            with pytest.raises(gdi.Refusal):
+                ui._do_cut(key, 0)
+    finally:
+        ui.held = held
+    assert prep.cut == cut
 
 
 def test_unknown_id_gets_the_unified_refusal(bench):
@@ -176,6 +198,15 @@ def test_reference_traces_are_verified_and_budgets_are_twice_the_largest():
         verification = json.loads((t / "verification.json").read_text())
         assert verification["verified"] and verification["success"] and summary["success"]
         assert verification["milestones_completed"] == verification["milestones_required"] == 30
+        # the verification is of this action log, checked every call, under the shipped budget
+        assert verification["actions_sha256"] == summary["actions_sha256"] == sha256(t / "actions.jsonl.gz")
+        assert verification["final_digest"] == summary["final_digest"]
+        for k in ("calls", "decisions", "control_steps"):
+            assert verification[f"checked_{k}"] == summary[k]
+        assert verification["common_max_steps"] == gdi.BUDGET["decisions"]
+        fruit = verification["evaluator"]["fruit_counts"]
+        assert fruit == summary["evaluator"]["fruit_counts"] and fruit["exact_total"]
+        assert fruit["taken_total"] == fruit["needed"]
         for k in largest:
             largest[k] = max(largest[k], summary[k])
     b = gdi.BUDGET
@@ -194,6 +225,7 @@ def test_make_env_default_is_the_middle_interface():
         obs, info = env.reset(seed=1)
         assert dict(zip(CONTROLS, obs["control_mask"])) == dict(target=1, option=1, vector=0, robot=0)
         assert "Within reach:" in obs["instruction"] and "Room: kitchen" in obs["instruction"]
+        assert env.config.max_steps == gdi.BUDGET["decisions"]
     finally:
         env.close()
     native = owb.make_env("mobile_manipulation/guest-dessert-v1", seed=1,
