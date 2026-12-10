@@ -621,11 +621,30 @@
   "fruit_counts": {
    "exact_total": true,
    "exact_at_first_use": false,
-   "taken": null,
+   "taken_total": {
+    "lemon": 1,
+    "strawberry": 4,
+    "blueberry": 5
+   },
+   "taken_at_first_use": {
+    "lemon": 1,
+    "strawberry": 4,
+    "blueberry": 1
+   },
    "needed": {
     "lemon": 1,
     "strawberry": 4,
     "blueberry": 5
+   },
+   "staged": {
+    "lemon": true,
+    "strawberry": true,
+    "blueberry": false
+   },
+   "refetches": {
+    "lemon": 0,
+    "strawberry": 0,
+    "blueberry": 4
    },
    "wm_valid": true
   },
@@ -685,5 +704,6 @@
    "door_moves_by_contact": 1
   }
  },
- "actions_sha256": "ad5cc8f314fc6e4936fddf1d3e010306192a53095dcb3f63c4fba32594688392"
+ "actions_sha256": "ad5cc8f314fc6e4936fddf1d3e010306192a53095dcb3f63c4fba32594688392",
+ "evaluator_note": "evaluator.fruit_counts refreshed from verification.json at verify_code_commit 27714f8e7f9d (the recorded block kept a key, 'taken', that fruit_counts never had); the actions and digests are the recorded ones"
 }

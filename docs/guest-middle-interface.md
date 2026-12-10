@@ -120,11 +120,13 @@ Built (branch `yirantao/guest-middle`):
 every call's digest, decisions, control steps and milestones, every latch's call, decision, control
 step and digest, and the final digest. Seed 1: 0 refusals, 1 bumper stop, max repeat 27, max robot
 penetration 4.3 mm, 0 unstable steps; wall 1889 s to record. Evaluator (seed 1): success; fruit
-`exact_total` true (lemon 1, strawberry 4, blueberry 5 = the need; `exact_at_first_use` false);
+`exact_total` true (lemon 1, strawberry 4, blueberry 5 = the need; `exact_at_first_use` false
+only because the oracle fetches blueberries one at a time: at their first use 1 had left the fridge,
+`staged` blueberry false, `refetches` blueberry 4; lemons and strawberries are staged and exact);
 seat binding 4/4 correct, all first placements, no moves; door return: first door the living room
 (`door_right`), 0 wrong opens; `fillings_match_orders` true; restore opens 3, 0 wrong.
 Seed 7 ran the same oracle unchanged (not seed-specific): fruit exact_total true (lemon 1, strawberry 2,
-blueberry 5), seats 4/4 first time, first door the living room (`door_front`), 0 wrong opens.
+blueberry 5; blueberries unstaged the same way, 4 refetches), seats 4/4 first time, first door the living room (`door_front`), 0 wrong opens.
 Video: `videos/guest-dessert/middle/guest-dessert-middle-seed-1.mp4` (replay of the recorded actions
 only, digest checked after every call; a frame every 10 control steps at 20 fps, 10x, 146 s, 18.6 MB).
 
@@ -132,7 +134,16 @@ only, digest checked after every call; a frame every 10 control steps at 20 fps,
 5900 calls, 11,194 decisions (= the task's `max_steps`, `owb/bench/tasks.py`, core-v1), 57,698
 control steps, wall 141,600 s (24 s a call, a safety cap that does not bind before the calls).
 The two trace manifests were written before `BUDGET` was set (their `budget` field was filled in
-afterwards, `budget_note`); the actions, digests and summaries are the recorded ones.
+afterwards, `budget_note`); the actions and digests are the recorded ones. Both `verification.json`
+files were re-run at 27714f8 (review fixes, 2026-12-10) under the shipped `max_steps` 11,194
+(`common_max_steps`; they had been verified under the old 75,000 cap), with the verify-time commit
+and source hashes (`verify_code_commit`, `verify_sources`) next to the record-time ones in the
+manifest: seed 1 2950 calls / 5494 decisions / 28,693 steps, final f13a76cf, 2023 s; seed 7 2941 /
+5597 / 28,849, final f41c85ec, 2075 s. `summary.json`'s `evaluator.fruit_counts` was refreshed from
+them (`evaluator_note`): the recorded block kept a key, `taken`, that `fruit_counts` never had, so it
+read null; it now keeps `taken_total`, `taken_at_first_use`, `staged` and `refetches`. The trace
+test checks the verification is of the committed action log (sha256), its checked counts equal the
+summary's and `common_max_steps` equals the budget.
 
 What the stages after `ingredients` needed (2026-12-10):
 - *Interface* (a rule refused something legitimate or broke): (1) `contents()` of a taken half_b
@@ -159,7 +170,12 @@ between the doorway and the table, then slides (holonomic base) along side lanes
 exact pose (Newton steps): one linear step is wrong for a large turn.
 
 Open: a checkpoint bank for the middle trace (index at the first call after each latch, v3 state
-pkls; not built: usage limit); more seeds (19, 23); model pilots (none run in this phase).
+pkls; not built: usage limit). Merged from yirantao/middle-interface (2026-12-10): the lemon tart's
+exact middle checkpoint starts (`owb/tasks/lemon_tart_state.py`, a generic port of the guest's
+version-3 checkpoints that also keeps the middle interface's Python state by walking the object
+graph from the bench env, and `owb/scripts/lemon_tart_middle_checkpoints.py` index/build/check).
+That is the mechanism a guest middle bank would reuse (the guest's own v3 checkpoints do not keep the
+middle interface's held object, pins and counters); not refactored yet; more seeds (19, 23); model pilots (none run in this phase).
 
 ## Continue
 
