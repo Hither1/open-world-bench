@@ -197,6 +197,29 @@ class GuestOracle(lmo.Oracle):
         self.turn_safely(HEADING)
         super().go(x, y)
 
+    def approach(self, key, test=None, max_y=None):
+        """The lemon approach, but a stance whose way in the bumper blocks (the arm over a crowded
+        counter) is given up for the next one instead of failing the run."""
+        ui = self.ui
+
+        def there():
+            return ui.targets.reachable(key) and (test is None or test()) and \
+                abs(lmo._wrap(HEADING - ui.ctl.base_yaw())) < 0.1 and (max_y is None or self.base_xy()[1] <= max_y + 0.03)
+
+        tried = []
+        for _ in range(6):
+            if there():
+                return
+            tried.append(self.stance(key, test, max_y, avoid=tried))
+            try:
+                self.go(*tried[-1])
+            except OracleFailure as e:
+                if "bumped" not in str(e):
+                    raise
+                self.say(f"    ({e}; next stance)")
+        if not there():
+            raise OracleFailure(f"could not get within reach of {key}: at {np.round(self.base_xy(), 3)}")
+
     def _base_call(self, cmd, k=1):
         said = self.call(dict(base=cmd, command="none", target=0, option=0), repeat=k)
         if any("something is in the way" in s for s in said):
@@ -524,6 +547,10 @@ class GuestOracle(lmo.Oracle):
         self.take(self.item("knife"))
         pieces = list(g.BUTTERS) + list(g.LEMONS[:self.need["lemon"]]) + list(g.STRAWBERRIES[:self.need["strawberry"]])
         for n in pieces:
+            if not self.ui.is_out(n):  # knocked over on the counter: set it upright again (take, put)
+                self.put_counter(DESK["knife"])
+                self.out_to_counter(n)
+                self.take(self.item("knife"))
             self.approach(self.item(n))
             self.act("cut", self.item(n))
         self.put_counter(DESK["knife"])
@@ -633,21 +660,30 @@ class GuestOracle(lmo.Oracle):
     def stage_saucepans(self):
         env, g = self.env, self._g
         home = env.homes["saucepan"]
-        self.open("dishwasher")
-        for s in g.SAUCEPANS:
-            self.take(self.item(s))
-            self.put_into(("fixture", "dishwasher"))
-        self.close("dishwasher")
-        self.open("dishwasher")
-        self.open(home)
-        for s in g.SAUCEPANS:
-            self.take(self.item(s))
-            self.put_into(self.storage(home))
-        self.close(home)
-        self.close("dishwasher")
+        # the dishwasher rack takes two saucepans at a time: two washes (in, door shut, out),
+        # each batch straight home
+        for batch in (g.SAUCEPANS[:2], g.SAUCEPANS[2:]):
+            self.open("dishwasher")
+            for s in batch:
+                self.take(self.item(s))
+                self.put_into(("fixture", "dishwasher"))
+            self.close("dishwasher")
+            self.open("dishwasher")
+            self.open(home)
+            for s in batch:
+                self.take(self.item(s))
+                self.put_into(self.storage(home))
+            self.close(home)
+            self.close("dishwasher")
 
     def stage_serve(self):
+        """The break shut the living-room door: open it with the hand empty (doors have no spring),
+        then carry the tarts in one by one."""
         g = self._g
+        key = ("door", self.living)
+        if abs(self.ui.door_angle(self.living)) < __import__("owb.tasks.guest_dessert_world", fromlist=["x"]).DOOR_OPENED:
+            self.to_kitchen_door(self.living)
+            self.act("open", key)
         for j, pan in enumerate(g.TART_PANS):
             self.take(self.item(pan))
             self.enter(self.living)
