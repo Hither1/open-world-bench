@@ -1,0 +1,84 @@
+{
+ "task": "guest_dessert",
+ "task_id": "mobile_manipulation/guest-dessert-v1",
+ "interface": "middle",
+ "schema_version": 6,
+ "milestones_required": 30,
+ "seed": 7,
+ "policy": "scripted middle oracle (owb.scripts.guest_dessert_middle_oracle): the skill oracle's sequence as hold-then-act steps, the lemon middle oracle's lane-and-stance base planner plus doorways and the living-room table, probing the interface's own rules",
+ "action": "common schema: move=[forward, right], look=[turn right, 0] (float32), command (name; index in owb.bench.framework.COMMANDS), target, option; repeat (1-30, base motion only)",
+ "repeat_rule": "a repeat stops on a milestone latch or the episode's end (the model runner's rule)",
+ "environment": {
+  "cls": "owb.tasks.guest_dessert_env.GuestDessert",
+  "seed": 7,
+  "has_renderer": false,
+  "has_offscreen_renderer": false,
+  "use_camera_obs": false,
+  "horizon": 1000000,
+  "renderer": "mujoco"
+ },
+ "replay_environment": "owb.make_env(\"mobile_manipulation/guest-dessert-v1\", seed=7)",
+ "homes": {
+  "butter": "fridge",
+  "egg": "fridge",
+  "lemon": "fridge",
+  "whisk": "dishwasher",
+  "flour": "cab_1_main_group",
+  "sugar": "cab_2_main_group",
+  "recipe_card": "stack_1_main_group_3",
+  "knife": "stack_4_main_group_2",
+  "saucepan": "stack_1_main_group_2",
+  "bowl": "stack_1_main_group_4",
+  "tart_pan": "stack_1_main_group_2"
+ },
+ "doors": {
+  "door_left": "storeroom",
+  "door_front": "living room",
+  "door_right": "bedroom"
+ },
+ "orders": {
+  "seat_0": "lemon",
+  "seat_1": "lemon",
+  "seat_2": "strawberry",
+  "seat_3": "blueberry"
+ },
+ "needed": {
+  "lemon": 1,
+  "strawberry": 2,
+  "blueberry": 5
+ },
+ "knob_order": [
+  "temperature",
+  "function",
+  "time"
+ ],
+ "decision_steps": 4,
+ "control_hz": 20.0,
+ "base_decision_seconds": 0.2,
+ "budget": {
+  "calls": 5900,
+  "decisions": 11194,
+  "control_steps": 57698,
+  "wall_seconds": 141600,
+  "source": "2x the largest middle oracle (seeds 1, 7: 2950 calls, 5597 decisions, 28849 control steps), owb/scripts/guest_dessert_middle_oracle.py"
+ },
+ "initial_digest": "64906c2d8a975ae6d737426d25131775af50c9c269d4298459faf39862669403",
+ "code_commit": "acb28b4efb6c3cad46345f10b1d72f8356bc2a49",
+ "code_dirty": false,
+ "sources": {
+  "owb/tasks/guest_dessert_env.py": "b8981cdf30d32f9c57b166a1f46045778b50eb9a60b5d5a6fdb8ef1b96f3eacf",
+  "owb/tasks/guest_dessert_flow.py": "c858c9a51e9f66e24b861f9b6c2fcd6fa396c95760a37461e3d8ade6d2d25fec",
+  "owb/tasks/guest_dessert_prep.py": "945a8200714972c18cb41984bf16e2b170790cde9f1964eb7ae767e8eca9d956",
+  "owb/tasks/guest_dessert_mix.py": "3d3d04b63e1aedfdacfaed5ca6ba29c547c5a8f7ee31bb8da72202e5a863c3e2",
+  "owb/tasks/guest_dessert_world.py": "ad3e5a0057dfc747946c99dacf6b8a2ea8406922ed361994d96017f0dc10ac39",
+  "owb/tasks/guest_dessert_bench.py": "5a1c110208c7e385f5eff8b1d97d17fe033dd433a7aa6f194f960be296bd0b58",
+  "owb/bench/framework.py": "bae1868cfb6ebd6c407aad270768cdc61fd42235336fe61a21408aacb5c79fcb",
+  "owb/bench/baselines/guest_dessert_interact.py": "44e7635488919960c60522849365e0442bdcfb2edf250f594a977ca935f55063",
+  "owb/bench/baselines/lemon_tart_interact.py": "e78c8a4b1b7e81b3366679f35b0b73a1e3bbfe85aa3f36c44bae268d9144f287",
+  "owb/scripts/guest_dessert_middle_oracle.py": "919602d9ef19c18fe754309b19d1c2d9bbbdf1c97e5bfd6cd7d105a33ad8e5fb",
+  "owb/scripts/lemon_tart_middle_oracle.py": "8700d99b50ee7d8af72a7d6b0eadfc2043d524eb4d8c392629801d741d9ec432"
+ },
+ "actions_file": "actions.jsonl.gz",
+ "recorded_utc": "2026-12-10T14:38:30.570282+00:00",
+ "budget_note": "recorded before guest_dessert_interact.BUDGET was set (all None then); filled in afterwards from the budget set from this trace and seed 7's"
+}

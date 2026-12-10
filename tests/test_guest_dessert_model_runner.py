@@ -53,18 +53,16 @@ def test_parser_has_the_lemon_tart_options_and_a_scripted_transport():
     assert {"output", "interface", "seed", "transport", "account_home", "executable", "model", "effort", "max_calls",
             "max_actions", "wall_seconds", "timeout", "memory_chars", "stop_after_milestones", "session_break",
             "wm_window"} <= opts
-    from owb.bench.tasks import GUEST_DESSERT_BUDGET
+    from owb.bench.tasks import GUEST_DESSERT_NATIVE_BUDGET
 
     args = p.parse_args(["--output", "x"])
     assert args.interface == "middle" and args.max_actions is None  # middle is the default
-    assert gm.budgets("low_level")[1] == GUEST_DESSERT_BUDGET  # the task budget, not 5000
+    assert gm.budgets("low_level")[1] == GUEST_DESSERT_NATIVE_BUDGET  # the native budget, not 5000
     from owb.bench.baselines import guest_dessert_interact as gdi
-    if gdi.BUDGET["calls"] is None:  # no middle budgets yet: no model may run the middle interface
-        with pytest.raises(ValueError):
-            gm.budgets("middle", "claude")
-        with pytest.raises(SystemExit):
-            gm.main(["--output", "x", "--transport", "claude"])
-        assert gm.budgets("middle", "scripted")[1] == GUEST_DESSERT_BUDGET
+    b = gdi.BUDGET  # the middle budgets exist: every transport runs on them
+    for transport in ("claude", "scripted"):
+        assert gm.budgets("middle", transport)[:4] == (b["calls"], b["decisions"], b["control_steps"],
+                                                       b["wall_seconds"])
     transport = next(a for a in p._actions if a.dest == "transport")
     assert set(transport.choices) == {"claude", "codex", "openai", "scripted"}
     assert p.parse_args(["--output", "x", "--wm-window", "4096"]).wm_window == {"decisions": 4096}

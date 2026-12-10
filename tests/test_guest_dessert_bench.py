@@ -12,11 +12,12 @@ from owb.bench.tasks import GUEST_DESSERT_BUDGET, PROVISIONAL_BUDGETS, get_task,
 TASK = "mobile_manipulation/guest-dessert-v1"
 
 
-def test_task_is_registered_with_a_provisional_budget():
+def test_task_is_registered_with_the_middle_budget():
+    from owb.bench.baselines import guest_dessert_interact as gdi
     spec = get_task(TASK)
     assert spec.environment == "mobile_manipulation" and spec.backend == "guest_dessert" and not spec.demo_supported
-    assert spec.max_steps == GUEST_DESSERT_BUDGET == 75000 and TASK in PROVISIONAL_BUDGETS
-    assert "provisional" in spec.description
+    assert spec.max_steps == GUEST_DESSERT_BUDGET == gdi.BUDGET["decisions"] and TASK not in PROVISIONAL_BUDGETS
+    assert "provisional" not in spec.description
     assert resolve_task("mobile_manipulation", "guest-dessert") is spec
     assert resolve_task("mobile_manipulation").id == "mobile_manipulation/lemon-tart-v1"  # still the default
 
@@ -25,7 +26,8 @@ def test_core_suite_lists_the_guest_dessert():
     from owb.bench.evaluation import load_suite
 
     entry = next(e for e in load_suite("core-v1")["tasks"] if e["task"] == TASK)
-    assert entry["max_steps"] == GUEST_DESSERT_BUDGET and entry["budget"].startswith("provisional")
+    assert entry["max_steps"] == GUEST_DESSERT_BUDGET and entry["budget"].startswith("2x")
+    assert entry["action_interface"] == "middle" and entry["information_condition"] == "assisted_interactions"
 
 
 def test_owb_list_shows_it(capsys):

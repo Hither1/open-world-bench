@@ -42,7 +42,12 @@ FDRAWER_PULL = 0.40  # the fridge drawer comes this far out (of 0.417), as the s
 FDRAWER_OPEN = 0.30
 
 # Budgets: 2x the largest verified guest middle-oracle run (to be set from the trace).
-BUDGET = dict(calls=None, decisions=None, control_steps=None, wall_seconds=None)
+BUDGET = dict(calls=5900, decisions=11194, control_steps=57698,
+              # a safety cap, not the budget: 5900 calls at 24 s each (as the lemon tart's: about
+              # 2 s of simulation per call, plus about 22 s for the model to answer)
+              wall_seconds=141600,
+              source="2x the largest middle oracle (seeds 1, 7: 2950 calls, 5597 decisions, 28849 control "
+                     "steps), owb/scripts/guest_dessert_middle_oracle.py")
 
 
 def _g():

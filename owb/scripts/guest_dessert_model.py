@@ -4,9 +4,9 @@ The lemon tart's model runner (owb/scripts/lemon_tart_model.py) for the guest de
 the same protocol, transports and options:
 - `middle` (default, `assisted_interactions`): the model drives the base and names one
   interaction at a time on a listed target id, resolved by rule
-  (owb/bench/baselines/guest_dessert_interact.py, docs/guest-middle-interface.md). Until its
-  budgets exist (`guest_dessert_interact.BUDGET`, twice the 30/30 seed-1 middle oracle) only
-  `--transport scripted` may run it;
+  (owb/bench/baselines/guest_dessert_interact.py, docs/guest-middle-interface.md), on its
+  budgets (`guest_dessert_interact.BUDGET`: twice the largest verified 30/30 middle oracle,
+  calls, decisions and control steps, and a wall cap that does not bind first);
 - `low_level` (observation-only): arm/torso/base/gripper primitives;
 - `skills` (labelled assisted condition): the guest dessert's object-level skills
   (`GuestSkillsFull`: the lemon tart's 17 and `pass(door)`), which run the scripted
@@ -33,7 +33,7 @@ import numpy as np
 
 from owb.bench.baselines import guest_dessert_model as gdm
 from owb.bench.baselines import lemon_tart_model as ltm
-from owb.bench.tasks import GUEST_DESSERT_BUDGET
+from owb.bench.tasks import GUEST_DESSERT_NATIVE_BUDGET
 from owb.scripts.lemon_tart_model import BudgetReached, digest, plain, save, sha
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -77,20 +77,15 @@ def build_env(seed, horizon, session_break=False, wm_window=None, door_control=F
 
 def budgets(interface, transport="claude"):
     """Default (max_calls, max_actions, max_control, wall_seconds, source). The middle interface's are
-    twice its verified seed-1 oracle (guest_dessert_interact.BUDGET); until those are set a middle run
-    is a scripted dry run only, on the provisional task budget."""
+    twice its largest verified oracle (guest_dessert_interact.BUDGET), enforced for every transport;
+    the low-level interface keeps the native budget (GUEST_DESSERT_NATIVE_BUDGET) with a 200-call pilot."""
     if interface == "middle":
         from owb.bench.baselines.guest_dessert_interact import BUDGET
         keys = ("calls", "decisions", "control_steps", "wall_seconds")
-        if all(BUDGET.get(k) is not None for k in keys):
-            return (*(BUDGET[k] for k in keys), BUDGET.get("source", "guest_dessert_interact.BUDGET"))
-        if transport not in ("scripted", "fake"):
-            raise ValueError("the guest middle interface has no budgets yet (guest_dessert_interact.BUDGET, "
-                             "2x the 30/30 seed-1 middle oracle; docs/guest-middle-interface.md): "
-                             "only --transport scripted may run it")
-        return 200, GUEST_DESSERT_BUDGET, GUEST_DESSERT_BUDGET * ltm.CONTROL_STEPS, 3600, \
-            "provisional (no middle budget yet; scripted dry run)"
-    return 200, GUEST_DESSERT_BUDGET, None, 3600, None
+        if not all(BUDGET.get(k) is not None for k in keys):
+            raise ValueError("the guest middle interface has no budgets (guest_dessert_interact.BUDGET)")
+        return (*(BUDGET[k] for k in keys), BUDGET.get("source", "guest_dessert_interact.BUDGET"))
+    return 200, GUEST_DESSERT_NATIVE_BUDGET, None, 3600, None
 
 
 def milestones(env):
@@ -505,8 +500,8 @@ def parser():
                         "primitives, so reaching the break (--session-break) or the end takes thousands")
     p.add_argument("--max-actions", type=int, default=None,
                    help=f"Decisions (middle: base decisions and interactions, default 2x its oracle) or 0.2 s "
-                        f"primitives (x4 control steps); low level default {GUEST_DESSERT_BUDGET:,} = the "
-                        "task's provisional budget (GUEST_DESSERT_BUDGET), twice the about 150,000 control steps "
+                        f"primitives (x4 control steps); low level default {GUEST_DESSERT_NATIVE_BUDGET:,} = the "
+                        "native budget (GUEST_DESSERT_NATIVE_BUDGET), twice the about 150,000 control steps "
                         "the skill oracle needs; the break comes after milestone 20 of 30")
     p.add_argument("--wall-seconds", type=float, default=None, help="Default: middle its BUDGET, others 1 h")
     p.add_argument("--timeout", type=float, default=120)

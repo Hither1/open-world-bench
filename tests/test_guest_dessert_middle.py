@@ -167,18 +167,22 @@ def test_a_carried_container_keeps_its_grains_through_grain_sleep(name):
 
 # ---- the reference trace and budgets ----
 
-@pytest.mark.skipif(not TRACE.exists(), reason="the seed-1 guest middle trace is not recorded yet")
-def test_reference_trace_is_verified_and_budgets_are_twice_it():
-    summary = json.loads((TRACE / "summary.json").read_text())
-    verification = json.loads((TRACE / "verification.json").read_text())
-    assert verification["verified"] and verification["success"]
-    assert verification["milestones_completed"] == verification["milestones_required"] == 30
+def test_reference_traces_are_verified_and_budgets_are_twice_the_largest():
+    traces = sorted(TRACE.parent.glob("middle-oracle-seed-*"))
+    assert TRACE in traces
+    largest = dict(calls=0, decisions=0, control_steps=0)
+    for t in traces:
+        summary = json.loads((t / "summary.json").read_text())
+        verification = json.loads((t / "verification.json").read_text())
+        assert verification["verified"] and verification["success"] and summary["success"]
+        assert verification["milestones_completed"] == verification["milestones_required"] == 30
+        for k in largest:
+            largest[k] = max(largest[k], summary[k])
     b = gdi.BUDGET
-    assert b["calls"] == 2 * summary["calls"] and b["decisions"] == 2 * summary["decisions"]
-    assert b["control_steps"] == 2 * summary["control_steps"]
-    from owb.bench.tasks import TASKS
-    spec = next(t for t in TASKS if t.name == "mobile_manipulation/guest-dessert-v1")
-    assert spec.max_steps == b["decisions"]
+    assert all(b[k] == 2 * largest[k] for k in largest)
+    assert b["wall_seconds"] >= 24 * b["calls"]  # the wall cap does not bind before the calls
+    from owb.bench.tasks import get_task
+    assert get_task("mobile_manipulation/guest-dessert-v1").max_steps == b["decisions"]
 
 
 def test_make_env_default_is_the_middle_interface():

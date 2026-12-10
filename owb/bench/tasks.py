@@ -7,9 +7,12 @@ from dataclasses import asdict, dataclass
 # Backends built by the environment's own make_env factory; the rest are
 # authored-task backends registered in EnvironmentSpec.task_backends.
 WORLD_BACKENDS = ("teyvat_campaign", "wildlands_world", "skylands_world")
-# Provisional (2x the skill oracle's estimate, 37,500 decisions); see the guest-dessert TaskSpec.
-GUEST_DESSERT_BUDGET = 75000
-PROVISIONAL_BUDGETS = ("mobile_manipulation/guest-dessert-v1",)
+# The guest dessert's middle-interface decisions: 2x its largest verified middle oracle
+# (guest_dessert_interact.BUDGET); the native 12-D and skills interfaces keep 75,000
+# (GUEST_DESSERT_NATIVE_BUDGET, 2x the skill oracle's estimate).
+GUEST_DESSERT_BUDGET = 11194
+GUEST_DESSERT_NATIVE_BUDGET = 75000
+PROVISIONAL_BUDGETS = ()
 # Authored tasks render at the resolution their recorded runs used.
 AUTHORED_IMAGE_SIZE, WORLD_IMAGE_SIZE = (320, 180), (160, 120)
 
@@ -79,11 +82,11 @@ TASKS = (
              # interface sets its own 30,000 (LemonTartConfig(interface="native"))
              3276, "full-scale task", memory_gb=4),
     # The long task of the pair (docs/guest-dessert-task.md): four tarts, three rooms, a break.
-    # PROVISIONAL budget: 2x the skill oracle's estimate (about 150,000 control steps, 37,500
-    # decisions at 0.2 s), to be set from the verified seed-1 reference trace
-    # (assets/evaluation/guest-dessert-v1/skill-oracle-seed-1/), which does not exist yet.
+    # middle-interface decisions: 2x its oracle (guest_dessert_interact.BUDGET; traces in
+    # assets/evaluation/guest-dessert-middle-v1/); the native interface sets its own 75,000
+    # (GuestDessertConfig(interface="native"), NATIVE_MAX_STEPS)
     TaskSpec("mobile_manipulation/guest-dessert-v1", "mobile_manipulation", "guest_dessert", "guest-dessert",
-             "Make four tarts for guests in another room, across a break (30 milestones; provisional budget)",
+             "Make four tarts for guests in another room, across a break (30 milestones)",
              GUEST_DESSERT_BUDGET, "full-scale task", memory_gb=6),
 )
 

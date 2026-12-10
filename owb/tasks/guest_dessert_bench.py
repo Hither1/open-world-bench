@@ -39,8 +39,9 @@ from .lemon_tart_bench import ACTION_DIM, CONTROL_DT, LemonTartBenchEnv, LemonTa
 # The skill oracle needs about 150,000 control steps (spec, "What one reference trace needs"):
 # robosuite's own horizon is far above that; the common interface's max_steps ends the episode.
 HORIZON = 1_000_000
-# The native 12-D interface's episode budget in 0.2 s decisions (provisional: 2x the skill
-# oracle's estimate); the middle interface's is the task's own (owb/bench/tasks.py).
+# The native 12-D interface's episode budget in 0.2 s decisions (2x the skill oracle's
+# estimate, owb/bench/tasks.GUEST_DESSERT_NATIVE_BUDGET); the middle interface's is the task's
+# own (owb/bench/tasks.py, 2x the middle oracle).
 NATIVE_MAX_STEPS = 75000
 TEXT_CHANNELS = ("recipe_card", "name_card", "room", "time_of_day")
 

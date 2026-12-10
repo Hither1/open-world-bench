@@ -1,0 +1,97 @@
+{
+ "verified": true,
+ "seed": 7,
+ "code_commit": "acb28b4efb6c3cad46345f10b1d72f8356bc2a49",
+ "actions_sha256": "e6dd2efa2833a445894e08390b840c9bccbad18f944f96dc87385c2f90a3d05c",
+ "replayed_through": "owb.make_env(\"mobile_manipulation/guest-dessert-v1\")",
+ "success": true,
+ "terminated": true,
+ "termination_reason": "success",
+ "checked_calls": 2941,
+ "checked_decisions": 5597,
+ "checked_base_decisions": 5211,
+ "checked_control_steps": 28849,
+ "common_steps": 5597,
+ "common_max_steps": 75000,
+ "simulated_seconds": 1442.45,
+ "base_decisions_not_0_2_s": 0,
+ "checked_state_digests": "after every call",
+ "checked_milestones": "after every call",
+ "checked_latches": 30,
+ "final_digest": "f41c85ec0ac42edabd4e7927fb5881714e9d1ebf44e2a3951ea12be3760ab811",
+ "milestones_completed": 30,
+ "milestones_required": 30,
+ "evaluator": {
+  "success": true,
+  "wrong_opens": 0,
+  "fruit_counts": {
+   "exact_total": true,
+   "exact_at_first_use": false,
+   "taken": null,
+   "needed": {
+    "lemon": 1,
+    "strawberry": 2,
+    "blueberry": 5
+   },
+   "wm_valid": true
+  },
+  "seat_binding": {
+   "correct": 4,
+   "first_placement_correct_count": 4,
+   "moves": 0,
+   "chance": 1.5
+  },
+  "door_return": {
+   "first_door": "door_front",
+   "first_door_correct": true,
+   "wrong_opens": 0,
+   "entered_through_open_door": false
+  },
+  "fillings_match_orders": true,
+  "restore_opens": {
+   "morning": {
+    "opens": 3,
+    "wrong_opens": 0,
+    "neutral_opens": 0,
+    "events": [
+     {
+      "door": "cab_1_main_group",
+      "verdict": "right",
+      "step": 18685,
+      "time": 934.7499999917198,
+      "decision": 3618
+     },
+     {
+      "door": "cab_2_main_group",
+      "verdict": "right",
+      "step": 18897,
+      "time": 945.3499999914692,
+      "decision": 3655
+     },
+     {
+      "door": "fridge",
+      "verdict": "right",
+      "step": 19249,
+      "time": 962.949999991053,
+      "decision": 3727
+     }
+    ]
+   }
+  },
+  "dropped": [],
+  "interface": {
+   "decisions": {
+    "base": 5211,
+    "interaction": 386,
+    "refused": 0,
+    "bumped": 1
+   },
+   "max_robot_penetration_m": 0.0036,
+   "unstable_steps": 0,
+   "door_moves_by_contact": 0
+  }
+ },
+ "replay_wall_seconds": 2014.3,
+ "replayed_utc": "2026-12-10T15:49:03.930185+00:00",
+ "scope": "Feasibility and deterministic replay of the scripted middle oracle through the common interface; not evidence of learned planning or memory"
+}
