@@ -239,3 +239,5 @@ assets/evaluation/checkpoint-bank/**/resume.pkl
 
 # guest dessert checkpoint bank states (built with owb.scripts.guest_dessert_checkpoints build, ~2 MB each)
 assets/evaluation/guest-dessert-v1/*/states/
+# lemon tart middle checkpoint bank states (owb.scripts.lemon_tart_middle_checkpoints build, ~2 MB each)
+assets/evaluation/lemon-tart-middle-v1/*/states/

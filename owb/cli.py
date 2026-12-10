@@ -28,6 +28,27 @@ def print_report(result):
     print("\nEach row preserves its protocol and runtime provenance; --json shows full details.")
 
 
+LEMON_TASK = "mobile_manipulation/lemon-tart-v1"
+LEMON_INTERFACES = ("middle", "native", "skills")
+
+
+def lemon_native_config(task, interface):
+    """The lemon tart's native_config for `owb run --lemon-interface`: None (the task's default,
+    the middle interface) or LemonTartConfig(interface=...). The skills interface has no
+    common-action form: it is driven by the model runner, which also holds its budget."""
+    if interface is None:
+        return None
+    if task != LEMON_TASK:
+        raise ValueError(f"--lemon-interface applies to {LEMON_TASK} only")
+    if interface == "skills":
+        raise ValueError("the lemon tart's skills interface (assisted_skills) runs in the model runner: "
+                         "python -m owb.scripts.lemon_tart_model --interface skills (budget: "
+                         "owb.bench.baselines.lemon_tart_skills.BUDGET)")
+    from .tasks.lemon_tart_bench import LemonTartConfig
+
+    return LemonTartConfig(interface=interface)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="owb", description="Run and evaluate Open-World Bench tasks.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -39,6 +60,10 @@ def main(argv=None):
     run.add_argument("--seed", type=int, default=7)
     run.add_argument("--max-steps", type=int, default=100, help="Agent calls/actions; default 100")
     run.add_argument("--output", type=Path, required=True)
+    run.add_argument("--lemon-interface", choices=LEMON_INTERFACES, default=None,
+                     help="mobile_manipulation/lemon-tart-v1 only: middle (default; assisted_interactions), "
+                          "native (the PandaOmron's 12-D action, its own 30,000-step budget) or skills "
+                          "(assisted_skills; runs in the model runner, owb.scripts.lemon_tart_model)")
     evaluate = commands.add_parser("evaluate", help="Run a versioned suite sequentially")
     evaluate.add_argument("--suite", choices=("smoke-v1", "core-v1", "memory-v1"), required=True)
     evaluate.add_argument("--agent", "--policy", default="random")
@@ -63,7 +88,8 @@ def main(argv=None):
                 print("\nMinecraft and RoboCasa use external setup; see docs/release.md.")
             return
         if args.command == "run":
-            result = run_task(args.task, args.output, agent=args.agent, seed=args.seed, max_steps=args.max_steps)
+            result = run_task(args.task, args.output, agent=args.agent, seed=args.seed, max_steps=args.max_steps,
+                              native_config=lemon_native_config(args.task, args.lemon_interface))
         elif args.command == "verify":
             result = verify_task(args.directory)
         elif args.command == "report":

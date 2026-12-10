@@ -89,3 +89,13 @@ recorded code: the source hashes in the manifest say which files have to match. 
 show that the task can be done through the middle interface within its budget and that the
 recorded actions replay through the common interface; they are not evidence of planning or
 memory.
+
+## Checkpoint banks
+
+Each directory is also a checkpoint bank for the middle interface: `checkpoints.json`
+(committed; written by `python -m owb.scripts.lemon_tart_middle_checkpoints index DIR`) lists
+the state after each milestone (the end of the call in which it latched), and `states/kNN.pkl`
+(git-ignored, about 1.8 MB each) are exact snapshots, rebuilt by
+`python -m owb.scripts.lemon_tart_middle_checkpoints build DIR`. A checkpoint start:
+`owb.make_env("mobile_manipulation/lemon-tart-v1", seed=S, native_config=LemonTartConfig(checkpoint_bank=DIR, start_milestones=K))`
+([docs/middle-interface.md](../../../docs/middle-interface.md#checkpoint-starts)).

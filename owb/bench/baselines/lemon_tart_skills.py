@@ -54,6 +54,17 @@ FRIDGE_PUT = {"egg": 45, "flour": 45, "sugar": 45, "butter": 30, "lemon": 30}
 # egg cup went before this, so the skill oracle's runs are unchanged); the first free one is used
 FRIDGE_SPOTS = ((4.74, -0.50), (4.60, -0.47), (4.44, -0.50), (4.56, -0.57))
 FRIDGE_SPOT_CLEAR = 0.08  # metres between an occupied spot's centre and another item
+# The skills interface's budget (owb.scripts.lemon_tart_model.budgets("skills")): twice the
+# largest verified skill oracle (assets/evaluation/lemon-tart-v1/skill-oracle-seed-{1,7,19,23}:
+# at most 100 skills (seed 19) and 63,165 control steps (seed 23)). A model call is one skill; the
+# oracle's skills are its composite full_sequence steps, so this counts the moves a model needs to
+# get about (goto, rotate, move) against the same allowance. Primitive actions are 0.2 s
+# (4 control steps) of what the skills ran: 2 x ceil(63,165 / 4).
+BUDGET = dict(calls=200, primitives=31584, control_steps=126330,
+              # a safety cap: 126,330 control steps at about 70 ms each, plus 200 calls at 22 s
+              wall_seconds=14400,
+              source="2x the largest skill oracle (seeds 1, 7, 19, 23: 100 skills, 63,165 control steps), "
+                     "assets/evaluation/lemon-tart-v1/skill-oracle-seed-*")
 
 
 class Refused(RuntimeError):

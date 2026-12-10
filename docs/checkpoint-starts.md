@@ -163,5 +163,7 @@ Interpretation notes:
   seeds need their own banks.
 - Teyvat is not wired in yet; its branching tasks run through the generic
   `owb.scripts.benchmark` runner without checkpoint starts. The lemon tart has checkpoint starts behind `owb.make_env` from its verified
-  skill-oracle traces ([mobile-manipulation-tasks.md](mobile-manipulation-tasks.md#checkpoint-starts));
+  skill-oracle traces ([mobile-manipulation-tasks.md](mobile-manipulation-tasks.md#checkpoint-starts))
+  and, for its default middle interface, from the middle-oracle traces with exact saved
+  states ([middle-interface.md](middle-interface.md#checkpoint-starts));
   its observation-only model runner does not use them yet.
