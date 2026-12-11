@@ -96,6 +96,22 @@ class GuestOracle(lmo.Oracle):
         self.need = g.needed({k: self.kinds.count(k) for k in g.KINDS})
         rooms = self.env.room_by_door
         self.living = next(d for d, r in rooms.items() if r == "living room")
+        self.ui.put_slot = self._put_slot_and_back
+
+    def _put_slot_and_back(self, key):
+        """The interface's planning aid put_slot, with the state put back exactly. put_slot tries
+        the put and re-pins the load at the hand's carry pose (its velocity zeroed), which is not
+        where the last decision left it: called between decisions outside a probe (after `go`, or
+        as `approach`'s test), that moved the load, and when a base decision followed instead of
+        the put (no room here, the next spot), the recorded run had moved on from a state a replay
+        of its actions never sees (seed 19, call 1955)."""
+        ui = self.ui
+        snap, held = ui._snapshot(), ui.held
+        try:
+            return type(ui).put_slot(ui, key)
+        finally:
+            ui._restore(snap)
+            ui.held = held
 
     # ------------------------------------------------------------------ acting (the lemon oracle's call)
     def call(self, action, repeat=1):
@@ -328,12 +344,7 @@ class GuestOracle(lmo.Oracle):
         cache = self.__dict__.setdefault("_table_paths", {})
         if seat not in cache:
             def clear(points):
-                for a, b in zip(points, points[1:]):
-                    n = max(1, int(np.linalg.norm(np.subtract(b, a)) / 0.08))
-                    if not all(self._free_pose(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n, yaw)
-                               for i in range(n + 1)):
-                        return False
-                return True
+                return self._clear(points, yaw)
 
             if seat == "seat_0":
                 path = []
@@ -355,6 +366,15 @@ class GuestOracle(lmo.Oracle):
                            yaw)
         return cache[seat]
 
+    def _clear(self, points, yaw):
+        """Is the polyline free for the base at heading `yaw` (probed every 8 cm)?"""
+        for a, b in zip(points, points[1:]):
+            n = max(1, int(np.linalg.norm(np.subtract(b, a)) / 0.08))
+            if not all(self._free_pose(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n, yaw)
+                       for i in range(n + 1)):
+                return False
+        return True
+
     def _slide(self, x, y):
         self.drive_to(x, y, yaw=self.ui.ctl.base_yaw(), tol=0.04, yaw_tol=0.12)
 
@@ -370,6 +390,13 @@ class GuestOracle(lmo.Oracle):
         if np.linalg.norm(self.base_xy() - np.array(station)) > 0.05:
             self.travel(*station)
         self.turn_safely(yaw)
+        # turn_safely turns where its sweep is clear, which can be off the station; the lanes were
+        # probed from the station. With the living room behind door_left (seeds 19, 23) the turn to
+        # the far seat happened 0.3 m toward the doorway, and the slide from there into the side
+        # lane (not a straight line: the base is faster sideways) met the open door's panel even
+        # where a straight line was probed clear: back to the station first.
+        if np.linalg.norm(self.base_xy() - np.array(station)) > 0.05:
+            self._slide(*station)
         for p in path:
             self._slide(*p)
         self._at_seat = seat
@@ -575,11 +602,26 @@ class GuestOracle(lmo.Oracle):
         self.knobs(False)
         self.oven_unload(pans)
 
-    def stage_fillings(self):
+    def _halves(self):
         g = self._g
         lemons = [self.half(n, i) for n in g.LEMONS[:self.need["lemon"]] for i in (0, 1)]
         straws = [self.half(n, i) for n in g.STRAWBERRIES[:self.need["strawberry"]] for i in (0, 1)]
-        self.leftover = []
+        return lemons, straws
+
+    def leftover(self):
+        """The cut halves no filling takes (back to the fridge before the break). Computed, not
+        kept, so a --resume after `fillings` knows them too."""
+        lemons, straws = self._halves()
+        for kind in self.kinds:
+            if kind == "lemon":
+                lemons.pop(0)
+            elif kind == "strawberry":
+                del straws[:4]
+        return lemons + straws
+
+    def stage_fillings(self):
+        g = self._g
+        lemons, straws = self._halves()
         for j, pan in enumerate(g.SAUCEPANS):
             kind = self.kinds[j]
             self.piece_into(self.half(g.BUTTERS[j], 0), pan)
@@ -589,7 +631,6 @@ class GuestOracle(lmo.Oracle):
                 for _ in range(4):
                     self.piece_into(straws.pop(0), pan)
             self.stir(pan)
-        self.leftover = lemons + straws
 
     def stage_off_stove(self):
         for pan in self._g.SAUCEPANS:
@@ -606,7 +647,7 @@ class GuestOracle(lmo.Oracle):
             self.put_into(self.storage(homes[n]))
             self.close(homes[n])
         self.open("fridge")
-        for key in [self.item("egg")] + list(getattr(self, "leftover", [])):
+        for key in [self.item("egg")] + self.leftover():
             self.take(key)
             self.put_into(("fixture", "fridge"))
         for n in g.TART_PANS + g.SAUCEPANS:
