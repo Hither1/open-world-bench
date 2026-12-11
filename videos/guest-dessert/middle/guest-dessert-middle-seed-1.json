@@ -7,13 +7,13 @@
  "fps": 20,
  "frame_every_control_steps": 10,
  "speed": "10x simulated time",
- "frames": 2929,
- "video_seconds": 146.4,
- "calls": 2950,
- "decisions": 5494,
- "control_steps": 28693,
- "simulated_seconds": 1435.15,
- "digests_checked": 2950,
+ "frames": 2910,
+ "video_seconds": 145.5,
+ "calls": 2914,
+ "decisions": 5460,
+ "control_steps": 28509,
+ "simulated_seconds": 1425.95,
+ "digests_checked": 2914,
  "milestones": [
   {
    "milestone": "living_room_found",
@@ -25,239 +25,239 @@
   },
   {
    "milestone": "cards_read",
-   "call": 114,
-   "decision": 198,
-   "control_step": 936,
-   "simulated_seconds": 47.3,
-   "video_seconds": 4.65
+   "call": 124,
+   "decision": 205,
+   "control_step": 964,
+   "simulated_seconds": 48.7,
+   "video_seconds": 4.8
   },
   {
    "milestone": "back_in_kitchen",
-   "call": 136,
-   "decision": 239,
-   "control_step": 1100,
-   "simulated_seconds": 55.5,
-   "video_seconds": 5.5
+   "call": 146,
+   "decision": 246,
+   "control_step": 1128,
+   "simulated_seconds": 56.9,
+   "video_seconds": 5.6
   },
   {
    "milestone": "recipe_stowed",
-   "call": 154,
-   "decision": 264,
-   "control_step": 1264,
-   "simulated_seconds": 63.7,
-   "video_seconds": 6.3
+   "call": 164,
+   "decision": 271,
+   "control_step": 1292,
+   "simulated_seconds": 65.1,
+   "video_seconds": 6.45
   },
   {
    "milestone": "tools_out",
-   "call": 412,
-   "decision": 933,
-   "control_step": 4420,
-   "simulated_seconds": 221.5,
-   "video_seconds": 22.1
+   "call": 422,
+   "decision": 940,
+   "control_step": 4448,
+   "simulated_seconds": 222.9,
+   "video_seconds": 22.2
   },
   {
    "milestone": "ingredients_out",
-   "call": 885,
-   "decision": 1627,
-   "control_step": 8444,
-   "simulated_seconds": 422.7,
-   "video_seconds": 42.2
+   "call": 895,
+   "decision": 1634,
+   "control_step": 8472,
+   "simulated_seconds": 424.1,
+   "video_seconds": 42.35
   },
   {
    "milestone": "butter_cut",
-   "call": 911,
-   "decision": 1654,
-   "control_step": 8696,
-   "simulated_seconds": 435.3,
-   "video_seconds": 43.45
+   "call": 908,
+   "decision": 1648,
+   "control_step": 8608,
+   "simulated_seconds": 430.9,
+   "video_seconds": 43.0
   },
   {
    "milestone": "fruit_cut",
-   "call": 934,
-   "decision": 1677,
-   "control_step": 8868,
-   "simulated_seconds": 443.9,
-   "video_seconds": 44.3
+   "call": 913,
+   "decision": 1653,
+   "control_step": 8708,
+   "simulated_seconds": 435.9,
+   "video_seconds": 43.5
   },
   {
    "milestone": "crusts_in_pans",
-   "call": 1359,
-   "decision": 2685,
-   "control_step": 14012,
-   "simulated_seconds": 701.1,
-   "video_seconds": 70.05
+   "call": 1332,
+   "decision": 2654,
+   "control_step": 13824,
+   "simulated_seconds": 691.7,
+   "video_seconds": 69.1
   },
   {
    "milestone": "crusts_loaded",
-   "call": 1454,
-   "decision": 2853,
-   "control_step": 14884,
-   "simulated_seconds": 744.7,
-   "video_seconds": 74.4
+   "call": 1427,
+   "decision": 2822,
+   "control_step": 14696,
+   "simulated_seconds": 735.3,
+   "video_seconds": 73.45
   },
   {
    "milestone": "crusts_baked",
-   "call": 1457,
-   "decision": 2856,
-   "control_step": 14920,
-   "simulated_seconds": 746.5,
-   "video_seconds": 74.6
+   "call": 1430,
+   "decision": 2825,
+   "control_step": 14732,
+   "simulated_seconds": 737.1,
+   "video_seconds": 73.65
   },
   {
    "milestone": "knobs_zeroed",
-   "call": 1460,
-   "decision": 2859,
-   "control_step": 14956,
-   "simulated_seconds": 748.3,
-   "video_seconds": 74.75
+   "call": 1433,
+   "decision": 2828,
+   "control_step": 14768,
+   "simulated_seconds": 738.9,
+   "video_seconds": 73.8
   },
   {
    "milestone": "crusts_out",
-   "call": 1544,
-   "decision": 3003,
-   "control_step": 15716,
-   "simulated_seconds": 786.3,
-   "video_seconds": 78.55
+   "call": 1517,
+   "decision": 2972,
+   "control_step": 15528,
+   "simulated_seconds": 776.9,
+   "video_seconds": 77.6
   },
   {
    "milestone": "fillings_mixed",
-   "call": 1847,
-   "decision": 3614,
-   "control_step": 18768,
-   "simulated_seconds": 938.9,
-   "video_seconds": 93.8
+   "call": 1819,
+   "decision": 3582,
+   "control_step": 18576,
+   "simulated_seconds": 929.3,
+   "video_seconds": 92.85
   },
   {
    "milestone": "fillings_cooking",
-   "call": 1847,
-   "decision": 3614,
-   "control_step": 18768,
-   "simulated_seconds": 938.9,
-   "video_seconds": 93.8
+   "call": 1819,
+   "decision": 3582,
+   "control_step": 18576,
+   "simulated_seconds": 929.3,
+   "video_seconds": 92.85
   },
   {
    "milestone": "fillings_off_stove",
-   "call": 1890,
-   "decision": 3691,
-   "control_step": 19220,
-   "simulated_seconds": 961.5,
-   "video_seconds": 96.1
+   "call": 1853,
+   "decision": 3650,
+   "control_step": 18992,
+   "simulated_seconds": 950.1,
+   "video_seconds": 94.95
   },
   {
    "milestone": "food_chilled",
-   "call": 2068,
-   "decision": 3928,
-   "control_step": 20632,
-   "simulated_seconds": 1032.1,
-   "video_seconds": 103.15
+   "call": 2021,
+   "decision": 3884,
+   "control_step": 20408,
+   "simulated_seconds": 1020.9,
+   "video_seconds": 102.0
   },
   {
    "milestone": "ingredients_restored",
-   "call": 2068,
-   "decision": 3928,
-   "control_step": 20632,
-   "simulated_seconds": 1032.1,
-   "video_seconds": 103.15
+   "call": 2021,
+   "decision": 3884,
+   "control_step": 20408,
+   "simulated_seconds": 1020.9,
+   "video_seconds": 102.0
   },
   {
    "milestone": "tools_washed",
-   "call": 2117,
-   "decision": 4041,
-   "control_step": 21212,
-   "simulated_seconds": 1061.1,
-   "video_seconds": 106.05
+   "call": 2068,
+   "decision": 3997,
+   "control_step": 20988,
+   "simulated_seconds": 1049.9,
+   "video_seconds": 104.9
   },
   {
    "milestone": "tools_restored",
-   "call": 2174,
-   "decision": 4149,
-   "control_step": 21804,
-   "simulated_seconds": 1090.7,
-   "video_seconds": 109.0
+   "call": 2126,
+   "decision": 4106,
+   "control_step": 21584,
+   "simulated_seconds": 1079.7,
+   "video_seconds": 107.9
   },
   {
    "milestone": "food_out",
-   "call": 2289,
-   "decision": 4287,
-   "control_step": 22644,
-   "simulated_seconds": 1132.7,
-   "video_seconds": 113.2
+   "call": 2241,
+   "decision": 4244,
+   "control_step": 22424,
+   "simulated_seconds": 1121.7,
+   "video_seconds": 112.1
   },
   {
    "milestone": "tarts_filled",
-   "call": 2311,
-   "decision": 4311,
-   "control_step": 22956,
-   "simulated_seconds": 1148.3,
-   "video_seconds": 114.75
+   "call": 2262,
+   "decision": 4267,
+   "control_step": 22732,
+   "simulated_seconds": 1137.1,
+   "video_seconds": 113.65
   },
   {
    "milestone": "tarts_loaded",
-   "call": 2405,
-   "decision": 4477,
-   "control_step": 23820,
-   "simulated_seconds": 1191.5,
-   "video_seconds": 119.1
+   "call": 2356,
+   "decision": 4433,
+   "control_step": 23596,
+   "simulated_seconds": 1180.3,
+   "video_seconds": 117.95
   },
   {
    "milestone": "tarts_baked",
-   "call": 2408,
-   "decision": 4480,
-   "control_step": 23856,
-   "simulated_seconds": 1193.3,
-   "video_seconds": 119.25
+   "call": 2359,
+   "decision": 4436,
+   "control_step": 23632,
+   "simulated_seconds": 1182.1,
+   "video_seconds": 118.15
   },
   {
    "milestone": "knobs_zeroed_again",
-   "call": 2411,
-   "decision": 4483,
-   "control_step": 23892,
-   "simulated_seconds": 1195.1,
-   "video_seconds": 119.45
+   "call": 2362,
+   "decision": 4439,
+   "control_step": 23668,
+   "simulated_seconds": 1183.9,
+   "video_seconds": 118.3
   },
   {
    "milestone": "tarts_out",
-   "call": 2495,
-   "decision": 4627,
-   "control_step": 24652,
-   "simulated_seconds": 1233.1,
-   "video_seconds": 123.25
+   "call": 2446,
+   "decision": 4583,
+   "control_step": 24428,
+   "simulated_seconds": 1221.9,
+   "video_seconds": 122.1
   },
   {
    "milestone": "saucepans_washed",
-   "call": 2618,
-   "decision": 4869,
-   "control_step": 25940,
-   "simulated_seconds": 1297.5,
-   "video_seconds": 129.7
+   "call": 2569,
+   "decision": 4825,
+   "control_step": 25716,
+   "simulated_seconds": 1286.3,
+   "video_seconds": 128.55
   },
   {
    "milestone": "saucepans_restored",
-   "call": 2667,
-   "decision": 4962,
-   "control_step": 26424,
-   "simulated_seconds": 1321.7,
-   "video_seconds": 132.1
+   "call": 2618,
+   "decision": 4917,
+   "control_step": 26196,
+   "simulated_seconds": 1310.3,
+   "video_seconds": 130.95
   },
   {
    "milestone": "living_room_returned",
-   "call": 2718,
-   "decision": 5062,
-   "control_step": 26872,
-   "simulated_seconds": 1344.1,
-   "video_seconds": 134.35
+   "call": 2670,
+   "decision": 5018,
+   "control_step": 26648,
+   "simulated_seconds": 1332.9,
+   "video_seconds": 133.2
   },
   {
    "milestone": "tarts_served",
-   "call": 2950,
-   "decision": 5494,
-   "control_step": 28693,
-   "simulated_seconds": 1435.15,
-   "video_seconds": 143.45
+   "call": 2914,
+   "decision": 5460,
+   "control_step": 28509,
+   "simulated_seconds": 1425.95,
+   "video_seconds": 142.5
   }
  ],
  "success": true,
- "bytes": 18621676,
+ "bytes": 18569551,
  "renderer": "MuJoCo native offscreen renderer (EGL), attached after reset",
- "wall_seconds": 1820.3
+ "wall_seconds": 3022.1
 }
