@@ -235,7 +235,8 @@ Checkpoint starts work in both interfaces. Two kinds of bank:
 - **Middle-oracle banks** (the default interface's own): the verified middle traces in
   `assets/evaluation/lemon-tart-middle-v1/middle-oracle-seed-S/` with `checkpoints.json`
   (committed) and `states/kNN.pkl` (git-ignored, about 1.8 MB each), built by
-  `owb/scripts/lemon_tart_middle_checkpoints.py`. Checkpoint K is the end of the call in
+  `owb/scripts/lemon_tart_middle_checkpoints.py` (an entry to `owb/scripts/middle_checkpoints.py`,
+  shared with the guest dessert since 2026-12-11). Checkpoint K is the end of the call in
   which the K-th milestone latched. Reset loads the saved exact snapshot
   (`owb/tasks/lemon_tart_state.py`): every MjData array as the last step left it, the
   contacts, the run-time model arrays and the task's and interface's Python state, so the

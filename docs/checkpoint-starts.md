@@ -166,4 +166,36 @@ Interpretation notes:
   skill-oracle traces ([mobile-manipulation-tasks.md](mobile-manipulation-tasks.md#checkpoint-starts))
   and, for its default middle interface, from the middle-oracle traces with exact saved
   states ([middle-interface.md](middle-interface.md#checkpoint-starts));
-  its observation-only model runner does not use them yet.
+  its observation-only model runner does not use them yet. The guest dessert's default middle
+  interface has the same, from its four verified middle-oracle traces
+  ([guest-middle-interface.md](guest-middle-interface.md#checkpoint-starts)); see below.
+
+## Mobile-manipulation middle-interface banks
+
+The lemon tart and the guest dessert share one implementation: `owb/scripts/middle_checkpoints.py`
+(`index`, `build`, `check`; the task comes from each trace's manifest, and
+`owb.scripts.lemon_tart_middle_checkpoints` / `owb.scripts.guest_dessert_middle_checkpoints` are the
+same commands) and the exact snapshot `owb/tasks/lemon_tart_state.py`, which walks the bench env (the
+guest's is a lemon bench subclass) and keeps every MjData array, the contacts, the run-time model
+arrays and the task's and middle interface's Python state. A bank is a verified middle trace
+directory plus `checkpoints.json` (committed; checkpoint K = the end of the call in which the K-th
+milestone latched) and `states/kNN.pkl` (git-ignored, rebuilt by `build`). Behind `owb.make_env`:
+`LemonTartConfig` / `GuestDessertConfig(checkpoint_bank=DIR, start_milestones=K)`; reset restores
+the saved state (or replays the calls) and checks the digest there. As for the other banks, the
+episode's own steps (what its budget counts) and simulated seconds start at 0 at the checkpoint; the
+middle interface's counters and diagnostics continue from the trace's, and so does the guest
+tracker's decision count (its delays are in decisions).
+
+| Bank (guest dessert, middle) | Checkpoints | Calls | Calls per segment (median) | Saved-state start |
+| --- | ---: | ---: | --- | --- |
+| `assets/evaluation/guest-dessert-middle-v1/middle-oracle-seed-1` | 30 | 2,914 | 0-473 (50.5) | about 5 s |
+| `.../middle-oracle-seed-7` | 30 | 2,951 | 0-469 (54.5) | about 5 s |
+| `.../middle-oracle-seed-19` | 30 | 3,169 | 0-458 (64) | about 5 s |
+| `.../middle-oracle-seed-23` | 30 | 3,047 | 0-502 (55) | about 5 s |
+
+The lemon tart's are in `assets/evaluation/lemon-tart-middle-v1/` (21 checkpoints a seed,
+[middle-interface.md](middle-interface.md#checkpoint-starts)). Guest measurements (every K of every
+seed restored and checked; restore and go on to the end bit for bit from two K on each seed):
+[guest-middle-interface.md](guest-middle-interface.md#checkpoint-starts). As with the Wildlands
+banks, a checkpoint start is one segment entered at the oracle's state and route, and each bank is
+one seed.
