@@ -1,6 +1,6 @@
 {
   "seed": 1,
-  "success": false,
+  "success": true,
   "stopped_before_skill": null,
   "stopped_at_failure": null,
   "milestones": {
@@ -20,25 +20,25 @@
     "fillings_mixed": true,
     "fillings_cooking": true,
     "fillings_off_stove": true,
-    "food_chilled": false,
-    "ingredients_restored": false,
-    "tools_washed": false,
-    "tools_restored": false,
-    "food_out": false,
-    "tarts_filled": false,
-    "tarts_loaded": false,
-    "tarts_baked": false,
-    "knobs_zeroed_again": false,
-    "tarts_out": false,
-    "saucepans_washed": false,
-    "saucepans_restored": false,
-    "living_room_returned": false,
-    "tarts_served": false
+    "food_chilled": true,
+    "ingredients_restored": true,
+    "tools_washed": true,
+    "tools_restored": true,
+    "food_out": true,
+    "tarts_filled": true,
+    "tarts_loaded": true,
+    "tarts_baked": true,
+    "knobs_zeroed_again": true,
+    "tarts_out": true,
+    "saucepans_washed": true,
+    "saucepans_restored": true,
+    "living_room_returned": true,
+    "tarts_served": true
   },
-  "milestones_completed": 16,
+  "milestones_completed": 30,
   "milestones_required": 30,
-  "control_steps": 135522,
-  "simulated_seconds": 6776.600000463076,
+  "control_steps": 211156,
+  "simulated_seconds": 10558.300001233509,
   "latch_steps": {
     "living_room_found": 241,
     "cards_read": 2529,
@@ -55,7 +55,21 @@
     "crusts_out": 75507,
     "fillings_mixed": 120817,
     "fillings_cooking": 121969,
-    "fillings_off_stove": 123853
+    "fillings_off_stove": 123853,
+    "food_chilled": 140261,
+    "ingredients_restored": 140261,
+    "tools_washed": 144102,
+    "tools_restored": 148125,
+    "food_out": 156070,
+    "tarts_filled": 168451,
+    "tarts_loaded": 175252,
+    "tarts_baked": 176645,
+    "knobs_zeroed_again": 177779,
+    "tarts_out": 181847,
+    "saucepans_washed": 200851,
+    "saucepans_restored": 203363,
+    "living_room_returned": 205095,
+    "tarts_served": 211156
   },
   "latch_digests": {
     "living_room_found": "f1cbe1a11c482c4211bfe17a54ff3dc8b8eb1a50ca1f7592420d13752e93b96e",
@@ -73,10 +87,24 @@
     "crusts_out": "624cd26c240d78282878c1002020b92d9a93f34327779d25103da5a823ce603c",
     "fillings_mixed": "57b1f34c5ef5beda3ef9ec9e6c289d30dfcf902115effa965bb086cb3f23aff7",
     "fillings_cooking": "8c3bf8f03fbe868caf76aeec07dbdca6820926fefecb25eba10fec0f485d1c28",
-    "fillings_off_stove": "cd44a1c21cced311bcd9026d9adcd036393766c4adee40abef99cd5e52ffdaa6"
+    "fillings_off_stove": "cd44a1c21cced311bcd9026d9adcd036393766c4adee40abef99cd5e52ffdaa6",
+    "food_chilled": "717afee6a15d62fcaf5e28c920b0d0b82991b3f0dd4e8083fcc54365aff5df61",
+    "ingredients_restored": "717afee6a15d62fcaf5e28c920b0d0b82991b3f0dd4e8083fcc54365aff5df61",
+    "tools_washed": "0090359e7b32eb39748dfcc0529cb53f09a8d8fd65f26604656214566a31b258",
+    "tools_restored": "17c36d0d50dc36af280c70c59e5e363da13617d3de22a38dc4b4165580844185",
+    "food_out": "59c8ab89c077aab43332a80bf56f7d7060198f0bb424108cb3feec5a33083609",
+    "tarts_filled": "e5fb2af3441fdd2d9b2de0ec2ce9610675ffac64e248e1af8c8edf3caf09fb87",
+    "tarts_loaded": "fc33f3e27db1c869a18af18c5bedcb94481b210392a79682994d013830c98b81",
+    "tarts_baked": "68d4379d023afddbde2bd7ed5dc07d4ac5a0a9814c32db2c6774d7a5d427f518",
+    "knobs_zeroed_again": "84b547000eec830c1f800b71b3454b5e685217891cffc507248018e6e039c544",
+    "tarts_out": "11243aa580bd50597eaf9a668f198aebd049ef8fe9ee0439ce4ebf63da31a4f6",
+    "saucepans_washed": "bf87fb28b9b705544b3b688ee5cc1c16739b0229e8bc76bc1e510505afaebe57",
+    "saucepans_restored": "8042084c921f74092066680dc1197dc3e4b9be85853738ba30d1acb041c59a70",
+    "living_room_returned": "a8b74b1651b9abad1b4e64ba1dbcb75d487c9f82667c83c74993f03c885e1c4d",
+    "tarts_served": "17e2e2689ca7c4a6d5c02dc915da487b8a531d82a490b19e4ad7d617e40bac3c"
   },
-  "final_digest": "8be0349ac1baec0a46477c323e5f0830be72a1fddd3d0e1819076884973687e1",
-  "actions_sha256": "22db3a8a9bab7cd28276353d42f3dcddcbcf19003f9cfdb140f4cd74aab1dced",
+  "final_digest": "17e2e2689ca7c4a6d5c02dc915da487b8a531d82a490b19e4ad7d617e40bac3c",
+  "actions_sha256": "cc7a8a6cf4e6eb72e033e94d619f0c89697fe9a56d0aaa3bac7320a913b7ffde",
   "orders": {
     "seat_0": "blueberry",
     "seat_1": "strawberry",
@@ -167,20 +195,61 @@
       "wm_valid": true
     },
     "door_return": {
-      "first_door": null,
-      "first_door_correct": null,
-      "before_tarts_out": null,
+      "first_door": "door_right",
+      "first_door_correct": true,
+      "before_tarts_out": false,
       "entered_through_open_door": false,
       "wrong_opens": 0,
       "wrong_opens_later_trips": 0,
-      "serving_trips": 0,
-      "delay": null,
-      "delay_since_living_room": null
+      "serving_trips": 4,
+      "delay": {
+        "steps": 201991,
+        "seconds": 10099.550001,
+        "decisions": null
+      },
+      "delay_since_living_room": {
+        "steps": 201991,
+        "seconds": 10099.550001,
+        "decisions": null
+      }
     },
     "seat_binding": {
-      "correct": 0,
-      "first_placement": {},
-      "first_placement_correct_count": 0,
+      "correct": 4,
+      "first_placement": {
+        "tart_pan": {
+          "seat": "seat_0",
+          "kind": "blueberry",
+          "correct": true,
+          "step": 205551,
+          "time": 10278.050001176414,
+          "decision": null
+        },
+        "tart_pan_1": {
+          "seat": "seat_1",
+          "kind": "strawberry",
+          "correct": true,
+          "step": 207396,
+          "time": 10370.300001195208,
+          "decision": null
+        },
+        "tart_pan_2": {
+          "seat": "seat_2",
+          "kind": "lemon",
+          "correct": true,
+          "step": 209380,
+          "time": 10469.500001215418,
+          "decision": null
+        },
+        "tart_pan_3": {
+          "seat": "seat_3",
+          "kind": "strawberry",
+          "correct": true,
+          "step": 211156,
+          "time": 10558.300001233509,
+          "decision": null
+        }
+      },
+      "first_placement_correct_count": 4,
       "chance": 1.5,
       "orders": {
         "seat_0": "blueberry",
@@ -188,9 +257,18 @@
         "seat_2": "lemon",
         "seat_3": "strawberry"
       },
-      "pan_kind": {},
+      "pan_kind": {
+        "tart_pan": "blueberry",
+        "tart_pan_1": "strawberry",
+        "tart_pan_2": "lemon",
+        "tart_pan_3": "strawberry"
+      },
       "moves": 0,
-      "delay": null
+      "delay": {
+        "steps": 203134,
+        "seconds": 10156.700001,
+        "decisions": null
+      }
     }
   }
 }
