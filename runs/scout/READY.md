@@ -26,7 +26,7 @@ STATE --save-states runs/scout/ck_NAME --stop-on-fail` (the oracle, --retries 4,
 | 617dad9 | (d) after each tip: the filled tart pan back to its spot | a filled tart pan's side pinch wider than 19 mm (`SIDE_TART_W_MAX`) is put down and tried again (it was carried at 20-21 mm and dropped on the floor: the reference code from L3 s206 and two jitters, R150b-d, all at 206); a filled pan hanging tilted counts as picked if the pinched point rose 60% of the lift | TL1, TL3, TL4: 206 done where R150b-d lost the pan; TL6 done |
 | 3817e72 | (f) serving: take(tart_pan_k), skill 264-278 | `GuestNav.take_pan`: a filled pan is pinched with the fingers open 32 mm (`PAN_FILLED_OPEN`), and `pan_grip_axis` prefers the wall farthest from the filling. Open full width, the inner finger landed on the filling and the pan never came up (Z7, take(tart_pan_1) at 268, six pinches) | SV1 (Z7 s268) and SV2 (fillings jittered 6 mm): 268-278 done; SV3 (RF1 s264, the reference lineage): 264-278 done, 30/30 |
 | dcc9873 | (e)/(f) last dishwasher close, skill 263, and success | in the afternoon, a dishwasher close that leaves the door above 0.01 rad calls `close_dishwasher` again, up to twice. The door left at 0.041 rad crept open under its own weight and was open (0.6 rad) by the end of serving, so the bowl was not home-and-shut: the reference's own G11 ended 30/30 with success False (its last.pkl: door 0.604), and so did RF1. The reference's 546f37a fixes the same thing inside `close_dishwasher`; with it merged, this commit is a fallback | DS3 (reference ck_G11/s263), DS2 (RF1 s263), DS4 (G11 s263 with fillings and bowl jittered): run to the end, **success True** in all three |
-| 286decb | merge | yirantao/guest-dessert up to 546f37a merged (no conflict) | DS5 (G11 s263) and DS6 (jittered) on the merged code, see status |
+| 286decb | merge | yirantao/guest-dessert up to 546f37a merged (no conflict) | on the merged code: DS5 (G11 s263) and DS6 (G11 s263 jittered) run to the end, success True in both |
 
 ## Stage status (seed 1), updated 2026-12-11 04:10
 
@@ -38,7 +38,7 @@ dishwasher door: the close at 263 left it at 0.041 rad and it crept open by the 
   - DS4, from a jittered G11 s263.
 - RF1 ran with the scout code from the reference's ck_G11/s206 through to the end, 30/30. It came before dcc9873, so its success is False, for the same door reason.
 
-- Replay check: `--verify` is running on runs/scout/verify/base, the first 187 rows of the committed trace (log in runs/scout/VERIFY.log). The previous result is in verification_orig.json (code 042f3e1): all 187 rows verified.
+- Replay check: passed. `--verify` on runs/scout/verify/base (the first 187 rows of the committed trace) ran with the scout code at efed06d and finished 2026-12-11 10:27 UTC: verified true, 187 rows, 135522 control steps, every state digest and latch digest checked. The final digest is 8be0349a, the same as the original (verification_orig.json). Nothing under owb/tasks, the oracle or the checkpoint code changed between efed06d and HEAD.
 - (c) the break, fridge puts 174-178: covered by the reference's 7e4b77b/c840db6. The scout's turn-on-the-worktop and neighbour-handle sweep were dropped.
 - (d) afternoon:
   - Take-outs 192-205: work in Z4, Z12 and TP1/TP2 (with b6b7b53).
