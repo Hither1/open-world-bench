@@ -1981,11 +1981,39 @@ class GuestChef(FullChef):
         if np.linalg.norm(got[:2] - self.fridge_slot(name, k)) > 0.04:
             raise Failed(f"the {name} is at {np.round(got[:2], 3)}, not on fridge slot {k}")
 
+    # The fridge's tart pans stand 4.4-4.6 cm apart, but tart_pan_3 (the last slot, against the
+    # wall) only 1.4 cm from tart_pan_2: the right-wall pinch of tart_pan_2 put the outer finger
+    # on tart_pan_3's rim, and the pinch slipped (9.5 mm) or closed on the wall askew (20 mm) and
+    # the pan was lost drawing it out, onto the floor (scout Z12, take(tart_pan_2) at 203). With
+    # less than FRIDGE_TART_GAP outside its right wall and none of the pans left of it still in
+    # the way, a tart pan is taken by its left wall
+    FRIDGE_TART_GAP = 0.025
+
+    def fridge_tart_side(self, name):
+        """The wall (sx) tart pan `name` is pinched by to take it out of the fridge."""
+        d = self.d
+        x, r = float(d.obj_pos(name)[0]), self.pan_r(name)
+        inside = self.env._env._sense_flow()["inside"]
+        gaps = {1.0: np.inf, -1.0: np.inf}
+        for n in gprep.TART_PANS:
+            if n == name or "fridge" not in inside.get(n, set()):
+                continue
+            q = d.obj_pos(n)
+            if abs(float(q[1]) - float(d.obj_pos(name)[1])) > 2 * r or abs(float(q[2]) - float(d.obj_pos(name)[2])) > 0.05:
+                continue
+            sx = 1.0 if q[0] > x else -1.0
+            gaps[sx] = min(gaps[sx], abs(float(q[0]) - x) - r - self.pan_r(n))
+        if gaps[1.0] < self.FRIDGE_TART_GAP and gaps[-1.0] > self.SIDE_HAND_X:
+            d.say(f"{name}: {1000 * gaps[1.0]:.0f} mm outside its right wall in the fridge; taking it by the left")
+            return -1.0
+        return 1.0
+
     def tart_pan_from_fridge(self, name, spot=None):
-        """Tart pan `name` drawn out of the fridge by its right wall (the one it went in by)
-        and set down on the worktop (the oracle takes them left to right)."""
+        """Tart pan `name` drawn out of the fridge by its right wall (the one it went in by), or
+        by its left when the next pan stands close to the right (fridge_tart_side), and set down
+        on the worktop (the oracle takes them left to right)."""
         b = self.shelf_box()
-        sx = 1.0
+        sx = self.fridge_tart_side(name)
         self.pan_slide_out(name, sx, b["front"], self.FRIDGE_STANCE_Y, stance_x=self.FRIDGE_PAN_STANCE_X, spot=spot)
 
     def tart_pan_to_fridge_from_above(self, name, k):
