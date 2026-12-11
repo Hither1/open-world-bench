@@ -899,11 +899,6 @@ class GuestChef(FullChef):
     SIDE_POT_W_MAX = 0.0095  # a saucepan's side pinch closing wider than this holds more than its wall (8.5 mm held, H8)
     SIDE_ALONG = 0.018  # a tart pan's side pinch retried this far along its wall (away from the dough)
     SIDE_POT_DEPTH = 0.016  # a saucepan's side pinch this far under the rim
-    # (on the worktop: at 16 mm the fingertips, pitched 60 deg, came down on the filling's top
-    # 5 mm under the rim, and the pinch slipped (the pan pivoted on its far edge, "missed") or
-    # closed on the filling too (10-14 mm); at 10 mm 2 of 2 first tries held (G9 saucepan_1,
-    # saucepan_2). Out of the fridge the 16 mm pinch stays (scout 55f02b6))
-    SIDE_POT_DEPTH_TOP = 0.010
     SIDE_POT_PITCH = 60.0  # and pitched this much (into the upper shelf: 2 of 2 at 60/16 mm; 40-50 deg, 12-16 mm dropped the first)
     BACK_SLIDE_Z = 0.035  # the pan's bottom this far over its resting height while it slides in
 
@@ -959,10 +954,9 @@ class GuestChef(FullChef):
         approach = np.array([0.0, np.cos(a), -np.sin(a)])
         return grip_R(approach, [-1.0, 0.0, 0.0])
 
-    def side_pick(self, name, sx, back=0.10, lift=0.012, rise=0.5, along=True, high_first=False, depth=None):
+    def side_pick(self, name, sx, back=0.10, lift=0.012, rise=0.5, along=True, high_first=False):
         """Pinch pan `name`'s left (sx -1) or right (+1) wall, the hand pitched SIDE_PITCH down
-        and coming in along +y, the fingers opening along x; lift it `lift`. `depth`: a
-        saucepan's pinch this far under its rim (SIDE_POT_DEPTH by default)."""
+        and coming in along +y, the fingers opening along x; lift it `lift`."""
         d = self.d
         R = self.side_R(self.SIDE_POT_PITCH if name in gprep.SAUCEPANS else None)
         approach = R[:, 2]
@@ -987,7 +981,7 @@ class GuestChef(FullChef):
             z0 = float(d.obj_pos(name)[2])
             zoff = 0.004
             if name in gprep.SAUCEPANS:  # the cup's wall, SIDE_POT_DEPTH under its rim
-                zoff = float(self.env._env.vessel_geometry(name)["rim"]) - (self.SIDE_POT_DEPTH if depth is None else depth)
+                zoff = float(self.env._env.vessel_geometry(name)["rim"]) - self.SIDE_POT_DEPTH
             wx = r
             if dy:
                 wx = float(np.sqrt(max(r * r - dy * dy, 0.0)))
@@ -1056,7 +1050,7 @@ class GuestChef(FullChef):
         self.torso_down()
         p = self.pan_mid(name)
         self.drive(self.stand_x(p[0] + sx * self.pan_r(name)), self.STANCE_Y)
-        R = self.side_pick(name, sx, depth=self.SIDE_POT_DEPTH_TOP if name in gprep.SAUCEPANS else None)
+        R = self.side_pick(name, sx)
         d.arm_line(d.eef_pos() + np.array([0.0, -0.06, 0.10]), R, speed=0.012, max_steps=60, tol=0.02, quiet=True)
         # a pan picked far back on the worktop (the tart pans' back row, y -0.37) leaves the arm
         # nearly straight, and the oven's slide-in then ran the elbow onto its stop and let the
