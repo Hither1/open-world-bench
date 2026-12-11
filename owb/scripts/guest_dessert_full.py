@@ -2634,6 +2634,13 @@ class GuestChef(FullChef):
         d.say(f"{saucepan}: no room beside the {pan}; tipped from where it stands")
 
     TIP_WALL_PITCH = 35.0  # deg below horizontal for the saucepan's wall pinch (90 in the lemon tart)
+    # A saucepan's filling is turned out by up to this much of the wrist (the lemon tart's
+    # TIP_MAX_DEG, 150, stays for the bowl's crust tips). At 150 deg the filling stayed in the
+    # upturned saucepan through the four shakes and was set back down in it: tip(saucepan_3,
+    # tart_pan_3) at 209 (scout N1, 4 of 4 tries) and tip(saucepan, tart_pan) at 206 (scout L3,
+    # 2 of 3 tries). Turned on to 175 deg (upside down), it came out on the shakes and landed in
+    # the tart pan (scout DTM from N1's s209 and L3's s206; TA, L3 206-209 on first tries).
+    TIP_POT_MAX_DEG = 175
 
     def tip_by_wall(self, saucepan, pan, lump):
         """FullChef.tip_onto on saucepan_j, its cup's wall pinched with the hand pitched
@@ -2655,11 +2662,13 @@ class GuestChef(FullChef):
             return orig(chef, name, pitch_deg=pitch_deg, heading=heading, **kw)
 
         Chef.pick = pick
+        self.TIP_MAX_DEG = self.TIP_POT_MAX_DEG
         try:
             with self.alias(saucepan=saucepan, tart_pan=pan):
                 upright = self.tip_onto("saucepan", "tart_pan")
         finally:
             Chef.pick = orig
+            del self.TIP_MAX_DEG  # (back to the class's, for the bowl)
             bodies.clear()
             bodies.update(saved_b)
             self.TIP_LUMP = saved_t
