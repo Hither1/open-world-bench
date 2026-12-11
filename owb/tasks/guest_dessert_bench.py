@@ -30,6 +30,7 @@ summary format (docs/working-memory-probes.md).
 """
 from __future__ import annotations
 
+import contextlib
 from dataclasses import dataclass
 
 import numpy as np
@@ -85,6 +86,7 @@ def native_kwargs(cfg: GuestDessertConfig) -> dict:
 class GuestDessertBenchEnv(LemonTartBenchEnv):
     def __init__(self, cfg: GuestDessertConfig | None = None):
         super().__init__(cfg or GuestDessertConfig())
+        self.decisions = 0
 
     # ---- construction ----
     def _build(self, seed):
@@ -121,11 +123,14 @@ class GuestDessertBenchEnv(LemonTartBenchEnv):
         return bool(load_index(bank).get("has_offscreen_renderer", True))
 
     def reset(self, *, seed=None, options=None):
+        self.decisions = 0  # (a middle checkpoint's replayed calls count from here)
         obs, info = super().reset(seed=seed, options=options)
         # the agent's decisions, for the tracker's delays in decisions (as the model runner counts
-        # them: events in decision n carry n; the reset and a checkpoint's prefix are decision 0 / None)
-        self.decisions = 0
-        self.env.decision_count = 0
+        # them: events in decision n carry n; the reset and a skill checkpoint's prefix are decision
+        # 0 / None). A middle checkpoint start goes on with its trace's count, as the middle
+        # interface's own counters do, so the delays are the uninterrupted run's.
+        self.decisions = int((self.checkpoint or {}).get("decisions") or 0)
+        self.env.decision_count = self.decisions
         self.info.update(self._text_info())
         info.update(self._text_info())
         return obs, info
@@ -145,6 +150,16 @@ class GuestDessertBenchEnv(LemonTartBenchEnv):
         from ..bench.baselines.guest_dessert_interact import GuestMiddleInterface
 
         return GuestMiddleInterface
+
+    @contextlib.contextmanager
+    def _camera_off(self):
+        """No camera image while a middle checkpoint's calls are replayed (the guest renders its
+        camera itself, in _observation, not through a robosuite observable)."""
+        self._no_camera = True
+        try:
+            yield
+        finally:
+            self._no_camera = False
 
     # ---- acting ----
     def step(self, action):
@@ -226,6 +241,8 @@ class GuestDessertBenchEnv(LemonTartBenchEnv):
         return out
 
     def _observation(self, raw):
+        if getattr(self, "_no_camera", False):
+            return None  # replaying a checkpoint prefix: nothing reads the observation
         attach_renderer(self.env)  # after reset and any checkpoint restore
         raw = dict(raw)
         raw[f"{self.cfg.camera}_image"] = camera_image(self.env, self.cfg.camera, self.cfg.width, self.cfg.height)

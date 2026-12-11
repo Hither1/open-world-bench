@@ -34,6 +34,7 @@ scores from (as in the other environments' info).
 """
 from __future__ import annotations
 
+import contextlib
 from dataclasses import dataclass
 import hashlib
 
@@ -159,7 +160,7 @@ class LemonTartBenchEnv:
         self.checkpoint = None
         middle_bank = False
         if self.cfg.start_milestones:
-            from ..scripts.lemon_tart_middle_checkpoints import is_middle_bank
+            from ..scripts.middle_checkpoints import is_middle_bank
 
             if not self.cfg.checkpoint_bank:
                 raise ValueError("start_milestones needs checkpoint_bank (a verified trace directory)")
@@ -207,7 +208,7 @@ class LemonTartBenchEnv:
     def _start_from_middle_checkpoint(self):
         """A middle-oracle bank: the saved exact state, or the trace's calls replayed through the
         middle interface (owb/scripts/lemon_tart_middle_checkpoints.py)."""
-        from ..scripts import lemon_tart_middle_checkpoints as mc
+        from ..scripts import middle_checkpoints as mc
 
         if self.middle is None:
             raise ValueError("a middle-oracle checkpoint bank needs the middle interface")
@@ -216,7 +217,6 @@ class LemonTartBenchEnv:
         entry = mc.entry_of(index, k)
         if index["seed"] != self.seed or self.state_digest() != index["initial_digest"]:
             raise RuntimeError("Bank was collected from a different initial state")
-        camera = f"{self.cfg.camera}_image"
         if mc.state_path(bank, k).exists() and not self.cfg.checkpoint_replay:
             from .lemon_tart_state import restore
 
@@ -226,11 +226,8 @@ class LemonTartBenchEnv:
             from ..scripts.lemon_tart_middle_oracle import read_rows
 
             self.t0 = float(self.env.sim.data.time)  # (the replayed decisions read it)
-            self.env.modify_observable(camera, "active", False)  # no rendering while replaying
-            try:
+            with self._camera_off():  # no rendering while replaying
                 mc.replay_calls(self, [r for r in read_rows(bank) if r["call"] <= entry["call"]])
-            finally:
-                self.env.modify_observable(camera, "active", True)
             restored_by = "replay"
         if self.state_digest() != entry["digest"]:
             raise RuntimeError(f"checkpoint {k}: restored state differs from the bank")
@@ -238,6 +235,15 @@ class LemonTartBenchEnv:
                                calls=entry["call"], decisions=entry["decisions"],
                                actions=entry["control_steps"], digest=entry["digest"], restored_by=restored_by)
         return self.env._get_observations(force_update=True)
+
+    @contextlib.contextmanager
+    def _camera_off(self):
+        camera = f"{self.cfg.camera}_image"
+        self.env.modify_observable(camera, "active", False)
+        try:
+            yield
+        finally:
+            self.env.modify_observable(camera, "active", True)
 
     # ---- acting ----
     def step(self, action):
