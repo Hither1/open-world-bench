@@ -117,8 +117,10 @@ def test_a_bank_needs_its_index_and_seed(tmp_path):
         mc.make_env(1, 1, bank).reset(seed=1)
 
 
-@pytest.mark.parametrize("seed,k", [(1, 20), (7, 27)])
+@pytest.mark.parametrize("seed,k", [(1, 20), (7, 27), (23, 9)])
 def test_late_saved_state_start_matches_the_trace(seed, k):
+    # (seed 23, K 9: the bowl is in the hand at crusts_in_pans; its cached geometry is keyed by the
+    # model id of the process that took the snapshot, re-keyed on restore: lemon_tart_state.MODEL_KEYED)
     mc = _mc()
     bank = MIDDLE / f"middle-oracle-seed-{seed}"
     if not mc.state_path(bank, k).exists():

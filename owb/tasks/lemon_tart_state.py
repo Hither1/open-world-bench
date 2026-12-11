@@ -46,6 +46,12 @@ SKIP_NAMES = frozenset(("sim", "model", "data", "m", "d", "mm", "dd", "_model", 
 SKIP_MODULES = ("mujoco", "robosuite.utils.binding_utils", "robosuite.renderers", "robosuite.utils.mjmod", "xml",
                 "OpenGL", "glfw", "egl", "threading", "logging", "_io", "io")
 BENCH_SKIP = frozenset(("cfg", "checkpoint", "t0", "elapsed", "seed", "info", "_rgb"))
+# caches keyed by id(the MjModel) or (name, id) (lemon_tart_env.vessel_geometry,
+# guest_dessert_prep.saucepan_geometry): an id is only good in the process that took the snapshot,
+# so restore re-keys them to the restoring env's model. (Missed, the cache is rebuilt from the
+# model, and for a vessel held at the checkpoint, its contacts off, that finds no collision geoms:
+# guest seed 23, checkpoint 9.)
+MODEL_KEYED = ("_vessel_cache", "_pan_geo")
 
 
 def _external(a):
@@ -168,6 +174,19 @@ def restore(snap, bench):
         raise RuntimeError(f"snapshot of seed {snap['seed']} into an environment of seed {bench.seed}")
     env = bench.env
     python, done = copy.deepcopy(snap["python"]), set()  # one copy, as in snapshot
+    model_id = id(env.sim.model._model)
+
+    def rekey(k):
+        if isinstance(k, int):
+            return model_id
+        if isinstance(k, tuple) and len(k) == 2 and isinstance(k[1], int):
+            return (k[0], model_id)
+        return k
+
+    for attrs in python.values():
+        for key in MODEL_KEYED:
+            if isinstance(attrs.get(key), dict):
+                attrs[key] = {rekey(k): v for k, v in attrs[key].items()}
 
     def visit(path, obj, key, value):
         saved = python.get(path)
