@@ -119,6 +119,9 @@ class GuestTargets(Targets):
         return super().point(key)
 
 
+DW_DOOR_STOP = 0.01  # rad: the dishwasher door this near its stop stays shut
+
+
 class GuestSkills(Skills):
     """Runs one skill with GuestChef. Every native action goes through env.step."""
 
@@ -182,7 +185,21 @@ class GuestSkills(Skills):
             return
         if key[1] == "fridge" and self.chef.fdrawer_out() > 0.01:
             raise Refused("something is in the way")  # the drawer, pulled out, stops the door
-        return super().do_close(action)
+        out = super().do_close(action)
+        if key[1] == "dishwasher" and self.env.time_of_day == "afternoon":
+            # The door left a little open (under DISHWASHER_SHUT, 0.05 rad, so "shut") falls open
+            # under its own weight: closed to 0.041 rad at 263 (the last close of the day), it was
+            # at 0.049 three skills on and open (0.6 rad) by the end of serving, and the bowl, at
+            # home in the dishwasher, was no longer "home and shut": all 30 milestones and no
+            # success (scout RF1, from the reference's ck_G11/s206; the reference's own G11 s264
+            # has the door at 0.041 too). Pushed again until it is at its stop
+            chef = self.chef
+            for _ in range(2):
+                if chef.d.joint(chef.DW_DOOR) <= DW_DOOR_STOP:
+                    break
+                chef.d.say(f"dishwasher: the door is at {chef.d.joint(chef.DW_DOOR):.3f} rad; pushing it shut again")
+                chef.close_dishwasher()
+        return out
 
     def do_take(self, action):
         key = self._target(action["target"], "item", "fixture")
