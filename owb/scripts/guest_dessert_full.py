@@ -896,6 +896,13 @@ class GuestChef(FullChef):
     SIDE_CLEAR = 0.03  # free worktop needed outside the pinched wall
     SIDE_POT_X_MAX = 4.00  # a saucepan's pinched wall left of this (the open fridge door is 10 cm right of the hand)
     SIDE_POT_CLEAR = 0.09  # free worktop needed outside a saucepan's pinched wall (the hand is 20 cm across)
+    SIDE_TART_W_MAX = 0.019  # a filled tart pan's side pinch closing wider than this is askew on the wall
+
+    def has_filling(self, name):
+        """Is a filling in tart pan `name` (after the afternoon's tips)?"""
+        return any(k.startswith("filling") and v == name
+                   for k, v in self.env._env._sense_flow()["lumps"].items())
+
     SIDE_POT_W_MAX = 0.0095  # a saucepan's side pinch closing wider than this holds more than its wall (8.5 mm held, H8)
     SIDE_ALONG = 0.018  # a tart pan's side pinch retried this far along its wall (away from the dough)
     SIDE_POT_DEPTH = 0.016  # a saucepan's side pinch this far under the rim
@@ -988,6 +995,7 @@ class GuestChef(FullChef):
                 d.say(f"{name}: side pinch {1000 * dy:+.0f} mm along the wall")
             c = self.pan_mid(name) + np.array([sx * (wx - 0.0035), dy, zoff])
             pre = c - approach * back
+            c_loc = d.obj_R(name).T @ (c - d.obj_pos(name))  # (the pinched point, in the pan's frame)
             d.set_gripper(False, steps=4)
             if high_first and d.eef_pos()[2] < pre[2] - 0.01:
                 # (out of the fridge) up to the pre-pinch height in front of the shelf first: the
@@ -1002,13 +1010,25 @@ class GuestChef(FullChef):
             w = d.set_gripper(True)
             d.arm_line(d.eef_pos() + np.array([0.0, 0.0, lift]), R, speed=0.005, max_steps=30, tol=0.004, quiet=True)
             wide = name in gprep.SAUCEPANS and w > self.SIDE_POT_W_MAX
-            if d.obj_pos(name)[2] > z0 + rise * lift and w > 0.0015 and not wide:
+            rose = d.obj_pos(name)[2] > z0 + rise * lift
+            if name in gprep.TART_PANS and self.has_filling(name):
+                # a filled tart pan's wall closes the fingers to 10-11 mm; pinched 18 mm along the
+                # wall after a miss, at 20 mm, it was lost on the way back to its spot after the
+                # tip, onto the floor (scout R150b-d, from L3's s206 and two jitters of it)
+                wide = w > self.SIDE_TART_W_MAX
+                # and its first pinch "missed" at 10-11 mm, a good wall pinch: the filled pan hangs
+                # from the pinch tilted, its far edge still on the worktop, and its middle rose
+                # less than half the lift (R150b-d, TL2). The pinched point is what is checked
+                edge = float((d.obj_R(name) @ c_loc + d.obj_pos(name))[2])
+                rose = rose or edge > c[2] + 0.6 * lift
+            if rose and w > 0.0015 and not wide:
                 self.grasp_R, self.grasp_off = R, d.obj_pos(name) - d.eef_pos()
                 d.say(f"{name} pinched by its {'left' if sx < 0 else 'right'} wall (fingers {1000 * w:.0f} mm)")
                 return R
             if wide:
                 # its cup wall alone closes the fingers to 5-6 mm; wider, they hold the filling too
-                d.say(f"{name}: side pinch too wide (fingers {1000 * w:.1f} mm: on the filling?); putting it down")
+                d.say(f"{name}: side pinch too wide (fingers {1000 * w:.1f} mm: on the filling, or askew?); "
+                      f"putting it down")
                 d.arm_line(d.eef_pos() - np.array([0.0, 0.0, lift]), R, speed=0.005, max_steps=30, tol=0.004,
                            quiet=True)
             else:
