@@ -2100,6 +2100,13 @@ class GuestChef(FullChef):
         raise Failed("no free place on the shelf")
 
     # ======================================================================== dishwasher batches
+    # the whisk's place on the dishwasher rack 4 cm further left than the lemon tart's: at x 2.215
+    # its handle lay 5.6 cm from the rack's right side walls, and the open fingers (8 cm) of the
+    # grip from above came down on the wall's top 2.5 cm short of the handle; the whisk stayed on
+    # the rack, four tries a call (G10, skill 186, put(whisk, drawer); the scout's G1 and H7,
+    # with the whisk 2.4 cm further left, took it)
+    RACK_SPOT = dict(FullChef.RACK_SPOT, whisk=(FullChef.RACK_SPOT["whisk"][0] - 0.04, FullChef.RACK_SPOT["whisk"][1]))
+
     def saucepans_to_rack(self, names):
         """Up to three saucepans onto the pulled-out dishwasher rack (FullChef.to_rack, each
         aliased; its free-spot search places them, handles into the machine)."""
@@ -2518,7 +2525,19 @@ class GuestChef(FullChef):
             # beside it (tip_stage); after the tip the filled pan goes back to its own spot and
             # the empty saucepan onto the stove, so the next pair finds the places free
             staged = self.stage_pan_at(pan, self.TIP_PAN_SPOT)
-            upright = self.tip_by_wall(vessel, pan, lump)
+            pitches = (self.TIP_WALL_PITCH,) + tuple(p for p in self.TIP_WALL_PITCH_AGAIN if p != self.TIP_WALL_PITCH)
+            for n, pitch in enumerate(pitches):
+                try:
+                    upright = self.tip_by_wall(vessel, pan, lump, pitch=pitch)
+                    break
+                except Failed:
+                    # the filling still in the saucepan, set back upright where it stood: tipped
+                    # again with the hand pitched otherwise (the turn that frees the lump from
+                    # the palm depends on the pitch)
+                    if n + 1 == len(pitches) or self.env._env._sense_flow()["lumps"].get(lump) != vessel \
+                            or self.d.obj_R(vessel)[2, 2] < 0.97:
+                        raise
+                    self.d.say(f"{lump} stayed in the {vessel} at {pitch:.0f} deg; again at {pitches[n + 1]:.0f}")
             if staged is not None:
                 self.move_tart_pan(pan, self.counter_spot(pan))
             k = self.free_stove_slot()
@@ -2669,8 +2688,12 @@ class GuestChef(FullChef):
     # 2 of 3 tries). Turned on to 175 deg (upside down), it came out on the shakes and landed in
     # the tart pan (scout DTM from N1's s209 and L3's s206; TA, L3 206-209 on first tries).
     TIP_POT_MAX_DEG = 175
+    # when the filling stays in (wedged between the cup's mouth and the palm: the scout's N1 state
+    # before tip(saucepan_3, tart_pan_3), 35 and 38 deg left it in, 32 tipped it into the pan; 30,
+    # 25 and 20 did not turn the pan or lost the pick), the tip is done again at these
+    TIP_WALL_PITCH_AGAIN = (32.0, 38.0, 33.0)
 
-    def tip_by_wall(self, saucepan, pan, lump):
+    def tip_by_wall(self, saucepan, pan, lump, pitch=None):
         """FullChef.tip_onto on saucepan_j, its cup's wall pinched with the hand pitched
         TIP_WALL_PITCH down instead of straight down: from above, the hand lies over the small
         cup's mouth and the filling falls onto the palm (phase 5); pitched, the palm is out of
@@ -2682,7 +2705,7 @@ class GuestChef(FullChef):
         bodies.update({"dough": lump, "curd": lump})
         self.TIP_LUMP = {"bowl": lump, "saucepan": lump}
         orig = Chef.pick
-        pitch = self.TIP_WALL_PITCH
+        pitch = self.TIP_WALL_PITCH if pitch is None else pitch
 
         def pick(chef, name, pitch_deg=30.0, heading=(0.0, 1.0), **kw):
             if pitch_deg == 90 and name == "saucepan":
