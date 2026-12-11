@@ -2079,6 +2079,24 @@ class GuestChef(FullChef):
     # with the whisk 2.4 cm further left, took it)
     RACK_SPOT = dict(FullChef.RACK_SPOT, whisk=(FullChef.RACK_SPOT["whisk"][0] - 0.04, FullChef.RACK_SPOT["whisk"][1]))
 
+    # the door has no spring: pushed shut fast, it bounced off its stop to 2.4 deg and then crept
+    # open under its own weight, past the 3 deg the sensing calls open in ~1,500 steps and to
+    # 34.6 deg (fully open) in ~7,000; the last close (G11, skill 263) was undone before the
+    # serving was over, and success stayed False. It is pressed again from the bounce, slowly
+    DW_SHUT_DEG = 0.5
+
+    def close_dishwasher(self):
+        ok = super().close_dishwasher()
+        d = self.d
+        for _ in range(3):
+            d.wait(12)
+            th = d.joint(self.DW_DOOR)
+            if th <= np.deg2rad(self.DW_SHUT_DEG):
+                break
+            d.say(f"dishwasher: the door came back to {np.degrees(th):.2f} deg; pressing it again")
+            ok = super().close_dishwasher()
+        return ok
+
     def saucepans_to_rack(self, names):
         """Up to three saucepans onto the pulled-out dishwasher rack (FullChef.to_rack, each
         aliased; its free-spot search places them, handles into the machine)."""
