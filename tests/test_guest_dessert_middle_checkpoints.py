@@ -62,7 +62,7 @@ def _bank_copy(tmp_path, seed=1):
 
 
 def test_snapshot_restore_continues_bit_for_bit(tmp_path):
-    """Snapshot at checkpoint 2 (cards_read, call 114 of seed 1: a name card just set down in the
+    """Snapshot at checkpoint 2 (cards_read, call 124 of seed 1: a name card just set down in the
     living room) and go on 40 calls (through back_in_kitchen and recipe_stowed): the run that took
     it still matches the trace, and a checkpoint start through make_env from that snapshot (a bank in
     tmp_path) goes on to the same digests and milestones, as does the slow start that replays the
