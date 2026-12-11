@@ -21,20 +21,35 @@ STATE --save-states runs/scout/ck_NAME --stop-on-fail` (the oracle, --retries 4,
 | 29bf73c | (e) dishwasher batch 1: put(whisk, drawer), skill 186 | `GuestChef.grab_tool`: when the open fingers of the whisk's top grip on the rack would come within 12 mm of a side rail (`whisk_by_rail`), they open only 45 mm (`WHISK_RACK_OPEN`) and grip the handle point furthest from that rail (the next one on a second try). Before: the outer finger came down on the inner rail (x 2.272), the hand stopped 2.3 cm high, and the whisk stayed on the rack on every retry. Other whisk picks are unchanged. (The reference's 60db9a2 now sets the whisk 4 cm further left at 180, so in its new lineage this is a fallback.) | reference ck_G10/s186 (WA): 186-191 done; Z2 s186 (Z6) and W1 s186 (W3): 186-191 done; G10 with the whisk jittered -6/+8 mm, +3 deg (WC): 186-187 done. Fails on two jitters (WB, WD) where the whisk ends up against the rail at x 2.249 with the bowl 11 cm to its left |
 | efed06d | (d) tips, skill 206-209 | `tip_by_wall` turns the wrist up to 175 deg (`TIP_POT_MAX_DEG`) for the saucepan tips (the bowl's crust tips keep 150). At 150 the filling stayed in the upturned saucepan through the shakes and was put back down in it (N1 at 209: 4 of 4 tries; L3 at 206: 2 of 3). Merged with the reference's 907b692 (the tip done again at 32/38/33 deg while the lump stays in): both apply | DTM from N1 s209 and L3 s206; TA from L3 s206: 206-209 first try; Z7 (realistic Z4 lineage) 206-209 then the bake; three lump-jittered L3 states (TJ1-3): 206 done. Fails on one more lump-jittered state (TB): the filling slid out at 160 deg mid-turn and landed on the tart pan's rim |
 | b6b7b53 | (d) tart pans out of the fridge, skill 203 | `fridge_tart_side`: tart_pan_3 stands only 1.4 cm right of tart_pan_2 in the fridge (the others are 4.4-4.6 cm apart). The right-wall pinch put the outer finger on tart_pan_3's rim, slipped or closed askew (20 mm), and the pan was lost drawing out, onto the floor (Z12). With less than 2.5 cm outside its right wall and the left side free, a tart pan is now pinched by its left wall | Z12 s203 (TP1; the old code missed all three pinches there in DTP1): 203-205 done; same state with the dough lumps jittered 8 mm (TP2): 203-205 done |
-| 9fa9c78 | merge | yirantao/guest-dessert up to 907b692 merged (conflict at TIP_WALL_PITCH resolved by keeping both constants) | MT1-MT3 (tips on the merged code) and RF1 (from the reference's ck_G11/s206) running |
+| 9fa9c78 | merge | yirantao/guest-dessert up to 907b692 merged (conflict at TIP_WALL_PITCH resolved by keeping both constants) | RF1 from the reference's ck_G11/s206 with the scout code: 206-278 run through, 30/30 milestones, success False (the dishwasher door, see dcc9873) |
+| fb8218e | (d) tips, skill 206-209 | the tip tries 35, 32, 38, 33 deg at 150 deg of wrist (the reference's 907b692), then 35 deg at 175 (`TIP_POT_MAX_DEG`) only as the last try. When 175 was the first try and the filling did not shake out, it fell out as the pan was turned back and was lost (MT1-MT3, TB); at 150 it stays in the saucepan for the next try | TL3, TL4 (L3 lump jitters): 206-209 done; TL6 (N1 s209): done; TL1 (L3): 206-208 done, then tart_pan_3 dropped on the carry after the tip |
+| 617dad9 | (d) after each tip: the filled tart pan back to its spot | a filled tart pan's side pinch wider than 19 mm (`SIDE_TART_W_MAX`) is put down and tried again (it was carried at 20-21 mm and dropped on the floor: the reference code from L3 s206 and two jitters, R150b-d, all at 206); a filled pan hanging tilted counts as picked if the pinched point rose 60% of the lift | TL1, TL3, TL4: 206 done where R150b-d lost the pan; TL6 done |
+| 3817e72 | (f) serving: take(tart_pan_k), skill 264-278 | `GuestNav.take_pan`: a filled pan is pinched with the fingers open 32 mm (`PAN_FILLED_OPEN`), and `pan_grip_axis` prefers the wall farthest from the filling. Open full width, the inner finger landed on the filling and the pan never came up (Z7, take(tart_pan_1) at 268, six pinches) | SV1 (Z7 s268) and SV2 (fillings jittered 6 mm): 268-278 done; SV3 (RF1 s264, the reference lineage): 264-278 done, 30/30 |
+| dcc9873 | (e)/(f) last dishwasher close, skill 263, and success | in the afternoon, a dishwasher close that leaves the door above 0.01 rad calls `close_dishwasher` again, up to twice. The door left at 0.041 rad crept open under its own weight and was open (0.6 rad) by the end of serving, so the bowl was not home-and-shut: the reference's own G11 ended 30/30 with success False (its last.pkl: door 0.604), and so did RF1. The reference's 546f37a fixes the same thing inside `close_dishwasher`; with it merged, this commit is a fallback | DS3 (reference ck_G11/s263), DS2 (RF1 s263), DS4 (G11 s263 with fillings and bowl jittered): run to the end, **success True** in all three |
+| 286decb | merge | yirantao/guest-dessert up to 546f37a merged (no conflict) | DS5 (G11 s263) and DS6 (jittered) on the merged code, see status |
 
-## Stage status (seed 1), updated 2026-12-11
+## Stage status (seed 1), updated 2026-12-11 04:10
 
-- Replay check: `--verify` on runs/scout/verify/base (the first 187 rows of the committed trace) is running with the scout code (runs/scout/VERIFY.log). The previous result (verification_orig.json, code 042f3e1) had all 187 rows verified.
-- (c) the break, fridge puts 174-178: the reference's own fix (7e4b77b, c840db6: saucepans turned handle-out in the hand before the put) replaces the scout's worktop turn and the neighbour-handle sweep. Those were dropped and not committed. With the scout's version, Z1 put saucepan_3 in from ck_G9/s177, but the jittered Z3/Z9/Z11 failed on saucepan_2's turned handle.
+The reference finished: G11 ended with 30/30 milestones and success False. The cause was the
+dishwasher door: the close at 263 left it at 0.041 rad and it crept open by the end.
+- With the scout code, all three runs from the reference's s263 states end with **success True**:
+  - DS2, from RF1 s263;
+  - DS3, from G11 s263;
+  - DS4, from a jittered G11 s263.
+- RF1 ran with the scout code from the reference's ck_G11/s206 through to the end, 30/30. It came before dcc9873, so its success is False, for the same door reason.
+
+- Replay check: `--verify` is running on runs/scout/verify/base, the first 187 rows of the committed trace (log in runs/scout/VERIFY.log). The previous result is in verification_orig.json (code 042f3e1): all 187 rows verified.
+- (c) the break, fridge puts 174-178: covered by the reference's 7e4b77b/c840db6. The scout's turn-on-the-worktop and neighbour-handle sweep were dropped.
 - (d) afternoon:
-  - Fridge take-outs 192-205: the saucepans work in Z4 and Z12. A handle sweep for pans put in turned was tried (DX6/DX7, Z4) but not committed, because the reference now puts them in handle-out. The tart pans work with b6b7b53.
-  - Tips 206-209: efed06d plus the reference's 907b692.
-  - The afternoon bake 210-231 ran clean in Z7, from the realistic lineage (reference G9 → Z1 → Z4 → Z7).
+  - Take-outs 192-205: work in Z4, Z12 and TP1/TP2 (with b6b7b53).
+  - Tips 206-209: fb8218e plus 907b692.
+  - The filled pan's carry back: 617dad9. One drop on the carry is still open (TL1, 8 mm pinch).
+  - Bake 210-231: clean in Z7 and RF1.
 - (e) dishwasher:
-  - Batch 1 (179-191): fixed with 29bf73c, or by the reference's 60db9a2.
-  - Batch 2 (232-263): running in Z7, from states out of the fixed stages.
-- (f) serving 264-: worked on posed states earlier (S1, S2). Not yet re-run from the fixed stages; Z7 and RF1 will get there.
+  - Batch 1 (179-191): 29bf73c and the reference's 60db9a2.
+  - Batch 2 (232-263): clean in Z7 and RF1. The last close is fixed by dcc9873 and 546f37a.
+- (f) serving 264-278: 3817e72. Done in SV1, SV2, SV3, RF1, DS2-DS4.
 - Open:
-  - The whisk-on-rack jitters WB and WD.
-  - The tip jitter TB (the filling comes out mid-turn).
+  - Whisk-on-rack jitters WB and WD: the whisk ends up against the rail.
+  - Tip jitter TB: the filling comes out mid-turn at 175. Now 175 is only the last try.
+  - TL1: the filled tart_pan_3 was dropped on the 2 m carry after the tip.
