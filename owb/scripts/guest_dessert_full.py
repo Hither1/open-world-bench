@@ -2072,6 +2072,13 @@ class GuestChef(FullChef):
         raise Failed("no free place on the shelf")
 
     # ======================================================================== dishwasher batches
+    # the whisk's place on the dishwasher rack 4 cm further left than the lemon tart's: at x 2.215
+    # its handle lay 5.6 cm from the rack's right side walls, and the open fingers (8 cm) of the
+    # grip from above came down on the wall's top 2.5 cm short of the handle; the whisk stayed on
+    # the rack, four tries a call (G10, skill 186, put(whisk, drawer); the scout's G1 and H7,
+    # with the whisk 2.4 cm further left, took it)
+    RACK_SPOT = dict(FullChef.RACK_SPOT, whisk=(FullChef.RACK_SPOT["whisk"][0] - 0.04, FullChef.RACK_SPOT["whisk"][1]))
+
     def saucepans_to_rack(self, names):
         """Up to three saucepans onto the pulled-out dishwasher rack (FullChef.to_rack, each
         aliased; its free-spot search places them, handles into the machine)."""
