@@ -10,7 +10,7 @@ WORLD_BACKENDS = ("teyvat_campaign", "wildlands_world", "skylands_world")
 # The guest dessert's middle-interface decisions: 2x its largest verified middle oracle
 # (guest_dessert_interact.BUDGET); the native 12-D and skills interfaces keep 75,000
 # (GUEST_DESSERT_NATIVE_BUDGET, 2x the skill oracle's estimate).
-GUEST_DESSERT_BUDGET = 11194
+GUEST_DESSERT_BUDGET = 11800
 GUEST_DESSERT_NATIVE_BUDGET = 75000
 PROVISIONAL_BUDGETS = ()
 # Authored tasks render at the resolution their recorded runs used.

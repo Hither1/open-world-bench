@@ -23,9 +23,9 @@
     {"task": "mobile_manipulation/lemon-tart-v1", "max_steps": 3276, "action_interface": "middle",
      "information_condition": "assisted_interactions",
      "note": "The default lemon tart is the middle interface: interactions are resolved by rule from simulator state (docs/middle-interface.md); it is recorded and reported as assisted_interactions, apart from native_observation runs. The native 12-D control: run_task(..., native_config=LemonTartConfig(interface=\"native\")), up to 30000 steps."},
-    {"task": "mobile_manipulation/guest-dessert-v1", "max_steps": 11194, "action_interface": "middle",
+    {"task": "mobile_manipulation/guest-dessert-v1", "max_steps": 11800, "action_interface": "middle",
      "information_condition": "assisted_interactions",
-     "budget": "2x the largest verified middle oracle (seeds 1, 7: 5597 decisions; guest_dessert_interact.BUDGET: 5900 calls, 57698 control steps)",
+     "budget": "2x the largest verified middle oracle (seeds 1, 7, 19, 23: 5900 decisions; guest_dessert_interact.BUDGET: 6338 calls, 60730 control steps)",
      "note": "The default guest dessert is the middle interface (docs/guest-middle-interface.md), ported from the lemon tart's: interactions are resolved by rule from simulator state; it is recorded and reported as assisted_interactions, apart from native_observation runs. The native 12-D control: GuestDessertConfig(interface=\"native\"), up to 75000 steps; the skills interface (assisted_skills) also keeps 75000."}
   ]
 }
