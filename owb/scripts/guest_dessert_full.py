@@ -533,10 +533,13 @@ class GuestChef(FullChef):
     # wall on every axis and failed twelve times (scout E3, put(<blueberry:4>, saucepan))
     POT_ROOM = 0.04
 
-    def saucepan_to_counter(self, name, spot=None, gap=0.015, zones=None, roomy=None):
+    def saucepan_to_counter(self, name, spot=None, gap=0.015, zones=None, roomy=None, handle_to=None):
         """Saucepan `name` from the stove (or wherever it stands) to a free place on the counter
-        (`gap` clear around it, `roomy` if there is such a place, in `zones` if given)."""
+        (`gap` clear around it, `roomy` if there is such a place, in `zones` if given);
+        `handle_to`: turned in the air first so that its handle points that way (handle_yaw)."""
         self.saucepan_up(name)
+        if handle_to is not None:
+            self.turn_held_saucepan(name, handle_to)
         if spot is None:
             R = self.d.obj_R(name)
             spot = None
@@ -552,6 +555,31 @@ class GuestChef(FullChef):
         self.home()
         if name not in self.env._env._sense_flow()["on_counter"]:
             raise Failed(f"the {name} is not on the counter")
+
+    def handle_yaw(self, name):
+        """Where saucepan `name`'s handle points from its cup, in the worktop's plane: 0 toward
+        the robot (-y), positive turned toward +x (the pan's own yaw)."""
+        h = -self.d.obj_R(name)[:2, 1]
+        return float(np.arctan2(h[0], -h[1]))
+
+    def turn_held_saucepan(self, name, handle_to, tol=np.deg2rad(4)):
+        """Turn the held saucepan (rim pinch from above) about the vertical through the hand,
+        in steps of at most POT_TURN_STEP, until its handle points to `handle_to`."""
+        d = self.d
+        start = self.handle_yaw(name)
+        for _ in range(4):
+            turn = (handle_to - self.handle_yaw(name) + np.pi) % (2 * np.pi) - np.pi
+            if abs(turn) < tol:
+                break
+            turn = float(np.clip(turn, -self.POT_TURN_STEP, self.POT_TURN_STEP))
+            R = axis_rot([0.0, 0.0, 1.0], turn) @ d.goal_R
+            d.arm_to(d.eef_pos(), R, max_steps=80, tol=0.01, quiet=True)
+            d.wait(4)
+        self.grasp_R = d.goal_R.copy()
+        d.say(f"{name}: turned in the hand, its handle from {np.degrees(start):+.0f} to "
+              f"{np.degrees(self.handle_yaw(name)):+.0f} deg")
+
+    POT_TURN_STEP = np.deg2rad(45)
 
     def cup_xy_of_origin(self, saucepan, origin_xy):
         geo = self.env._env.vessel_geometry(saucepan)
@@ -871,6 +899,11 @@ class GuestChef(FullChef):
     SIDE_POT_W_MAX = 0.0095  # a saucepan's side pinch closing wider than this holds more than its wall (8.5 mm held, H8)
     SIDE_ALONG = 0.018  # a tart pan's side pinch retried this far along its wall (away from the dough)
     SIDE_POT_DEPTH = 0.016  # a saucepan's side pinch this far under the rim
+    # (on the worktop: at 16 mm the fingertips, pitched 60 deg, came down on the filling's top
+    # 5 mm under the rim, and the pinch slipped (the pan pivoted on its far edge, "missed") or
+    # closed on the filling too (10-14 mm); at 10 mm 2 of 2 first tries held (G9 saucepan_1,
+    # saucepan_2). Out of the fridge the 16 mm pinch stays (scout 55f02b6))
+    SIDE_POT_DEPTH_TOP = 0.010
     SIDE_POT_PITCH = 60.0  # and pitched this much (into the upper shelf: 2 of 2 at 60/16 mm; 40-50 deg, 12-16 mm dropped the first)
     BACK_SLIDE_Z = 0.035  # the pan's bottom this far over its resting height while it slides in
 
@@ -926,9 +959,10 @@ class GuestChef(FullChef):
         approach = np.array([0.0, np.cos(a), -np.sin(a)])
         return grip_R(approach, [-1.0, 0.0, 0.0])
 
-    def side_pick(self, name, sx, back=0.10, lift=0.012, rise=0.5, along=True, high_first=False):
+    def side_pick(self, name, sx, back=0.10, lift=0.012, rise=0.5, along=True, high_first=False, depth=None):
         """Pinch pan `name`'s left (sx -1) or right (+1) wall, the hand pitched SIDE_PITCH down
-        and coming in along +y, the fingers opening along x; lift it `lift`."""
+        and coming in along +y, the fingers opening along x; lift it `lift`. `depth`: a
+        saucepan's pinch this far under its rim (SIDE_POT_DEPTH by default)."""
         d = self.d
         R = self.side_R(self.SIDE_POT_PITCH if name in gprep.SAUCEPANS else None)
         approach = R[:, 2]
@@ -953,7 +987,7 @@ class GuestChef(FullChef):
             z0 = float(d.obj_pos(name)[2])
             zoff = 0.004
             if name in gprep.SAUCEPANS:  # the cup's wall, SIDE_POT_DEPTH under its rim
-                zoff = float(self.env._env.vessel_geometry(name)["rim"]) - self.SIDE_POT_DEPTH
+                zoff = float(self.env._env.vessel_geometry(name)["rim"]) - (self.SIDE_POT_DEPTH if depth is None else depth)
             wx = r
             if dy:
                 wx = float(np.sqrt(max(r * r - dy * dy, 0.0)))
@@ -1022,7 +1056,7 @@ class GuestChef(FullChef):
         self.torso_down()
         p = self.pan_mid(name)
         self.drive(self.stand_x(p[0] + sx * self.pan_r(name)), self.STANCE_Y)
-        R = self.side_pick(name, sx)
+        R = self.side_pick(name, sx, depth=self.SIDE_POT_DEPTH_TOP if name in gprep.SAUCEPANS else None)
         d.arm_line(d.eef_pos() + np.array([0.0, -0.06, 0.10]), R, speed=0.012, max_steps=60, tol=0.02, quiet=True)
         # a pan picked far back on the worktop (the tart pans' back row, y -0.37) leaves the arm
         # nearly straight, and the oven's slide-in then ran the elbow onto its stop and let the
@@ -1875,6 +1909,7 @@ class GuestChef(FullChef):
     FRIDGE_TART_LAST_IN = 0.025
 
     FRIDGE_POT_TORSO = 0.25  # the upper shelf is 0.30 m above the lower one
+    FRIDGE_POT_YAW_TOL = np.deg2rad(20)  # a saucepan's handle within this of straight out of the fridge
 
     def saucepan_to_fridge(self, name, k):
         """Saucepan `name` from the worktop to slot k of the upper shelf's front row, slid in by
@@ -1884,6 +1919,17 @@ class GuestChef(FullChef):
         if d.joint(self.FRIDGE_HINGE) < np.deg2rad(70):
             raise Failed("the fridge door is not open wide enough")
         b = self.shelf_box(self.FRIDGE_POT_SHELF)
+        yaw = self.handle_yaw(name)
+        if abs(yaw) > self.FRIDGE_POT_YAW_TOL:
+            # the handle pointing out of the fridge: turned 45-67 deg (as they came off the
+            # stove), each saucepan's handle lay across the next slot to its right, and the
+            # fourth (G9, skill 177) stopped against saucepan_2's handle at the shelf's front
+            # edge; such a handle also lies where the right-wall pinch takes it out again (scout
+            # L2, take(saucepan_1) turned 55 deg). Turned in the hand on the worktop first, and
+            # set down with room for the side pinch (pan_side_up)
+            d.say(f"{name}: its handle points {np.degrees(yaw):+.0f} deg off straight out; turning it first")
+            zones = [(x0, min(x1, self.SIDE_POT_X_MAX), y0, y1) for x0, x1, y0, y1 in self.WORKTOP]
+            self.saucepan_to_counter(name, gap=self.SIDE_POT_CLEAR + 0.005, zones=zones, handle_to=0.0)
         self.pan_slide_in(name, lambda: self.origin_for_cup(name, self.fridge_slot(name, k)), b["floor"], b["front"],
                           b["front"], self.FRIDGE_STANCE_Y, self.fridge_pot_side(self.fridge_slot(name, k)[0]),
                           stance_x=self.FRIDGE_POT_STANCE_X, torso=self.FRIDGE_POT_TORSO, lift_first=True)
