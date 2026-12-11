@@ -2101,6 +2101,72 @@ class GuestChef(FullChef):
                 return (x, pref[1])
         return pref
 
+    # The whisk on the rack, taken by its handle from above (FullChef.grab_tool), with the fingers
+    # open full width (8 cm): lying 13 deg askew with its handle end at x 2.24, 1 cm from the
+    # rack's inner rail (x 2.272), the outer finger came down on the rail and the hand stopped
+    # 2.3 cm high; it closed on the handle's edge and the whisk stayed on the rack, on every try
+    # (scout Z2 and W1, from the reference trace's state, put(whisk, drawer) at 186). Next to the
+    # rail the fingers open only WHISK_RACK_OPEN.
+    WHISK_RACK_OPEN = 0.045
+    WHISK_RAIL_CLEAR = 0.012  # the open outer finger at least this far from the rail, or narrower
+
+    def whisk_by_rail(self):
+        """Would the open fingers of FullChef.grab_tool's whisk pick on the rack come within
+        WHISK_RAIL_CLEAR of the rack's side rails?"""
+        d = self.d
+        if d.obj_pos("whisk")[2] >= 0.9 or not self.on_rack("whisk"):
+            return False
+        rb = self.rack_box()
+        pts = self.object_points("whisk")
+        Ro = d.obj_R("whisk")
+        e = Ro @ self.whisk_shape()["dir"]
+        across = abs(float(e[1])) / max(np.hypot(e[0], e[1]), 1e-6)  # |x| of the fingers' opening axis
+        handle = pts[(pts - d.obj_pos("whisk")) @ e < -0.02]  # (e: from the handle to the head)
+        if not len(handle):
+            return False
+        reach = 0.04 * across  # half the full opening, across x
+        rail_r, rail_l = rb["right"] - 0.039, rb["left"] + 0.039  # the inner rails (2.272 for right 2.311)
+        return bool(float(handle[:, 0].max()) + reach > rail_r - self.WHISK_RAIL_CLEAR
+                    or float(handle[:, 0].min()) - reach < rail_l + self.WHISK_RAIL_CLEAR)
+
+    def grab_tool(self, name, attempt=0, whisk_along=None, bowl_turn=0.0, rack_front=False):
+        """FullChef.grab_tool; the whisk on the rack next to a side rail with the fingers open
+        only WHISK_RACK_OPEN."""
+        if name != "whisk" or not self.whisk_by_rail():
+            return super().grab_tool(name, attempt=attempt, whisk_along=whisk_along, bowl_turn=bowl_turn,
+                                     rack_front=rack_front)
+        d = self.d
+        if whisk_along is None:
+            # and by the point of the handle furthest from the rail, the next one on a second try
+            # (grab_tool takes the one nearest the robot: on a whisk lying askew, nearest the rail too)
+            Ro = d.obj_R("whisk")
+            e = self.whisk_shape()["dir"]
+            sc = self.whisk_shape()["scale"]
+            end = float(np.min((self.object_points("whisk") - d.obj_pos("whisk")) @ (Ro @ e)))
+            spots = [a * sc for a in (-0.11, -0.09, -0.07, -0.05, -0.03)]
+            spots = [a for a in spots if a >= end + 0.012] or [end + 0.025]
+            rb = self.rack_box()
+            right = float(d.obj_pos("whisk")[0]) > 0.5 * (rb["left"] + rb["right"])
+            spots = sorted(spots, key=lambda a: float((d.obj_pos("whisk") + Ro @ (e * a))[0]), reverse=not right)
+            whisk_along = spots[min(attempt % 2, len(spots) - 1)]
+        d.say(f"whisk next to the rack's rail: the fingers open {1000 * self.WHISK_RACK_OPEN:.0f} mm, "
+              f"{1000 * whisk_along:.0f} mm along it")
+        orig = d.set_gripper
+
+        def narrow(closed, steps=14):
+            if closed:
+                return orig(closed, steps=steps)
+            out = orig(False, steps=steps)
+            self.open_fingers_to(self.WHISK_RACK_OPEN, steps=16)
+            return out
+
+        d.set_gripper = narrow
+        try:
+            return super().grab_tool(name, attempt=attempt, whisk_along=whisk_along, bowl_turn=bowl_turn,
+                                     rack_front=rack_front)
+        finally:
+            del d.set_gripper  # (back to the class's)
+
     def rack_spot(self, name, R=None, skip=(), overhang=False, keep=()):
         """FullChef.rack_spot; a saucepan goes to its RACK_SPOTS x (rack_pref) even when the
         free-spot search, with its footprint margins, would move it along: the scan found the
