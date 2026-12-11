@@ -1,0 +1,131 @@
+{
+ "verified": true,
+ "seed": 23,
+ "code_commit": "527477a047cb8e5da89e7602bc885744bec4581b",
+ "verify_code_commit": "c2ea536dad48a734e87674d48f36b57161e6cdb7",
+ "verify_code_dirty": false,
+ "verify_sources": {
+  "owb/tasks/guest_dessert_env.py": "b8981cdf30d32f9c57b166a1f46045778b50eb9a60b5d5a6fdb8ef1b96f3eacf",
+  "owb/tasks/guest_dessert_flow.py": "c858c9a51e9f66e24b861f9b6c2fcd6fa396c95760a37461e3d8ade6d2d25fec",
+  "owb/tasks/guest_dessert_prep.py": "945a8200714972c18cb41984bf16e2b170790cde9f1964eb7ae767e8eca9d956",
+  "owb/tasks/guest_dessert_mix.py": "3d3d04b63e1aedfdacfaed5ca6ba29c547c5a8f7ee31bb8da72202e5a863c3e2",
+  "owb/tasks/guest_dessert_world.py": "ad3e5a0057dfc747946c99dacf6b8a2ea8406922ed361994d96017f0dc10ac39",
+  "owb/tasks/guest_dessert_bench.py": "aded7aa5a27cbc5c5909bb7c0f6b742ce80dfc7250b0fdd1411060aa9f56b1b3",
+  "owb/bench/framework.py": "bae1868cfb6ebd6c407aad270768cdc61fd42235336fe61a21408aacb5c79fcb",
+  "owb/bench/baselines/guest_dessert_interact.py": "c6d3fce80c04c77296a8e4d2825893e7ad82291328130d996c514512ea37b9ed",
+  "owb/bench/baselines/lemon_tart_interact.py": "e78c8a4b1b7e81b3366679f35b0b73a1e3bbfe85aa3f36c44bae268d9144f287",
+  "owb/scripts/guest_dessert_middle_oracle.py": "0a1f229744e38690e0fe086eccad10178dee820fe7c5c8e6d085bb60ce3f1647",
+  "owb/scripts/lemon_tart_middle_oracle.py": "8700d99b50ee7d8af72a7d6b0eadfc2043d524eb4d8c392629801d741d9ec432"
+ },
+ "actions_sha256": "925cf230e87ff8c1c6c76d22c2936b631152acdb0457f33db9016a95e0508a19",
+ "replayed_through": "owb.make_env(\"mobile_manipulation/guest-dessert-v1\")",
+ "success": true,
+ "terminated": true,
+ "termination_reason": "success",
+ "checked_calls": 3047,
+ "checked_decisions": 5752,
+ "checked_base_decisions": 5344,
+ "checked_control_steps": 29821,
+ "common_steps": 5752,
+ "common_max_steps": 11800,
+ "simulated_seconds": 1491.05,
+ "base_decisions_not_0_2_s": 0,
+ "checked_state_digests": "after every call",
+ "checked_milestones": "after every call",
+ "checked_latches": 30,
+ "final_digest": "4912cda2585dc4adef333a723cda77896a3f9f3c10545801f3f3bf6f98ebe296",
+ "milestones_completed": 30,
+ "milestones_required": 30,
+ "evaluator": {
+  "success": true,
+  "wrong_opens": 0,
+  "fruit_counts": {
+   "exact_total": true,
+   "exact_at_first_use": false,
+   "taken_total": {
+    "lemon": 0,
+    "strawberry": 6,
+    "blueberry": 5
+   },
+   "taken_at_first_use": {
+    "lemon": 0,
+    "strawberry": 6,
+    "blueberry": 1
+   },
+   "needed": {
+    "lemon": 0,
+    "strawberry": 6,
+    "blueberry": 5
+   },
+   "staged": {
+    "lemon": true,
+    "strawberry": true,
+    "blueberry": false
+   },
+   "refetches": {
+    "lemon": 0,
+    "strawberry": 0,
+    "blueberry": 4
+   },
+   "wm_valid": true
+  },
+  "seat_binding": {
+   "correct": 4,
+   "first_placement_correct_count": 4,
+   "moves": 0,
+   "chance": 2.5
+  },
+  "door_return": {
+   "first_door": "door_left",
+   "first_door_correct": true,
+   "wrong_opens": 0,
+   "entered_through_open_door": false
+  },
+  "fillings_match_orders": true,
+  "restore_opens": {
+   "morning": {
+    "opens": 3,
+    "wrong_opens": 0,
+    "neutral_opens": 0,
+    "events": [
+     {
+      "door": "stack_4_main_group_2",
+      "verdict": "right",
+      "step": 19785,
+      "time": 989.7499999904193,
+      "decision": 3805
+     },
+     {
+      "door": "cab_main_main_group",
+      "verdict": "right",
+      "step": 20109,
+      "time": 1005.9499999900362,
+      "decision": 3870
+     },
+     {
+      "door": "fridge",
+      "verdict": "right",
+      "step": 20333,
+      "time": 1017.1499999897713,
+      "decision": 3910
+     }
+    ]
+   }
+  },
+  "dropped": [],
+  "interface": {
+   "decisions": {
+    "base": 5344,
+    "interaction": 408,
+    "refused": 0,
+    "bumped": 3
+   },
+   "max_robot_penetration_m": 0.0038,
+   "unstable_steps": 0,
+   "door_moves_by_contact": 0
+  }
+ },
+ "replay_wall_seconds": 2977.6,
+ "replayed_utc": "2026-12-11T10:55:06.129667+00:00",
+ "scope": "Feasibility and deterministic replay of the scripted middle oracle through the common interface; not evidence of learned planning or memory"
+}

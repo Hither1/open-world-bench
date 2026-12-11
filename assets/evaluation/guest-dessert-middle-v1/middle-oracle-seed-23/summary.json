@@ -1,0 +1,708 @@
+{
+ "seed": 23,
+ "interface": "middle",
+ "failure": null,
+ "success": true,
+ "milestones": [
+  "living_room_found",
+  "cards_read",
+  "back_in_kitchen",
+  "recipe_stowed",
+  "ingredients_out",
+  "tools_out",
+  "butter_cut",
+  "fruit_cut",
+  "crusts_in_pans",
+  "crusts_loaded",
+  "crusts_baked",
+  "knobs_zeroed",
+  "crusts_out",
+  "fillings_mixed",
+  "fillings_cooking",
+  "fillings_off_stove",
+  "food_chilled",
+  "ingredients_restored",
+  "tools_washed",
+  "tools_restored",
+  "food_out",
+  "tarts_filled",
+  "tarts_loaded",
+  "tarts_baked",
+  "knobs_zeroed_again",
+  "tarts_out",
+  "saucepans_washed",
+  "saucepans_restored",
+  "living_room_returned",
+  "tarts_served"
+ ],
+ "milestones_completed": 30,
+ "milestones_required": 30,
+ "latched": {
+  "living_room_found": {
+   "call": 56,
+   "decision": 146,
+   "control_step": 632,
+   "digest": "e92c2b7925dca60c4a245e33f3c11880c4ee5d4b87de2311a527f1c7b874af33"
+  },
+  "cards_read": {
+   "call": 162,
+   "decision": 324,
+   "control_step": 1472,
+   "digest": "b4330b59a7dae81fc2059be2f7a9cdc9a5c487ab4b6c2c548e14bf09caf8a5bf"
+  },
+  "back_in_kitchen": {
+   "call": 184,
+   "decision": 365,
+   "control_step": 1636,
+   "digest": "bc24cdf8f7349f9f1b71d400ba9a84cd6c4dd535beb255ea0c062261c504810e"
+  },
+  "recipe_stowed": {
+   "call": 215,
+   "decision": 401,
+   "control_step": 1844,
+   "digest": "f5e50b46588edccdc2a31eb1ee473eaec1a8553a6a433e5d652d64a9d5a8eb90"
+  },
+  "tools_out": {
+   "call": 457,
+   "decision": 998,
+   "control_step": 4712,
+   "digest": "570fa00b0a42ff79dc1e5a0470f60dac3f7a2b9e4b10786ad978c5d9cbf21edb"
+  },
+  "ingredients_out": {
+   "call": 959,
+   "decision": 1713,
+   "control_step": 8852,
+   "digest": "078d87fa675171efd3a9575afe35b4502cfeed681ac1f417cbe5960e8f7cabd3"
+  },
+  "butter_cut": {
+   "call": 972,
+   "decision": 1727,
+   "control_step": 8988,
+   "digest": "c93d5cde349be21e64150af319ec6815de14d0091f5e8c993499c34f9aa5296a"
+  },
+  "fruit_cut": {
+   "call": 978,
+   "decision": 1733,
+   "control_step": 9108,
+   "digest": "7e043cc420c0c64c6d2ebf9d9382bee8f25d4345eca5b0eb8bfaec9daa133628"
+  },
+  "crusts_in_pans": {
+   "call": 1378,
+   "decision": 2702,
+   "control_step": 14096,
+   "digest": "4dcbc32e92495e000bc08e2311c09d1f15fb59ffd2c2fc6c7408562ada0c85b2"
+  },
+  "crusts_loaded": {
+   "call": 1476,
+   "decision": 2866,
+   "control_step": 14952,
+   "digest": "50b10a7465b7b2d11fd4912d5ebbe3f2c022d1f9f2c95651c2ee3e5e6d205621"
+  },
+  "crusts_baked": {
+   "call": 1479,
+   "decision": 2869,
+   "control_step": 14988,
+   "digest": "4ceeb11e5a141e9b126eda5bd26335dea4ddba2d1ff3dd94f6d990bd2f13a6ec"
+  },
+  "knobs_zeroed": {
+   "call": 1482,
+   "decision": 2872,
+   "control_step": 15024,
+   "digest": "b2e829422bc959bc147f97735b4c4725eb03c01b442675f6d31c7287186e42f6"
+  },
+  "crusts_out": {
+   "call": 1566,
+   "decision": 3016,
+   "control_step": 15784,
+   "digest": "090c4e58bc74572d46bfc46c76636925c2f29bb5296c980fa3a80847b4a11da3"
+  },
+  "fillings_mixed": {
+   "call": 1937,
+   "decision": 3729,
+   "control_step": 19340,
+   "digest": "0ad6df323096832f0fba66189cd05a3f1ba00cb93946b6dfa0b07da91bed95b1"
+  },
+  "fillings_cooking": {
+   "call": 1937,
+   "decision": 3729,
+   "control_step": 19340,
+   "digest": "0ad6df323096832f0fba66189cd05a3f1ba00cb93946b6dfa0b07da91bed95b1"
+  },
+  "fillings_off_stove": {
+   "call": 1971,
+   "decision": 3797,
+   "control_step": 19756,
+   "digest": "f6b1757a1687365e69b147f9f00cc56d0b0f25decd05a0040f774268c99e08d3"
+  },
+  "food_chilled": {
+   "call": 2135,
+   "decision": 4023,
+   "control_step": 21108,
+   "digest": "69b9a08c77d62f6cb3f4226c1a49cff7b41f77d38596f0addb1ad0fa7452e194"
+  },
+  "ingredients_restored": {
+   "call": 2135,
+   "decision": 4023,
+   "control_step": 21108,
+   "digest": "69b9a08c77d62f6cb3f4226c1a49cff7b41f77d38596f0addb1ad0fa7452e194"
+  },
+  "tools_washed": {
+   "call": 2183,
+   "decision": 4136,
+   "control_step": 21688,
+   "digest": "a22e1399b215e6208938a2807d0b8ecdc2228467c06fa21b298445ff610fd824"
+  },
+  "tools_restored": {
+   "call": 2244,
+   "decision": 4247,
+   "control_step": 22292,
+   "digest": "81533a28de284b34558648310c2c78e05799fac2a6b3de75a182f6c2a9d40a9e"
+  },
+  "food_out": {
+   "call": 2368,
+   "decision": 4400,
+   "control_step": 23192,
+   "digest": "f010074a9b46101041b7ad983174eee68a9fbfb907ec1abd6ff32dbabda9488a"
+  },
+  "tarts_filled": {
+   "call": 2389,
+   "decision": 4423,
+   "control_step": 23500,
+   "digest": "82be85a0d32d33e9d80f8c1225ee71631d073c292b579546e16a0405c27cbe30"
+  },
+  "tarts_loaded": {
+   "call": 2483,
+   "decision": 4589,
+   "control_step": 24364,
+   "digest": "b73e2e175ae2a5e6d89f2a9d2baa10e83c4d56bb5ed5f658b8bfe834719c6415"
+  },
+  "tarts_baked": {
+   "call": 2486,
+   "decision": 4592,
+   "control_step": 24400,
+   "digest": "2371fa7727c75e181f46d1d54f08dac91bc59a8af9442e5a27750db34fa2b963"
+  },
+  "knobs_zeroed_again": {
+   "call": 2489,
+   "decision": 4595,
+   "control_step": 24436,
+   "digest": "36405d0d1a5aacbd6316dccc89ebbcbf01e1b0f1046f0c7a2641e6b5a846d28c"
+  },
+  "tarts_out": {
+   "call": 2573,
+   "decision": 4739,
+   "control_step": 25196,
+   "digest": "2b3671e2e288a40a97bbb1971f238fa230203ad0b288c3c127d8b75a7a3d5416"
+  },
+  "saucepans_washed": {
+   "call": 2696,
+   "decision": 4980,
+   "control_step": 26480,
+   "digest": "456d978dcb4f54b9fcf9c32358935132a28b061be61c9b359ac03bd928b970c2"
+  },
+  "saucepans_restored": {
+   "call": 2745,
+   "decision": 5073,
+   "control_step": 26964,
+   "digest": "7d695e406f6b8b09428796d7bc83961a5d73dfc354bf4bc40febae8e078fa41b"
+  },
+  "living_room_returned": {
+   "call": 2799,
+   "decision": 5201,
+   "control_step": 27524,
+   "digest": "1fd1e4e7c438e00286e1fadc645edf212a882024cf58fc8de58c517b31b48771"
+  },
+  "tarts_served": {
+   "call": 3047,
+   "decision": 5752,
+   "control_step": 29821,
+   "digest": "4912cda2585dc4adef333a723cda77896a3f9f3c10545801f3f3bf6f98ebe296"
+  }
+ },
+ "calls": 3047,
+ "decisions": 5752,
+ "base_decisions": 5344,
+ "interactions": 408,
+ "refused": 0,
+ "bumped": 3,
+ "control_steps": 29821,
+ "simulated_seconds": 1491.55,
+ "max_repeat_used": 25,
+ "stages": {
+  "rooms": {
+   "calls": 187,
+   "decisions": 369,
+   "control_steps": 1652
+  },
+  "recipe": {
+   "calls": 28,
+   "decisions": 32,
+   "control_steps": 192
+  },
+  "tools": {
+   "calls": 242,
+   "decisions": 597,
+   "control_steps": 2868
+  },
+  "ingredients": {
+   "calls": 502,
+   "decisions": 715,
+   "control_steps": 4140
+  },
+  "cut": {
+   "calls": 21,
+   "decisions": 22,
+   "control_steps": 280
+  },
+  "crusts": {
+   "calls": 402,
+   "decisions": 971,
+   "control_steps": 4996
+  },
+  "bake_crusts": {
+   "calls": 184,
+   "decisions": 310,
+   "control_steps": 1656
+  },
+  "fillings": {
+   "calls": 379,
+   "decisions": 739,
+   "control_steps": 3676
+  },
+  "off_stove": {
+   "calls": 26,
+   "decisions": 42,
+   "control_steps": 296
+  },
+  "before_break": {
+   "calls": 273,
+   "decisions": 450,
+   "control_steps": 2536
+  },
+  "afternoon_out": {
+   "calls": 124,
+   "decisions": 153,
+   "control_steps": 900
+  },
+  "fill_tarts": {
+   "calls": 22,
+   "decisions": 24,
+   "control_steps": 328
+  },
+  "bake_tarts": {
+   "calls": 183,
+   "decisions": 315,
+   "control_steps": 1676
+  },
+  "saucepans": {
+   "calls": 177,
+   "decisions": 348,
+   "control_steps": 1840
+  },
+  "serve": {
+   "calls": 297,
+   "decisions": 665,
+   "control_steps": 2785
+  }
+ },
+ "wall_seconds": 3286.5,
+ "initial_digest": "0960405fbbc5e0648ffd16133bbcd3cdf8bff4da4b23e8f4ef61fccab0c1864b",
+ "final_digest": "4912cda2585dc4adef333a723cda77896a3f9f3c10545801f3f3bf6f98ebe296",
+ "interface_evaluator": {
+  "decisions": {
+   "base": 5344,
+   "interaction": 408,
+   "refused": 0,
+   "bumped": 3
+  },
+  "control_steps": 29821,
+  "max_robot_penetration_m": 0.0038,
+  "unstable_steps": 0,
+  "first_door_requested": {
+   "decision": 387,
+   "place": "cab_2_main_group"
+  },
+  "first_requested_home": {
+   "decision": 3804,
+   "place": "stack_4_main_group_2",
+   "correct": true
+  },
+  "first_home_approached": {
+   "decision": 3803,
+   "place": "fridge",
+   "correct": true,
+   "by": "approach"
+  },
+  "restore_trip_started": 3796,
+  "door_moves": [
+   {
+    "decision": 387,
+    "place": "cab_2_main_group",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 400,
+    "place": "cab_2_main_group",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 408,
+    "place": "stack_1_main_group_3",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 476,
+    "place": "stack_1_main_group_3",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 477,
+    "place": "stack_1_main_group_2",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 925,
+    "place": "stack_1_main_group_2",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 933,
+    "place": "cab_1_main_group",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 948,
+    "place": "cab_1_main_group",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 964,
+    "place": "dishwasher",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 997,
+    "place": "dishwasher",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 1014,
+    "place": "stack_4_main_group_2",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 1061,
+    "place": "stack_4_main_group_2",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 1079,
+    "place": "cab_main_main_group",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 1101,
+    "place": "cab_main_main_group",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 1126,
+    "place": "fridge",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 1179,
+    "place": "fridge",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 1448,
+    "place": "fridge",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 1712,
+    "place": "fridge",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 3804,
+    "place": "stack_4_main_group_2",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 3851,
+    "place": "stack_4_main_group_2",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 3869,
+    "place": "cab_main_main_group",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 3883,
+    "place": "cab_main_main_group",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 3909,
+    "place": "fridge",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 4022,
+    "place": "fridge",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 4041,
+    "place": "dishwasher",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 4135,
+    "place": "dishwasher",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 4136,
+    "place": "dishwasher",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 4151,
+    "place": "cab_1_main_group",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 4193,
+    "place": "cab_1_main_group",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 4197,
+    "place": "stack_1_main_group_3",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 4232,
+    "place": "stack_1_main_group_3",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 4246,
+    "place": "dishwasher",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 4266,
+    "place": "fridge",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 4399,
+    "place": "fridge",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 4746,
+    "place": "dishwasher",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 4807,
+    "place": "dishwasher",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 4808,
+    "place": "dishwasher",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 4825,
+    "place": "stack_1_main_group_2",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 4902,
+    "place": "stack_1_main_group_2",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 4916,
+    "place": "dishwasher",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 4917,
+    "place": "dishwasher",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 4979,
+    "place": "dishwasher",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 4980,
+    "place": "dishwasher",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 4997,
+    "place": "stack_1_main_group_2",
+    "opened": true,
+    "cause": "interaction"
+   },
+   {
+    "decision": 5072,
+    "place": "stack_1_main_group_2",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 5086,
+    "place": "dishwasher",
+    "opened": false,
+    "cause": "interaction"
+   }
+  ],
+  "door_moves_by_contact": 0,
+  "requests": 54
+ },
+ "evaluator": {
+  "success": true,
+  "wrong_opens": 0,
+  "fruit_counts": {
+   "exact_total": true,
+   "exact_at_first_use": false,
+   "taken_total": {
+    "lemon": 0,
+    "strawberry": 6,
+    "blueberry": 5
+   },
+   "taken_at_first_use": {
+    "lemon": 0,
+    "strawberry": 6,
+    "blueberry": 1
+   },
+   "needed": {
+    "lemon": 0,
+    "strawberry": 6,
+    "blueberry": 5
+   },
+   "staged": {
+    "lemon": true,
+    "strawberry": true,
+    "blueberry": false
+   },
+   "refetches": {
+    "lemon": 0,
+    "strawberry": 0,
+    "blueberry": 4
+   },
+   "wm_valid": true
+  },
+  "seat_binding": {
+   "correct": 4,
+   "first_placement_correct_count": 4,
+   "moves": 0,
+   "chance": 2.5
+  },
+  "door_return": {
+   "first_door": "door_left",
+   "first_door_correct": true,
+   "wrong_opens": 0,
+   "entered_through_open_door": false
+  },
+  "fillings_match_orders": true,
+  "restore_opens": {
+   "morning": {
+    "opens": 3,
+    "wrong_opens": 0,
+    "neutral_opens": 0,
+    "events": [
+     {
+      "door": "stack_4_main_group_2",
+      "verdict": "right",
+      "step": 19785,
+      "time": 989.7499999904193,
+      "decision": 3805
+     },
+     {
+      "door": "cab_main_main_group",
+      "verdict": "right",
+      "step": 20109,
+      "time": 1005.9499999900362,
+      "decision": 3870
+     },
+     {
+      "door": "fridge",
+      "verdict": "right",
+      "step": 20333,
+      "time": 1017.1499999897713,
+      "decision": 3910
+     }
+    ]
+   }
+  },
+  "dropped": [],
+  "interface": {
+   "decisions": {
+    "base": 5344,
+    "interaction": 408,
+    "refused": 0,
+    "bumped": 3
+   },
+   "max_robot_penetration_m": 0.0038,
+   "unstable_steps": 0,
+   "door_moves_by_contact": 0
+  }
+ },
+ "actions_sha256": "925cf230e87ff8c1c6c76d22c2936b631152acdb0457f33db9016a95e0508a19"
+}

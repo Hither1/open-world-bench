@@ -1,8 +1,8 @@
 {
  "verified": true,
  "seed": 1,
- "code_commit": "acb28b4efb6c3cad46345f10b1d72f8356bc2a49",
- "verify_code_commit": "27714f8e7f9dfb26cb73651941a93047fdb91246",
+ "code_commit": "527477a047cb8e5da89e7602bc885744bec4581b",
+ "verify_code_commit": "c2ea536dad48a734e87674d48f36b57161e6cdb7",
  "verify_code_dirty": false,
  "verify_sources": {
   "owb/tasks/guest_dessert_env.py": "b8981cdf30d32f9c57b166a1f46045778b50eb9a60b5d5a6fdb8ef1b96f3eacf",
@@ -10,30 +10,30 @@
   "owb/tasks/guest_dessert_prep.py": "945a8200714972c18cb41984bf16e2b170790cde9f1964eb7ae767e8eca9d956",
   "owb/tasks/guest_dessert_mix.py": "3d3d04b63e1aedfdacfaed5ca6ba29c547c5a8f7ee31bb8da72202e5a863c3e2",
   "owb/tasks/guest_dessert_world.py": "ad3e5a0057dfc747946c99dacf6b8a2ea8406922ed361994d96017f0dc10ac39",
-  "owb/tasks/guest_dessert_bench.py": "bfa1b5327621bdf6ced8a7b0aec3cab8b2e4bd12f771f1392a960fa4b205b278",
+  "owb/tasks/guest_dessert_bench.py": "aded7aa5a27cbc5c5909bb7c0f6b742ce80dfc7250b0fdd1411060aa9f56b1b3",
   "owb/bench/framework.py": "bae1868cfb6ebd6c407aad270768cdc61fd42235336fe61a21408aacb5c79fcb",
-  "owb/bench/baselines/guest_dessert_interact.py": "ffaa9ef373d30d2a3299f7b17e924672143db209d3904f52e5f5ac41fdfbaba9",
+  "owb/bench/baselines/guest_dessert_interact.py": "c6d3fce80c04c77296a8e4d2825893e7ad82291328130d996c514512ea37b9ed",
   "owb/bench/baselines/lemon_tart_interact.py": "e78c8a4b1b7e81b3366679f35b0b73a1e3bbfe85aa3f36c44bae268d9144f287",
-  "owb/scripts/guest_dessert_middle_oracle.py": "2c3f029c81b8926fe6bfba5b23e56ad0c57d252bf159621a3c410353c44bc121",
+  "owb/scripts/guest_dessert_middle_oracle.py": "0a1f229744e38690e0fe086eccad10178dee820fe7c5c8e6d085bb60ce3f1647",
   "owb/scripts/lemon_tart_middle_oracle.py": "8700d99b50ee7d8af72a7d6b0eadfc2043d524eb4d8c392629801d741d9ec432"
  },
- "actions_sha256": "ad5cc8f314fc6e4936fddf1d3e010306192a53095dcb3f63c4fba32594688392",
+ "actions_sha256": "c3d97456f08b4a30ac282ef458a6543637d6b3a131d3870ab95e6f7eb39bcf22",
  "replayed_through": "owb.make_env(\"mobile_manipulation/guest-dessert-v1\")",
  "success": true,
  "terminated": true,
  "termination_reason": "success",
- "checked_calls": 2950,
- "checked_decisions": 5494,
- "checked_base_decisions": 5092,
- "checked_control_steps": 28693,
- "common_steps": 5494,
- "common_max_steps": 11194,
- "simulated_seconds": 1434.65,
+ "checked_calls": 2914,
+ "checked_decisions": 5460,
+ "checked_base_decisions": 5061,
+ "checked_control_steps": 28509,
+ "common_steps": 5460,
+ "common_max_steps": 11800,
+ "simulated_seconds": 1425.45,
  "base_decisions_not_0_2_s": 0,
  "checked_state_digests": "after every call",
  "checked_milestones": "after every call",
  "checked_latches": 30,
- "final_digest": "f13a76cfe26544974988de7b90c75b8e0c9e8e353aa256cc389451be40eb6776",
+ "final_digest": "1c2b620c06de7b0b59d402431bac1104a4ad3b03cfc173d6030990cab2a5d9a3",
  "milestones_completed": 30,
  "milestones_required": 30,
  "evaluator": {
@@ -89,25 +89,25 @@
     "neutral_opens": 0,
     "events": [
      {
-      "door": "fridge",
-      "verdict": "right",
-      "step": 17608,
-      "time": 880.8999999929932,
-      "decision": 3398
-     },
-     {
       "door": "cab_main_main_group",
       "verdict": "right",
-      "step": 19289,
-      "time": 964.9499999910057,
-      "decision": 3709
+      "step": 19057,
+      "time": 953.34999999128,
+      "decision": 3667
      },
      {
       "door": "cab_1_main_group",
       "verdict": "right",
-      "step": 19469,
-      "time": 973.9499999907929,
-      "decision": 3738
+      "step": 19237,
+      "time": 962.3499999910672,
+      "decision": 3696
+     },
+     {
+      "door": "fridge",
+      "verdict": "right",
+      "step": 19601,
+      "time": 980.5499999906368,
+      "decision": 3771
      }
     ]
    }
@@ -115,17 +115,17 @@
   "dropped": [],
   "interface": {
    "decisions": {
-    "base": 5092,
-    "interaction": 402,
+    "base": 5061,
+    "interaction": 399,
     "refused": 0,
-    "bumped": 1
+    "bumped": 0
    },
-   "max_robot_penetration_m": 0.0043,
+   "max_robot_penetration_m": 0.0005,
    "unstable_steps": 0,
-   "door_moves_by_contact": 1
+   "door_moves_by_contact": 0
   }
  },
- "replay_wall_seconds": 2023.1,
- "replayed_utc": "2026-12-10T17:22:45.954307+00:00",
+ "replay_wall_seconds": 2889.5,
+ "replayed_utc": "2026-12-11T10:53:38.102678+00:00",
  "scope": "Feasibility and deterministic replay of the scripted middle oracle through the common interface; not evidence of learned planning or memory"
 }

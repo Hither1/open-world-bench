@@ -45,194 +45,194 @@
    "digest": "22c705a87c48eeb09d37c87b485a275d00f20db9afa9e3f103da1b0e79ba19ec"
   },
   "cards_read": {
-   "call": 131,
-   "decision": 256,
-   "control_step": 1184,
-   "digest": "0e59bf612ae22502dd472b092708cbd736ff2000da298a90673eedae83c3240e"
+   "call": 142,
+   "decision": 264,
+   "control_step": 1216,
+   "digest": "a9d441169b91339ae7162c7777cb60b88fe4b41e4f72e845713b24b3cd6a306b"
   },
   "back_in_kitchen": {
-   "call": 153,
-   "decision": 297,
-   "control_step": 1348,
-   "digest": "1bdaf8ca7381e292b08d0c4d7dbe0b4cf1d20e6f1165a99c41ef97bb97880574"
+   "call": 164,
+   "decision": 305,
+   "control_step": 1380,
+   "digest": "4336314dc4e539e7fa9e1819c709689fbc0d6f80bc767cf221ef637dd2dfa160"
   },
   "recipe_stowed": {
-   "call": 174,
-   "decision": 341,
-   "control_step": 1588,
-   "digest": "8dda589c6ac49b44e37289c93bf3eb75a793a81db3c24f13fd249a27914973a2"
+   "call": 185,
+   "decision": 349,
+   "control_step": 1620,
+   "digest": "35738deb981532097a0eff7687cbfa53653d3becdb394a7f71ff214ce6dfe563"
   },
   "tools_out": {
-   "call": 413,
-   "decision": 948,
-   "control_step": 4496,
-   "digest": "c5ef8e8cad41037638e6b42bc9022609852b6abe4c7913edfd288738824cb577"
+   "call": 424,
+   "decision": 956,
+   "control_step": 4528,
+   "digest": "6cbf1d3653efef13986e86ff2381cf1b5e1e43b8a9ca846a1f1e5bec50293e7d"
   },
   "ingredients_out": {
-   "call": 882,
-   "decision": 1628,
-   "control_step": 8400,
-   "digest": "08a723381b209eeec9f832e2c73f73ec823d6b1f5cbf2713603d7d8c536ebfe9"
+   "call": 893,
+   "decision": 1636,
+   "control_step": 8432,
+   "digest": "56c70b56f67ae4f09abf1d0633e02efb00b230e4c1f5c19280e182b949808efa"
   },
   "butter_cut": {
-   "call": 905,
-   "decision": 1654,
-   "control_step": 8584,
-   "digest": "5311a8fcf668994525f92af4ac2a926d31dc962da234ed3931df8857060a23a6"
+   "call": 916,
+   "decision": 1662,
+   "control_step": 8616,
+   "digest": "943016a44a238a0ec0b85c90b5963cf78a7651ecba373d09d72039961d356248"
   },
   "fruit_cut": {
-   "call": 908,
-   "decision": 1657,
-   "control_step": 8644,
-   "digest": "d614357e05167c52d3cee700b7c7864c3c01d03cbd4d3e886c5207c54ece9f9a"
+   "call": 919,
+   "decision": 1665,
+   "control_step": 8676,
+   "digest": "17b2687bed15fb12068b93a96269d63de889b8094720f773a1b73733d4a75adc"
   },
   "crusts_in_pans": {
-   "call": 1342,
-   "decision": 2677,
-   "control_step": 13836,
-   "digest": "8b2115a6c12d9418aa0db2b8e154815ad1889a4d23a6d646b8f0f476df3bb61b"
+   "call": 1353,
+   "decision": 2685,
+   "control_step": 13868,
+   "digest": "3312786a6bbf13ed63a7414439ccc45e6eece941d9adfcf7e9785d2ec149f094"
   },
   "crusts_loaded": {
-   "call": 1436,
-   "decision": 2844,
-   "control_step": 14704,
-   "digest": "e0619316cd51761d7774f6a7f16ea6ed0e254da217a5bd9eb5976902c45a4f44"
+   "call": 1447,
+   "decision": 2852,
+   "control_step": 14736,
+   "digest": "f8b6174869958b055896f091e2e0be70826272cfa07e756c0b2471bc9f1ab21b"
   },
   "crusts_baked": {
-   "call": 1439,
-   "decision": 2847,
-   "control_step": 14740,
-   "digest": "849ff35545cd18806a8a65b3835e198613a2958631be6da053accfb1f5b6f794"
+   "call": 1450,
+   "decision": 2855,
+   "control_step": 14772,
+   "digest": "f6f28784601395c668e967170783fc51d32f7227934692367c2e33d30d335d8e"
   },
   "knobs_zeroed": {
-   "call": 1442,
-   "decision": 2850,
-   "control_step": 14776,
-   "digest": "bd87b244a059aa55afda2204c8146c6299a7f71b604442a75f5dd6914167664d"
+   "call": 1453,
+   "decision": 2858,
+   "control_step": 14808,
+   "digest": "8136b82430c675e55eb163755ee5f9bdd1483ed10731b5410c4188321e976142"
   },
   "crusts_out": {
-   "call": 1526,
-   "decision": 2994,
-   "control_step": 15536,
-   "digest": "0bc0efb02c937959717b6b7e973406b120a18da1c82549c79381368f13ecdbbb"
+   "call": 1537,
+   "decision": 3002,
+   "control_step": 15568,
+   "digest": "143fcb4208787adf64f32de1fe5f8ced3f7da4f1db348b6fe649b466d4805c3d"
   },
   "fillings_mixed": {
-   "call": 1759,
-   "decision": 3520,
-   "control_step": 18152,
-   "digest": "a6348628e2b296bcea2a2ece6e6107ccd3fbcb4dd1f4264318a58d09bb6ded2e"
+   "call": 1770,
+   "decision": 3528,
+   "control_step": 18184,
+   "digest": "c844d560b8fbfe3b214b6de7b89dc23ab3251f7b94ddb40cec9c39f4c215aaee"
   },
   "fillings_cooking": {
-   "call": 1759,
-   "decision": 3520,
-   "control_step": 18152,
-   "digest": "a6348628e2b296bcea2a2ece6e6107ccd3fbcb4dd1f4264318a58d09bb6ded2e"
+   "call": 1770,
+   "decision": 3528,
+   "control_step": 18184,
+   "digest": "c844d560b8fbfe3b214b6de7b89dc23ab3251f7b94ddb40cec9c39f4c215aaee"
   },
   "fillings_off_stove": {
-   "call": 1794,
-   "decision": 3589,
-   "control_step": 18572,
-   "digest": "9e8be0b6582f2f4d5ea0e15acf4b3729443f6c281e35a5edd5db721382872fdf"
+   "call": 1805,
+   "decision": 3597,
+   "control_step": 18604,
+   "digest": "daabe580e659b9a9f4fcabe4392c2fb72a51ec70f54900c6cb58a288e277a83a"
   },
   "food_chilled": {
-   "call": 1980,
-   "decision": 3861,
-   "control_step": 20108,
-   "digest": "01cb95b9751e51c671f5e3b57cc51f6d89810deed30a033818d8739b936100dd"
+   "call": 1991,
+   "decision": 3869,
+   "control_step": 20140,
+   "digest": "c39efe6ce502dbc083795602bbc5aabcb94eef715e2f082e80ee820178dc6cee"
   },
   "ingredients_restored": {
-   "call": 1980,
-   "decision": 3861,
-   "control_step": 20108,
-   "digest": "01cb95b9751e51c671f5e3b57cc51f6d89810deed30a033818d8739b936100dd"
+   "call": 1991,
+   "decision": 3869,
+   "control_step": 20140,
+   "digest": "c39efe6ce502dbc083795602bbc5aabcb94eef715e2f082e80ee820178dc6cee"
   },
   "tools_washed": {
-   "call": 2029,
-   "decision": 3974,
-   "control_step": 20688,
-   "digest": "a9e56d6ad3217e916403f20fa5e5c4a2bf3effa644983e933b5f43eec42de6d6"
+   "call": 2040,
+   "decision": 3982,
+   "control_step": 20720,
+   "digest": "102750147509a26742ce6671ed92d05b3b7a3ea2bad221dcfb868af5c7bc539c"
   },
   "tools_restored": {
-   "call": 2088,
-   "decision": 4109,
-   "control_step": 21388,
-   "digest": "0eef98ac122dc3b8c84f4aa7be540acad61a44997266a157161f035357606a12"
+   "call": 2099,
+   "decision": 4117,
+   "control_step": 21420,
+   "digest": "720b17a2de73bedc8dea6433f686421157a6b4b14122fa89deeb23ddde1c6148"
   },
   "food_out": {
-   "call": 2223,
-   "decision": 4272,
-   "control_step": 22328,
-   "digest": "1d2d70580e667afc3cf7975feb8cd3ddeb7af10ec17a9266c8b5691c2ce4cc42"
+   "call": 2234,
+   "decision": 4280,
+   "control_step": 22360,
+   "digest": "3814231090311df146f9483824df7f7092bcffec0207a8a80e9890eaf5f7c509"
   },
   "tarts_filled": {
-   "call": 2244,
-   "decision": 4295,
-   "control_step": 22636,
-   "digest": "c6aa40fb70023ccb0ecd161be369a1f73bd53bf63a819fcdecbd1a584a10801b"
+   "call": 2255,
+   "decision": 4303,
+   "control_step": 22668,
+   "digest": "85e730c063c524148e1fb7fd41bd823d61c481f84e791a80f10dd9a4ea90385b"
   },
   "tarts_loaded": {
-   "call": 2339,
-   "decision": 4462,
-   "control_step": 23504,
-   "digest": "dd1c8c7a7af51ba3a3dac38ae71c942ec187c9f55b95f6f75b938c943ac6848c"
+   "call": 2350,
+   "decision": 4470,
+   "control_step": 23536,
+   "digest": "7ed0cdfe0afb8fd2362af490df2faa5c7c91e225ae66b0e270d287959e5f8354"
   },
   "tarts_baked": {
-   "call": 2342,
-   "decision": 4465,
-   "control_step": 23540,
-   "digest": "0cacd6197ef4572a782df2c0bc9ca856a5d92fb15c2587609c0e3e3802e5379d"
+   "call": 2353,
+   "decision": 4473,
+   "control_step": 23572,
+   "digest": "2f9e5ba0e910242069808799807426ba428cd2de6c5aefcfcd2f38bd59f47193"
   },
   "knobs_zeroed_again": {
-   "call": 2345,
-   "decision": 4468,
-   "control_step": 23576,
-   "digest": "546c4a115e374abe4789b3e10eb50909462b10a38f39524b9535c9d2c2cbec6e"
+   "call": 2356,
+   "decision": 4476,
+   "control_step": 23608,
+   "digest": "736fd531aad564dac0b111dce7c98c8c528a4dac3b4ba32c3e6a90c3c88d4b15"
   },
   "tarts_out": {
-   "call": 2429,
-   "decision": 4612,
-   "control_step": 24336,
-   "digest": "c0e03733452b147cfc7e185e228b4cf1a3800db88012d10491a2a43ef2583ec8"
+   "call": 2440,
+   "decision": 4620,
+   "control_step": 24368,
+   "digest": "15b820025dc21973cdae442a4f21f47a4c36eed02e60274be66328d2391f95f6"
   },
   "saucepans_washed": {
-   "call": 2579,
+   "call": 2583,
    "decision": 4890,
    "control_step": 25768,
-   "digest": "a6b21388bb5205309bbe5fc580af2efd71d89c2a09eb5e1dba4f613dbac30473"
+   "digest": "c2d8b40bb9c5f644046c7dea3fa86404c5fe330b1f28f30f233bfb4ddc1112b9"
   },
   "saucepans_restored": {
-   "call": 2629,
+   "call": 2633,
    "decision": 4985,
    "control_step": 26260,
-   "digest": "b4d636b36295bc0ebf7168e5e3157f97314f404c8ab4673a7d11cdc7ffdf095c"
+   "digest": "e30c2293e5f95230ccf70a482c98ad8cfef32910ecb5a5ec5cade58333cdd7dc"
   },
   "living_room_returned": {
-   "call": 2688,
+   "call": 2692,
    "decision": 5098,
    "control_step": 26760,
-   "digest": "3eb2274fabd0460ffce7dcfb7613d7432d1e740ad3cd1b8feec354890c9a9cc6"
+   "digest": "ab1a50747f06da4a13f5e956d9922bce9f89a8a502ee7ab06ed12504c0d8ea3f"
   },
   "tarts_served": {
-   "call": 2941,
-   "decision": 5597,
-   "control_step": 28849,
-   "digest": "f41c85ec0ac42edabd4e7927fb5881714e9d1ebf44e2a3951ea12be3760ab811"
+   "call": 2951,
+   "decision": 5601,
+   "control_step": 28865,
+   "digest": "b879c41f7e10c44f0a7bb72ad10193a587782a2815ab5b23eaf343e6b1b2f8ca"
   }
  },
- "calls": 2941,
- "decisions": 5597,
- "base_decisions": 5211,
+ "calls": 2951,
+ "decisions": 5601,
+ "base_decisions": 5215,
  "interactions": 386,
  "refused": 0,
  "bumped": 1,
- "control_steps": 28849,
- "simulated_seconds": 1442.95,
+ "control_steps": 28865,
+ "simulated_seconds": 1443.75,
  "max_repeat_used": 25,
  "stages": {
   "rooms": {
-   "calls": 156,
-   "decisions": 301,
-   "control_steps": 1364
+   "calls": 167,
+   "decisions": 309,
+   "control_steps": 1396
   },
   "recipe": {
    "calls": 18,
@@ -295,264 +295,264 @@
    "control_steps": 1680
   },
   "saucepans": {
-   "calls": 205,
-   "decisions": 387,
-   "control_steps": 1996
+   "calls": 198,
+   "decisions": 379,
+   "control_steps": 1964
   },
   "serve": {
-   "calls": 307,
-   "decisions": 598,
-   "control_steps": 2517
+   "calls": 313,
+   "decisions": 602,
+   "control_steps": 2533
   }
  },
- "wall_seconds": 2224.7,
+ "wall_seconds": 3000.2,
  "initial_digest": "64906c2d8a975ae6d737426d25131775af50c9c269d4298459faf39862669403",
- "final_digest": "f41c85ec0ac42edabd4e7927fb5881714e9d1ebf44e2a3951ea12be3760ab811",
+ "final_digest": "b879c41f7e10c44f0a7bb72ad10193a587782a2815ab5b23eaf343e6b1b2f8ca",
  "interface_evaluator": {
   "decisions": {
-   "base": 5211,
+   "base": 5215,
    "interaction": 386,
    "refused": 0,
    "bumped": 1
   },
-  "control_steps": 28849,
+  "control_steps": 28865,
   "max_robot_penetration_m": 0.0036,
   "unstable_steps": 0,
   "first_door_requested": {
-   "decision": 337,
+   "decision": 345,
    "place": "stack_1_main_group_3"
   },
   "first_requested_home": {
-   "decision": 3617,
+   "decision": 3625,
    "place": "cab_1_main_group",
    "correct": true
   },
   "first_home_approached": {
-   "decision": 3597,
+   "decision": 3605,
    "place": "cab_main_main_group",
    "correct": false,
    "by": "approach"
   },
-  "restore_trip_started": 3588,
+  "restore_trip_started": 3596,
   "door_moves": [
    {
-    "decision": 337,
+    "decision": 345,
     "place": "stack_1_main_group_3",
     "opened": true,
     "cause": "interaction"
    },
    {
-    "decision": 340,
+    "decision": 348,
     "place": "stack_1_main_group_3",
     "opened": false,
     "cause": "interaction"
    },
    {
-    "decision": 341,
+    "decision": 349,
     "place": "stack_1_main_group_4",
     "opened": true,
     "cause": "interaction"
    },
    {
-    "decision": 408,
+    "decision": 416,
     "place": "stack_1_main_group_4",
     "opened": false,
     "cause": "interaction"
    },
    {
-    "decision": 409,
+    "decision": 417,
     "place": "stack_1_main_group_2",
     "opened": true,
     "cause": "interaction"
    },
    {
-    "decision": 857,
+    "decision": 865,
     "place": "stack_1_main_group_2",
     "opened": false,
     "cause": "interaction"
    },
    {
-    "decision": 871,
+    "decision": 879,
     "place": "dishwasher",
     "opened": true,
     "cause": "interaction"
    },
    {
-    "decision": 902,
+    "decision": 910,
     "place": "dishwasher",
     "opened": false,
     "cause": "interaction"
    },
    {
-    "decision": 919,
+    "decision": 927,
     "place": "stack_4_main_group_2",
     "opened": true,
     "cause": "interaction"
    },
    {
-    "decision": 947,
+    "decision": 955,
     "place": "stack_4_main_group_2",
     "opened": false,
     "cause": "interaction"
    },
    {
-    "decision": 977,
+    "decision": 985,
     "place": "cab_1_main_group",
     "opened": true,
     "cause": "interaction"
    },
    {
-    "decision": 1013,
+    "decision": 1021,
     "place": "cab_1_main_group",
     "opened": false,
     "cause": "interaction"
    },
    {
-    "decision": 1014,
+    "decision": 1022,
     "place": "cab_2_main_group",
     "opened": true,
     "cause": "interaction"
    },
    {
-    "decision": 1058,
+    "decision": 1066,
     "place": "cab_2_main_group",
     "opened": false,
     "cause": "interaction"
    },
    {
-    "decision": 1093,
+    "decision": 1101,
     "place": "fridge",
     "opened": true,
     "cause": "interaction"
    },
    {
-    "decision": 1146,
+    "decision": 1154,
     "place": "fridge",
     "opened": false,
     "cause": "interaction"
    },
    {
-    "decision": 1436,
+    "decision": 1444,
     "place": "fridge",
     "opened": true,
     "cause": "interaction"
    },
    {
-    "decision": 1627,
+    "decision": 1635,
     "place": "fridge",
     "opened": false,
     "cause": "interaction"
    },
    {
-    "decision": 3617,
+    "decision": 3625,
     "place": "cab_1_main_group",
     "opened": true,
     "cause": "interaction"
    },
    {
-    "decision": 3653,
+    "decision": 3661,
     "place": "cab_1_main_group",
     "opened": false,
     "cause": "interaction"
    },
    {
-    "decision": 3654,
+    "decision": 3662,
     "place": "cab_2_main_group",
     "opened": true,
     "cause": "interaction"
    },
    {
-    "decision": 3691,
+    "decision": 3699,
     "place": "cab_2_main_group",
     "opened": false,
     "cause": "interaction"
    },
    {
-    "decision": 3726,
+    "decision": 3734,
     "place": "fridge",
     "opened": true,
     "cause": "interaction"
    },
    {
-    "decision": 3860,
+    "decision": 3868,
     "place": "fridge",
     "opened": false,
     "cause": "interaction"
    },
    {
-    "decision": 3879,
+    "decision": 3887,
     "place": "dishwasher",
     "opened": true,
     "cause": "interaction"
    },
    {
-    "decision": 3973,
+    "decision": 3981,
     "place": "dishwasher",
     "opened": false,
     "cause": "interaction"
    },
    {
-    "decision": 3974,
+    "decision": 3982,
     "place": "dishwasher",
     "opened": true,
     "cause": "interaction"
    },
    {
-    "decision": 3990,
+    "decision": 3998,
     "place": "stack_4_main_group_2",
     "opened": true,
     "cause": "interaction"
    },
    {
-    "decision": 4039,
+    "decision": 4047,
     "place": "stack_4_main_group_2",
     "opened": false,
     "cause": "interaction"
    },
    {
-    "decision": 4063,
+    "decision": 4071,
     "place": "stack_1_main_group_4",
     "opened": true,
     "cause": "interaction"
    },
    {
-    "decision": 4094,
+    "decision": 4102,
     "place": "stack_1_main_group_4",
     "opened": false,
     "cause": "interaction"
    },
    {
-    "decision": 4108,
+    "decision": 4116,
     "place": "dishwasher",
     "opened": false,
     "cause": "interaction"
    },
    {
-    "decision": 4128,
+    "decision": 4136,
     "place": "fridge",
     "opened": true,
     "cause": "interaction"
    },
    {
-    "decision": 4271,
+    "decision": 4279,
     "place": "fridge",
     "opened": false,
     "cause": "interaction"
    },
    {
-    "decision": 4619,
+    "decision": 4627,
     "place": "dishwasher",
     "opened": true,
-    "cause": "interaction"
-   },
-   {
-    "decision": 4696,
-    "place": "dishwasher",
-    "opened": false,
     "cause": "interaction"
    },
    {
     "decision": 4697,
+    "place": "dishwasher",
+    "opened": false,
+    "cause": "interaction"
+   },
+   {
+    "decision": 4698,
     "place": "dishwasher",
     "opened": true,
     "cause": "interaction"
@@ -670,23 +670,23 @@
      {
       "door": "cab_1_main_group",
       "verdict": "right",
-      "step": 18685,
-      "time": 934.7499999917198,
-      "decision": 3618
+      "step": 18717,
+      "time": 936.349999991682,
+      "decision": 3626
      },
      {
       "door": "cab_2_main_group",
       "verdict": "right",
-      "step": 18897,
-      "time": 945.3499999914692,
-      "decision": 3655
+      "step": 18929,
+      "time": 946.9499999914314,
+      "decision": 3663
      },
      {
       "door": "fridge",
       "verdict": "right",
-      "step": 19249,
-      "time": 962.949999991053,
-      "decision": 3727
+      "step": 19281,
+      "time": 964.5499999910152,
+      "decision": 3735
      }
     ]
    }
@@ -694,7 +694,7 @@
   "dropped": [],
   "interface": {
    "decisions": {
-    "base": 5211,
+    "base": 5215,
     "interaction": 386,
     "refused": 0,
     "bumped": 1
@@ -704,6 +704,5 @@
    "door_moves_by_contact": 0
   }
  },
- "actions_sha256": "e6dd2efa2833a445894e08390b840c9bccbad18f944f96dc87385c2f90a3d05c",
- "evaluator_note": "evaluator.fruit_counts refreshed from verification.json at verify_code_commit 27714f8e7f9d (the recorded block kept a key, 'taken', that fruit_counts never had); the actions and digests are the recorded ones"
+ "actions_sha256": "7a558547b7b6b28fb0e525eb5e0ca96d30ab6e31366db3dd80335cb7c70077de"
 }
