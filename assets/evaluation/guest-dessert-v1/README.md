@@ -4,11 +4,11 @@ Skill-oracle runs of the guest dessert task (RoboCasa kitchen plus three rooms, 
 30 milestones) from reset, in the fixed kitchen (`WORLD_SEED = 1`), built without the
 offscreen renderer (`--no-offscreen`; seed 1 resets to `b1486f7ffa20`).
 
-**Not yet a full reference trace.** Spec plan row 6 asks for 30/30 milestones and `success`; this is how far the oracle has got, recorded segment by segment and checked by replay.
+The seed-1 reference trace: 30/30 milestones, `success` true.
 
 | directory | seed | milestones | success | skill calls | control steps | simulated s | segments |
 |---|---|---|---|---|---|---|---|
-| `skill-oracle-seed-1/` | 1 | 16/30 | false | 176 (skills 0-176, 187 rows with retries) | 135522 | 6777 | 7 |
+| `skill-oracle-seed-1/` | 1 | 30/30 | true | 278 (skills 0-278, 295 rows with retries) | 211156 | 10558 | 10 |
 
 Seed 1 draws: the living room behind `door_right`; orders seat_0 blueberry, seat_1 strawberry, seat_2 lemon, seat_3 strawberry;
 knob order function, time, temperature.
@@ -28,11 +28,15 @@ below runs all its actions from reset in one process. Spec, Phase 6 development 
 | 4 | 104-122 | 101-119 | 66238 | `c52bf14` | false | exact checkpoint runs/seg/ck_G2/s101.pkl (the state at the end of row 103) |
 | 5 | 123-154 | 120-145 | 78736 | `ef2763f` | false | exact checkpoint runs/seg/ck_G3/s120.pkl (the state at the end of row 122) |
 | 6 | 155-181 | 146-172 | 109105 | `f33e661` | false | exact checkpoint runs/seg/ck_G6/s146.pkl (the state at the end of row 154) |
-| 7 | 182-186 | 173-176 | 131181 | `042f3e1` | false | exact checkpoint runs/seg/ck_G8/s173.pkl (the state at the end of row 181) |
+| 7 | 182-182 | 173-173 | 131181 | `042f3e1` | false | exact checkpoint runs/seg/ck_G8/s173.pkl (the state at the end of row 181) |
+| 8 | 183-192 | 174-179 | 131889 | `c840db6` | false | exact checkpoint runs/seg/ck_G9/s174.pkl (the state at the end of row 182) |
+| 9 | 193-278 | 180-262 | 141103 | `60db9a2` | false | exact checkpoint runs/seg/ck_G10/s180.pkl (the state at the end of row 192) |
+| 10 | 279-294 | 263-278 | 203403 | `546f37a` | false | exact checkpoint runs/seg/ck_G11/s263.pkl (the state at the end of row 278) |
 
-The segments are the runs R15, G1, G2, G3, G6, G8 and G9 (`runs/seg/` on vector, with their checkpoints in `runs/seg/ck_*`); the first is R15 (from reset). The second (G1) was recorded with the tree dirty;
+The first segment is run R15 (from reset). The second (G1) was recorded with the tree dirty;
 its source hashes in the manifest are those of commit f8a28f8, which committed that code.
-The trace ends after skill 176: the next skill, 177 `put(saucepan_3, fridge)`, failed on every try in the last segment (G9: the side pinch closed too wide on the filling; spec, Phase 6 log, item 38), and the trace was closed with a copy that records nothing, before it.
+The segments are, in order, the runs R15, G1, G2, G3, G6, G8, G9, G10, G11 and G12 (`runs/seg/` and `runs/trace/` on vector).
+It ran the whole sequence; skill 169 (`leftovers`) found nothing to put away and logged no row, so there are 278 skill calls for skills 0-278.
 
 Milestones latched, and the control step each latched at (checked again by the replay):
 
@@ -54,8 +58,22 @@ Milestones latched, and the control step each latched at (checked again by the r
 | `fillings_mixed` | 120817 |
 | `fillings_cooking` | 121969 |
 | `fillings_off_stove` | 123853 |
+| `food_chilled` | 140261 |
+| `ingredients_restored` | 140261 |
+| `tools_washed` | 144102 |
+| `tools_restored` | 148125 |
+| `food_out` | 156070 |
+| `tarts_filled` | 168451 |
+| `tarts_loaded` | 175252 |
+| `tarts_baked` | 176645 |
+| `knobs_zeroed_again` | 177779 |
+| `tarts_out` | 181847 |
+| `saucepans_washed` | 200851 |
+| `saucepans_restored` | 203363 |
+| `living_room_returned` | 205095 |
+| `tarts_served` | 211156 |
 
-Skills that failed and were retried: 84 `cut(strawberry_2)`, 86 `cut(strawberry_0)`, 86 `cut(strawberry_0)`, 122 `put(blueberry_2)`, 125 `put(blueberry_4)`, 135 `add(strawberry_2:0)`, 135 `add(strawberry_2:0)`, 136 `add(strawberry_2:1)`, 144 `stir(saucepan_2)`, 149 `add(butter_3:0)`, 175 `put(saucepan_1)`.
+Skills that failed and were retried: 84 `cut(strawberry_2)`, 86 `cut(strawberry_0)`, 86 `cut(strawberry_0)`, 122 `put(blueberry_2)`, 125 `put(blueberry_4)`, 135 `add(strawberry_2:0)`, 135 `add(strawberry_2:0)`, 136 `add(strawberry_2:1)`, 144 `stir(saucepan_2)`, 149 `add(butter_3:0)`, 175 `put(saucepan_1)`, 176 `put(saucepan_2)`, 176 `put(saucepan_2)`, 177 `put(saucepan_3)`, 208 `tip(saucepan_2)`, 208 `tip(saucepan_2)`, 213 `put(tart_pan)`.
 
 The directory holds:
 
@@ -69,15 +87,20 @@ The directory holds:
 - `summary.json`: the result, where it stopped, the exact control step and the state digest of
   every latch, the final digest, the actions hash, the orders read from the cards and the
   evaluator's fruit, door and seat scores;
-- `verification.json`: the replay check, in one new process from reset: the logged native actions alone reach the same state digest after every row (187 rows, 135522 control steps), the same milestones after every skill, the same latch steps and the same digest at each latch (`verified`: true, followed while recording, through the segments' directories `runs/seg/G1`, `runs/seg/G2`, `runs/seg/G3`, `runs/seg/G6`, `runs/seg/G7`, `runs/seg/G8`, `runs/seg/G9`, `runs/seg/FINAL`).
+- `verification.json`: the replay check, in one new process from reset: the logged native actions alone reach the same state digest after every row (295 rows, 211156 control steps), the same milestones after every skill, the same latch steps and the same digest at each latch (`verified`: true).
+- `checkpoints.json`: the checkpoint bank index (K = 0-30: reset and the end of each skill in
+  which a milestone latched, with its action count, control step and digest). The states
+  (`states/kNN.pkl`, 48 MB) are git-ignored; rebuild them with
+  `python -m owb.scripts.guest_dessert_checkpoints build assets/evaluation/guest-dessert-v1/skill-oracle-seed-1`
+  and check them with `... check ... --milestones 0 1 ... 30`.
 
-Re-check it (about three hours on one CPU core at some 15 control steps a second):
+Re-check it (about four hours on one CPU core at some 14 control steps a second; 4 h 9 min on vector):
 
 ```
 MUJOCO_GL=egl PYTHONPATH=. python -m owb.scripts.guest_dessert_skill_oracle --no-offscreen --verify assets/evaluation/guest-dessert-v1/skill-oracle-seed-1
 ```
 
-Video: rendered from the replay alone, the digest checked after every row: on vector at `runs/video/guest-dessert-seed-1-FINAL.mp4` (77 MB, 9,034 frames, 301 s at 30 fps, a frame every 15 control steps; not in git). It was rendered in two parts and joined: rows 0-154 from reset, rows 155-186 from the exact checkpoint at the end of row 154 (`guest_dessert_trace_video --replay-from`; the frames fall on the same control steps as from reset).
+Video: rendered from the replay only (the digest checked after every row), on vector at `runs/video/guest-dessert-seed-1-FINAL.mp4` (114 MB, 14,107 frames, 470 s at 30 fps, a frame every 15 control steps; three renders joined, spec Phase 6 log item 44), with `guest-dessert-seed-1-FINAL.json` beside it (milestones and their control steps). Not in git.
 
 A replay is exact only against the same simulator build (MuJoCo, robosuite, RoboCasa) and the
 recorded code: the source hashes in the manifest say which files have to match. The trace shows
