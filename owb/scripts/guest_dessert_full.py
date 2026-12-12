@@ -896,6 +896,13 @@ class GuestChef(FullChef):
     SIDE_CLEAR = 0.03  # free worktop needed outside the pinched wall
     SIDE_POT_X_MAX = 4.00  # a saucepan's pinched wall left of this (the open fridge door is 10 cm right of the hand)
     SIDE_POT_CLEAR = 0.09  # free worktop needed outside a saucepan's pinched wall (the hand is 20 cm across)
+    SIDE_TART_W_MAX = 0.019  # a filled tart pan's side pinch closing wider than this is askew on the wall
+
+    def has_filling(self, name):
+        """Is a filling in tart pan `name` (after the afternoon's tips)?"""
+        return any(k.startswith("filling") and v == name
+                   for k, v in self.env._env._sense_flow()["lumps"].items())
+
     SIDE_POT_W_MAX = 0.0095  # a saucepan's side pinch closing wider than this holds more than its wall (8.5 mm held, H8)
     SIDE_ALONG = 0.018  # a tart pan's side pinch retried this far along its wall (away from the dough)
     SIDE_POT_DEPTH = 0.016  # a saucepan's side pinch this far under the rim
@@ -988,6 +995,7 @@ class GuestChef(FullChef):
                 d.say(f"{name}: side pinch {1000 * dy:+.0f} mm along the wall")
             c = self.pan_mid(name) + np.array([sx * (wx - 0.0035), dy, zoff])
             pre = c - approach * back
+            c_loc = d.obj_R(name).T @ (c - d.obj_pos(name))  # (the pinched point, in the pan's frame)
             d.set_gripper(False, steps=4)
             if high_first and d.eef_pos()[2] < pre[2] - 0.01:
                 # (out of the fridge) up to the pre-pinch height in front of the shelf first: the
@@ -1002,13 +1010,25 @@ class GuestChef(FullChef):
             w = d.set_gripper(True)
             d.arm_line(d.eef_pos() + np.array([0.0, 0.0, lift]), R, speed=0.005, max_steps=30, tol=0.004, quiet=True)
             wide = name in gprep.SAUCEPANS and w > self.SIDE_POT_W_MAX
-            if d.obj_pos(name)[2] > z0 + rise * lift and w > 0.0015 and not wide:
+            rose = d.obj_pos(name)[2] > z0 + rise * lift
+            if name in gprep.TART_PANS and self.has_filling(name):
+                # a filled tart pan's wall closes the fingers to 10-11 mm; pinched 18 mm along the
+                # wall after a miss, at 20 mm, it was lost on the way back to its spot after the
+                # tip, onto the floor (scout R150b-d, from L3's s206 and two jitters of it)
+                wide = w > self.SIDE_TART_W_MAX
+                # and its first pinch "missed" at 10-11 mm, a good wall pinch: the filled pan hangs
+                # from the pinch tilted, its far edge still on the worktop, and its middle rose
+                # less than half the lift (R150b-d, TL2). The pinched point is what is checked
+                edge = float((d.obj_R(name) @ c_loc + d.obj_pos(name))[2])
+                rose = rose or edge > c[2] + 0.6 * lift
+            if rose and w > 0.0015 and not wide:
                 self.grasp_R, self.grasp_off = R, d.obj_pos(name) - d.eef_pos()
                 d.say(f"{name} pinched by its {'left' if sx < 0 else 'right'} wall (fingers {1000 * w:.0f} mm)")
                 return R
             if wide:
                 # its cup wall alone closes the fingers to 5-6 mm; wider, they hold the filling too
-                d.say(f"{name}: side pinch too wide (fingers {1000 * w:.1f} mm: on the filling?); putting it down")
+                d.say(f"{name}: side pinch too wide (fingers {1000 * w:.1f} mm: on the filling, or askew?); "
+                      f"putting it down")
                 d.arm_line(d.eef_pos() - np.array([0.0, 0.0, lift]), R, speed=0.005, max_steps=30, tol=0.004,
                            quiet=True)
             else:
@@ -1981,11 +2001,39 @@ class GuestChef(FullChef):
         if np.linalg.norm(got[:2] - self.fridge_slot(name, k)) > 0.04:
             raise Failed(f"the {name} is at {np.round(got[:2], 3)}, not on fridge slot {k}")
 
+    # The fridge's tart pans stand 4.4-4.6 cm apart, but tart_pan_3 (the last slot, against the
+    # wall) only 1.4 cm from tart_pan_2: the right-wall pinch of tart_pan_2 put the outer finger
+    # on tart_pan_3's rim, and the pinch slipped (9.5 mm) or closed on the wall askew (20 mm) and
+    # the pan was lost drawing it out, onto the floor (scout Z12, take(tart_pan_2) at 203). With
+    # less than FRIDGE_TART_GAP outside its right wall and none of the pans left of it still in
+    # the way, a tart pan is taken by its left wall
+    FRIDGE_TART_GAP = 0.025
+
+    def fridge_tart_side(self, name):
+        """The wall (sx) tart pan `name` is pinched by to take it out of the fridge."""
+        d = self.d
+        x, r = float(d.obj_pos(name)[0]), self.pan_r(name)
+        inside = self.env._env._sense_flow()["inside"]
+        gaps = {1.0: np.inf, -1.0: np.inf}
+        for n in gprep.TART_PANS:
+            if n == name or "fridge" not in inside.get(n, set()):
+                continue
+            q = d.obj_pos(n)
+            if abs(float(q[1]) - float(d.obj_pos(name)[1])) > 2 * r or abs(float(q[2]) - float(d.obj_pos(name)[2])) > 0.05:
+                continue
+            sx = 1.0 if q[0] > x else -1.0
+            gaps[sx] = min(gaps[sx], abs(float(q[0]) - x) - r - self.pan_r(n))
+        if gaps[1.0] < self.FRIDGE_TART_GAP and gaps[-1.0] > self.SIDE_HAND_X:
+            d.say(f"{name}: {1000 * gaps[1.0]:.0f} mm outside its right wall in the fridge; taking it by the left")
+            return -1.0
+        return 1.0
+
     def tart_pan_from_fridge(self, name, spot=None):
-        """Tart pan `name` drawn out of the fridge by its right wall (the one it went in by)
-        and set down on the worktop (the oracle takes them left to right)."""
+        """Tart pan `name` drawn out of the fridge by its right wall (the one it went in by), or
+        by its left when the next pan stands close to the right (fridge_tart_side), and set down
+        on the worktop (the oracle takes them left to right)."""
         b = self.shelf_box()
-        sx = 1.0
+        sx = self.fridge_tart_side(name)
         self.pan_slide_out(name, sx, b["front"], self.FRIDGE_STANCE_Y, stance_x=self.FRIDGE_PAN_STANCE_X, spot=spot)
 
     def tart_pan_to_fridge_from_above(self, name, k):
@@ -2125,6 +2173,72 @@ class GuestChef(FullChef):
             if all(abs(x - o) > 0.06 for o in on):
                 return (x, pref[1])
         return pref
+
+    # The whisk on the rack, taken by its handle from above (FullChef.grab_tool), with the fingers
+    # open full width (8 cm): lying 13 deg askew with its handle end at x 2.24, 1 cm from the
+    # rack's inner rail (x 2.272), the outer finger came down on the rail and the hand stopped
+    # 2.3 cm high; it closed on the handle's edge and the whisk stayed on the rack, on every try
+    # (scout Z2 and W1, from the reference trace's state, put(whisk, drawer) at 186). Next to the
+    # rail the fingers open only WHISK_RACK_OPEN.
+    WHISK_RACK_OPEN = 0.045
+    WHISK_RAIL_CLEAR = 0.012  # the open outer finger at least this far from the rail, or narrower
+
+    def whisk_by_rail(self):
+        """Would the open fingers of FullChef.grab_tool's whisk pick on the rack come within
+        WHISK_RAIL_CLEAR of the rack's side rails?"""
+        d = self.d
+        if d.obj_pos("whisk")[2] >= 0.9 or not self.on_rack("whisk"):
+            return False
+        rb = self.rack_box()
+        pts = self.object_points("whisk")
+        Ro = d.obj_R("whisk")
+        e = Ro @ self.whisk_shape()["dir"]
+        across = abs(float(e[1])) / max(np.hypot(e[0], e[1]), 1e-6)  # |x| of the fingers' opening axis
+        handle = pts[(pts - d.obj_pos("whisk")) @ e < -0.02]  # (e: from the handle to the head)
+        if not len(handle):
+            return False
+        reach = 0.04 * across  # half the full opening, across x
+        rail_r, rail_l = rb["right"] - 0.039, rb["left"] + 0.039  # the inner rails (2.272 for right 2.311)
+        return bool(float(handle[:, 0].max()) + reach > rail_r - self.WHISK_RAIL_CLEAR
+                    or float(handle[:, 0].min()) - reach < rail_l + self.WHISK_RAIL_CLEAR)
+
+    def grab_tool(self, name, attempt=0, whisk_along=None, bowl_turn=0.0, rack_front=False):
+        """FullChef.grab_tool; the whisk on the rack next to a side rail with the fingers open
+        only WHISK_RACK_OPEN."""
+        if name != "whisk" or not self.whisk_by_rail():
+            return super().grab_tool(name, attempt=attempt, whisk_along=whisk_along, bowl_turn=bowl_turn,
+                                     rack_front=rack_front)
+        d = self.d
+        if whisk_along is None:
+            # and by the point of the handle furthest from the rail, the next one on a second try
+            # (grab_tool takes the one nearest the robot: on a whisk lying askew, nearest the rail too)
+            Ro = d.obj_R("whisk")
+            e = self.whisk_shape()["dir"]
+            sc = self.whisk_shape()["scale"]
+            end = float(np.min((self.object_points("whisk") - d.obj_pos("whisk")) @ (Ro @ e)))
+            spots = [a * sc for a in (-0.11, -0.09, -0.07, -0.05, -0.03)]
+            spots = [a for a in spots if a >= end + 0.012] or [end + 0.025]
+            rb = self.rack_box()
+            right = float(d.obj_pos("whisk")[0]) > 0.5 * (rb["left"] + rb["right"])
+            spots = sorted(spots, key=lambda a: float((d.obj_pos("whisk") + Ro @ (e * a))[0]), reverse=not right)
+            whisk_along = spots[min(attempt % 2, len(spots) - 1)]
+        d.say(f"whisk next to the rack's rail: the fingers open {1000 * self.WHISK_RACK_OPEN:.0f} mm, "
+              f"{1000 * whisk_along:.0f} mm along it")
+        orig = d.set_gripper
+
+        def narrow(closed, steps=14):
+            if closed:
+                return orig(closed, steps=steps)
+            out = orig(False, steps=steps)
+            self.open_fingers_to(self.WHISK_RACK_OPEN, steps=16)
+            return out
+
+        d.set_gripper = narrow
+        try:
+            return super().grab_tool(name, attempt=attempt, whisk_along=whisk_along, bowl_turn=bowl_turn,
+                                     rack_front=rack_front)
+        finally:
+            del d.set_gripper  # (back to the class's)
 
     def rack_spot(self, name, R=None, skip=(), overhang=False, keep=()):
         """FullChef.rack_spot; a saucepan goes to its RACK_SPOTS x (rack_pref) even when the
@@ -2450,18 +2564,21 @@ class GuestChef(FullChef):
             # the empty saucepan onto the stove, so the next pair finds the places free
             staged = self.stage_pan_at(pan, self.TIP_PAN_SPOT)
             pitches = (self.TIP_WALL_PITCH,) + tuple(p for p in self.TIP_WALL_PITCH_AGAIN if p != self.TIP_WALL_PITCH)
-            for n, pitch in enumerate(pitches):
+            # (pitch, how far the wrist turns): the last try turns it upside down (TIP_POT_MAX_DEG)
+            tries = [(p, None) for p in pitches] + [(self.TIP_WALL_PITCH, self.TIP_POT_MAX_DEG)]
+            for n, (pitch, max_deg) in enumerate(tries):
                 try:
-                    upright = self.tip_by_wall(vessel, pan, lump, pitch=pitch)
+                    upright = self.tip_by_wall(vessel, pan, lump, pitch=pitch, max_deg=max_deg)
                     break
                 except Failed:
                     # the filling still in the saucepan, set back upright where it stood: tipped
                     # again with the hand pitched otherwise (the turn that frees the lump from
                     # the palm depends on the pitch)
-                    if n + 1 == len(pitches) or self.env._env._sense_flow()["lumps"].get(lump) != vessel \
+                    if n + 1 == len(tries) or self.env._env._sense_flow()["lumps"].get(lump) != vessel \
                             or self.d.obj_R(vessel)[2, 2] < 0.97:
                         raise
-                    self.d.say(f"{lump} stayed in the {vessel} at {pitch:.0f} deg; again at {pitches[n + 1]:.0f}")
+                    self.d.say(f"{lump} stayed in the {vessel} at {pitch:.0f} deg; again at {tries[n + 1][0]:.0f}"
+                               + (f", turned to {tries[n + 1][1]:.0f} deg" if tries[n + 1][1] else ""))
             if staged is not None:
                 self.move_tart_pan(pan, self.counter_spot(pan))
             k = self.free_stove_slot()
@@ -2605,12 +2722,21 @@ class GuestChef(FullChef):
         d.say(f"{saucepan}: no room beside the {pan}; tipped from where it stands")
 
     TIP_WALL_PITCH = 35.0  # deg below horizontal for the saucepan's wall pinch (90 in the lemon tart)
+    # The last try of a saucepan's filling tip turns the wrist up to this (the lemon tart's
+    # TIP_MAX_DEG, 150, otherwise). At 150 deg the filling can stay in the upturned saucepan
+    # through the four shakes and be set back down in it (scout N1 at 209: 4 of 4 tries; L3 at
+    # 206: 2 of 3); turned on to 175 deg (upside down) it came out on the shakes in 19 of 23 tips
+    # (scout TA, TJ1-3, DTM, Z7, RF1, MT1-3). But when it does not, it falls out as the pan is
+    # turned back upright and is lost beside the tart pan (MT1, MT2, MT3, and TB: out at 160 deg
+    # and onto the rim), while at 150 it stays in the saucepan for the next try. So 175 only
+    # after the pitches of TIP_WALL_PITCH_AGAIN
+    TIP_POT_MAX_DEG = 175
     # when the filling stays in (wedged between the cup's mouth and the palm: the scout's N1 state
     # before tip(saucepan_3, tart_pan_3), 35 and 38 deg left it in, 32 tipped it into the pan; 30,
     # 25 and 20 did not turn the pan or lost the pick), the tip is done again at these
     TIP_WALL_PITCH_AGAIN = (32.0, 38.0, 33.0)
 
-    def tip_by_wall(self, saucepan, pan, lump, pitch=None):
+    def tip_by_wall(self, saucepan, pan, lump, pitch=None, max_deg=None):
         """FullChef.tip_onto on saucepan_j, its cup's wall pinched with the hand pitched
         TIP_WALL_PITCH down instead of straight down: from above, the hand lies over the small
         cup's mouth and the filling falls onto the palm (phase 5); pitched, the palm is out of
@@ -2630,11 +2756,14 @@ class GuestChef(FullChef):
             return orig(chef, name, pitch_deg=pitch_deg, heading=heading, **kw)
 
         Chef.pick = pick
+        if max_deg:
+            self.TIP_MAX_DEG = max_deg
         try:
             with self.alias(saucepan=saucepan, tart_pan=pan):
                 upright = self.tip_onto("saucepan", "tart_pan")
         finally:
             Chef.pick = orig
+            self.__dict__.pop("TIP_MAX_DEG", None)  # (back to the class's)
             bodies.clear()
             bodies.update(saved_b)
             self.TIP_LUMP = saved_t

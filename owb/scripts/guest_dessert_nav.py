@@ -517,6 +517,9 @@ TABLE_GAP = 0.38  # the base centre this far out from the table edge at a seat
 CARRY_REL = np.array([0.30, 0.0])  # carry pose: forward of the base centre
 CARRY_Z = 1.20
 PAN_LIFT = 0.04
+PAN_FILLING_HALF = 0.0221  # a filling lump's half side
+PAN_INNER_FINGER = 0.026  # m in from the pinched wall that the inner finger needs free
+PAN_FILLED_OPEN = 0.032  # m: the fingers' opening for a filled pan's wall pinch
 
 
 class GuestNav:
@@ -852,7 +855,7 @@ class GuestNav:
         return np.asarray(self.env.prep.slots[f"name_card_{seat.rsplit('_', 1)[-1]}"], float)
 
     # ---- grasping from above ----
-    def nav_pinch(self, name, point, lift, check_z=0.6, axis_b=(1.0, 0.0)):
+    def nav_pinch(self, name, point, lift, check_z=0.6, axis_b=(1.0, 0.0), open_to=None):
         """Top-down pinch at `point` (world), the fingers opening along `axis_b` (base frame); lift by
         `lift`. Returns True if `name` came up with the fingers."""
         d = self.d
@@ -860,6 +863,8 @@ class GuestNav:
         self._nav_axis_b = tuple(axis_b)
         z0 = float(d.obj_pos(name)[2])
         d.set_gripper(False, steps=6)
+        if open_to:
+            self.open_fingers_to(open_to, steps=12)
         d.arm_to(point + np.array([0.0, 0.0, 0.10]), R, max_steps=160, tol=0.015, rot_tol=0.08, quiet=True)
         d.arm_line(point, R, speed=0.006, max_steps=60, tol=0.004, quiet=True)
         w = d.set_gripper(True)
@@ -983,7 +988,10 @@ class GuestNav:
             grip = p + (r - (0.0035, 0.006, 0.002)[attempt]) * axis + np.array([0.0, 0.0, 0.006])
             # the hand turned the same way for either side wall (the other way round the wrist runs out of range)
             hand_b = (0.0, 1.0) if abs(axis_b[1]) > 0.5 else (1.0, 0.0)
-            if self.nav_pinch(name, grip, lift=PAN_LIFT, axis_b=hand_b):
+            # a filled pan with the fingers open only PAN_FILLED_OPEN: open full width (8 cm) the
+            # inner finger comes down 4 cm in from the wall, on the filling (scout Z7, 268)
+            open_to = PAN_FILLED_OPEN if self.pan_fillings(name) else None
+            if self.nav_pinch(name, grip, lift=PAN_LIFT, axis_b=hand_b, open_to=open_to):
                 self._nav_held = name
                 self.nav_carry_pose()
                 if self.nav_holding() == name:
@@ -992,6 +1000,12 @@ class GuestNav:
             d.arm_line(d.eef_pos() + np.array([0.0, 0.0, 0.08]), d.goal_R, speed=0.012, max_steps=40, tol=0.02,
                        quiet=True)
         raise Failed(f"could not pick up the {name} (it is at {np.round(d.obj_pos(name), 3)})")
+
+    def pan_fillings(self, name):
+        """Where the fillings in tart pan `name` lie (xy), after the afternoon's tips."""
+        sim = self.env.sim
+        return [np.array(sim.data.body_xpos[sim.model.body_name2id(k)][:2], float)
+                for k, v in self.env._sense_flow()["lumps"].items() if k.startswith("filling") and v == name]
 
     def pan_grip_axis(self, name):
         """Which wall of the pan to pinch: the left, right or near one (base frame), whichever leaves
@@ -1015,12 +1029,21 @@ class GuestNav:
             size = getattr(obj, "size", None)
             h = 0.5 * float(max(size[0], size[1])) if size is not None and len(size) >= 2 else 0.03
             others.append((q[:2], h))
+        # the pan's filling (after the afternoon's tips): the inner finger comes down some 2-3 cm in
+        # from the pinched wall, and on the wall nearest the filling it landed on the filling and
+        # the pan did not come up (lifted 0 mm, six pinches: scout Z7, take(tart_pan_1) at 268)
+        fills = self.pan_fillings(name)
         best = None
         for k, ab in enumerate(((0.0, 1.0), (0.0, -1.0), (-1.0, 0.0))):
             a = Rb @ np.array(ab)
             finger = p + (r + 0.045) * a
             clear = min((float(np.linalg.norm(q - finger)) - h for q, h in others), default=1.0)
             score = min(clear, 0.05) - (0.001 * k if k < 2 else 0.03)
+            for f in fills:
+                # how far in from this wall the filling's edge (its half side 2.2 cm) comes
+                inner = r - (float((f - p) @ a) + PAN_FILLING_HALF)
+                if inner < PAN_INNER_FINGER:
+                    score -= 0.1 + (PAN_INNER_FINGER - inner)
             if best is None or score > best[0]:
                 best = (score, ab, a)
         _, ab, a = best
