@@ -30,6 +30,7 @@ load knob; see [memory-dimensions.md](memory-dimensions.md).
 | `WM-SB17` | Skylands B | B17 surface station | Wiring schematic at the entrance | Patch panel inside, wired in **reverse** | 4 | reverse |
 | `WM-LT1` | Lemon tart | `knobs_zeroed` | Knob order used for the first bake | Knobs turned down in **reverse** order | 3 | reverse |
 | `WM-LT2` | Lemon tart | `knobs_zeroed_again` | Same order, used again for the second bake | Knobs turned down in **reverse** order | 3 | reverse |
+| `WM-GD1` (candidate) | Guest dessert | `fillings_mixed` | The four name cards in the living room (one order each) | The fridge in the kitchen: how many of each fruit to take, with the recipe card's per-tart amounts | 4 | hold |
 
 Teyvat has no WM probe. Its probes (`WM-TA06`, `WM-TB09`, `WM-TB10`) lived only in
 the legacy reference courses and full-scale Task B, which were removed so that
@@ -42,6 +43,32 @@ cue is the order the agent itself found turning the knobs up, so it emits no
 knobs give physical feedback per knob (a knob out of turn is held), so its
 primary score is reaching `knobs_zeroed` with no blocked turn rather than a
 judged complete entry.
+
+### WM-GD1 (candidate)
+
+The guest dessert's orders (`memory_report()["WM-GD1"]`, guest_dessert_bench.py): the agent reads
+four name cards in the living room and has to take the right number of each fruit from the fridge
+in the kitchen. `first_attempt_correct` is `fruit_counts.exact_total` at `fillings_mixed`,
+`cue_reads` counts the card reads, and `first_attempt_delay` runs from the last card read to the
+first fruit leaving the fridge (`fruit_counts.delay_since_cards`). It is a candidate, not a
+contract probe, for three reasons:
+
+- **The delay is not bounded.** The trip from the cards to the fridge is the agent's own and may
+  be longer than its recent-context window, which would make it an episodic reading. The probe
+  reports `valid` (`wm_valid`): false when a card left the living room; with a declared window
+  (`--wm-window` / `GuestDessertConfig(wm_window=...)`) also false when the measured delay
+  exceeds it, and None while a declared unit is not measured. Without a declared window the
+  delay is not checked, so `valid` true says only that no card left the room. In the seed-1 skill oracle the delay was 47,324 control steps (2,366 simulated
+  seconds), far beyond the contract's 10–60 s, and the middle interface's delay also passes the
+  six-record history (docs/middle-interface-panel.md). Report the measured delay with every reading.
+- **Rule 3.** The orders are used again by `seat_binding` after the break. The WM use comes first,
+  so its reading is clean; the binding reading is the one affected.
+- **Rule 1 holds only partly.** A card reads only while held in the living room and clears 5 s
+  after the pickup; a card carried out of the room is logged (`cards_left_room`) and marks the
+  episode invalid for WM-GD1.
+
+The guest dessert does not report `WM-LT1`/`WM-LT2`: its knob phases are reported as procedural
+memory across the break (`knobs-down1`, `knobs-up2`, `knobs-down2`).
 
 ## Contract
 

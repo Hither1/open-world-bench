@@ -36,6 +36,23 @@ Milestone roles from the Wildlands task designs ([wildlands-long-horizon-tasks.m
 | Semantic | device-family symbol conventions (implicit, not scored separately) | B12 symbol-to-basin map; family conventions |
 | Procedural | S1: A02, A04, A09; S2: A03, A05, A10 | S1–S3 learn/practice/recall, B17 applicability, B18/B21/B23 composition |
 
+The two RoboCasa kitchen tasks ([mobile-manipulation-tasks.md](mobile-manipulation-tasks.md),
+[guest-dessert-task.md](guest-dessert-task.md)) score these, evaluator-only (the lemon tart in
+`evaluator_state()`: `working_memory`, `knob_memory`, `spatial_memory`; the guest dessert in
+`guest_dessert_bench.memory_report()` and `evaluator_state()["guest_dessert"]`):
+
+| Dimension | Lemon tart (21 milestones) | Guest dessert (30 milestones, a break after milestone 20) |
+| --- | --- | --- |
+| Working | `WM-LT1` (`knobs_zeroed`), `WM-LT2` (`knobs_zeroed_again`): the knobs turned down in reverse of the order the agent itself found turning them up (load 3) | `WM-GD1`, a candidate: the four orders held from the name cards to the fridge, scored at `fillings_mixed` by `fruit_counts.exact_total`; valid only when its measured delay is inside the agent's declared window (`wm_valid`, `--wm-window`), and the same orders are used again by `seat_binding` ([caveats](working-memory-probes.md#wm-gd1-candidate)) |
+| Episodic / binding | not scored | `seat_binding`: which seat ordered which tart, the cards cleared at the break; first placement of each tart (`first_placement_correct_count`, against `chance`) |
+| Spatial | `spatial_memory`: homes of the ingredients and the card on the way back (`first_open_correct`, `wrong_opens`) | homes: `restore_opens` (the morning restore, first door opened, `wrong_opens`); door route: `door_return.first_door_correct`, the first of three identical kitchen doors moved in the afternoon |
+| Semantic | not scored (the recipe card's rules, read once, act physically) | not scored (the per-tart fruit rule acts through `fruit_counts` and the fillings) |
+| Procedural | `knob_memory`: the knob order found in `up1`, reused for the second bake (`up2`; scored phases `down1`, `up2`, `down2`, `first_attempt_correct` each) | `knob_memory` across the break: `knobs-up2` and `knobs-down2` (`across_break`, and `across_session` in a two-session run), plus `knobs-down1` |
+
+These are single readings inside one long task. The skill and middle oracles solve them by
+construction, so their traces show the reporting, not memory, and no model has been scored on
+them yet.
+
 Teyvat and Skylands carry the working-memory probes in
 [working-memory-probes.md](working-memory-probes.md) and the episodic, spatial and
 procedural probes in their own task designs. Tier 1 stays the ecological test. Its

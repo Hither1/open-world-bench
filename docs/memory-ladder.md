@@ -3,6 +3,16 @@
 Status: implemented 2026-11-24 in the shared Wildlands/Skylands model runner
 (`owb.scripts.wildlands_model`, `owb.scripts.skylands_model`). No model results yet.
 
+The kitchen tasks (lemon tart, guest dessert) are not on the ladder: their runners
+(`owb.scripts.lemon_tart_model`, `owb.scripts.guest_dessert_model`) have no `--condition`
+rungs and write no `search.json`. Their information conditions are the action interfaces
+(`observation_only`, `assisted_interactions`, `assisted_skills`), and the guest dessert
+isolates memory with matched controls at the use site instead (`seat_control`,
+`order_control`, `count_control`, `door_control`; diagnostic only;
+[guest-dessert-task.md](guest-dessert-task.md)). `checkpoint_report` reads their runs as
+episode rows (per-milestone efficiency included), without ladder rows. Their memory readings
+are listed in [memory-dimensions.md](memory-dimensions.md#tier-1-what-the-integrated-tasks-already-probe).
+
 When a model fails a later milestone, there are two different explanations. It
 may not have **remembered** what it saw and read. Or it may remember enough but
 fail to **use** that memory to decide where to go: returning to a known place,
