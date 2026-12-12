@@ -37,7 +37,7 @@ from owb.bench.baselines import guest_dessert_model as gdm
 from owb.bench.baselines import lemon_tart_model as ltm
 from owb.bench.tasks import GUEST_DESSERT_NATIVE_BUDGET
 from owb.bench.milestones import latch_events, latched_milestones
-from owb.scripts.lemon_tart_model import (BudgetReached, MilestoneMeter, check_milestone_trace, digest, plain,
+from owb.scripts.lemon_tart_model import (STOP, BudgetReached, install_stop_handler, MilestoneMeter, check_milestone_trace, digest, plain,
                                           save, sha, summary_metrics)
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -340,6 +340,8 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
         with (directory / "actions.jsonl").open("w") as stream:
             try:
                 while not env.done:
+                    if STOP["signal"]:
+                        reason = "stopped_by_signal"; break
                     if at_break():
                         reason = "session_break"; break
                     if policy.calls >= max_calls:
@@ -567,6 +569,7 @@ def main(argv=None):
     folder = args.output / f"guest-dessert-{args.interface.replace('_', '-')}-seed-{args.seed}"
     if folder.exists():
         p.error("Output folder already exists")
+    install_stop_handler()
     summary = run(folder, make_client(args), seed=args.seed, model=args.model, effort=args.effort,
                   max_calls=args.max_calls, max_actions=args.max_actions, wall_seconds=args.wall_seconds,
                   memory_chars=args.memory_chars, transport=args.transport, stop_after=args.stop_after_milestones,

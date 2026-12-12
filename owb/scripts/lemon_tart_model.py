@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
+import signal
 import time
 
 import numpy as np
@@ -42,6 +43,19 @@ MIDDLE_SOURCES = ("owb/bench/baselines/lemon_tart_interact.py", "owb/bench/basel
 TRANSIENT = ("timed out", "inference failed")
 INTERFACES = ("middle", "low_level", "skills")
 CONDITIONS = {"middle": "assisted_interactions", "low_level": "observation_only", "skills": "assisted_skills"}
+
+
+# SIGTERM (a monitor stopping a pilot) is honoured at the next decision boundary, so the run
+# still writes summary.json and milestones.json and is replay-verified like any other stop.
+STOP = {"signal": None}
+
+
+def request_stop(signum, frame):
+    STOP["signal"] = signum
+
+
+def install_stop_handler():
+    signal.signal(signal.SIGTERM, request_stop)
 
 
 class BudgetReached(BaseException):
@@ -427,6 +441,8 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
         with (directory / "actions.jsonl").open("w") as stream:
             try:
                 while not env.done:
+                    if STOP["signal"]:
+                        reason = "stopped_by_signal"; break
                     if policy.calls >= max_calls:
                         reason = "model_decision_limit"; break
                     if counts["primitives"] >= max_actions or counts["control"] >= max_control:
@@ -580,6 +596,7 @@ def main():
     folder = args.output / f"lemon-tart-{args.interface.replace('_', '-')}-seed-{args.seed}"
     if folder.exists():
         p.error("Output folder already exists")
+    install_stop_handler()
     summary = run(folder, make_client(args), seed=args.seed, model=args.model, effort=args.effort,
                   max_calls=args.max_calls, max_actions=args.max_actions, wall_seconds=args.wall_seconds,
                   memory_chars=args.memory_chars, transport=args.transport, stop_after=args.stop_after_milestones,
