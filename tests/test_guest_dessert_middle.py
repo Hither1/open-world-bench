@@ -9,6 +9,7 @@ import pytest
 
 from owb.bench.baselines import guest_dessert_interact as gdi
 from owb.bench.baselines import lemon_tart_interact as lti
+from owb.bench.tasks import GUEST_DESSERT_NATIVE_BUDGET
 
 ROOT = Path(__file__).resolve().parents[1]
 TRACE = ROOT / "assets/evaluation/guest-dessert-middle-v1/middle-oracle-seed-1"
@@ -233,7 +234,7 @@ def test_make_env_default_is_the_middle_interface():
     try:
         obs, _ = native.reset(seed=1)
         assert dict(zip(CONTROLS, obs["control_mask"])) == dict(target=0, option=0, vector=0, robot=1)
-        assert native.config.max_steps == 75000
+        assert native.config.max_steps == GUEST_DESSERT_NATIVE_BUDGET == 105578
     finally:
         native.close()
 

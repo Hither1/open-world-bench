@@ -10,6 +10,26 @@ LEAKS = ("milestone", "homes", "knob_order", "wrong_opens", "stack_", "guest_des
          "orders", "door_left\"", "session_break")
 
 
+def test_skills_and_native_budgets_are_twice_the_verified_skill_oracle():
+    """calls, primitives (= the native budget) and control steps: 2x the committed seed-1 trace."""
+    import gzip
+    from pathlib import Path
+
+    from owb.bench.baselines import guest_dessert_skills_full as gsf
+    from owb.bench.tasks import GUEST_DESSERT_NATIVE_BUDGET
+    from owb.tasks.guest_dessert_bench import NATIVE_MAX_STEPS
+
+    trace = Path(__file__).resolve().parents[1] / "assets/evaluation/guest-dessert-v1/skill-oracle-seed-1"
+    summary = json.loads((trace / "summary.json").read_text())
+    with gzip.open(trace / "actions.jsonl.gz", "rt") as f:
+        rows = sum(1 for line in f if line.strip())
+    assert summary["success"] and summary["milestones_completed"] == 30
+    assert gsf.BUDGET["calls"] == 2 * rows == 590
+    assert gsf.BUDGET["control_steps"] == 2 * summary["control_steps"] == 422312
+    assert gsf.BUDGET["primitives"] == GUEST_DESSERT_NATIVE_BUDGET == NATIVE_MAX_STEPS == 2 * summary["control_steps"] // 4
+    assert gsf.BUDGET["wall_seconds"] > 422312 * 0.071 + 590 * 22  # a safety cap, not the budget
+
+
 class FakeClient:
     """Responses-shaped stand-in: base forward, close, open."""
     timeout = 1
@@ -58,6 +78,9 @@ def test_parser_has_the_lemon_tart_options_and_a_scripted_transport():
     args = p.parse_args(["--output", "x"])
     assert args.interface == "middle" and args.max_actions is None  # middle is the default
     assert gm.budgets("low_level")[1] == GUEST_DESSERT_NATIVE_BUDGET  # the native budget, not 5000
+    from owb.bench.baselines import guest_dessert_skills_full as gsf
+    s = gsf.BUDGET  # the skills budgets: 2x the verified skill oracle, as the lemon tart's
+    assert gm.budgets("skills")[:4] == (s["calls"], s["primitives"], s["control_steps"], s["wall_seconds"])
     from owb.bench.baselines import guest_dessert_interact as gdi
     b = gdi.BUDGET  # the middle budgets exist: every transport runs on them
     for transport in ("claude", "scripted"):

@@ -30,8 +30,21 @@ neutral feedback of the skills.
 from __future__ import annotations
 
 from owb.bench.baselines.guest_dessert_skills import GuestSkills, GuestTargets
+from owb.bench.tasks import GUEST_DESSERT_NATIVE_BUDGET
 from owb.scripts.guest_dessert_full import GuestChef, GuestDriver as KitchenDriver
 from owb.scripts.guest_dessert_nav import NAV_ITEM_NAMES, GuestNav, GuestNavSkills, NavTargetsMixin
+
+# Budgets of the skills interface (assisted_skills): 2x the verified skill oracle, per count, as the
+# lemon tart's (lemon_tart_skills.BUDGET). One seed is verified: seed 1, 295 skill rows (skills 0-278
+# with retries), 52,789 primitives of 4 control steps, 211,156 control steps
+# (assets/evaluation/guest-dessert-v1/skill-oracle-seed-1). The primitives are the native budget.
+BUDGET = dict(calls=590, primitives=GUEST_DESSERT_NATIVE_BUDGET, control_steps=422312,
+              # a safety cap, not the budget: 422,312 control steps at about 71 ms each (the seed-1
+              # replay check ran 211,156 in 4 h 9 min) plus 590 calls at 22 s is about 43,000 s;
+              # 14 h leaves about 15% over that, so the counts, not the clock, end a run
+              wall_seconds=50400,
+              source="2x the verified skill oracle (seed 1: 295 skills, 52,789 primitives, 211,156 control "
+                     "steps), assets/evaluation/guest-dessert-v1/skill-oracle-seed-1")
 
 
 class GuestDriverFull(KitchenDriver):

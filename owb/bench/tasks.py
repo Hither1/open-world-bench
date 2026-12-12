@@ -8,10 +8,12 @@ from dataclasses import asdict, dataclass
 # authored-task backends registered in EnvironmentSpec.task_backends.
 WORLD_BACKENDS = ("teyvat_campaign", "wildlands_world", "skylands_world")
 # The guest dessert's middle-interface decisions: 2x its largest verified middle oracle
-# (guest_dessert_interact.BUDGET); the native 12-D and skills interfaces keep 75,000
-# (GUEST_DESSERT_NATIVE_BUDGET, 2x the skill oracle's estimate).
+# (guest_dessert_interact.BUDGET). The native 12-D interface's decisions (0.2 s, 4 control steps)
+# and the skills interface's primitives: 2x the verified seed-1 skill oracle's 52,789 (211,156
+# control steps; guest_dessert_skills_full.BUDGET has its calls and control steps), as the lemon
+# tart's skills budget (lemon_tart_skills.BUDGET).
 GUEST_DESSERT_BUDGET = 11800
-GUEST_DESSERT_NATIVE_BUDGET = 75000
+GUEST_DESSERT_NATIVE_BUDGET = 105578
 PROVISIONAL_BUDGETS = ()
 # Authored tasks render at the resolution their recorded runs used.
 AUTHORED_IMAGE_SIZE, WORLD_IMAGE_SIZE = (320, 180), (160, 120)
@@ -83,8 +85,8 @@ TASKS = (
              3276, "full-scale task", memory_gb=4),
     # The long task of the pair (docs/guest-dessert-task.md): four tarts, three rooms, a break.
     # middle-interface decisions: 2x its oracle (guest_dessert_interact.BUDGET; traces in
-    # assets/evaluation/guest-dessert-middle-v1/); the native interface sets its own 75,000
-    # (GuestDessertConfig(interface="native"), NATIVE_MAX_STEPS)
+    # assets/evaluation/guest-dessert-middle-v1/); the native interface sets its own 105,578
+    # (GuestDessertConfig(interface="native"), NATIVE_MAX_STEPS = GUEST_DESSERT_NATIVE_BUDGET)
     TaskSpec("mobile_manipulation/guest-dessert-v1", "mobile_manipulation", "guest_dessert", "guest-dessert",
              "Make four tarts for guests in another room, across a break (30 milestones)",
              GUEST_DESSERT_BUDGET, "full-scale task", memory_gb=6),

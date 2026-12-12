@@ -10,7 +10,9 @@ the same protocol, transports and options:
 - `low_level` (observation-only): arm/torso/base/gripper primitives;
 - `skills` (labelled assisted condition): the guest dessert's object-level skills
   (`GuestSkillsFull`: the lemon tart's 17 and `pass(door)`), which run the scripted
-  controllers and read simulator state. Report separately.
+  controllers and read simulator state. Report separately. Its budgets
+  (`guest_dessert_skills_full.BUDGET`) are twice the verified seed-1 skill oracle: 590 calls,
+  105,578 primitives, 422,312 control steps, a 14 h wall cap that does not bind first.
 
 Allowlisted observations (`owb.bench.baselines.guest_dessert_model.describe`: the lemon
 tart's, plus the held name card, the room and the time of day), model-authored memory, six
@@ -79,15 +81,21 @@ def build_env(seed, horizon, session_break=False, wm_window=None, door_control=F
 
 
 def budgets(interface, transport="claude"):
-    """Default (max_calls, max_actions, max_control, wall_seconds, source). The middle interface's are
-    twice its largest verified oracle (guest_dessert_interact.BUDGET), enforced for every transport;
-    the low-level interface keeps the native budget (GUEST_DESSERT_NATIVE_BUDGET) with a 200-call pilot."""
+    """Default (max_calls, max_actions, max_control, wall_seconds, source). The middle and skills
+    interfaces' are twice their verified oracle (guest_dessert_interact.BUDGET,
+    guest_dessert_skills_full.BUDGET: calls, decisions or primitives, control steps, and a wall cap
+    that does not bind first), enforced for every transport, as the lemon tart's; the low-level
+    interface keeps the native budget (GUEST_DESSERT_NATIVE_BUDGET, = the skills' primitives) with a
+    200-call, one-hour pilot (as the lemon tart's low level)."""
     if interface == "middle":
         from owb.bench.baselines.guest_dessert_interact import BUDGET
         keys = ("calls", "decisions", "control_steps", "wall_seconds")
         if not all(BUDGET.get(k) is not None for k in keys):
             raise ValueError("the guest middle interface has no budgets (guest_dessert_interact.BUDGET)")
         return (*(BUDGET[k] for k in keys), BUDGET.get("source", "guest_dessert_interact.BUDGET"))
+    if interface == "skills":
+        from owb.bench.baselines.guest_dessert_skills_full import BUDGET
+        return (*(BUDGET[k] for k in ("calls", "primitives", "control_steps", "wall_seconds")), BUDGET["source"])
     return 200, GUEST_DESSERT_NATIVE_BUDGET, None, 3600, None
 
 
@@ -202,7 +210,7 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
     max_actions = default_actions if max_actions is None else max_actions
     wall_seconds = default_wall if wall_seconds is None else wall_seconds
     if max_control is None:
-        max_control = default_control if middle else max_actions * ltm.CONTROL_STEPS
+        max_control = default_control if default_control is not None else max_actions * ltm.CONTROL_STEPS
     directory.mkdir(parents=True, exist_ok=False)
     for name in ("observations", "requests", "responses"):
         (directory / name).mkdir()
@@ -517,14 +525,16 @@ def parser():
                                     f"{SCRIPTED_MODEL}: no model is called)")
     p.add_argument("--effort", choices=("low", "medium", "high", "xhigh", "max"), default="medium")
     p.add_argument("--max-calls", type=int, default=None,
-                   help=f"Model decisions (default: middle 2x its oracle, others 200, a short pilot). Each runs at most {ltm.MAX_REPEAT} "
-                        "primitives, so reaching the break (--session-break) or the end takes thousands")
+                   help=f"Model decisions (default: middle and skills 2x their oracle, low level 200, a short pilot). "
+                        f"A low-level call runs at most {ltm.MAX_REPEAT} primitives, so reaching the break "
+                        "(--session-break) or the end takes thousands")
     p.add_argument("--max-actions", type=int, default=None,
                    help=f"Decisions (middle: base decisions and interactions, default 2x its oracle) or 0.2 s "
-                        f"primitives (x4 control steps); low level default {GUEST_DESSERT_NATIVE_BUDGET:,} = the "
-                        "native budget (GUEST_DESSERT_NATIVE_BUDGET), twice the about 150,000 control steps "
-                        "the skill oracle needs; the break comes after milestone 20 of 30")
-    p.add_argument("--wall-seconds", type=float, default=None, help="Default: middle its BUDGET, others 1 h")
+                        f"primitives (x4 control steps; skills: control steps / 4); low level and skills default "
+                        f"{GUEST_DESSERT_NATIVE_BUDGET:,} = the native budget (GUEST_DESSERT_NATIVE_BUDGET), twice "
+                        "the verified skill oracle's 52,789; the break comes after milestone 20 of 30")
+    p.add_argument("--wall-seconds", type=float, default=None,
+                   help="Default: middle and skills their BUDGET's safety cap (42 h, 14 h), low level 1 h")
     p.add_argument("--timeout", type=float, default=120)
     p.add_argument("--memory-chars", type=int, default=6000)
     p.add_argument("--stop-after-milestones", type=int)

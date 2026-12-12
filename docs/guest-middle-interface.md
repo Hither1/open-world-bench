@@ -101,7 +101,8 @@ Built (branch `yirantao/guest-middle`):
   attribute (default "open"); the lemon tart's behaviour is unchanged (seed-1 middle trace re-verified
   after that change; nothing in the lemon module changed since).
 - `GuestDessertConfig(interface="middle")` is the default; `interface="native"` keeps the 12-D
-  control and its 75,000-decision budget (`NATIVE_MAX_STEPS`, `tasks.GUEST_DESSERT_NATIVE_BUDGET`).
+  control and its 105,578-decision budget (`NATIVE_MAX_STEPS`, `tasks.GUEST_DESSERT_NATIVE_BUDGET`: 2x the
+  verified seed-1 skill oracle's 52,789 decisions of 4 control steps; 75,000 before 2026-12-12).
 - `owb/scripts/guest_dessert_middle_oracle.py`: `GuestOracle(lemon Oracle)`, stages `rooms` ...
   `serve`, `--trace/--verify/--save-states/--resume/--start-stage/--stop-after`.
 - Model runner `owb/scripts/guest_dessert_model.py --interface middle` (default) runs on the budgets
