@@ -65,6 +65,20 @@ def extract_completed_milestones(events):
     return out
 
 
+def latched_milestones(flags):
+    """Latched milestone IDs, in the dict's order, from a ``{name: bool}`` milestone state."""
+    return [str(name) for name, flag in (flags or {}).items() if flag]
+
+
+def latch_events(flags, before=()):
+    """``milestone_complete`` events for the milestones latched in ``flags`` that are not in
+    ``before``: tasks that report a ``{name: bool}`` milestone state instead of events (the
+    kitchen tasks) feed MilestoneTracker this way."""
+    seen = set(before)
+    return [dict(type="milestone_complete", milestone=name) for name in latched_milestones(flags)
+            if name not in seen]
+
+
 def env_milestone_info(env):
     """Inspect a BenchmarkEnv or native env for required/completed milestones and sim time."""
     native = getattr(env, "native", env)
@@ -76,6 +90,11 @@ def env_milestone_info(env):
     elif hasattr(native, "campaign") and hasattr(native.campaign, "milestones"):
         required = len(native.campaign.milestones)
         completed = [str(m) for m in getattr(native.campaign, "completed", ())]
+    elif isinstance(getattr(native, "info", None), dict) and isinstance(native.info.get("milestones"), dict):
+        # the RoboCasa kitchen tasks (lemon tart, guest dessert): a name -> latched dict
+        flags = native.info["milestones"]
+        required = len(flags)
+        completed = latched_milestones(flags)
     simulated = None
     if hasattr(env, "adapter") and hasattr(env.adapter, "elapsed"):
         simulated = float(env.adapter.elapsed())

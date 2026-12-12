@@ -523,8 +523,17 @@ class LemonTartAdapter(NativeAdapter):
     def project(self, observation):
         return dict(instruction=observation["instruction"], robot_state=observation["robot_state"])
 
+    def events(self, info):
+        """The task reports a {name: latched} milestone state; the milestones that latched in this
+        decision are also given as the worlds' `milestone_complete` events (in info["events"], for
+        owb.bench.milestones; never in the observation). The baseline is the last metrics() call:
+        the reset's, so a checkpoint start's milestones are not counted as gained."""
+        from .milestones import latch_events
+        return list(info.get("events", [])) + latch_events(info["milestones"], getattr(self, "_latched", ()))
+
     def metrics(self, info):
         done = info["milestones"]
+        self._latched = {name for name, flag in done.items() if flag}
         return bool(info["success"]), sum(done.values()) / len(done), dict(
             milestones=[name for name, flag in done.items() if flag])
 
