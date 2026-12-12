@@ -34,7 +34,9 @@ import numpy as np
 from owb.bench.baselines import guest_dessert_model as gdm
 from owb.bench.baselines import lemon_tart_model as ltm
 from owb.bench.tasks import GUEST_DESSERT_NATIVE_BUDGET
-from owb.scripts.lemon_tart_model import BudgetReached, digest, plain, save, sha
+from owb.bench.milestones import latch_events, latched_milestones
+from owb.scripts.lemon_tart_model import (BudgetReached, MilestoneMeter, check_milestone_trace, digest, plain,
+                                          save, sha, summary_metrics)
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCES = ("owb/tasks/guest_dessert_env.py", "owb/tasks/guest_dessert_flow.py", "owb/tasks/guest_dessert_mix.py",
@@ -43,7 +45,8 @@ SOURCES = ("owb/tasks/guest_dessert_env.py", "owb/tasks/guest_dessert_flow.py", 
            "owb/tasks/lemon_tart_lock.py", "owb/tasks/lemon_tart.py",
            "owb/bench/baselines/guest_dessert_model.py", "owb/bench/baselines/lemon_tart_model.py",
            "owb/bench/baselines/wildlands_model.py", "owb/bench/baselines/codex_policy.py",
-           "owb/bench/baselines/claude_policy.py", "owb/scripts/guest_dessert_model.py")
+           "owb/bench/baselines/claude_policy.py", "owb/scripts/guest_dessert_model.py",
+           "owb/scripts/lemon_tart_model.py", "owb/bench/milestones.py")
 SKILL_SOURCES = ("owb/bench/baselines/guest_dessert_skills.py", "owb/bench/baselines/guest_dessert_skills_full.py",
                  "owb/scripts/guest_dessert_full.py", "owb/scripts/guest_dessert_nav.py",
                  "owb/bench/baselines/lemon_tart_skills.py", "owb/scripts/lemon_tart_full.py",
@@ -140,6 +143,7 @@ def verify_run(directory):
         if middle:  # the logged decisions through a fresh interface (its rule-applied changes are not native)
             from owb.bench.baselines.guest_dessert_interact import GuestMiddleInterface
             ui = GuestMiddleInterface(env)
+        latched, replayed = set(latched_milestones(milestones(env))), []
         for line in (directory / "actions.jsonl").read_text().splitlines():
             row = json.loads(line)
             env.decision_count = row.get("decision")
@@ -153,12 +157,18 @@ def verify_run(directory):
                     count += 1
             if "digest" in row and digest(env) != row["digest"]:
                 raise RuntimeError(f"Replay diverged at control step {row['control_step']}")
+            for event in latch_events(milestones(env), latched):
+                latched.add(event["milestone"])
+                replayed.append((event["milestone"], count))
         if digest(env) != summary["final_digest"]:
             raise RuntimeError("Final state differs on replay")
         if milestones(env) != summary["milestones"]:
             raise RuntimeError("Milestones differ on replay")
+        msha = check_milestone_trace(directory, summary, replayed)
         result = dict(replay_verified=True, checked_control_steps=count, final_digest=digest(env),
                       milestones_completed=sum(milestones(env).values()), actions_sha256=summary["actions_sha256"])
+        if msha is not None:
+            result["milestones_sha256"] = msha
         save(directory / "verification.json", result)
         return result
     finally:
@@ -227,6 +237,8 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
                                       max_calls=max_calls)
         condition = "observation_only"
     sources = SOURCES + (SKILL_SOURCES if skills else ()) + (MIDDLE_SOURCES if middle else ())
+    meter = MilestoneMeter(env, policy, world="guest_dessert", interface=interface, seed=seed,
+                           required=len(milestones(env)))
     config = dict(world="guest_dessert", task="guest_dessert_30", seed=seed, model=model, transport=transport,
                   reasoning_effort=effort, max_model_decisions=max_calls, max_primitive_actions=max_actions,
                   max_control_steps=max_control, max_wall_seconds=wall_seconds, memory_chars=memory_chars,
@@ -250,6 +262,9 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
                   initial_digest=digest(env), sources={p: sha(ROOT / p) for p in sources},
                   started_utc=datetime.now(timezone.utc).isoformat(), mission=mission,
                   stop_after_milestones=stop_after,
+                  milestone_metrics="milestones.json (evaluator-only; never shown to the model; steps are "
+                                    "native control steps)",
+                  milestone_reference_trace=meter.reference_trace,
                   scope="Single-seed pilot; not a full long-horizon memory benchmark or an ablation."
                         + (f" Scored on the first {stop_after} milestones only." if stop_after else "")
                         + (" First session only: the run ends at the break." if session_break else "")
@@ -290,13 +305,13 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
         return session_break and env.time_of_day != "morning"
 
     def status(state):
-        ms = milestones(env)
+        ms, usage = milestones(env), meter.usage()  # tokens None while unmetered, never 0
         return dict(status=state, model=model, transport=transport, interface=interface, model_decisions=policy.calls,
                     primitive_actions=counts["primitives"], control_steps=counts["control"],
                     milestones_completed=sum(ms.values()), required=len(ms),
                     completed=[k for k, v in ms.items() if v], elapsed_wall_seconds=time.monotonic() - started,
                     simulated_seconds=float(env.sim.data.time), time_of_day=env.time_of_day,
-                    input_tokens=policy.input_tokens, output_tokens=policy.output_tokens)
+                    input_tokens=usage["input_tokens"], output_tokens=usage["output_tokens"])
 
     def write_row(stream, call, action, heard, latched, extra=None):
         row = dict(primitive=counts["primitives"], control_step=counts["control"], decision=call,
@@ -307,6 +322,8 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
             row["milestones"] = [k for k, v in milestones(env).items() if v]
             row["digest"] = digest(env)
         natives.clear()
+        meter.record(steps=counts["control"], interface_actions=counts["primitives"],
+                     wall_seconds=time.monotonic() - started)
         stream.write(json.dumps(row, allow_nan=False) + "\n")
         stream.flush()
 
@@ -342,6 +359,7 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
                             raise
                         continue
                     finally:
+                        meter.note_call()
                         if policy.last_request is not None:
                             save(directory / "requests" / f"{call:04}.json", policy.last_request)
                         if policy.last_response is not None:
@@ -403,12 +421,15 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
     finally:
         env.step = raw_step
         state = env.evaluator_state()
-        summary = dict(**status("finished"), stop_reason=reason, success=bool(state["success"]),
+        milestones_data = meter.finish(steps=counts["control"], wall_seconds=time.monotonic() - started)
+        save(directory / "milestones.json", milestones_data)
+        summary = dict(status("finished"), stop_reason=reason, success=bool(state["success"]),
                        milestones=milestones(env), failure=failure, final_digest=digest(env),
                        actions_sha256=sha(directory / "actions.jsonl"), final_memory=policy.memory,
                        # evaluator-only: never shown to the model
                        evaluator=dict(evaluator_summary(env), interface=ui.evaluator() if middle else None),
                        score_available=counts["control"] > 0)
+        summary.update(summary_metrics(milestones_data, meter.usage()))
         save(directory / "summary.json", summary)
         save(directory / "status.json", summary)
         env.close()

@@ -25,13 +25,14 @@ import time
 import numpy as np
 
 from owb.bench.baselines import lemon_tart_model as ltm
+from owb.bench.milestones import MilestoneTracker, extract_usage, latch_events, latched_milestones
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCES = ("owb/tasks/lemon_tart_env.py", "owb/tasks/lemon_tart_flow.py", "owb/tasks/lemon_tart_prep.py",
            "owb/tasks/lemon_tart_lock.py", "owb/tasks/lemon_tart.py",
            "owb/bench/baselines/lemon_tart_model.py", "owb/bench/baselines/wildlands_model.py",
            "owb/bench/baselines/codex_policy.py", "owb/bench/baselines/claude_policy.py",
-           "owb/scripts/lemon_tart_model.py")
+           "owb/scripts/lemon_tart_model.py", "owb/bench/milestones.py")
 SKILL_SOURCES = ("owb/bench/baselines/lemon_tart_skills.py", "owb/scripts/lemon_tart_full.py",
                  "owb/scripts/lemon_tart_mix.py", "owb/scripts/lemon_tart_oven_lock.py",
                  "owb/scripts/lemon_tart_reference.py")
@@ -108,10 +109,119 @@ def observe_middle(env, ui, feedback):
     return obs
 
 
+# Verified oracle traces whose checkpoint index gives the reference control steps per milestone
+# segment (MilestoneTracker's step_ratio_to_reference), by (world, interface); {seed} is the run's.
+REFERENCE_TRACES = {
+    ("lemon_tart", "middle"): "assets/evaluation/lemon-tart-middle-v1/middle-oracle-seed-{seed}",
+    ("lemon_tart", "skills"): "assets/evaluation/lemon-tart-v1/skill-oracle-seed-{seed}",
+    ("guest_dessert", "middle"): "assets/evaluation/guest-dessert-middle-v1/middle-oracle-seed-{seed}",
+    ("guest_dessert", "skills"): "assets/evaluation/guest-dessert-v1/skill-oracle-seed-{seed}",
+}
+
+
+def reference_segments(world, interface, seed):
+    """(segments, trace): the control steps and simulated seconds between consecutive milestones
+    of the verified oracle trace of this world, interface and seed (its checkpoints.json), and the
+    trace's path; ([], None) when there is none (the low-level interface, a seed without a trace).
+    Segment i is milestone i to i+1 of the oracle, compared with the run's i-th gained milestone
+    (by rank, as for the worlds' banks)."""
+    template = REFERENCE_TRACES.get((world, interface))
+    if template is None:
+        return [], None
+    rel = template.format(seed=seed)
+    path = ROOT / rel / "checkpoints.json"
+    if not path.is_file():
+        return [], None
+    entries = json.loads(path.read_text()).get("checkpoints") or []
+    key = "control_steps" if entries and "control_steps" in entries[0] else "actions"
+    out = []
+    for a, b in zip(entries, entries[1:]):
+        seconds = None
+        if a.get("simulated_seconds") is not None and b.get("simulated_seconds") is not None:
+            seconds = round(float(b["simulated_seconds"]) - float(a["simulated_seconds"]), 3)
+        out.append(dict(actions=int(b[key]) - int(a[key]), seconds=seconds))
+    return out, rel
+
+
+class MilestoneMeter:
+    """owb.bench.milestones for the kitchen runners, wired as campaign_runner wires it for the
+    worlds: an entry per newly latched milestone with cumulative and per-milestone (delta)
+    steps, model decisions, wall and simulated seconds and tokens, written to milestones.json
+    (evaluator-only) and summarised in summary.json.
+
+    `steps` are native control steps (env.step calls, the unit every interface shares and the
+    replay re-counts); each entry also has `interface_actions`, the runner's primitive_actions
+    at the latch (middle: base decisions and interactions; low level: 0.2 s primitives; skills:
+    control steps / 4). `decisions` are model calls. Tokens are None, never 0, until the transport
+    has reported usage for at least one call (`note_call`): the scripted transport and clients
+    without usage stay unmetered."""
+
+    def __init__(self, env, policy, *, world, interface, seed, required):
+        self.env, self.policy = env, policy
+        self.reference, self.reference_trace = reference_segments(world, interface, seed)
+        self.tracker = MilestoneTracker(required=required, base_steps=0,
+                                        base_simulated_seconds=float(env.sim.data.time),
+                                        reference_segments=self.reference)
+        self.metered = False
+        self.latched = set(latched_milestones(milestones(env)))
+
+    def note_call(self):
+        """After each model call: does the transport report usage?"""
+        last = self.policy.last_response
+        if isinstance(last, dict) and last.get("usage"):
+            self.metered = True
+
+    def usage(self):
+        p = self.policy
+        return extract_usage(decisions=p.calls,
+                             input_tokens=p.input_tokens if self.metered else None,
+                             output_tokens=p.output_tokens if self.metered else None)
+
+    def record(self, *, steps, interface_actions, wall_seconds):
+        flags = milestones(self.env)
+        events = latch_events(flags, self.latched)
+        if not events:
+            return []
+        self.latched.update(e["milestone"] for e in events)
+        added = self.tracker.record_step(events=events, steps=steps, wall_seconds=wall_seconds,
+                                         simulated_seconds=float(self.env.sim.data.time), usage=self.usage())
+        for entry in added:
+            entry["interface_actions"] = int(interface_actions)
+        return added
+
+    def finish(self, *, steps, wall_seconds):
+        return self.tracker.finish(steps=steps, wall_seconds=wall_seconds,
+                                   simulated_seconds=float(self.env.sim.data.time), usage=self.usage(),
+                                   completed_ids=latched_milestones(milestones(self.env)))
+
+
+def summary_metrics(data, usage):
+    """The milestone-efficiency fields of summary.json, as the worlds' runners write them."""
+    return dict(input_tokens=usage["input_tokens"], output_tokens=usage["output_tokens"],
+                total_tokens=data["totals"]["total_tokens"], milestone_efficiency=data["summary"],
+                milestone_trace=data["entries"])
+
+
+def check_milestone_trace(directory, summary, replayed):
+    """Compare milestones.json (if the run wrote one) with the replay's [(milestone, control
+    step)]; returns its sha256 or None."""
+    path = directory / "milestones.json"
+    if not path.is_file():
+        return None
+    data = json.loads(path.read_text())
+    recorded = [(e["milestone"], e["cumulative"]["steps"]) for e in data.get("entries", ())]
+    if recorded != replayed:
+        raise RuntimeError("Milestone trace differs from replayed episode")
+    if "milestone_trace" in summary and summary["milestone_trace"] != data.get("entries"):
+        raise RuntimeError("Summary milestone trace differs from milestones.json")
+    return sha(path)
+
+
 def verify_run(directory):
     """Replay from reset: native actions for low_level and skills; the logged decisions
     through a fresh MiddleInterface for middle (its rule-applied changes are not native
-    actions). Every digest, the final state and the milestones have to match."""
+    actions). Every digest, the final state, the milestones and the milestone trace
+    (milestones.json: each milestone at the same control step) have to match."""
     config = json.loads((directory / "config.json").read_text())
     summary = json.loads((directory / "summary.json").read_text())
     if sha(directory / "actions.jsonl") != summary["actions_sha256"]:
@@ -126,6 +236,7 @@ def verify_run(directory):
         if middle:
             from owb.bench.baselines.lemon_tart_interact import MiddleInterface
             ui = MiddleInterface(env)
+        latched, replayed = set(latched_milestones(milestones(env))), []
         for line in (directory / "actions.jsonl").read_text().splitlines():
             row = json.loads(line)
             if middle:
@@ -138,12 +249,18 @@ def verify_run(directory):
                     count += 1
             if "digest" in row and digest(env) != row["digest"]:
                 raise RuntimeError(f"Replay diverged at control step {row['control_step']}")
+            for event in latch_events(milestones(env), latched):
+                latched.add(event["milestone"])
+                replayed.append((event["milestone"], count))
         if digest(env) != summary["final_digest"]:
             raise RuntimeError("Final state differs on replay")
         if milestones(env) != summary["milestones"]:
             raise RuntimeError("Milestones differ on replay")
+        msha = check_milestone_trace(directory, summary, replayed)
         result = dict(replay_verified=True, checked_control_steps=count, final_digest=digest(env),
                       milestones_completed=sum(milestones(env).values()), actions_sha256=summary["actions_sha256"])
+        if msha is not None:
+            result["milestones_sha256"] = msha
         save(directory / "verification.json", result)
         return result
     finally:
@@ -222,6 +339,8 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
                                           max_calls=max_calls)
         condition = "observation_only"
     sources = SOURCES + (SKILL_SOURCES if skills else ()) + (MIDDLE_SOURCES if middle else ())
+    meter = MilestoneMeter(env, policy, world="lemon_tart", interface=interface, seed=seed,
+                           required=len(milestones(env)))
     config = dict(world="lemon_tart", task="lemon_tart_21", seed=seed, model=model, transport=transport,
                   reasoning_effort=effort, max_model_decisions=max_calls, max_primitive_actions=max_actions,
                   max_control_steps=max_control, max_wall_seconds=wall_seconds, memory_chars=memory_chars,
@@ -244,6 +363,9 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
                   initial_digest=digest(env), sources={p: sha(ROOT / p) for p in sources},
                   started_utc=datetime.now(timezone.utc).isoformat(), mission=mission,
                   stop_after_milestones=stop_after,
+                  milestone_metrics="milestones.json (evaluator-only; never shown to the model; steps are "
+                                    "native control steps)",
+                  milestone_reference_trace=meter.reference_trace,
                   scope="Single-seed pilot; not a full long-horizon memory benchmark or an ablation."
                         + (f" Scored on the first {stop_after} milestones only." if stop_after else "")
                         + (" Assisted skills: scripted controllers with simulator state execute each skill;"
@@ -278,13 +400,13 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
         return sum(milestones(env).values())
 
     def status(state):
-        ms = milestones(env)
+        ms, usage = milestones(env), meter.usage()  # tokens None while unmetered, never 0
         return dict(status=state, model=model, interface=interface, model_decisions=policy.calls,
                     primitive_actions=counts["primitives"], control_steps=counts["control"],
                     milestones_completed=sum(ms.values()), required=len(ms),
                     completed=[k for k, v in ms.items() if v], elapsed_wall_seconds=time.monotonic() - started,
-                    simulated_seconds=float(env.sim.data.time), input_tokens=policy.input_tokens,
-                    output_tokens=policy.output_tokens)
+                    simulated_seconds=float(env.sim.data.time), input_tokens=usage["input_tokens"],
+                    output_tokens=usage["output_tokens"])
 
     def write_row(stream, call, action, heard, latched, extra=None):
         row = dict(primitive=counts["primitives"], control_step=counts["control"], decision=call,
@@ -295,6 +417,8 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
             row["milestones"] = [k for k, v in milestones(env).items() if v]
             row["digest"] = digest(env)
         natives.clear()
+        meter.record(steps=counts["control"], interface_actions=counts["primitives"],
+                     wall_seconds=time.monotonic() - started)
         stream.write(json.dumps(row, allow_nan=False) + "\n")
         stream.flush()
 
@@ -327,6 +451,7 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
                             raise
                         continue
                     finally:
+                        meter.note_call()
                         if policy.last_request is not None:
                             save(directory / "requests" / f"{call:04}.json", policy.last_request)
                         if policy.last_response is not None:
@@ -388,7 +513,9 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
     finally:
         env.step = raw_step
         state = env.evaluator_state()
-        summary = dict(**status("finished"), stop_reason=reason, success=bool(state["success"]),
+        milestones_data = meter.finish(steps=counts["control"], wall_seconds=time.monotonic() - started)
+        save(directory / "milestones.json", milestones_data)
+        summary = dict(status("finished"), stop_reason=reason, success=bool(state["success"]),
                        milestones=milestones(env), failure=failure, final_digest=digest(env),
                        actions_sha256=sha(directory / "actions.jsonl"), final_memory=policy.memory,
                        # evaluator-only counts: never shown to the model
@@ -397,6 +524,7 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
                                       knobs=env.knob_state(), knob_memory=state.get("knob_memory"),
                                       interface=ui.evaluator() if middle else None),
                        score_available=counts["control"] > 0)
+        summary.update(summary_metrics(milestones_data, meter.usage()))
         save(directory / "summary.json", summary)
         save(directory / "status.json", summary)
         env.close()
