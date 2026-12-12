@@ -17,9 +17,11 @@ MUJOCO_GL=egl python -u -B -m owb.scripts.lemon_tart_model \
   --wall-seconds 3600 --timeout 120 --memory-chars 6000 --output runs/fable52-lemon-tart-pilot
 ```
 
-The middle interface's call, decision and control-step budgets default to twice its
-verified oracle (`lemon_tart_interact.BUDGET`); the low-level and skills interfaces keep
-`--max-calls 200 --max-actions 5000`.
+The middle and skills interfaces' call, decision and control-step budgets default to twice
+their verified oracle (`lemon_tart_interact.BUDGET`, `lemon_tart_skills.BUDGET`); the low-level
+interface keeps `--max-calls 200 --max-actions 5000`. Those are full-task budgets. The first-N
+pilots that compare with the other worlds use the Wildlands/Skylands protocol instead
+([First-N pilots](#first-n-pilots)).
 
 `--transport codex --account-home ~/.codex-roboharness04` and `--transport openai` use the
 same policies. The Claude transport is `ClaudeClient` from
@@ -110,21 +112,74 @@ native control steps (`--max-actions` × 4), and a skill that runs past it is cu
 
 ## Budgets, logs, replay
 
-Defaults for `low_level` and `skills`: 200 decisions, 5,000 primitives (20,000 control steps,
-the pilot horizon) and one wall-clock hour; `middle` uses `lemon_tart_interact.BUDGET`
-(1,786 calls, 3,276 decisions, 17,698 control steps, and a 12-hour wall-clock cap, set so
-that the call budget, not the clock, ends a run). The Wildlands, Skylands and Teyvat pilots use 200 decisions, 6,000
-primitives, one hour, a 90 s timeout, seed 7, and `--stop-after-milestones 3` for the
-first-N pilots. Up to three consecutive transient transport failures are retried, each
-counting against the decision budget. A failure before any action sets
-`score_available=false`. `--stop-after-milestones N` ends at N milestones.
+Full-task defaults (each interface its own; a run ends on whichever count runs out first):
+
+| `--interface` | Model calls | Decisions / primitives (`--max-actions`) | Control steps | Wall cap | Source |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `middle` | 1,786 | 3,276 decisions | 17,698 | 12 h | `lemon_tart_interact.BUDGET`, 2x the largest middle oracle (seeds 1, 7, 19, 23) |
+| `skills` | 200 | 31,584 primitives | 126,330 | 4 h | `lemon_tart_skills.BUDGET`, 2x the largest skill oracle (100 skills, 63,165 control steps) |
+| `low_level` | 200 | 5,000 primitives | 20,000 | 1 h | a pilot horizon; the native 12-D task budget is 30,000 decisions (`LemonTartConfig(interface="native")`) |
+
+The wall caps are safety caps set so that the counts, not the clock, end a run. Up to three
+consecutive transient transport failures are retried, each counting against the decision
+budget. A failure before any action sets `score_available=false`.
+
+## First-N pilots
+
+The model pilots of the other worlds ([Wildlands](wildlands-model-pilots.md),
+[Skylands](skylands-model-pilots.md)) are first-N pilots: seed 7, 200 model calls, 6,000
+primitive actions, one wall-clock hour, a 90 s timeout, 6,000 memory characters and
+`--stop-after-milestones 3`, which ends the episode with `milestone_target_reached` after
+three milestones (the scope in `config.json` says so). The lemon tart runner takes the same
+flags, for every interface:
+
+```bash
+MUJOCO_GL=egl python -u -B -m owb.scripts.lemon_tart_model --interface middle --seed 7 \
+  --transport codex --account-home ~/.codex --executable ~/.local/bin/codex --model gpt-6.1-sol --effort medium \
+  --max-calls 200 --max-actions 6000 --wall-seconds 3600 --timeout 90 --memory-chars 6000 \
+  --stop-after-milestones 3 --output runs/sol-lemon-tart-first3
+```
+
+(`--transport claude --account-home ~/.claude --model claude-fable-5-2` for Claude; repeat with
+`--interface skills` and `--interface low_level`.) What the flags mean here, against the worlds':
+
+- `--max-calls 200`: model calls, as in the worlds (a middle call with `repeat` is one call).
+- `--max-actions 6000`: the interface's own unit. Middle: base decisions plus interactions;
+  low level: 0.2 s primitives (4 control steps each, so at most 24,000 control steps); skills:
+  control steps / 4. The middle interface's control-step budget stays the full task's (17,698).
+- Repeats: middle `none` up to 30 times, stopping when a milestone latches, the episode ends
+  or a budget runs out (Wildlands parity); low level also stops when the feedback line
+  changes; a skill runs once. Every run is replayed from reset (`verification.json`).
+- What the first three milestones cost the verified oracles at seed 7: middle, 246 calls, 417
+  decisions, 2,276 control steps (`recipe_stowed` at call 12, `tools_out` at call 185,
+  `ingredients_out` at 246), so **200 calls stop even the middle oracle after two milestones** and a
+  200-call middle pilot is scored on the milestones gained within 200 calls; skills, 27 skills
+  and 14,009 control steps (about 3,500 primitives), well inside 200 calls and 6,000
+  primitives. The low-level interface has no oracle.
+
+Report first-N pilots apart from full-task runs.
+
+## Per-milestone metrics
+
+Every run writes `milestones.json` (evaluator-only, never shown to the model), with the same
+format and summary fields as the worlds' runners (`owb/bench/milestones.py`): one entry per
+newly latched milestone with its cumulative and per-milestone (delta) cost in steps, model
+decisions, wall seconds, simulated seconds and tokens, plus `interface_actions` (the runner's
+`primitive_actions` at the latch). `steps` are native control steps, the unit every interface
+shares. Tokens are `null` until the transport reports usage (never 0 for an unmetered run).
+With a verified oracle trace for the same interface and seed (middle and skills, seeds 1, 7,
+19, 23), each entry also has `reference_segment_actions` and `step_ratio_to_reference`, by
+rank. `summary.json` gets `total_tokens`, `milestone_efficiency` and `milestone_trace`;
+`verification.json` gets `milestones_sha256` after the replay re-derives every
+(milestone, control step); `owb.scripts.checkpoint_report` reads the runs like the worlds'.
 
 The folder `lemon-tart-<interface>-seed-N/` holds `config.json`, `control-guide.txt`, the
 policy images, exact requests and responses, `actions.jsonl` with every native action
 (float64, logged before `env.step`, which edits its argument in place), `summary.json`
-with the milestones and the evaluator-only counts, and `verification.json`. Verification
-rebuilds the environment, checks the initial digest, replays every native action, and
-checks the digest at each milestone, the final digest and the milestone set.
+with the milestones and the evaluator-only counts, `milestones.json`, and `verification.json`.
+Verification rebuilds the environment, checks the initial digest, replays every native action
+(middle: every decision through a fresh interface), and checks the digest at each milestone,
+the final digest, the milestone set and the milestone trace.
 
 ## Status
 
