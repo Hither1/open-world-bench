@@ -747,6 +747,9 @@ def main():
         oracle.reads = extra.get("reads", [])
         start = extra.get("next", 0) if args.start is None else args.start
         print(f"resumed {args.resume}: next skill {start}, milestones {sum(milestones(env).values())}", flush=True)
+    # `senses` was built at reset; a restored or replayed start (--resume, --continue) has to take its
+    # state as already reported, or the first row repeats every one-shot event message since reset
+    senses.resync()
     steps = pre_steps
     raw = env.step
     natives = []

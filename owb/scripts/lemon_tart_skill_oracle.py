@@ -278,6 +278,7 @@ def main():
         natives.clear()
     if args.resume:
         load_state(args.resume, env, skills)
+        senses.resync()  # built at reset: the restored state's events have already been reported
     if args.save_states:
         os.makedirs(args.save_states, exist_ok=True)
     for i, (skill, target, dest, direction) in enumerate(seq[:args.steps or len(seq)]):

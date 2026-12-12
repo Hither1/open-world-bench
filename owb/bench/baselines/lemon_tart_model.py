@@ -239,6 +239,14 @@ class Senses:
         self.env, self.control = env, control
         self.snapshot = self._read()
 
+    def resync(self):
+        """Take the current state as already reported. `snapshot` is what the event messages were
+        last raised for; a Senses built before a checkpoint restore still holds the reset's, and its
+        next update() would raise every one-shot message since reset again (the oven unlocks, the
+        door shuts, the blade cuts, ...). After a restore this gives the next update() exactly what
+        the uninterrupted run's gives: that run's last update() read the same restored state."""
+        self.snapshot = self._read()
+
     def _read(self):
         env = self.env
         lock = env.oven_lock.state() if env.oven_lock is not None else {}
