@@ -15,6 +15,9 @@ from owb.bench.baselines.wildlands_model import (GOAL_NOTE,RECALL_NOTE,Wildlands
     WildlandsPrivilegedPolicy,WildlandsPerceptionPolicy)
 from owb.bench.baselines import privileged_view,perception_view
 from owb.bench import checkpoints,memory_ladder
+from owb.bench.local_eval import LocalActionEvaluator,env_health
+from owb.bench.milestones import (MilestoneTracker,extract_completed_milestones,extract_usage,
+                                  reference_segments_from_bank,reference_segments_from_checkpoint)
 from owb.scripts.wildlands_reference import checked_step,sha,SOURCES,ROOT
 
 MISSIONS={
@@ -56,6 +59,9 @@ WILDLANDS_PERCEPTION=replace(WILDLANDS,policy=WildlandsPerceptionPolicy,conditio
     sources=WILDLANDS.sources+('owb/bench/baselines/perception_view.py',),
     observe=lambda env,obs,events: dict(WILDLANDS.observe(env,obs,events),perceived=perception_view.wildlands(env)))
 
+GEMINI_SOURCE='owb/bench/baselines/gemini_policy.py'
+TRANSPORT_FAILURES=('CodexPolicyError','ClaudePolicyError','GeminiPolicyError')
+GEMINI_EFFORTS=('low','medium','high')
 CONDITIONS=('observation_only','perception_oracle','perfect_recall','goal_location','privileged_state')
 
 
@@ -131,12 +137,41 @@ def verify_run(directory,course=WILDLANDS):
                                          manifest['initial_digest'])
             assert restored['digest']==c['digest'] and restored['actions_sha256']==c['actions_sha256']
         count=0
+        replayed_milestones=[];seen_milestones=set()
+        replayed_local=LocalActionEvaluator(base_steps=env.steps,base_simulated_seconds=env.elapsed,
+                                            initial_health=env_health(env))
         for line in (directory/'actions.jsonl').read_text().splitlines():
-            course.checked_step(env,json.loads(line));count+=1
+            row=json.loads(line)
+            course.checked_step(env,row);count+=1
+            for mid in extract_completed_milestones(row.get('events',())):
+                if mid not in seen_milestones:
+                    seen_milestones.add(mid);replayed_milestones.append((mid,count))
+            replayed_local.record_step(events=row.get('events',()),steps=env.steps,
+                                       simulated_seconds=row.get('seconds'),decision=row.get('decision'),
+                                       milestone=row.get('milestone'),health=env_health(env))
         assert env.state_digest()==summary['final_digest']
         assert env.completed==summary['completed'] and env.success==summary['success']
+        mpath=directory/'milestones.json'
+        msha=None
+        if mpath.is_file():
+            mdata=json.loads(mpath.read_text())
+            recorded=[(e['milestone'],e['cumulative']['steps']) for e in mdata.get('entries',())]
+            assert recorded==replayed_milestones,'Milestone trace differs from replayed episode'
+            msha=sha(mpath)
+        lpath=directory/'local_eval.json'
+        lsha=None
+        if lpath.is_file():
+            ldata=json.loads(lpath.read_text()).get('summary') or {}
+            expected_local=replayed_local.finish(steps=env.steps)['summary']
+            for key in ('harmful_events','harmful_steps','fatal_events','health_lost','by_category','by_event'):
+                assert ldata.get(key)==expected_local.get(key),f'Local evaluation {key} differs from replay'
+            non_rejected=int(ldata.get('control_error_events',0))-int(ldata.get('rejected_actions',0))
+            assert non_rejected==expected_local['control_error_events'],'Local control errors differ from replay'
+            lsha=sha(lpath)
         result=dict(replay_verified=True,checked_actions=count,completed=env.completed,
                     final_digest=env.state_digest(),actions_sha256=summary['actions_sha256'])
+        if msha is not None: result['milestones_sha256']=msha
+        if lsha is not None: result['local_eval_sha256']=lsha
         save(directory/'verification.json',result)
         return result
 
@@ -164,7 +199,13 @@ def run(task,directory,client,*,seed=7,model='gpt-6.1-sol',effort='medium',max_c
                                        on_row=lambda e,_row: ledger.look(e,0))
         checkpoint['memory']=checkpoint_memory
         obs=env._observation()
-    base_steps=env.steps
+    base_steps=env.steps;base_sim=env.elapsed
+    ref_segs=reference_segments_from_bank(bank,start_milestone,initial_digest) or reference_segments_from_checkpoint(checkpoint)
+    m_tracker=MilestoneTracker(required=len(env.milestones),start_milestone=start_milestone,
+                               base_steps=base_steps,base_simulated_seconds=base_sim,
+                               reference_segments=ref_segs)
+    local_eval=LocalActionEvaluator(base_steps=base_steps,base_simulated_seconds=base_sim,
+                                    initial_health=env_health(env))
     tracker=memory_ladder.SearchTracker(course.world,ledger,course.commands,reference_paths(bank,start_milestone,initial_digest))
     tracker.begin(env,env.steps)
     recall_prefix=bool(start_milestone) and checkpoint_memory=='clues'
@@ -173,12 +214,15 @@ def run(task,directory,client,*,seed=7,model='gpt-6.1-sol',effort='medium',max_c
     if start_milestone and checkpoint_memory=='clues': policy.memory=clue_memory(bank,start_milestone,memory_chars)
     sources={p:sha(ROOT/p) for p in course.sources}
     if checkpoint: sources['owb/bench/checkpoints.py']=sha(ROOT/'owb/bench/checkpoints.py')
+    if transport=='gemini': sources[GEMINI_SOURCE]=sha(ROOT/GEMINI_SOURCE)
     sources['owb/bench/memory_ladder.py']=sha(ROOT/'owb/bench/memory_ladder.py')
+    sources['owb/bench/milestones.py']=sha(ROOT/'owb/bench/milestones.py')
+    sources['owb/bench/local_eval.py']=sha(ROOT/'owb/bench/local_eval.py')
     config=dict(world=course.world,task=task,seed=seed,model=model,transport=transport,reasoning_effort=effort,
                 max_model_decisions=max_calls,max_primitive_actions=max_actions,max_wall_seconds=wall_seconds,
                 memory_chars=memory_chars,history_steps=6,max_action_repeat=30,seconds_per_action=.2,
                 max_consecutive_transport_errors=3,request_timeout_seconds=getattr(client,'timeout',None),
-                output_token_limit_enforced=transport=='openai',observation_renderer='native policy renderer; no presentation video',
+                output_token_limit_enforced=transport in ('openai','gemini'),observation_renderer='native policy renderer; no presentation video',
                 observation_resolution=[env.cfg.render_cfg.width,env.cfg.render_cfg.height],
                 observation_only=course.condition=='observation_only',information_condition=course.condition,
                 oracle_supplied=False,
@@ -188,6 +232,8 @@ def run(task,directory,client,*,seed=7,model='gpt-6.1-sol',effort='medium',max_c
                 start_milestone=start_milestone,checkpoint=checkpoint,
                 recall_includes_prefix=recall_prefix if course.recall else None,
                 search_metrics='search.json (evaluator-only; never shown to the model)',
+                milestone_metrics='milestones.json (evaluator-only; never shown to the model)',
+                local_eval_metrics='local_eval.json (evaluator-only; never shown to the model)',
                 scope=('Single-seed pilot; not a full long-horizon memory benchmark or an ablation.'
                        +(f' Checkpoint start after {start_milestone} reference-completed milestones'
                          f' (memory: {checkpoint_memory}); report separately from full episodes.' if start_milestone else '')
@@ -197,8 +243,8 @@ def run(task,directory,client,*,seed=7,model='gpt-6.1-sol',effort='medium',max_c
         resume_source=Path(resume_source)
         old=json.loads((resume_source/'config.json').read_text())
         stopped=json.loads((resume_source/'summary.json').read_text())
-        if stopped['stop_reason']!='inference_or_interface_error' or (stopped.get('failure') or {}).get('type') not in ('CodexPolicyError','ClaudePolicyError'):
-            raise ValueError('Only interrupted Codex/Claude transport errors may resume')
+        if stopped['stop_reason']!='inference_or_interface_error' or (stopped.get('failure') or {}).get('type') not in TRANSPORT_FAILURES:
+            raise ValueError('Only interrupted Codex/Claude/Gemini transport errors may resume')
         for key in ('task','seed','model','transport','reasoning_effort','max_model_decisions',
                     'max_primitive_actions','max_wall_seconds','memory_chars','history_steps'):
             if config[key]!=old[key]: raise ValueError(f'Resume protocol changed: {key}')
@@ -209,12 +255,23 @@ def run(task,directory,client,*,seed=7,model='gpt-6.1-sol',effort='medium',max_c
                 or (old.get('checkpoint') or {}).get('memory')!=(checkpoint or {}).get('memory')):
             raise ValueError('Resume protocol changed: world or milestone stop')
         verify_run(resume_source,course)
+        has_prior_milestones=(resume_source/'milestones.json').is_file()
+        if has_prior_milestones:
+            m_tracker=MilestoneTracker.from_resume(resume_source,required=len(env.milestones),
+                                                   start_milestone=start_milestone,base_steps=base_steps,
+                                                   base_simulated_seconds=base_sim,reference_segments=ref_segs)
         previous_actions=(resume_source/'actions.jsonl').read_text()
         last=None
         for line in previous_actions.splitlines():
             row=json.loads(line)
             if row['decision']!=last: tracker.look(env,row['decision'],env.steps);last=row['decision']
             course.checked_step(env,row);tracker.step(env,row)
+            local_eval.record_step(events=row.get('events',()),steps=env.steps,
+                                   simulated_seconds=row.get('seconds'),decision=row.get('decision'),
+                                   milestone=row.get('milestone'),health=env_health(env))
+            if not has_prior_milestones:
+                m_tracker.record_step(events=row.get('events',()),steps=env.steps,wall_seconds=None,
+                                      simulated_seconds=row.get('seconds'),decisions=row.get('decision'))
         assert env.state_digest()==stopped['final_digest']
         obs=env._observation()
         request=json.loads(sorted((resume_source/'requests').glob('*.json'))[-1].read_text())
@@ -232,7 +289,8 @@ def run(task,directory,client,*,seed=7,model='gpt-6.1-sol',effort='medium',max_c
     (directory/'control-guide.txt').write_text(policy.guide)
     from owb.bench.baselines.codex_policy import CodexPolicyError
     from owb.bench.baselines.claude_policy import ClaudePolicyError
-    transport_failures=(CodexPolicyError,ClaudePolicyError)
+    from owb.bench.baselines.gemini_policy import GeminiPolicyError
+    transport_failures=(CodexPolicyError,ClaudePolicyError,GeminiPolicyError)
     started=time.monotonic()-resume_elapsed;reason='running';failure=None;transport_errors=0;last_events=[]
     def status(state):
         return dict(status=state,task=task,model=model,model_decisions=policy.calls,
@@ -284,6 +342,12 @@ def run(task,directory,client,*,seed=7,model='gpt-6.1-sol',effort='medium',max_c
                     completed=any(e['type']=='milestone_complete' for e in info['events'])
                     if completed: row['digest']=env.state_digest()
                     tracker.step(env,row)
+                    m_tracker.record_step(events=info['events'],steps=env.steps,
+                                          wall_seconds=time.monotonic()-started,
+                                          simulated_seconds=env.elapsed,usage=extract_usage(policy))
+                    local_eval.record_step(events=info['events'],steps=env.steps,
+                                           simulated_seconds=env.elapsed,decision=call,
+                                           milestone=m.id if m else None,health=env_health(env))
                     stream.write(json.dumps(row,allow_nan=False)+'\n');stream.flush()
                     if terminated or truncated or completed: break
                 save(directory/'status.json',status('running'))
@@ -293,15 +357,25 @@ def run(task,directory,client,*,seed=7,model='gpt-6.1-sol',effort='medium',max_c
     except Exception as error:
         reason='inference_or_interface_error'
         failure=dict(type=type(error).__name__,code=getattr(error,'code',None),http_status=getattr(error,'status_code',None))
-        # Known transport errors are intentionally sanitized by CodexClient/ClaudeClient.
+        # Known transport errors are intentionally sanitized by CodexClient/ClaudeClient/GeminiClient.
         if isinstance(error,transport_failures): failure['reason']=str(error)
         save(directory/'error.json',failure)
     finally:
         search=tracker.finish(env.steps)
         save(directory/'search.json',search)
+        milestones_data=m_tracker.finish(steps=env.steps,wall_seconds=time.monotonic()-started,
+                                         simulated_seconds=env.elapsed,usage=extract_usage(policy),
+                                         completed_ids=env.completed)
+        save(directory/'milestones.json',milestones_data)
+        local_data=local_eval.finish(steps=env.steps)
+        save(directory/'local_eval.json',local_data)
         summary=dict(**status('finished'),stop_reason=reason,success=env.success,
                      failure=failure,health=env.agent.health,final_digest=env.state_digest(),
                      actions_sha256=sha(directory/'actions.jsonl'),final_memory=policy.memory,
+                     total_tokens=milestones_data['totals']['total_tokens'],
+                     milestone_efficiency=milestones_data['summary'],
+                     milestone_trace=milestones_data['entries'],
+                     local_eval=local_data['summary'],
                      score_available=env.steps>base_steps,search=search['summary'])
         save(directory/'summary.json',summary);save(directory/'status.json',summary)
         env.close()
@@ -326,14 +400,38 @@ def reference_paths(bank,start,initial_digest):
     return memory_ladder.reference_paths(checkpoints.read_rows(bank),index,start)
 
 
+def check_gemini_args(p,args):
+    """Gemini CLI limits, checked before any model call (also used by probe_runner)."""
+    if not args.model.startswith('gemini-'):
+        p.error('--transport gemini needs a Gemini model, e.g. --model gemini-4-argon')
+    if args.effort not in GEMINI_EFFORTS:
+        p.error('--transport gemini supports --effort low, medium or high')
+    if not args.gemini_account_email:
+        p.error('--transport gemini requires --gemini-account-email')
+    if args.account_home.expanduser().name!='.gemini':
+        p.error('--account-home for --transport gemini must be the .gemini directory')
+
+
+def gemini_client(args):
+    from owb.bench.baselines.gemini_policy import GeminiClient
+    client=GeminiClient(args.account_home,account_email=args.gemini_account_email,
+                        executable=args.gemini_executable,timeout=args.timeout)
+    client.check_account()   # fail before the episode starts if the CLI is signed in as someone else
+    return client
+
+
 def main(course=WILDLANDS,description=__doc__,privileged=WILDLANDS_PRIVILEGED,perception=WILDLANDS_PERCEPTION):
     p=argparse.ArgumentParser(description=description)
     p.add_argument('--task',nargs='+',choices=('a','b'),default=['a','b'])
     p.add_argument('--output',type=Path,required=True);p.add_argument('--seed',type=int,default=7)
-    p.add_argument('--transport',choices=('codex','openai','claude'),default='codex',
-                   help='claude: saved Claude Code login (claude -p, no tools), e.g. --model claude-fable-5-2')
-    p.add_argument('--account-home',type=Path,help='Saved CLI profile: CODEX_HOME (codex) or CLAUDE_CONFIG_DIR (claude)')
+    p.add_argument('--transport',choices=('codex','openai','claude','gemini'),default='codex',
+                   help='claude: saved Claude Code login (claude -p, no tools), e.g. --model claude-fable-5-2; '
+                        'gemini: Gemini CLI Google login, e.g. --model gemini-4-argon --gemini-account-email you@gmail.com')
+    p.add_argument('--account-home',type=Path,
+                   help='Saved CLI profile: CODEX_HOME (codex), CLAUDE_CONFIG_DIR (claude) or the .gemini directory (gemini)')
     p.add_argument('--codex-executable',default='codex');p.add_argument('--claude-executable',default='claude')
+    p.add_argument('--gemini-executable',default='gemini')
+    p.add_argument('--gemini-account-email',help='Google account the Gemini CLI must be signed in as (checked every decision)')
     p.add_argument('--model',default='gpt-6.1-sol');p.add_argument('--effort',choices=('low','medium','high','xhigh','max'),default='medium')
     p.add_argument('--max-calls',type=int,default=200);p.add_argument('--max-actions',type=int,default=6000)
     p.add_argument('--wall-seconds',type=float,default=3600);p.add_argument('--timeout',type=float,default=90)
@@ -369,10 +467,14 @@ def main(course=WILDLANDS,description=__doc__,privileged=WILDLANDS_PRIVILEGED,pe
     if args.resume is not None and (len(args.task)!=1 or len(args.start_milestone)!=1):
         p.error('--resume requires exactly one --task and one --start-milestone')
     if args.bank is not None and len(args.task)!=1: p.error('--bank requires exactly one --task')
-    if args.transport in ('codex','claude') and args.account_home is None:
+    if args.transport in ('codex','claude','gemini') and args.account_home is None:
         p.error(f'--account-home is required for --transport {args.transport}')
     if args.transport=='claude' and not args.model.startswith('claude-'):
         p.error('--transport claude needs a Claude model, e.g. --model claude-fable-5-2')
+    if args.transport=='gemini':
+        check_gemini_args(p,args)
+        try: gemini_client(args)
+        except (ValueError,RuntimeError) as error: p.error(f'Gemini preflight failed: {error}')
     jobs=[(task,start) for task in args.task for start in args.start_milestone]
     for task,start in jobs:
         if (args.output/episode_name(task,args.seed,start,args.checkpoint_memory)).exists():
@@ -388,6 +490,8 @@ def main(course=WILDLANDS,description=__doc__,privileged=WILDLANDS_PRIVILEGED,pe
         elif args.transport=='claude':
             from owb.bench.baselines.claude_policy import ClaudeClient
             client=ClaudeClient(args.account_home,executable=args.claude_executable,timeout=args.timeout)
+        elif args.transport=='gemini':
+            client=gemini_client(args)
         else:
             from openai import OpenAI
             client=OpenAI(timeout=args.timeout,max_retries=0)

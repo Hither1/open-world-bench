@@ -26,6 +26,8 @@ from vista.core.profiles import (AgentProfile, CompactionMode, ContextMode, Expe
                                  InteractionMode, PromptBundle, SessionPolicy)
 from vista.core.prompts import vista_method
 
+from ..local_eval import env_health
+from ..milestones import extract_usage
 from ...env.wildlands_reference import plain
 
 VIEW = 'camera'
@@ -84,11 +86,15 @@ class CourseSession:
     """One course episode as a VISTA TaskSession; evaluator state stays on the host."""
 
     def __init__(self, course, task, env, obs, stream, directory, *, max_decisions,
-                 max_actions, wall_seconds, stop_after=None):
+                 max_actions, wall_seconds, stop_after=None, milestone_tracker=None,
+                 local_eval=None, usage_provider=None):
         self.course, self.task_name, self.env = course, task, env
         self.stream, self.directory = stream, directory
         self.max_decisions, self.max_actions = max_decisions, max_actions
         self.wall_seconds, self.stop_after = wall_seconds, stop_after
+        self.milestone_tracker = milestone_tracker
+        self.local_eval = local_eval
+        self.usage_provider = usage_provider
         # memory_chars only bounds the pilot memory field, which play never sends.
         self.policy = course.policy(None, memory_chars=1)
         self.decisions = 0
@@ -145,6 +151,10 @@ class CourseSession:
             # does not move and no frame is produced.
             self.decisions += 1
             self.rejected += 1
+            if self.local_eval is not None:
+                cur = getattr(self.env, 'current', None)
+                self.local_eval.record_rejected(decision=self.decisions, reason=str(exc),
+                                                milestone=cur.id if cur else None)
             self._check_finished()
             return ToolReply(f'Invalid action, nothing executed: {exc}', success=False,
                              finished=self.finished)
@@ -164,6 +174,17 @@ class CourseSession:
             completed = any(e['type'] == 'milestone_complete' for e in info['events'])
             if completed:
                 row['digest'] = env.state_digest()
+            if self.milestone_tracker is not None:
+                inp, out = self.usage_provider() if self.usage_provider is not None else (None, None)
+                usage = extract_usage(decisions=self.decisions, input_tokens=inp, output_tokens=out)
+                self.milestone_tracker.record_step(events=info['events'], steps=env.steps,
+                                                   wall_seconds=time.monotonic() - self.started,
+                                                   simulated_seconds=env.elapsed, usage=usage)
+            if self.local_eval is not None:
+                self.local_eval.record_step(events=info['events'], steps=env.steps,
+                                            simulated_seconds=env.elapsed, decision=self.decisions,
+                                            milestone=milestone.id if milestone else None,
+                                            health=env_health(env))
             self.stream.write(json.dumps(row, allow_nan=False) + '\n')
             self.stream.flush()
             if terminated or truncated or completed:

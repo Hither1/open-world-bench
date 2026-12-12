@@ -185,7 +185,8 @@ class WildlandsModelPolicy:
             reasoning=dict(effort=self.effort),text=dict(format=dict(type='json_schema',name=self.schema_name,strict=True,schema=self.schema())),
             max_output_tokens=4096,store=False)
         usage=response.usage.model_dump() if response.usage else {}
-        self.input_tokens+=int(usage.get('total_input_tokens',usage.get('input_tokens',0)))  # Claude: incl. cache reads/writes;self.output_tokens+=int(usage.get('output_tokens',0))
+        self.input_tokens+=int(usage.get('total_input_tokens',usage.get('input_tokens',0)))  # Claude: incl. cache reads/writes
+        self.output_tokens+=int(usage.get('output_tokens',0))
         self.last_response=dict(response_id=response.id,model=response.model,status=response.status,
                                 latency_seconds=time.monotonic()-start,usage=usage,output_text=response.output_text)
         if response.status!='completed': raise RuntimeError('Model response incomplete')

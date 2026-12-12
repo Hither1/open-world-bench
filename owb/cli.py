@@ -6,12 +6,13 @@ import sys
 
 from .bench.evaluation import (agent_factory, digest, load_suite, report_runs, run_task,
                                verify_task, write_json)
+from .bench.milestones import format_duration, format_num, format_tokens
 from .bench.tasks import get_task, task_specs
 
 
 def print_report(result):
-    print("| Task | Agent | Suite | Action budget | Episodes | Success | Mean progress |")
-    print("| --- | --- | --- | ---: | ---: | ---: | ---: |")
+    print("| Task | Agent | Suite | Action budget | Episodes | Success | Mean progress | Mean steps | Wall time | Tokens | Steps/milestone | Harmful | Harm-free |")
+    print("| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
     for group in result["groups"]:
         success = "n/a" if group["success_rate"] is None else f"{100 * group['success_rate']:.1f}%"
         progress = "n/a" if group["mean_task_progress"] is None else f"{100 * group['mean_task_progress']:.1f}%"
@@ -19,8 +20,60 @@ def print_report(result):
         label = suite.get("id", "individual")
         if suite.get("max_steps_override") is not None:
             label += " (override)"
+        eff = group.get("efficiency") or {}
+        totals = eff.get("episode_totals") or {}
+        per_ms = eff.get("mean_per_milestone") or {}
+        loc = group.get("local_eval") or {}
+        harm_free = "n/a" if loc.get("harm_free_rate") is None else f"{100 * loc['harm_free_rate']:.1f}%"
         print(f"| {group['task']['id']} | {group['agent']} | {label} | {group['max_steps']} | "
-              f"{group['episodes']} | {success} | {progress} |")
+              f"{group['episodes']} | {success} | {progress} | "
+              f"{format_num(totals.get('steps'), 1)} | {format_duration(totals.get('wall_seconds'))} | "
+              f"{format_tokens(totals.get('all_tokens'))} | {format_num(per_ms.get('steps'), 1)} | "
+              f"{format_num(loc.get('mean_harmful_events'), 1)} | {harm_free} |")
+    milestone_rows = []
+    for group in result["groups"]:
+        eff = group.get("efficiency") or {}
+        for rank, stats in (eff.get("to_milestone") or {}).items():
+            cum = stats["mean_cumulative"]
+            delta = stats["mean_delta"]
+            milestone_rows.append((
+                group["task"]["id"], group["agent"], rank,
+                f"{stats['reached_episodes']}/{group['episodes']}",
+                format_num(cum.get("steps"), 1), format_num(cum.get("decisions"), 1),
+                format_duration(cum.get("wall_seconds")), format_duration(cum.get("simulated_seconds")),
+                format_tokens(cum.get("all_tokens")), format_num(cum.get("memory_llm_calls"), 1),
+                format_num(delta.get("steps"), 1),
+            ))
+    if milestone_rows:
+        print("\nMilestone attainment efficiency (cumulative means among episodes reaching milestone #k):")
+        print("| Task | Agent | Milestone # | Reached | Steps | Decisions | Wall time | Sim time | Tokens | Mem calls | Delta steps |")
+        print("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
+        for row in milestone_rows:
+            print("| " + " | ".join(row) + " |")
+    local_rows = []
+    for group in result["groups"]:
+        loc = group.get("local_eval")
+        if not loc:
+            continue
+        cats = loc.get("mean_by_category") or {}
+        if loc.get("mean_harmful_events", 0) or loc.get("mean_control_error_events", 0):
+            local_rows.append((
+                group["task"]["id"], group["agent"],
+                f"{100 * loc['harm_free_rate']:.1f}%",
+                format_num(loc.get("mean_harmful_events"), 1),
+                format_num(cats.get("survival_harm"), 1),
+                format_num(cats.get("resource_harm"), 1),
+                format_num(cats.get("mechanism_harm"), 1),
+                format_num(loc.get("mean_repeated_harm_events"), 1),
+                format_num(loc.get("mean_health_lost"), 1),
+                format_num(loc.get("mean_control_error_events"), 1),
+            ))
+    if local_rows:
+        print("\nLocal action quality and harmful-action breakdown (per-episode means):")
+        print("| Task | Agent | Harm-free | Harmful | Survival | Resource | Mechanism | Repeated | Health lost | Ctrl errors |")
+        print("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
+        for row in local_rows:
+            print("| " + " | ".join(row) + " |")
     if result["excluded"]:
         print("\nExcluded recordings:")
         for item in result["excluded"]:
