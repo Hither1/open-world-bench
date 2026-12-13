@@ -38,6 +38,20 @@ def _run_cli(command, *, input, env, cwd, timeout):
         return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
 
 
+def _api_key_login(auth_file):
+    """True when a saved Codex login is an API key. Reads only the mode and which fields are set."""
+    try:
+        data = json.loads(Path(auth_file).read_text())
+    except (OSError, ValueError):
+        return False
+    if not isinstance(data, dict):
+        return False
+    mode = str(data.get("auth_mode") or "").lower().replace("_", "")
+    if mode:
+        return mode == "apikey"
+    return bool(data.get("OPENAI_API_KEY")) and not data.get("tokens")
+
+
 class CodexClient:
     """Small Responses-shaped transport for the observation-only policy.
 
@@ -49,6 +63,12 @@ class CodexClient:
         self.account_home = Path(account_home).expanduser().resolve()
         if not (self.account_home / "auth.json").is_file():
             raise ValueError(f"No saved Codex login in {self.account_home}")
+        if _api_key_login(self.account_home / "auth.json"):
+            # create() passes forced_login_method="chatgpt"; Codex then logs an API-key
+            # login out, deleting this auth.json, and exits 1 on the first decision.
+            raise ValueError(f"The Codex login in {self.account_home} is an API key; the codex "
+                             "transport needs a ChatGPT login (codex login), and Codex would "
+                             "log this one out (delete its auth.json)")
         self.executable = shutil.which(str(executable))
         if self.executable is None:
             raise ValueError(f"Codex executable not found: {executable}")
@@ -109,7 +129,14 @@ class CodexClient:
             if result.returncode or failures or not output.is_file():
                 # Return a useful error without retaining raw CLI stdout/stderr in recordings.
                 details = " ".join(str(e.get("message", e.get("error", ""))) for e in failures)
-                if "newer version" in details:
+                # stderr is only matched against fixed phrases here, never stored.
+                diagnostics = (details + " " + (result.stderr or "")).lower()
+                if "logging out" in diagnostics:
+                    reason = ("Codex logged this account out (its login type does not match the "
+                              "ChatGPT login the transport requires); run codex login again")
+                elif any(s in diagnostics for s in ("401 unauthorized", "missing bearer", "not logged in")):
+                    reason = "Codex account is not authenticated; run codex login for this account home"
+                elif "newer version" in details:
                     reason = "requested model requires a newer Codex CLI; upgrade or use --codex-executable"
                 elif "not supported" in details or "not found" in details:
                     reason = "requested model is unavailable to this Codex account/client"

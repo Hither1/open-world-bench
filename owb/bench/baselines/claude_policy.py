@@ -82,7 +82,9 @@ class ClaudeClient:
             details = str(result.get("result", "")).lower()
             if "account is on hold" in details:
                 raise ClaudePolicyError("Claude account is on hold; resolve it at https://claude.ai/restricted", "account_on_hold")
-            if "usage limit" in details or "rate limit" in details:
+            # Claude Code 2.1 reports plan limits as "You've hit your 5-hour limit · resets ...".
+            if "usage limit" in details or "rate limit" in details or (
+                    "hit your" in details and "limit" in details):
                 raise ClaudePolicyError("Claude account usage limit reached", "usage_limit")
             if "not logged in" in details or "authentication" in details or "login" in details:
                 raise ClaudePolicyError("Claude account needs authentication", "authentication_failed")

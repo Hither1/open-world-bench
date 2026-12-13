@@ -75,6 +75,9 @@ def test_selected_login_image_schema_and_usage(account, monkeypatch):
     ({"model": "claude-sonnet-5-5"}, "model_mismatch"),
     ({"tool": "Bash"}, "unexpected_tools"),
     ({"error": "Your account is on hold and can't use Claude Code."}, "account_on_hold"),
+    # Claude Code 2.1.330's plan-limit result (seen in the 2026-12-12 pilots).
+    ({"error": "You've hit your 5-hour limit \u00b7 resets 9:50am (America/New_York)"}, "usage_limit"),
+    ({"error": "You've hit your weekly limit \u00b7 resets Dec 15"}, "usage_limit"),
 ])
 def test_rejects_fallback_tools_and_account_failure(account, monkeypatch, kwargs, code):
     monkeypatch.setattr("owb.bench.baselines.claude_policy._run_cli", lambda *a, **k: completed(**kwargs))

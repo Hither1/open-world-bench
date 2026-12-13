@@ -96,3 +96,39 @@ def test_relative_executable_survives_inference_cwd_change(tmp_path,monkeypatch)
     client=CodexClient(account,executable='./local-codex')
     assert Path(client.executable).is_absolute()
     assert Path(client.executable).samefile(sys.executable)
+
+
+@pytest.mark.parametrize("auth", [
+    {"auth_mode": "apikey", "OPENAI_API_KEY": "test-key", "tokens": None},
+    {"OPENAI_API_KEY": "test-key"},  # older auth.json without auth_mode
+])
+def test_api_key_login_is_refused_before_codex_can_log_it_out(tmp_path, auth):
+    # The transport forces a ChatGPT login; Codex answers an API-key login with
+    # "ChatGPT login is required ... Logging out." and deletes auth.json.
+    account = tmp_path / "account"; account.mkdir()
+    saved = json.dumps(auth); (account / "auth.json").write_text(saved)
+    with pytest.raises(ValueError, match="API key") as error:
+        CodexClient(account, executable="python")
+    assert "test-key" not in str(error.value)
+    assert (account / "auth.json").read_text() == saved
+
+
+@pytest.mark.parametrize("auth", [{}, {"auth_mode": "chatgpt", "OPENAI_API_KEY": None, "tokens": {"id_token": "x"}}])
+def test_chatgpt_login_is_accepted(tmp_path, auth):
+    account = tmp_path / "account"; account.mkdir()
+    (account / "auth.json").write_text(json.dumps(auth))
+    assert CodexClient(account, executable="python").account_home == account.resolve()
+
+
+@pytest.mark.parametrize("stdout,stderr,reason", [
+    ("", "ChatGPT login is required, but an API key is currently being used. Logging out.",
+     "logged this account out"),
+    (json.dumps(dict(type="error", message="Reconnecting... 1/5 (unexpected status 401 Unauthorized: "
+                     "Missing bearer or basic authentication in header)")), "", "not authenticated"),
+])
+def test_codex_login_failures_are_named_without_raw_output(client, monkeypatch, stdout, stderr, reason):
+    monkeypatch.setattr("owb.bench.baselines.codex_policy._run_cli", lambda *args, **kwargs: SimpleNamespace(
+        returncode=1, stdout=stdout, stderr=stderr + " secret"))
+    with pytest.raises(CodexPolicyError, match=reason) as error:
+        client.create(**request())
+    assert "secret" not in str(error.value)

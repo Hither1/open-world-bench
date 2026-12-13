@@ -114,6 +114,13 @@ cause the action to be rejected. Credentials remain in their original profile;
 they are not copied into the repository or recordings. Codex may refresh its own
 saved login as usual. The parent process's account selection is unchanged.
 
+The account home must hold a ChatGPT login. Each call passes
+`forced_login_method="chatgpt"`, and Codex answers an API-key login with
+"ChatGPT login is required, but an API key is currently being used. Logging out."
+and deletes that `auth.json`, so `CodexClient` refuses an API-key login before the
+first call. This is what happened to `~/.codex` on vector in the 2026-12-12 lemon tart
+preflight, which ran before the check existed.
+
 `--max-model-calls` bounds CLI decisions and `--api-timeout` bounds each process.
 The CLI may retry requests internally. **`--max-output-tokens` applies to the
 `openai` and `gemini` policies**; Codex exec does not expose that per-response cap. Recorded
