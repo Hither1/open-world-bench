@@ -73,7 +73,7 @@ from the MuJoCo recording. Neither native capture is upscaled or rendered in Cyc
 | `teyvat` | Genshin Impact | Large anime-styled 3D island world: multi-stage quests, NPC dialogue, elemental interactions, long-range navigation and landmark memory. |
 | `wildlands` | The Legend of Zelda: Breath of the Wild | Emergent physics and survival: shrine-style puzzles, weather and temperature, durable-vs-consumable resource tracking, exploration under partial maps. |
 | `skylands` | The Legend of Zelda: Tears of the Kingdom | Vertical, three-layer worlds plus construction: combining parts into contraptions, reusing recipes discovered much earlier, sky/surface/depths cross-referencing. |
-| `mobile_robot` | Real indoor/outdoor mobile robots | Grounded embodied navigation: continuous control, noisy sensing, semantic mapping, revisiting places and objects after long delays. The kitchen track is a RoboCasa PandaOmron lemon tart, specified in [docs/mobile-manipulation-tasks.md](docs/mobile-manipulation-tasks.md) and not yet wired into `owb.make_env`. |
+| `mobile_robot` | Real indoor/outdoor mobile robots | Grounded embodied navigation: continuous control, noisy sensing, semantic mapping, revisiting places and objects after long delays. The kitchen track has two RoboCasa PandaOmron tasks, the lemon tart and the guest dessert, both in `owb.make_env` and `core-v1` (see [Kitchen tasks](#kitchen-tasks-the-lemon-tart-and-the-new-guest-dessert)). |
 
 [Teyvat branching tasks](docs/teyvat-long-horizon-tasks.md) provide three
 Genshin-inspired final goals: restore a snowy summit, cleanse five shrines and
@@ -97,6 +97,91 @@ full walkthroughs exceed GitHub's file limit and are listed in
 
 Wildlands and the Skylands surface are set on [one shared mainland](docs/mainland.md):
 the same coast, central heartland and surrounding regions, each at its own scale.
+
+### Kitchen tasks: the lemon tart and the new guest dessert
+
+Two long tasks run in one fixed RoboCasa kitchen with the PandaOmron mobile manipulator.
+The seed decides only where items lie, the hidden oven-knob order, the robot's start pose,
+and (guest dessert) the guests and their orders. Status in full:
+[docs/status-2026-12-12.md](docs/status-2026-12-12.md).
+
+| | [Lemon tart](docs/mobile-manipulation-tasks.md) | [Guest dessert](docs/guest-dessert-task.md) (new) |
+| --- | --- | --- |
+| Task id | `mobile_manipulation/lemon-tart-v1` | `mobile_manipulation/guest-dessert-v1` |
+| Milestones | 21 | 30, with a break after milestone 20 |
+| What it asks | Bake a lemon tart from a recipe card, then put every ingredient and tool back where it came from | Find the living room, read four guests' name cards, bake four mini tarts with the fruit each guest ordered, serve each tart at the right seat after a break, then clean up |
+| Memory it needs | Item homes, the oven-knob order found by trial and reused for the second bake | The same, plus who ordered what (the cards are gone after the break), exact fruit counts, the door route, and the knob order across the break |
+
+**The guest dessert** spans three rooms joined by unsprung doors. The living room is behind a
+different door on each seed. It uses 4 mini tart pans, 4 small saucepans, 3 lemons,
+9 strawberries and 21 blueberries. At the break the name cards are cleared and the doors shut,
+so the seat each guest ordered for has to be remembered (`seat_binding`). Scores include
+`fruit_counts` (exact totals), the door route, `knob_memory` and restore/drop counts. The
+working-memory probe `WM-GD1` is a candidate.
+
+**Three action interfaces, each reported as its own information condition:**
+
+- **`middle` (the new default for both tasks; condition `assisted_interactions`).** The model
+  drives the base itself (move/turn) and names one interaction at a time on a target it can
+  see and reach: `open`, `close`, `take`, `put`, `pour`, `cut`, `stir`, `tip`, `press`, `turn`,
+  `slide`, plus `none` (which may repeat 1-30 times). Reach is 0.9 m for items and 1.0 m for
+  fixtures, within ±60° and with a clear line. The environment carries out the interaction by
+  rule and says what happened or why it was refused. There is no `goto` and no `read`: the
+  model navigates and reads from the camera image. Guest-specific rules: doors move only by
+  open/close, what is visible depends on the room, a name card is read once lifted, and seats
+  and the fridge drawer are `put` targets.
+  [Lemon middle](docs/middle-interface.md) · [guest middle](docs/guest-middle-interface.md).
+- **`skills` (`assisted_skills`).** 17 object-level skills (18 for the guest, which adds `pass`),
+  including `goto` and `read`, run by scripted controllers that read simulator poses.
+- **native 12-D / `low_level` (`observation_only`).** Arm, torso, base and gripper control.
+
+**Reference traces.** Every trace is replayed from reset in a fresh process and must match to
+the last digit. All of them were re-verified on the merged code.
+
+| Trace | Seeds | Size |
+| --- | --- | --- |
+| Lemon, middle oracle | 1, 7, 19, 23 (21/21 each) | 860-893 calls, 8,629-8,849 control steps |
+| Lemon, skills oracle | 1, 7, 19, 23 (21/21 each) | about 100 skills, 57,918-63,165 control steps |
+| Guest, middle oracle | 1, 7, 19, 23 (30/30 each) | 2,914-3,169 calls, 28,509-30,365 control steps |
+| Guest, skills oracle | 1 (30/30) | 295 skills, 211,156 control steps |
+
+Watch the guest middle oracle on seed 1:
+[videos/guest-dessert/middle/guest-dessert-middle-seed-1.mp4](videos/guest-dessert/middle/guest-dessert-middle-seed-1.mp4)
+(145 s, sped up).
+
+**Budgets** are twice the largest verified oracle for every interface: lemon middle 1,786 calls /
+3,276 decisions; guest middle 6,338 calls / 11,800 decisions; guest skills and native 105,578
+decisions. **Checkpoint starts**: every middle trace has a bank of exact saved states, one per
+milestone. `owb.make_env(..., checkpoint_bank=..., start_milestones=...)` starts at any milestone
+in seconds, bit-identical to the uninterrupted run ([docs/checkpoint-starts.md](docs/checkpoint-starts.md)).
+
+**Aligned with the other worlds.**
+- Both tasks are registered in `owb/bench/tasks.py` and in `core-v1`.
+- Both model runners (`owb.scripts.lemon_tart_model`, `owb.scripts.guest_dessert_model`) write
+  `milestones.json` and per-milestone efficiency, as the Wildlands runner does.
+- Every run gets an independent replay check.
+- First-N pilots use the Wildlands/Skylands protocol (seed 7, 3 milestones, 200 calls, 1 h).
+- Both tasks are in the tier-1 memory tables.
+
+Not yet aligned:
+- `local_eval` harm categories: the kitchen has no harm taxonomy yet.
+- Memory-ladder conditions.
+- `--start-milestone` in the model runners.
+- Guest skills traces on seeds 7, 19 and 23 (in progress).
+- The lemon middle oracle itself needs 246 calls for three milestones on seed 7, so a 200-call
+  first-3 pilot cannot reach the third.
+
+**Preliminary model pilots (2026-12-12, not results).** These were run on seed 7 with Claude
+Fable 5.2 through a Claude Code login, capped at 100 calls each. The Codex login did not pass
+its preflight.
+
+| Pilot | Outcome | Replay |
+| --- | --- | --- |
+| Lemon middle | 1/21 (`butter_cut` at call 47), budget of 100 used | verified |
+| Lemon low level | 0/21, budget of 100 used | verified |
+| Lemon skills | stopped after 35 calls: over half the recent skill calls failed or were refused (under investigation) | — |
+| Guest middle | 1/30 (`living_room_found`), stopped after 53 calls by transport failures (plan rate limit) | verified |
+| Guest skills | not run | — |
 
 ## Evaluation pipeline
 
@@ -215,6 +300,9 @@ Early and under active construction. Wildlands (`owb/`) now connects voxel terra
 rendering, traversal, weather, gathering, cooking, and survival in a runnable
 Gymnasium environment. The anime-styled world lives in `open_world_bench/`.
 Skylands adds a runnable layered construction course on the Wildlands simulator.
+The kitchen track has two RoboCasa tasks (lemon tart, guest dessert) with a middle
+action interface as the default and verified reference traces for every interface
+([status](docs/status-2026-12-12.md)).
 Task suites and baseline agents are still being filled in. APIs will change
 without notice until a tagged release.
 
