@@ -194,6 +194,32 @@ OWB evaluates agents with host-only metrics sealed by deterministic action-log r
 
 Regenerate the figure ([PDF](assets/evaluation/evaluation-pipeline.pdf), [PNG](assets/evaluation/evaluation-pipeline.png)) with `python -m owb.scripts.plot_evaluation_pipeline`. See [docs/release.md](docs/release.md) for replay verification and grouped report commands (`owb report`).
 
+## Baselines
+
+All published memory baselines live under `owb/bench/baselines/memory/` and share one memory-free
+environment interface (`owb/bench/baselines/model_policy.py`), with no built-in self-edited memory
+note and no cross-baseline dependencies. Run any method uniformly across environments with:
+
+```bash
+python -m owb.bench.baselines.memory --method <method> --world <wildlands|skylands|teyvat|lemon_tart|guest_dessert> \
+  --seed 7 --account-home ~/.codex --output runs/<name>
+```
+
+| Method (`--method`) | Reference | Mechanism & update schedule | Implementation | Environments |
+| --- | --- | --- | --- | --- |
+| `none` | Control | No long-term memory; current frame + 6-step recent history only | [`owb/bench/baselines/memory/policy.py`](owb/bench/baselines/memory/policy.py) | All OWB envs |
+| `dc` | [Dynamic Cheatsheet](https://arxiv.org/abs/2504.07952) | Cumulative cheatsheet prepended to prompts; curated after each task | [`owb/bench/baselines/memory/dc.py`](owb/bench/baselines/memory/dc.py) | All OWB envs + Minecraft |
+| `ace` | [ACE](https://arxiv.org/abs/2510.04618) | Playbook injected per task; no-GT reflector + curator on completed tasks | [`owb/bench/baselines/memory/ace.py`](owb/bench/baselines/memory/ace.py) | All OWB envs + Minecraft |
+| `rbank` | [ReasoningBank](https://arxiv.org/abs/2509.25140) | Top-1 embedded memory retrieval per task; LLM judge + extraction after each task | [`owb/bench/baselines/memory/rbank.py`](owb/bench/baselines/memory/rbank.py) | All OWB envs + Minecraft |
+| `amem` | [A-MEM](https://arxiv.org/abs/2502.12110) | Zettelkasten linked note graph; retrieves & adds/evolves notes every decision | [`owb/bench/baselines/memory/amem.py`](owb/bench/baselines/memory/amem.py) | All OWB envs + Minecraft |
+| `mem0` | [Mem0](https://arxiv.org/abs/2504.19413) | Vector-store memory (`qdrant` + HuggingFace embedder); `search` before / `add` after each decision | [`owb/bench/baselines/memory/mem0.py`](owb/bench/baselines/memory/mem0.py) | All OWB envs + Minecraft |
+| `sash` | [SASH / Lumine 2](https://arxiv.org/abs/2612.02332) | Two-timescale visual/episodic reasoning rounds + sliding recent window with adaptive thinking | [`owb/bench/baselines/memory/sash.py`](owb/bench/baselines/memory/sash.py) | All OWB envs |
+| `mirix` | [MIRIX](https://github.com/Mirix-AI/MIRIX) | Multi-session procedural skill server (Postgres + pgvector); retrieves skills per task, distills every 5 sessions | [`owb/bench/baselines/memory/mirix.py`](owb/bench/baselines/memory/mirix.py) | All OWB envs + Minecraft |
+| `prolong` | [PRO-LONG](https://arxiv.org/abs/2607.20064) | Sandboxed coding-agent harness (`bwrap`) with append-only episode log, frames, workspace files, and batched plans | [`owb/bench/baselines/memory/prolong.py`](owb/bench/baselines/memory/prolong.py), [`owb/bench/baselines/prolong.py`](owb/bench/baselines/prolong.py) | All OWB envs |
+| `vista` | [VISTA](https://arxiv.org/abs/2610.02200) | Containerized visual harness with `play`, `inspect`/`read_pixels`, `history`, and `GUIDE.md`/`WORKING.md` | [`owb/bench/baselines/memory/vista.py`](owb/bench/baselines/memory/vista.py), [`owb/bench/baselines/vista_course.py`](owb/bench/baselines/vista_course.py) | All OWB envs |
+
+*Shared infrastructure:* [`model_policy.py`](owb/bench/baselines/model_policy.py) (memory-free base actor), [`shim.py`](owb/bench/baselines/memory/shim.py) (local OpenAI-compatible shim for method LLM/embedding calls), [`vendor.py`](owb/bench/baselines/memory/vendor.py) (pinned clone loader via `$OWB_BASELINES`), [`teyvat_model.py`](owb/bench/baselines/teyvat_model.py) (Teyvat campaign policy/runner), and [`minecraft.py`](owb/bench/baselines/memory/minecraft.py) (Minecraft chassis adapter).
+
 ## Evaluation results
 
 Planned task success rates (%) for each model and environment. **—** means results

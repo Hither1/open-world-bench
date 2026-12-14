@@ -5,14 +5,14 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from owb.bench.baselines.wildlands_model import WildlandsModelPolicy,describe,decode
+from owb.bench.baselines.wildlands_model import WildlandsPolicy,describe,decode
 from owb.env.wildlands_reference import WildlandsReferenceEnv
 from owb.scripts.wildlands_model import run
 
 
 def payload(**changes):
     out=dict(move=[0,0],look=[0,0],vector=[0,0,0],buttons=[],command='inspect',
-             target=1,slot=0,ingredients=[0]*5,repeat=1,memory='Remember only what I observed.')
+             target=1,slot=0,ingredients=[0]*5,repeat=1)
     out.update(changes);return out
 
 
@@ -32,18 +32,18 @@ def test_bad_or_repeated_discrete_actions_rejected(changes):
     with pytest.raises(ValueError): decode(payload(**changes))
 
 
-def test_observation_allowlist_and_model_memory_only():
+def test_observation_allowlist_and_memory_free_protocol():
     with WildlandsReferenceEnv('a') as env:
         obs,_=env.reset(seed=7)
         obs['evaluator_secret']='DO_NOT_SEND'
         obs['rgb']=np.zeros((180,320,3),np.uint8)
-        client=Client([payload(memory='My own learned note.'),payload(command='none')])
-        policy=WildlandsModelPolicy(client)
+        client=Client([payload(),payload(command='none')])
+        policy=WildlandsPolicy(client)
         policy.decide(obs,'Repair the intake.')
         policy.decide(obs,'Repair the intake.')
         prompts=[json.loads(req['input'][0]['content'][0]['text']) for req in client.requests]
-        assert prompts[0]['memory']==''
-        assert prompts[1]['memory']=='My own learned note.'
+        assert 'memory' not in prompts[0]
+        assert 'memory' not in prompts[1]
         assert len(prompts[1]['recent_history'])==1
         assert 'DO_NOT_SEND' not in json.dumps(client.requests)
         assert 'milestones' not in describe(obs)
@@ -74,7 +74,7 @@ def test_inference_failure_is_not_a_zero_score(tmp_path,monkeypatch):
     assert result['primitive_actions']==0
 
 
-def test_transport_resume_preserves_world_memory_and_budget(tmp_path,monkeypatch):
+def test_transport_resume_preserves_world_history_and_budget(tmp_path,monkeypatch):
     from owb.bench.baselines.codex_policy import CodexPolicyError
     monkeypatch.setattr(WildlandsReferenceEnv,'render',lambda _:np.zeros((180,320,3),np.uint8))
     class Interrupted(Client):
@@ -82,12 +82,12 @@ def test_transport_resume_preserves_world_memory_and_budget(tmp_path,monkeypatch
             if self.requests: raise CodexPolicyError('Test transport interruption')
             return super().create(**kwargs)
     first=tmp_path/'first'
-    stopped=run('a',first,Interrupted([payload(memory='My observed commission.')]),max_calls=3,transport='test')
+    stopped=run('a',first,Interrupted([payload()]),max_calls=3,transport='test')
     assert stopped['model_decisions']==2 and stopped['milestones_completed']==1
     client=Client([payload(command='none')])
     resumed=run('a',tmp_path/'resumed',client,max_calls=3,transport='test',resume_source=first)
     prompt=json.loads(client.requests[0]['input'][0]['content'][0]['text'])
-    assert prompt['memory']=='My observed commission.' and prompt['decision']==3
+    assert 'memory' not in prompt and prompt['decision']==3
     assert len(prompt['recent_history'])==1
     assert resumed['model_decisions']==3 and resumed['primitive_actions']==2
     assert resumed['milestones_completed']==1 and resumed['stop_reason']=='model_decision_limit'
@@ -113,7 +113,7 @@ def test_checkpoint_start_restores_verified_state_and_budgets_only_model_actions
     assert config['checkpoint']['replayed_actions']==entry['rows'] and config['checkpoint']['digest']==entry['digest']
     assert len((output/'actions.jsonl').read_text().splitlines())==2      # model actions only
     assert json.loads((output/'verification.json').read_text())['replay_verified']
-    assert _prompt(client)['memory']=='' and 'Checkpoint start' in client.requests[0]['instructions']
+    assert 'memory' not in _prompt(client) and 'Checkpoint start' in client.requests[0]['instructions']
     # Nothing from the reference prefix reaches the model.
     assert 'explanation' not in json.dumps(client.requests) and 'digest' not in json.dumps(client.requests)
 
@@ -127,8 +127,8 @@ def test_checkpoint_clue_memory_and_stop_after_count_from_the_checkpoint(tmp_pat
     client=Client([payload(command='none')])
     result=run('a',tmp_path/'clues',client,max_calls=1,transport='test',start_milestone=7,
                checkpoint_memory='clues',stop_after=1)
-    memory=_prompt(client)['memory']
-    assert all(c in memory for c in clues) and result['start_milestone']==7
+    clues_text=_prompt(client)['initial_clues']
+    assert all(c in clues_text for c in clues) and result['start_milestone']==7
 
 
 def test_checkpoint_start_rejects_a_stale_bank(tmp_path):

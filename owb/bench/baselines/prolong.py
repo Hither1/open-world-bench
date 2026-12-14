@@ -396,35 +396,41 @@ The current observation (sensor JSON and the path of the current RGB frame) is i
 
 
 def _interface(guide):
-    """The control-interface paragraphs of a standard baseline guide.
+    """The control-interface paragraphs of an OWB policy guide (memory-free).
 
-    The first paragraph frames the single-action, memory-note protocol and is replaced
-    by the harness prompt; so is the final instruction to answer with schema JSON.
+    Accepts either a policy class/instance exposing ``interface`` or a raw guide string.
     """
-    paragraphs = guide.strip().split("\n\n")
-    framing, body = paragraphs[0], "\n\n".join(paragraphs[1:])
-    if "memory" not in framing or "Return only JSON conforming to the supplied schema." not in body:
-        raise ValueError("Unrecognised baseline guide layout; update prolong._interface")
-    body = body.replace("Return only JSON conforming to the supplied schema.", "")
+    raw = getattr(guide, "interface", None)
+    if raw:
+        body = raw
+    else:
+        paragraphs = str(guide).strip().split("\n\n")
+        body = "\n\n".join(paragraphs[1:]) if len(paragraphs) > 1 else paragraphs[0]
+        body = body.replace("Return only JSON conforming to the supplied schema.", "")
+    body = body.replace("and supplied notes", "and your own notes and log content")
     body = body.replace("and remembered notes", "and your own notes and log content")
     body = body.replace("with no new model call", "with no new agent call")
     return body.strip()
 
 
-def _entry_fields(schema):
+def _entry_fields(schema, neutral=None):
+    defaults = {**NEUTRAL_ENTRY, **(neutral or {})}
     lines = []
     for name, spec in schema["properties"].items():
-        if name == "memory":
-            continue
-        if spec.get("type") == "array" and "minItems" in spec:
-            kind = f"array of {spec['minItems']} {spec['items']['type']}s in [{spec['items']['minimum']}, {spec['items']['maximum']}]"
+        items = spec.get("items") or {}
+        if spec.get("type") == "array" and "enum" in items:
+            kind = f"list of {', '.join(items['enum'])}"
         elif spec.get("type") == "array":
-            kind = f"list of {', '.join(spec['items']['enum'])}"
+            lo, hi = spec.get("minItems", 0), spec["maxItems"]
+            n = f"{hi}" if lo == hi else f"0 or {hi}" if lo == 0 else f"{lo}-{hi}"
+            kind = f"array of {n} {items['type']}s in [{items['minimum']}, {items['maximum']}]"
         elif "enum" in spec:
-            kind = "one of " + ", ".join(spec["enum"])
+            kind = "one of " + ", ".join(str(v) for v in spec["enum"])
+        elif spec.get("type") == "number":
+            kind = f"number in [{spec['minimum']}, {spec['maximum']}]"
         else:
             kind = f"integer {spec['minimum']}..{spec['maximum']}"
-        lines.append(f"- `{name}`: {kind} (default {json.dumps(NEUTRAL_ENTRY[name])})")
+        lines.append(f"- `{name}`: {kind} (default {json.dumps(defaults[name])})")
     return "\n".join(lines)
 
 
@@ -433,8 +439,8 @@ def _entry_fields(schema):
 class ProLongPolicy:
     """Plan-batch policy: one agent call returns up to ``action_cap`` validated entries.
 
-    ``base`` is a standard course policy (WildlandsModelPolicy or SkylandsModelPolicy)
-    used only for its observation allowlist, action schema, decoder and interface text.
+    ``base`` is any OWB memory-free ``ModelPolicy`` used only for its observation
+    allowlist, action schema, decoder, neutral defaults, and control-interface text.
     ``log_window``: None = full log (PRO-LONG), N>0 = last N entry sections,
     -1 = no harness log (the paper's no-log baseline; the agent keeps its own notes).
     """
@@ -491,11 +497,12 @@ class ProLongPolicy:
                       else f"It contains the initial state and the last {self.log_window} entry sections.")
             history = FULL_HISTORY.format(window=window)
         again = "" if self.log_window == -1 else " with the updated log"
+        neutral = getattr(self.base, "neutral_entry", None) or {}
         return HARNESS_PROMPT.format(
             mission=self.mission, history_section=history, tools=self.backend.tools_line,
             view_hint=self.backend.view_hint, action_cap=self.action_cap,
-            entry_fields=_entry_fields(self.base.schema()), again=again,
-            interface=_interface(self.base.guide))
+            entry_fields=_entry_fields(self.base.schema(), neutral), again=again,
+            interface=_interface(self.base if getattr(self.base, "interface", "") else self.base.guide))
 
     # -- log writing (harness side) ------------------------------------------------
     def _append(self, text):
@@ -604,7 +611,8 @@ class ProLongPolicy:
         items = value.get("actions") if isinstance(value, dict) else value
         if not isinstance(items, list):
             return [], 'expected {"actions": [...]}'
-        fields = set(self.base.schema()["properties"]) - {"memory"}
+        fields = set(self.base.schema()["properties"])
+        defaults = {**NEUTRAL_ENTRY, **(getattr(self.base, "neutral_entry", None) or {})}
         entries, error = [], None
         if len(items) > self.action_cap:
             error = f"{len(items) - self.action_cap} entries beyond the cap of {self.action_cap} were discarded"
@@ -615,7 +623,7 @@ class ProLongPolicy:
                 unknown = set(item) - fields
                 if unknown:
                     raise ValueError(f"unknown fields {sorted(unknown)}")
-                payload = {k: NEUTRAL_ENTRY[k] for k in fields} | item | {"memory": ""}
+                payload = {k: defaults[k] for k in fields} | item
                 action, repeat = self.base.decode(payload)
             except ValueError as exc:
                 discarded = min(len(items), self.action_cap) - index

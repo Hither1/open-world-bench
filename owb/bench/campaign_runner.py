@@ -11,7 +11,7 @@ import time
 from typing import Callable
 
 from owb.env.wildlands_reference import COMMANDS,WildlandsReferenceEnv,plain
-from owb.bench.baselines.wildlands_model import (GOAL_NOTE,RECALL_NOTE,WildlandsModelPolicy,
+from owb.bench.baselines.wildlands_model import (GOAL_NOTE,RECALL_NOTE,WildlandsPolicy,
     WildlandsPrivilegedPolicy,WildlandsPerceptionPolicy)
 from owb.bench.baselines import privileged_view,perception_view
 from owb.bench import checkpoints,memory_ladder
@@ -44,8 +44,9 @@ class Course:
 
 
 WILDLANDS=Course('wildlands',lambda task,seed: WildlandsReferenceEnv(task,seed,render_enabled=False),
-                 WildlandsModelPolicy,MISSIONS,checked_step,
-                 SOURCES+('owb/bench/baselines/wildlands_model.py','owb/scripts/wildlands_model.py',
+                 WildlandsPolicy,MISSIONS,checked_step,
+                 SOURCES+('owb/bench/baselines/model_policy.py',
+                          'owb/bench/baselines/wildlands_model.py','owb/scripts/wildlands_model.py',
                           'owb/bench/campaign_runner.py',
                           'owb/bench/baselines/codex_policy.py','owb/bench/baselines/claude_policy.py',
                           # policy-view renderer: the frames the model actually sees
@@ -83,11 +84,9 @@ def takeover_note(start,memory):
               ' Your memory starts empty.'))
 
 
-def clue_memory(bank,start,memory_chars):
+def clue_memory(bank,start):
     lines=[f'{k}. {text}' for k,text in enumerate(checkpoints.clue_notes(bank,start),1)]
-    note='Clue texts read earlier in this mission (verbatim):\n'+'\n'.join(lines) if lines else ''
-    if len(note)>memory_chars: raise ValueError('Recalled clues exceed the memory budget')
-    return note
+    return 'Clue texts read earlier in this mission (verbatim):\n'+'\n'.join(lines) if lines else ''
 
 # Death/recovery rules applied to the env's SimConfig before reset. Runs without a
 # recorded 'recovery' predate the option and used permadeath.
@@ -177,7 +176,7 @@ def verify_run(directory,course=WILDLANDS):
 
 
 def run(task,directory,client,*,seed=7,model='gpt-6.1-sol',effort='medium',max_calls=200,
-        max_actions=6000,wall_seconds=3600,memory_chars=6000,transport='codex',resume_source=None,
+        max_actions=6000,wall_seconds=3600,transport='codex',resume_source=None,
         course=WILDLANDS,stop_after=None,recovery='zelda',start_milestone=0,checkpoint_memory='empty',bank=None):
     """One episode. With start_milestone=K>0 the world is restored from the verified checkpoint
     bank (reference prefix replayed and digest-checked) and the model plays from milestone K+1.
@@ -209,9 +208,9 @@ def run(task,directory,client,*,seed=7,model='gpt-6.1-sol',effort='medium',max_c
     tracker=memory_ladder.SearchTracker(course.world,ledger,course.commands,reference_paths(bank,start_milestone,initial_digest))
     tracker.begin(env,env.steps)
     recall_prefix=bool(start_milestone) and checkpoint_memory=='clues'
-    policy=course.policy(client,model=model,effort=effort,memory_chars=memory_chars,max_calls=max_calls)
+    policy=course.policy(client,model=model,effort=effort,max_calls=max_calls)
     policy.guide=policy.guide+course.note+RECOVERY_NOTES[recovery]+takeover_note(start_milestone,checkpoint_memory)
-    if start_milestone and checkpoint_memory=='clues': policy.memory=clue_memory(bank,start_milestone,memory_chars)
+    if start_milestone and checkpoint_memory=='clues': policy.initial_clues=clue_memory(bank,start_milestone)
     sources={p:sha(ROOT/p) for p in course.sources}
     if checkpoint: sources['owb/bench/checkpoints.py']=sha(ROOT/'owb/bench/checkpoints.py')
     if transport=='gemini': sources[GEMINI_SOURCE]=sha(ROOT/GEMINI_SOURCE)
@@ -220,7 +219,7 @@ def run(task,directory,client,*,seed=7,model='gpt-6.1-sol',effort='medium',max_c
     sources['owb/bench/local_eval.py']=sha(ROOT/'owb/bench/local_eval.py')
     config=dict(world=course.world,task=task,seed=seed,model=model,transport=transport,reasoning_effort=effort,
                 max_model_decisions=max_calls,max_primitive_actions=max_actions,max_wall_seconds=wall_seconds,
-                memory_chars=memory_chars,history_steps=6,max_action_repeat=30,seconds_per_action=.2,
+                history_steps=6,max_action_repeat=30,seconds_per_action=.2,
                 max_consecutive_transport_errors=3,request_timeout_seconds=getattr(client,'timeout',None),
                 output_token_limit_enforced=transport in ('openai','gemini'),observation_renderer='native policy renderer; no presentation video',
                 observation_resolution=[env.cfg.render_cfg.width,env.cfg.render_cfg.height],
@@ -246,7 +245,7 @@ def run(task,directory,client,*,seed=7,model='gpt-6.1-sol',effort='medium',max_c
         if stopped['stop_reason']!='inference_or_interface_error' or (stopped.get('failure') or {}).get('type') not in TRANSPORT_FAILURES:
             raise ValueError('Only interrupted Codex/Claude/Gemini transport errors may resume')
         for key in ('task','seed','model','transport','reasoning_effort','max_model_decisions',
-                    'max_primitive_actions','max_wall_seconds','memory_chars','history_steps'):
+                    'max_primitive_actions','max_wall_seconds','history_steps'):
             if config[key]!=old[key]: raise ValueError(f'Resume protocol changed: {key}')
         if (old.get('world','wildlands')!=course.world or old.get('stop_after_milestones')!=stop_after
                 or old.get('recovery','permadeath')!=recovery
@@ -275,7 +274,8 @@ def run(task,directory,client,*,seed=7,model='gpt-6.1-sol',effort='medium',max_c
         assert env.state_digest()==stopped['final_digest']
         obs=env._observation()
         request=json.loads(sorted((resume_source/'requests').glob('*.json'))[-1].read_text())
-        policy.memory=request['memory'];policy.history.extend(request['recent_history'])
+        if request.get('initial_clues'): policy.initial_clues=request['initial_clues']
+        policy.history.extend(request['recent_history'])
         policy.calls=stopped['model_decisions']
         policy.input_tokens=stopped['input_tokens'];policy.output_tokens=stopped['output_tokens']
         for name in ('observations','requests','responses'):
@@ -371,7 +371,7 @@ def run(task,directory,client,*,seed=7,model='gpt-6.1-sol',effort='medium',max_c
         save(directory/'local_eval.json',local_data)
         summary=dict(**status('finished'),stop_reason=reason,success=env.success,
                      failure=failure,health=env.agent.health,final_digest=env.state_digest(),
-                     actions_sha256=sha(directory/'actions.jsonl'),final_memory=policy.memory,
+                     actions_sha256=sha(directory/'actions.jsonl'),
                      total_tokens=milestones_data['totals']['total_tokens'],
                      milestone_efficiency=milestones_data['summary'],
                      milestone_trace=milestones_data['entries'],
@@ -435,8 +435,7 @@ def main(course=WILDLANDS,description=__doc__,privileged=WILDLANDS_PRIVILEGED,pe
     p.add_argument('--model',default='gpt-6.1-sol');p.add_argument('--effort',choices=('low','medium','high','xhigh','max'),default='medium')
     p.add_argument('--max-calls',type=int,default=200);p.add_argument('--max-actions',type=int,default=6000)
     p.add_argument('--wall-seconds',type=float,default=3600);p.add_argument('--timeout',type=float,default=90)
-    p.add_argument('--memory-chars',type=int,default=6000)
-    p.add_argument('--resume',type=Path,help='Prior task folder stopped by a Codex transport error; preserve state, memory and budgets')
+    p.add_argument('--resume',type=Path,help='Prior task folder stopped by a Codex transport error; preserve state and budgets')
     p.add_argument('--stop-after-milestones',type=int,
                    help='End the episode once this many milestones are complete (counted from the start checkpoint)')
     p.add_argument('--recovery',choices=tuple(RECOVERY),default='zelda',
@@ -458,7 +457,7 @@ def main(course=WILDLANDS,description=__doc__,privileged=WILDLANDS_PRIVILEGED,pe
     recall,goal=ladder(perception)
     course={'observation_only':course,'perception_oracle':perception,'perfect_recall':recall,
             'goal_location':goal,'privileged_state':privileged}[condition]
-    if min(args.max_calls,args.max_actions,args.wall_seconds,args.timeout,args.memory_chars,
+    if min(args.max_calls,args.max_actions,args.wall_seconds,args.timeout,
            args.stop_after_milestones or 1)<=0:
         p.error('Limits must be positive')
     if min(args.start_milestone)<0 or len(set(args.start_milestone))!=len(args.start_milestone):
@@ -497,7 +496,7 @@ def main(course=WILDLANDS,description=__doc__,privileged=WILDLANDS_PRIVILEGED,pe
             client=OpenAI(timeout=args.timeout,max_retries=0)
         return run(task,args.output/episode_name(task,args.seed,start,args.checkpoint_memory),client,seed=args.seed,
                    model=args.model,effort=args.effort,max_calls=args.max_calls,max_actions=args.max_actions,
-                   wall_seconds=args.wall_seconds,memory_chars=args.memory_chars,transport=args.transport,resume_source=args.resume,
+                   wall_seconds=args.wall_seconds,transport=args.transport,resume_source=args.resume,
                    course=course,stop_after=args.stop_after_milestones,recovery=args.recovery,
                    start_milestone=start,checkpoint_memory=args.checkpoint_memory,bank=args.bank)
     with ThreadPoolExecutor(max_workers=len(jobs)) as pool:

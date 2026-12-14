@@ -48,7 +48,7 @@ def test_observation_text_takes_only_the_three_channels():
 def test_skill_schema_and_decode_have_pass():
     s = gdm.skill_schema()
     assert "pass" in s["properties"]["skill"]["enum"]
-    payload = dict(skill="pass", target=3, destination=0, direction="none", memory="")
+    payload = dict(skill="pass", target=3, destination=0, direction="none")
     assert gdm.skill_decode(payload) == (dict(skill="pass", target=3, destination=0, direction="none"), 1)
     with pytest.raises(ValueError):
         gdm.skill_decode(dict(payload, skill="fly"))

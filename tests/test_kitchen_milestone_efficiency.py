@@ -50,7 +50,6 @@ class TraceClient:
                            repeat=int(row["repeat"]))
         else:
             payload = dict(move=[0, 0], turn=0, command="none", target=0, option=0, repeat=1)
-        payload["memory"] = f"call {self.n}"
         reported = dict(self.usage or {})
         usage = SimpleNamespace(input_tokens=reported.get("input_tokens", 0),
                                 output_tokens=reported.get("output_tokens", 0), model_dump=lambda: reported)
@@ -175,7 +174,6 @@ class PrimitiveClient:
         else:
             payload = dict(arm_move=[0, 0, 0], arm_rotate=[0, 0, 0], torso=0.0, base=[0.3, 0, 0],
                            gripper="open", repeat=3)
-        payload["memory"] = f"call {self.n}"
         usage = SimpleNamespace(input_tokens=0, output_tokens=0, model_dump=lambda: {})
         return SimpleNamespace(id=f"p-{self.n}", model=request["model"], status="completed",
                                output_text=json.dumps(payload), usage=usage)

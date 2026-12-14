@@ -28,7 +28,7 @@ TRANSIENT = ("timeout", "agent_call_failed")
 
 
 def run(task, directory, backend, *, course, seed=7, max_calls=200, max_actions=6000, wall_seconds=3600,
-        action_cap=20, log_window=None, stop_after=None, memory_chars=6000):
+        action_cap=20, log_window=None, stop_after=None):
     directory.mkdir(parents=True, exist_ok=False)
     for name in ("requests", "responses"):
         (directory / name).mkdir()
@@ -40,7 +40,7 @@ def run(task, directory, backend, *, course, seed=7, max_calls=200, max_actions=
                                  base_simulated_seconds=env.elapsed, reference_segments=ref_segs)
     local_eval = LocalActionEvaluator(base_steps=0, base_simulated_seconds=env.elapsed,
                                       initial_health=env_health(env))
-    base = course.policy(None, memory_chars=memory_chars)    # allowlist, schema and decoder only
+    base = course.policy(None)    # allowlist, schema and decoder only
     policy = ProLongPolicy(base, backend, directory / "prolong", mission=course.missions[task],
                            action_cap=action_cap, log_window=log_window, max_calls=max_calls)
     sources = {p: sha(ROOT / p) for p in course.sources + EXTRA_SOURCES}

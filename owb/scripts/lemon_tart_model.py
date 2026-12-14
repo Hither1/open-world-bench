@@ -31,7 +31,7 @@ from owb.bench.milestones import MilestoneTracker, extract_usage, latch_events, 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCES = ("owb/tasks/lemon_tart_env.py", "owb/tasks/lemon_tart_flow.py", "owb/tasks/lemon_tart_prep.py",
            "owb/tasks/lemon_tart_lock.py", "owb/tasks/lemon_tart.py",
-           "owb/bench/baselines/lemon_tart_model.py", "owb/bench/baselines/wildlands_model.py",
+           "owb/bench/baselines/lemon_tart_model.py", "owb/bench/baselines/model_policy.py",
            "owb/bench/baselines/codex_policy.py", "owb/bench/baselines/claude_policy.py",
            "owb/scripts/lemon_tart_model.py", "owb/bench/milestones.py")
 SKILL_SOURCES = ("owb/bench/baselines/lemon_tart_skills.py", "owb/scripts/lemon_tart_full.py",
@@ -306,8 +306,8 @@ def wall_budget(interface):
 
 
 def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium", max_calls=None,
-        max_actions=None, wall_seconds=None, memory_chars=6000, transport="claude", stop_after=None,
-        interface="middle", max_control=None):
+        max_actions=None, wall_seconds=None, transport="claude", stop_after=None,
+        interface="middle", max_control=None, policy_cls=None, on_env=None):
     from PIL import Image
     from owb.bench.baselines.claude_policy import ClaudePolicyError
     from owb.bench.baselines.codex_policy import CodexPolicyError
@@ -327,6 +327,8 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
         max_control = default_control if default_control is not None else max_actions * ltm.CONTROL_STEPS
     horizon = max_control + 1000  # the runner's budgets end the episode, not robosuite
     env = build_env(seed, horizon)
+    if on_env is not None:
+        on_env(env)
     ui = None
     if middle:
         from owb.bench.baselines import lemon_tart_interact as lti
@@ -338,26 +340,23 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
     mission = env.instruction()
     skills = targets = None
     if middle:
-        policy = lti.LemonTartMiddlePolicy(client, model=model, effort=effort, memory_chars=memory_chars,
-                                           max_calls=max_calls)
+        policy = (policy_cls or lti.LemonTartMiddlePolicy)(client, model=model, effort=effort, max_calls=max_calls)
         condition = CONDITIONS["middle"]
     elif interface == "skills":
         from owb.bench.baselines import lemon_tart_skills as lts
         skills = lts.Skills(env)
         targets = skills.targets
-        policy = lts.LemonTartSkillPolicy(client, model=model, effort=effort, memory_chars=memory_chars,
-                                          max_calls=max_calls)
+        policy = (policy_cls or lts.LemonTartSkillPolicy)(client, model=model, effort=effort, max_calls=max_calls)
         condition = "assisted_skills"
     else:
-        policy = ltm.LemonTartModelPolicy(client, model=model, effort=effort, memory_chars=memory_chars,
-                                          max_calls=max_calls)
+        policy = (policy_cls or ltm.LemonTartModelPolicy)(client, model=model, effort=effort, max_calls=max_calls)
         condition = "observation_only"
     sources = SOURCES + (SKILL_SOURCES if skills else ()) + (MIDDLE_SOURCES if middle else ())
     meter = MilestoneMeter(env, policy, world="lemon_tart", interface=interface, seed=seed,
                            required=len(milestones(env)))
     config = dict(world="lemon_tart", task="lemon_tart_21", seed=seed, model=model, transport=transport,
                   reasoning_effort=effort, max_model_decisions=max_calls, max_primitive_actions=max_actions,
-                  max_control_steps=max_control, max_wall_seconds=wall_seconds, memory_chars=memory_chars,
+                  max_control_steps=max_control, max_wall_seconds=wall_seconds,
                   history_steps=6, control_steps_per_action=ltm.CONTROL_STEPS,
                   max_action_repeat=ltm.MAX_REPEAT if not skills else 1,
                   seconds_per_action=ltm.CONTROL_STEPS / ltm.CONTROL_HZ, environment_horizon=horizon,
@@ -454,6 +453,8 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
                     if skills:
                         control.grip = skills.driver.grip
                     obs = observe_middle(env, ui, feedback) if middle else observe(env, control, feedback, targets)
+                    if hasattr(policy, "progress_marker"):
+                        policy.progress_marker = done_count()
                     call = policy.calls + 1
                     Image.fromarray(obs["rgb"]).save(directory / "observations" / f"{call:04}.png")
                     try:
@@ -472,6 +473,9 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
                             save(directory / "requests" / f"{call:04}.json", policy.last_request)
                         if policy.last_response is not None:
                             save(directory / "responses" / f"{call:04}.json", policy.last_response)
+                    if repeat == 0:
+                        save(directory / "status.json", status("running"))
+                        continue
                     feedback = []
                     if middle:
                         # repeat (for "none" only) stops on a milestone, the episode's end or the
@@ -533,7 +537,7 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
         save(directory / "milestones.json", milestones_data)
         summary = dict(status("finished"), stop_reason=reason, success=bool(state["success"]),
                        milestones=milestones(env), failure=failure, final_digest=digest(env),
-                       actions_sha256=sha(directory / "actions.jsonl"), final_memory=policy.memory,
+                       actions_sha256=sha(directory / "actions.jsonl"),
                        # evaluator-only counts: never shown to the model
                        evaluator=dict(opens_during_restore=state.get("opens_during_restore"),
                                       wrong_opens=state.get("wrong_opens"), oven_lock=env.lock_state(),
@@ -584,11 +588,10 @@ def main():
     p.add_argument("--wall-seconds", type=float, default=None,
                    help="Wall-clock cap; default: middle 12 h, skills 4 h (their BUDGET), low_level 1 h")
     p.add_argument("--timeout", type=float, default=120)
-    p.add_argument("--memory-chars", type=int, default=6000)
     p.add_argument("--stop-after-milestones", type=int)
     args = p.parse_args()
     wall = 1 if args.wall_seconds is None else args.wall_seconds
-    if min(args.max_calls or 1, args.max_actions or 1, wall, args.timeout, args.memory_chars,
+    if min(args.max_calls or 1, args.max_actions or 1, wall, args.timeout,
            args.stop_after_milestones or 1) <= 0:
         p.error("Limits must be positive")
     if args.transport == "codex" and args.account_home is None:
@@ -599,7 +602,7 @@ def main():
     install_stop_handler()
     summary = run(folder, make_client(args), seed=args.seed, model=args.model, effort=args.effort,
                   max_calls=args.max_calls, max_actions=args.max_actions, wall_seconds=args.wall_seconds,
-                  memory_chars=args.memory_chars, transport=args.transport, stop_after=args.stop_after_milestones,
+                  transport=args.transport, stop_after=args.stop_after_milestones,
                   interface=args.interface)
     save(args.output / "results.json", [summary])
 

@@ -10,7 +10,7 @@ from owb.bench.baselines import lemon_tart_interact as lti
 
 
 def good(**over):
-    payload = dict(move=[0.5, -0.25], turn=0.5, command="none", target=0, option=0, repeat=3, memory="note")
+    payload = dict(move=[0.5, -0.25], turn=0.5, command="none", target=0, option=0, repeat=3)
     payload.update(over)
     return payload
 
@@ -26,7 +26,7 @@ def test_decode_maps_move_and_turn_to_the_robot_convention():
 @pytest.mark.parametrize("bad", [
     dict(move=[2, 0]), dict(move=[0]), dict(turn=float("nan")), dict(command="teleport"), dict(target=-1),
     dict(target=512), dict(target=1.0), dict(option=4), dict(repeat=0), dict(repeat=lti.MAX_REPEAT + 1),
-    dict(memory="x" * 7000), dict(move=[True, 0]),
+    dict(memory="smuggled"), dict(move=[True, 0]),
 ])
 def test_decode_rejects_invalid_actions(bad):
     with pytest.raises(ValueError):
@@ -414,7 +414,6 @@ class FakeMiddleClient:
         n = len(self.requests)
         payload = [good(move=[1.0, 0.0], turn=0.0, repeat=4), good(command="take", target=500, repeat=1),
                    good(move=[0.0, 0.0], turn=0.0, repeat=1)][(n - 1) % 3]
-        payload["memory"] = f"decision {n}"
         usage = SimpleNamespace(input_tokens=1, output_tokens=1, model_dump=lambda: {})
         return SimpleNamespace(id=f"fake-{n}", model=request["model"], status="completed",
                                output_text=json.dumps(payload), usage=usage)
@@ -529,7 +528,6 @@ class FakeRepeatClient(FakeMiddleClient):
         self.requests.append(request)
         n = len(self.requests)
         payload = good(move=[0.0, 0.0], turn=0.3, repeat=5) if n == 1 else good(move=[0.0, 0.0], turn=0.0, repeat=1)
-        payload["memory"] = f"decision {n}"
         usage = SimpleNamespace(input_tokens=1, output_tokens=1, model_dump=lambda: {})
         return SimpleNamespace(id=f"fake-{n}", model=request["model"], status="completed",
                                output_text=json.dumps(payload), usage=usage)

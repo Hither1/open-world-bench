@@ -18,7 +18,8 @@ MISSIONS={
 
 SKYLANDS=Course('skylands_campaign',lambda task,seed: SkylandsCampaignEnv(task,seed,render_enabled=False),
                 SkylandsModelPolicy,MISSIONS,checked_step,
-                SOURCES+('owb/bench/baselines/skylands_model.py','owb/scripts/skylands_model.py',
+                SOURCES+('owb/bench/baselines/model_policy.py',
+                         'owb/bench/baselines/skylands_model.py','owb/scripts/skylands_model.py',
                          'owb/bench/baselines/wildlands_model.py','owb/scripts/wildlands_model.py',
                          'owb/bench/campaign_runner.py',
                          'owb/bench/baselines/codex_policy.py','owb/bench/baselines/claude_policy.py','owb/sim/construction.py',

@@ -45,13 +45,13 @@ class ScriptedBackend:
 @pytest.mark.parametrize('world', ['wildlands', 'skylands'])
 def test_guide_keeps_interface_and_drops_single_reply_protocol(world):
     course = course_for(world)
-    guide = vista_guide(course.policy.guide)
+    guide = vista_guide(course.policy)
     assert 'Return only JSON' not in guide and 'replacement memory' not in guide
     assert 'six recent observations' not in guide
     assert 'move=[forward,right]' in guide and 'repeat is 1..30' in guide
     system = make_profile(course, backend='claude').prompts.system
     assert 'GUIDE.md' in system
-    assert 'memory' not in play_schema(course.policy(None, memory_chars=1))['properties']
+    assert 'memory' not in play_schema(course.policy(None))['properties']
 
 
 def test_scripted_vista_run_is_replayed_and_bounded(tmp_path, monkeypatch):

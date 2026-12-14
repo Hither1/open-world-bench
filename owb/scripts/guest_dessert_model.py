@@ -46,7 +46,7 @@ SOURCES = ("owb/tasks/guest_dessert_env.py", "owb/tasks/guest_dessert_flow.py", 
            "owb/tasks/lemon_tart_env.py", "owb/tasks/lemon_tart_flow.py", "owb/tasks/lemon_tart_prep.py",
            "owb/tasks/lemon_tart_lock.py", "owb/tasks/lemon_tart.py",
            "owb/bench/baselines/guest_dessert_model.py", "owb/bench/baselines/lemon_tart_model.py",
-           "owb/bench/baselines/wildlands_model.py", "owb/bench/baselines/codex_policy.py",
+           "owb/bench/baselines/model_policy.py", "owb/bench/baselines/codex_policy.py",
            "owb/bench/baselines/claude_policy.py", "owb/scripts/guest_dessert_model.py",
            "owb/scripts/lemon_tart_model.py", "owb/bench/milestones.py")
 SKILL_SOURCES = ("owb/bench/baselines/guest_dessert_skills.py", "owb/bench/baselines/guest_dessert_skills_full.py",
@@ -196,8 +196,9 @@ def evaluator_summary(env):
 
 
 def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium", max_calls=None,
-        max_actions=None, wall_seconds=None, memory_chars=6000, transport="claude", stop_after=None,
-        interface="middle", session_break=False, wm_window=None, door_control=False, max_control=None):
+        max_actions=None, wall_seconds=None, transport="claude", stop_after=None,
+        interface="middle", session_break=False, wm_window=None, door_control=False, max_control=None,
+        policy_cls=None, on_env=None):
     from PIL import Image
     from owb.bench.baselines.claude_policy import ClaudePolicyError
     from owb.bench.baselines.codex_policy import CodexPolicyError
@@ -219,6 +220,8 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
     from owb.tasks.guest_dessert_flow import window_limits
     wm_window = window_limits(wm_window)
     env = build_env(seed, horizon, session_break, wm_window, door_control)
+    if on_env is not None:
+        on_env(env)
     ui = None
     if middle:
         from owb.bench.baselines.guest_dessert_interact import GuestMiddleInterface
@@ -230,26 +233,23 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
     mission = env.instruction()
     skills = targets = None
     if middle:
-        policy = gdm.GuestMiddlePolicy(client, model=model, effort=effort, memory_chars=memory_chars,
-                                       max_calls=max_calls)
+        policy = (policy_cls or gdm.GuestMiddlePolicy)(client, model=model, effort=effort, max_calls=max_calls)
         condition = CONDITIONS["middle"]
     elif interface == "skills":
         from owb.bench.baselines.guest_dessert_skills_full import GuestSkillsFull
         skills = GuestSkillsFull(env, verbose=False)
         targets = skills.targets
-        policy = gdm.GuestSkillPolicy(client, model=model, effort=effort, memory_chars=memory_chars,
-                                      max_calls=max_calls)
+        policy = (policy_cls or gdm.GuestSkillPolicy)(client, model=model, effort=effort, max_calls=max_calls)
         condition = "assisted_skills"
     else:
-        policy = gdm.GuestModelPolicy(client, model=model, effort=effort, memory_chars=memory_chars,
-                                      max_calls=max_calls)
+        policy = (policy_cls or gdm.GuestModelPolicy)(client, model=model, effort=effort, max_calls=max_calls)
         condition = "observation_only"
     sources = SOURCES + (SKILL_SOURCES if skills else ()) + (MIDDLE_SOURCES if middle else ())
     meter = MilestoneMeter(env, policy, world="guest_dessert", interface=interface, seed=seed,
                            required=len(milestones(env)))
     config = dict(world="guest_dessert", task="guest_dessert_30", seed=seed, model=model, transport=transport,
                   reasoning_effort=effort, max_model_decisions=max_calls, max_primitive_actions=max_actions,
-                  max_control_steps=max_control, max_wall_seconds=wall_seconds, memory_chars=memory_chars,
+                  max_control_steps=max_control, max_wall_seconds=wall_seconds,
                   history_steps=6, control_steps_per_action=ltm.CONTROL_STEPS,
                   max_action_repeat=ltm.MAX_REPEAT if not skills else 1,
                   seconds_per_action=ltm.CONTROL_STEPS / ltm.CONTROL_HZ, environment_horizon=horizon,
@@ -355,6 +355,8 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
                     if skills:
                         control.grip = skills.driver.grip
                     obs = observe_middle(env, ui, feedback) if middle else observe(env, control, feedback, targets)
+                    if hasattr(policy, "progress_marker"):
+                        policy.progress_marker = done_count()
                     call = policy.calls + 1
                     env.decision_count = call  # the tracker also reports delays in decisions
                     Image.fromarray(obs["rgb"]).save(directory / "observations" / f"{call:04}.png")
@@ -374,6 +376,9 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
                             save(directory / "requests" / f"{call:04}.json", policy.last_request)
                         if policy.last_response is not None:
                             save(directory / "responses" / f"{call:04}.json", policy.last_response)
+                    if repeat == 0:
+                        save(directory / "status.json", status("running"))
+                        continue
                     feedback = []
                     if middle:
                         # repeat (for "none" only) stops on a milestone, the episode's end, the break or
@@ -435,7 +440,7 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
         save(directory / "milestones.json", milestones_data)
         summary = dict(status("finished"), stop_reason=reason, success=bool(state["success"]),
                        milestones=milestones(env), failure=failure, final_digest=digest(env),
-                       actions_sha256=sha(directory / "actions.jsonl"), final_memory=policy.memory,
+                       actions_sha256=sha(directory / "actions.jsonl"),
                        # evaluator-only: never shown to the model
                        evaluator=dict(evaluator_summary(env), interface=ui.evaluator() if middle else None),
                        score_available=counts["control"] > 0)
@@ -475,7 +480,6 @@ class ScriptedClient:
             payload = dict(arm_move=[0, 0, 0], arm_rotate=[0, 0, 0], torso=0.0,
                            base=[0.3, 0, 0] if n % 3 == 1 else [0, 0, 0],
                            gripper="close" if n % 2 == 0 else "open", repeat=2)
-        payload["memory"] = f"scripted decision {n}"
         usage = SimpleNamespace(input_tokens=0, output_tokens=0, model_dump=lambda: {})
         return SimpleNamespace(id=f"scripted-{n}", model=request["model"], status="completed",
                                output_text=json.dumps(payload), usage=usage)
@@ -538,7 +542,6 @@ def parser():
     p.add_argument("--wall-seconds", type=float, default=None,
                    help="Default: middle and skills their BUDGET's safety cap (42 h, 14 h), low level 1 h")
     p.add_argument("--timeout", type=float, default=120)
-    p.add_argument("--memory-chars", type=int, default=6000)
     p.add_argument("--stop-after-milestones", type=int)
     p.add_argument("--session-break", action="store_true", help="End the run at the break (first session)")
     p.add_argument("--wm-window", type=wm_window_arg,
@@ -552,7 +555,7 @@ def parser():
 def main(argv=None):
     p = parser()
     args = p.parse_args(argv)
-    if min(args.max_calls or 1, args.max_actions or 1, args.wall_seconds or 1, args.timeout, args.memory_chars,
+    if min(args.max_calls or 1, args.max_actions or 1, args.wall_seconds or 1, args.timeout,
            args.stop_after_milestones or 1) <= 0:
         p.error("Limits must be positive")
     if args.transport == "codex" and args.account_home is None:
@@ -572,7 +575,7 @@ def main(argv=None):
     install_stop_handler()
     summary = run(folder, make_client(args), seed=args.seed, model=args.model, effort=args.effort,
                   max_calls=args.max_calls, max_actions=args.max_actions, wall_seconds=args.wall_seconds,
-                  memory_chars=args.memory_chars, transport=args.transport, stop_after=args.stop_after_milestones,
+                  transport=args.transport, stop_after=args.stop_after_milestones,
                   interface=args.interface, session_break=args.session_break, wm_window=args.wm_window,
                   door_control=args.door_control)
     save(args.output / "results.json", [summary])

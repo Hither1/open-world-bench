@@ -44,6 +44,11 @@ Guest dessert targets:
 - take(fruit): one fruit piece at a time; put(Y) of a cut half or a fruit into a bowl or saucepan.
 - A name card is read from text.name_card while it is held; nothing else reads it for you."""
 
+MIDDLE_INTERFACE = lti.INTERFACE.replace("\nTreat all scene text", MIDDLE_NOTE + "\n\nTreat all scene text", 1)
+MODEL_INTERFACE = ltm.INTERFACE.replace("\nTreat all scene text", GUEST_NOTE + "\n\nTreat all scene text", 1)
+SKILL_INTERFACE = lts.INTERFACE.replace("- wait:", "- pass(door): go through a door to the room behind it (it stays open).\n- wait:", 1)
+SKILL_INTERFACE = SKILL_INTERFACE.replace("\nA skill can fail", SKILL_NOTE + "\n\nA skill can fail", 1)
+
 MIDDLE_GUIDE = lti.GUIDE.replace("in a simulated kitchen.", "in a simulated home: a kitchen\nand three rooms behind identical doors.", 1)
 MIDDLE_GUIDE = MIDDLE_GUIDE.replace("Learn it from the kitchen and the recipe card.",
                                     "Learn it from the kitchen, the recipe card and the name cards.", 1)
@@ -73,10 +78,14 @@ def describe_middle(observation):
 
 class GuestMiddlePolicy(lti.LemonTartMiddlePolicy):
     guide = MIDDLE_GUIDE
+    interface = MIDDLE_INTERFACE
     schema_name = "guest_dessert_middle_action"
 
     def describe(self, observation):
         return describe_middle(observation)
+
+    def objective_of(self, sensors):
+        return "guest_dessert"
 
 
 def describe_skills(observation):
@@ -91,36 +100,44 @@ def observation_text(info):
     return {k: info.get(k) for k in TEXT_CHANNELS}
 
 
-def skill_schema(memory_chars=6000, max_target=511):
-    s = lts.schema(memory_chars, max_target)
+def skill_schema(max_target=511):
+    s = lts.schema(max_target)
     s["properties"]["skill"]["enum"] = list(SKILLS)
     return s
 
 
-def skill_decode(payload, memory_chars=6000, max_target=511):
+def skill_decode(payload, max_target=511):
     if isinstance(payload, dict) and payload.get("skill") == "pass":
-        checked = lts.decode(dict(payload, skill="wait"), memory_chars, max_target)
+        checked = lts.decode(dict(payload, skill="wait"), max_target)
         return dict(checked[0], skill="pass"), checked[1]
-    return lts.decode(payload, memory_chars, max_target)
+    return lts.decode(payload, max_target)
 
 
 class GuestModelPolicy(ltm.LemonTartModelPolicy):
     guide = MODEL_GUIDE
+    interface = MODEL_INTERFACE
     schema_name = "guest_dessert_action"
 
     def describe(self, observation):
         return describe(observation)
 
+    def objective_of(self, sensors):
+        return "guest_dessert"
+
 
 class GuestSkillPolicy(lts.LemonTartSkillPolicy):
     guide = SKILL_GUIDE
+    interface = SKILL_INTERFACE
     schema_name = "guest_dessert_skill"
 
     def describe(self, observation):
         return describe_skills(observation)
 
     def schema(self):
-        return skill_schema(self.memory_chars)
+        return skill_schema()
 
     def decode(self, payload):
-        return skill_decode(payload, self.memory_chars)
+        return skill_decode(payload)
+
+    def objective_of(self, sensors):
+        return "guest_dessert"

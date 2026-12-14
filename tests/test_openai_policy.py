@@ -19,8 +19,7 @@ from PIL import Image
 
 def payload(**overrides):
     return dict(move=[0.5, 0], look=[0, 0], buttons=[], command="none", swap=0,
-                slot=0, ingredients=[0] * 5, part=0, build_move=[0] * 3, click=[],
-                memory="Remember the starting area.", **overrides)
+                slot=0, ingredients=[0] * 5, part=0, build_move=[0] * 3, click=[], **overrides)
 
 
 class FakeClient:
@@ -60,7 +59,7 @@ def test_real_env_rollout_with_model_actions(name, tmp_path):
     assert not (tmp_path / name / "error.json").exists()
 
 
-def test_image_sensors_memory_and_request_contract(observation):
+def test_image_sensors_and_request_contract(observation):
     client = FakeClient()
     policy = OpenAIPolicy(OpenAIPolicyConfig(history_steps=1, max_calls=3), client=client)
     for _ in range(3):
@@ -69,9 +68,10 @@ def test_image_sensors_memory_and_request_contract(observation):
     assert request["model"] == "gpt-6-astra" and request["store"] is False
     assert "previous_response_id" not in request
     assert request["text"]["format"]["strict"] is True
+    assert "memory" not in request["text"]["format"]["schema"]["properties"]
     text_part, image_part = request["input"][0]["content"]
     prompt = json.loads(text_part["text"])
-    assert prompt["memory"] == payload()["memory"]
+    assert "memory" not in prompt
     assert len(prompt["recent_history"]) == 1
     assert "oracle_goal_hint" not in prompt["observation"]
     assert "native" not in prompt["observation"]
@@ -81,7 +81,7 @@ def test_image_sensors_memory_and_request_contract(observation):
         policy(observation)
     assert len(client.requests) == 3
     policy.reset(7)
-    assert policy.memory == "" and not policy.history and policy.calls == 0
+    assert not policy.history and policy.calls == 0
     assert policy.metadata()["input_tokens"] == 0
 
 
@@ -89,20 +89,20 @@ def test_image_sensors_memory_and_request_contract(observation):
     {"move": [float("nan"), 0]}, {"move": [1.1, 0]}, {"look": [0]},
     {"ingredients": [0.5, 0, 0, 0, 0]}, {"ingredients": [33, 0, 0, 0, 0]},
     {"swap": True}, {"slot": -1}, {"part": 9}, {"buttons": ["teleport"]},
-    {"command": "skill"}, {"memory": "x" * 1601}, {"unexpected": 1},
+    {"command": "skill"}, {"memory": "smuggled"}, {"unexpected": 1},
 ])
 def test_bad_model_controls_rejected(observation, patch):
     data = payload()
     data.update(patch)
     with pytest.raises(ValueError):
-        decode_action(data, observation, 1600)
+        decode_action(data, observation)
 
 
 def test_masks_and_local_construction(observation):
     observation = deepcopy(observation)
     data = payload()
     data.update(command="grab", part=1, move=[0, 0])
-    action = decode_action(data, observation, 1600)
+    action = decode_action(data, observation)
     assert action["command"] == COMMANDS.index("grab")
     assert action["move"].dtype == np.float32
     assert action["buttons"].dtype == np.int8
@@ -113,7 +113,7 @@ def test_masks_and_local_construction(observation):
     observation["button_mask"][:] = 0
     data["buttons"] = ["jump"]
     with pytest.raises(ValueError, match="unsupported button"):
-        decode_action(data, observation, 1600)
+        decode_action(data, observation)
 
 
 def test_incomplete_response_stops_before_env_step(tmp_path):
@@ -137,7 +137,7 @@ def test_api_failure_is_not_a_scripted_fallback(observation):
     policy = OpenAIPolicy(client=client)
     with pytest.raises(ConnectionError):
         policy(observation)
-    assert policy.calls == 1 and policy.memory == ""
+    assert policy.calls == 1
     assert policy.last_decision["status"] == "error"
     assert policy.last_decision["error_type"] == "ConnectionError"
 

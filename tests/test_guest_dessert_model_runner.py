@@ -43,7 +43,7 @@ class FakeClient:
         n = len(self.requests)
         payload = dict(arm_move=[0, 0, 0], arm_rotate=[0, 0, 0], torso=0.5 if n == 1 else 0.0,
                        base=[0.5, 0, 0.3] if n == 1 else [0, 0, 0], gripper="close" if n == 2 else "open",
-                       repeat=2, memory=f"decision {n}")
+                       repeat=2)
         usage = SimpleNamespace(input_tokens=1, output_tokens=1, model_dump=lambda: {})
         return SimpleNamespace(id=f"fake-{n}", model=request["model"], status="completed",
                                output_text=json.dumps(payload), usage=usage)
@@ -58,7 +58,6 @@ class FakeSkillClient(FakeClient):
         payload = [dict(skill="rotate", target=0, destination=0, direction="left"),
                    dict(skill="open", target=1, destination=0, direction="none"),
                    dict(skill="wait", target=0, destination=0, direction="none")][(n - 1) % 3]
-        payload["memory"] = f"decision {n}"
         usage = SimpleNamespace(input_tokens=1, output_tokens=1, model_dump=lambda: {})
         return SimpleNamespace(id=f"fake-{n}", model=request["model"], status="completed",
                                output_text=json.dumps(payload), usage=usage)
@@ -71,7 +70,7 @@ def test_parser_has_the_lemon_tart_options_and_a_scripted_transport():
     p = gm.parser()
     opts = {a.dest for a in p._actions}
     assert {"output", "interface", "seed", "transport", "account_home", "executable", "model", "effort", "max_calls",
-            "max_actions", "wall_seconds", "timeout", "memory_chars", "stop_after_milestones", "session_break",
+            "max_actions", "wall_seconds", "timeout", "stop_after_milestones", "session_break",
             "wm_window"} <= opts
     from owb.bench.tasks import GUEST_DESSERT_NATIVE_BUDGET
 

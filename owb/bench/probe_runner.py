@@ -1,16 +1,28 @@
-"""Run a model on tier-2 memory probes (docs/memory-dimensions.md).
+"""Run a model or pluggable memory method on tier-2 memory probes (docs/memory-dimensions.md).
 
-The decision protocol is the shared Wildlands one (``WildlandsModelPolicy``: one
-image, sensors, a bounded memory note and six steps of recent history per
-decision). During a guided segment each decision receives one keyframe and its
-action is ignored, so repeats are forced to 1; during the agent's turn repeats
-apply as in the task runner. Probe state and scores are evaluator-only.
+The default decision protocol is the memory-free Wildlands acting model (one image,
+allowlisted sensors, and six steps of recent history per decision). During a guided
+segment each decision receives one keyframe and its action is ignored, so repeats are
+forced to 1; during the agent's turn repeats apply as in the task runner. Probe state
+and scores are evaluator-only.
 
-    python -B -m owb.bench.probe_runner --family episodic --knob delay=24 --instances 0 1 2 \\
-        --transport claude --account-home ~/.claude-eval --model claude-fable-5-2 --output DIR
+Examples::
 
-``--carry-memory`` starts each episode with the previous episode's final memory note
-(the persistent-memory protocol for the semantic family, whose rule is fixed per world).
+    # No-memory baseline (default)
+    python -B -m owb.bench.probe_runner --family spatial --knob route=5 --instances 0 1 2 \\
+        --memory-method none --transport codex --account-home ~/.codex-eval --output runs/probes-none
+
+    # Pluggable external memory adapter (e.g. Mem0 / A-Mem / ACE / ReasoningBank / custom spatial store)
+    python -B -m owb.bench.probe_runner --family spatial --knob route=5 --instances 0 1 2 \\
+        --memory-method examples.probe_memory:SpatialPlaceMemory --memory-config '{"max_entries": 64}' \\
+        --transport codex --account-home ~/.codex-eval --output runs/probes-spatial-mem
+
+    # Persistent-memory protocol across episodes (external memory or custom policies)
+    python -B -m owb.bench.probe_runner --family semantic --knob exposures=0 --instances 0 1 2 \\
+        --memory-method mypkg.mem:Adapter --carry-memory --output runs/probes-carry
+
+    # Compare replay-verified probe runs across memory methods
+    python -B -m owb.bench.probe_runner --report runs/probes-none runs/probes-spatial-mem
 """
 from __future__ import annotations
 
@@ -22,15 +34,27 @@ from pathlib import Path
 import time
 
 from ..env.wildlands_probes import WildlandsProbeEnv
-from ..env.wildlands_reference import plain
-from .baselines.wildlands_model import WildlandsModelPolicy
-from .probes import FAMILIES, knobs_for
+from ..env.wildlands_reference import COMMANDS, plain
+from .baselines.wildlands_model import describe
+from .probe_memory import (
+    ExternalMemoryProbePolicy,
+    NoMemoryProbePolicy,
+    build_custom_policy,
+    build_memory_adapter,
+    call_hook,
+    format_probe_report,
+    load_config,
+    summarize_probe_runs,
+)
+from .probes import FAMILIES, RECENT_WINDOW, knobs_for
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCES = ('owb/bench/probes.py', 'owb/bench/probe_runner.py', 'owb/env/wildlands_probes.py',
-           'owb/env/wildlands_reference.py', 'owb/env/wildlands.py', 'owb/core/working_memory.py',
-           'owb/bench/baselines/wildlands_model.py', 'owb/bench/baselines/wildlands_reference.py',
-           'owb/render/landscape.py', 'owb/render/models.py', 'owb/render/raycast.py')
+SOURCES = ('owb/bench/probes.py', 'owb/bench/probe_memory.py', 'owb/bench/probe_runner.py',
+           'owb/env/wildlands_probes.py', 'owb/env/wildlands_reference.py', 'owb/env/wildlands.py',
+           'owb/core/working_memory.py', 'owb/bench/baselines/model_policy.py',
+           'owb/bench/baselines/wildlands_model.py',
+           'owb/bench/baselines/wildlands_reference.py', 'owb/render/landscape.py',
+           'owb/render/models.py', 'owb/render/raycast.py')
 
 MISSION = ('A guide will lead you around the Wildlands. While the guide leads, your actions are ignored; '
            'watch and keep whatever you think may matter. Later it will be your turn to act: follow the '
@@ -68,6 +92,23 @@ def restore_action(a):
     return out
 
 
+def validate_decision(env, action, repeat):
+    import numpy as np
+    if not isinstance(action, dict):
+        raise ValueError('Policy returned a non-dict Wildlands action')
+    checked = dict(action)
+    if getattr(env.cfg, 'world_map', False) and getattr(env.cfg, 'action_space', None) == 'multi':
+        checked.setdefault('pointer', np.zeros(2, np.float32))
+        checked.setdefault('click', 0)
+    if not env.action_space.contains(checked):
+        raise ValueError('Policy returned an action outside the Wildlands action space')
+    if type(repeat) is not int or not 1 <= repeat <= 30:
+        raise ValueError(f'Invalid action repeat {repeat!r}; expected int in 1..30')
+    cmd = COMMANDS[int(action['command'])]
+    if repeat > 1 and cmd not in ('none', 'drag'):
+        raise ValueError(f'Only none/drag may repeat; got {cmd!r} with repeat={repeat}')
+
+
 def verify(directory):
     directory = Path(directory)
     config = json.loads((directory / 'config.json').read_text())
@@ -93,8 +134,37 @@ def verify(directory):
     return result
 
 
+def _build_policy(env, client, *, model, effort, max_calls, history_steps,
+                  memory_method, memory_config, policy):
+    if policy is not None and memory_method is not None:
+        raise ValueError('Specify either memory_method or policy, not both')
+    parsed_cfg = load_config(memory_config)
+    if policy is not None:
+        agent_policy, source = build_custom_policy(
+            policy, action_space=env.action_space, config=parsed_cfg, client=client,
+            model=model, effort=effort, max_calls=max_calls, history_steps=history_steps,
+        )
+        policy_label = policy if isinstance(policy, str) else getattr(agent_policy, 'policy_name', type(agent_policy).__qualname__)
+        return agent_policy, None, policy_label, parsed_cfg, source
+    method = 'none' if memory_method is None else memory_method
+    if method == 'none':
+        agent_policy = NoMemoryProbePolicy(
+            client, model=model, effort=effort, history_steps=history_steps, max_calls=max_calls,
+        )
+        return agent_policy, 'none', 'wildlands_no_memory', parsed_cfg, None
+    adapter, source = build_memory_adapter(
+        method, config=parsed_cfg, client=client, model=model, effort=effort,
+    )
+    agent_policy = ExternalMemoryProbePolicy(
+        client, adapter, model=model, effort=effort, history_steps=history_steps, max_calls=max_calls,
+    )
+    method_label = method if isinstance(method, str) else getattr(adapter, 'name', type(adapter).__qualname__)
+    return agent_policy, method_label, 'wildlands_external_memory', parsed_cfg, source
+
+
 def run(family, instance, directory, client, *, knobs=None, control=False, model='gpt-6.1-sol', effort='medium',
-        transport='codex', max_calls=300, memory_chars=6000, wall_seconds=3600, memory=''):
+        transport='codex', max_calls=300, history_steps=RECENT_WINDOW, wall_seconds=3600,
+        memory_method=None, memory_config=None, policy=None, carry_memory=False, episode_index=0):
     from PIL import Image
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=False)
@@ -103,43 +173,77 @@ def run(family, instance, directory, client, *, knobs=None, control=False, model
     knobs = knobs_for(family, knobs)
     env = make_env(family, instance, knobs, control)
     obs, _ = env.reset(seed=instance)
-    policy = WildlandsModelPolicy(client, model=model, effort=effort, memory_chars=memory_chars, max_calls=max_calls)
-    policy.guide = policy.guide + PROBE_NOTE
-    policy.memory = memory
-    config = dict(tier=2, world='wildlands', family=family, dimension=FAMILIES[family].dimension, knobs=knobs,
-                  control=control, instance=instance, world_seed=env.world_seed, model=model, transport=transport,
-                  reasoning_effort=effort, max_model_decisions=max_calls, memory_chars=memory_chars, history_steps=6,
-                  max_action_repeat=30, guided_repeat=1, keyframe_steps=env.keyframe_steps,
-                  information_condition='observation_only', carried_memory_chars=len(memory),
-                  mission=MISSION, initial_digest=env.state_digest(),
-                  sources={p: sha(ROOT / p) for p in SOURCES},
-                  started_utc=datetime.now(timezone.utc).isoformat(),
-                  scope='Single probe episode; evaluator-only probe state; not a pooled benchmark score.')
+    agent_policy, method_label, policy_label, parsed_cfg, memory_source = _build_policy(
+        env, client, model=model, effort=effort, max_calls=max_calls,
+        history_steps=history_steps, memory_method=memory_method,
+        memory_config=memory_config, policy=policy,
+    )
+    episode_meta = dict(
+        family=family,
+        dimension=FAMILIES[family].dimension,
+        knobs=knobs,
+        control=bool(control),
+        instance=int(instance),
+        world_seed=env.world_seed,
+        mission=MISSION,
+        carry_memory=bool(carry_memory),
+        episode_index=int(episode_index),
+    )
+    if callable(getattr(agent_policy, 'on_episode_start', None)):
+        call_hook(agent_policy.on_episode_start, episode_meta, carry_memory=bool(carry_memory and episode_index > 0))
+    config = dict(
+        tier=2, world='wildlands', family=family, dimension=FAMILIES[family].dimension, knobs=knobs,
+        control=control, instance=instance, world_seed=env.world_seed, model=model, transport=transport,
+        reasoning_effort=effort, max_model_decisions=max_calls,
+        memory_method=method_label, memory_config=parsed_cfg or None, memory_source=memory_source,
+        policy=policy_label, history_steps=int(history_steps),
+        max_action_repeat=30, guided_repeat=1, keyframe_steps=env.keyframe_steps,
+        information_condition='observation_only', carry_memory=bool(carry_memory),
+        carried_from_previous=bool(carry_memory and episode_index > 0),
+        mission=MISSION, initial_digest=env.state_digest(),
+        sources={p: sha(ROOT / p) for p in
+                 SOURCES + (('owb/bench/baselines/gemini_policy.py',) if transport == 'gemini' else ())},
+        started_utc=datetime.now(timezone.utc).isoformat(),
+        scope='Single probe episode; evaluator-only probe state; not a pooled benchmark score.',
+    )
     save(directory / 'config.json', config)
-    (directory / 'control-guide.txt').write_text(policy.guide)
+    guide_text = getattr(agent_policy, 'guide', '') or ''
+    (directory / 'control-guide.txt').write_text(guide_text)
     started, reason, failure = time.monotonic(), 'running', None
+    has_outcome_hook = callable(getattr(agent_policy, 'observe_outcome', None))
+    trace_stream = (directory / 'memory_trace.jsonl').open('w') if has_outcome_hook else None
+    current_rgb = None
+    episode_decisions = 0
+    start_input_tokens = int(getattr(agent_policy, 'input_tokens', 0))
+    start_output_tokens = int(getattr(agent_policy, 'output_tokens', 0))
     try:
         with (directory / 'actions.jsonl').open('w') as stream:
             while not env._ended:
-                if policy.calls >= max_calls:
+                if episode_decisions >= max_calls:
                     reason = 'model_decision_limit'
                     break
                 if time.monotonic() - started >= wall_seconds:
                     reason = 'wall_time_limit'
                     break
-                obs = dict(obs, rgb=env.render().copy())
-                call = policy.calls + 1
-                Image.fromarray(obs['rgb']).save(directory / 'observations' / f'{call:04}.png')
-                try:
-                    action, repeat = policy.decide(obs, MISSION)
-                finally:
-                    if policy.last_request is not None:
-                        save(directory / 'requests' / f'{call:04}.json', policy.last_request)
-                    if policy.last_response is not None:
-                        save(directory / 'responses' / f'{call:04}.json', policy.last_response)
+                rgb = current_rgb if current_rgb is not None else env.render().copy()
+                current_rgb = None
+                obs_with_rgb = dict(obs, rgb=rgb)
+                call = episode_decisions + 1
+                Image.fromarray(rgb).save(directory / 'observations' / f'{call:04}.png')
                 phase = env.phase
+                try:
+                    action, repeat = call_hook(agent_policy.decide, obs_with_rgb, MISSION, phase=phase)
+                    validate_decision(env, action, repeat)
+                finally:
+                    if getattr(agent_policy, 'last_request', None) is not None:
+                        save(directory / 'requests' / f'{call:04}.json', agent_policy.last_request)
+                    if getattr(agent_policy, 'last_response', None) is not None:
+                        save(directory / 'responses' / f'{call:04}.json', agent_policy.last_response)
+                episode_decisions += 1
+                actual_steps = 0
                 for _ in range(1 if phase == 'guided' else repeat):
                     obs, reward, terminated, truncated, info = env.step(action)
+                    actual_steps += 1
                     row = dict(decision=call, phase=phase, env_step=env.calls, primitive_steps=env.steps,
                                action=plain(action), events=plain(info['events']), reward=reward,
                                digest=env.state_digest())
@@ -147,6 +251,16 @@ def run(family, instance, directory, client, *, knobs=None, control=False, model
                     stream.flush()
                     if terminated or truncated or env.phase != phase:
                         break
+                if has_outcome_hook:
+                    next_rgb = env.render().copy()
+                    if not env._ended:
+                        current_rgb = next_rgb
+                    entry = agent_policy.observe_outcome(
+                        obs_with_rgb, action, actual_steps, phase, dict(obs, rgb=next_rgb), MISSION,
+                    )
+                    if entry is not None and trace_stream is not None:
+                        trace_stream.write(json.dumps(plain(entry), allow_nan=False) + '\n')
+                        trace_stream.flush()
                 print(f'{family} #{instance} decision {call}: phase {env.phase}', flush=True)
             if env._ended:
                 reason = 'probe_complete' if env.result['done'] else 'environment_time_limit'
@@ -154,12 +268,40 @@ def run(family, instance, directory, client, *, knobs=None, control=False, model
         reason = 'inference_or_interface_error'
         failure = dict(type=type(error).__name__, reason=str(error)[:500])
     finally:
+        if trace_stream is not None:
+            trace_stream.close()
+        if callable(getattr(agent_policy, 'on_episode_end', None)):
+            outcome = dict(
+                stop_reason=reason,
+                model_decisions=episode_decisions,
+                primitive_steps=env.steps,
+                simulated_seconds=env.elapsed,
+                final_observation=describe(obs),
+                carry_memory=bool(carry_memory),
+            )
+            try:
+                call_hook(agent_policy.on_episode_end, outcome)
+            except Exception as hook_error:
+                if failure is None:
+                    reason = 'inference_or_interface_error'
+                    failure = dict(type=type(hook_error).__name__, reason=str(hook_error)[:500])
         probe = env.probe_summary()
-        summary = dict(family=family, instance=instance, stop_reason=reason, failure=failure, probe=probe,
-                       score=probe.get('score'), model_decisions=policy.calls, input_tokens=policy.input_tokens,
-                       output_tokens=policy.output_tokens, primitive_steps=env.steps, simulated_seconds=env.elapsed,
-                       final_digest=env.state_digest(), actions_sha256=sha(directory / 'actions.jsonl'),
-                       final_memory=policy.memory, elapsed_wall_seconds=time.monotonic() - started)
+        mem_stats = (agent_policy.memory_stats()
+                     if callable(getattr(agent_policy, 'memory_stats', None)) else {})
+        final_mem = (agent_policy.memory_snapshot()
+                     if callable(getattr(agent_policy, 'memory_snapshot', None))
+                     else getattr(agent_policy, 'memory', ''))
+        summary = dict(
+            family=family, instance=instance, memory_method=method_label, policy=policy_label,
+            stop_reason=reason, failure=failure, probe=probe, score=probe.get('score'),
+            model_decisions=episode_decisions,
+            input_tokens=int(getattr(agent_policy, 'input_tokens', 0)) - start_input_tokens,
+            output_tokens=int(getattr(agent_policy, 'output_tokens', 0)) - start_output_tokens,
+            memory_stats=mem_stats,
+            primitive_steps=env.steps, simulated_seconds=env.elapsed,
+            final_digest=env.state_digest(), actions_sha256=sha(directory / 'actions.jsonl'),
+            final_memory=final_mem, elapsed_wall_seconds=time.monotonic() - started,
+        )
         save(directory / 'summary.json', summary)
         env.close()
     verify(directory)
@@ -167,12 +309,17 @@ def run(family, instance, directory, client, *, knobs=None, control=False, model
 
 
 def client_for(args):
+    if args.transport == 'none':
+        return None
     if args.transport == 'codex':
         from .baselines.codex_policy import CodexClient
         return CodexClient(args.account_home, executable=args.codex_executable, timeout=args.timeout)
     if args.transport == 'claude':
         from .baselines.claude_policy import ClaudeClient
         return ClaudeClient(args.account_home, executable=args.claude_executable, timeout=args.timeout)
+    if args.transport == 'gemini':
+        from .campaign_runner import gemini_client
+        return gemini_client(args)
     from openai import OpenAI
     return OpenAI(timeout=args.timeout, max_retries=0)
 
@@ -188,36 +335,95 @@ def parse_knobs(items, family):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--family', choices=sorted(FAMILIES), required=True)
+    p.add_argument('--report', nargs='+', type=Path,
+                   help='Summarize and compare replay-verified Tier-2 probe runs under these directories')
+    p.add_argument('--json', action='store_true', help='Print --report output as JSON instead of a Markdown table')
+    p.add_argument('--family', choices=sorted(FAMILIES))
     p.add_argument('--knob', nargs='*', default=[], help='knob=level overrides, e.g. delay=24 query=order')
     p.add_argument('--instances', type=int, nargs='+', default=[0])
     p.add_argument('--control', action='store_true', help='Matched control: the needed information is posted at the test site')
-    p.add_argument('--output', type=Path, required=True)
-    p.add_argument('--transport', choices=('codex', 'openai', 'claude'), default='codex')
+    p.add_argument('--output', type=Path)
+    p.add_argument('--transport', choices=('codex', 'openai', 'claude', 'gemini', 'none'), default='codex')
     p.add_argument('--account-home', type=Path)
     p.add_argument('--codex-executable', default='codex')
     p.add_argument('--claude-executable', default='claude')
+    p.add_argument('--gemini-executable', default='gemini')
+    p.add_argument('--gemini-account-email', help='Google account the Gemini CLI must be signed in as (--transport gemini)')
     p.add_argument('--model', default='gpt-6.1-sol')
     p.add_argument('--effort', choices=('low', 'medium', 'high', 'xhigh', 'max'), default='medium')
     p.add_argument('--max-calls', type=int, default=300)
-    p.add_argument('--memory-chars', type=int, default=6000)
+    p.add_argument('--history-steps', type=int, default=RECENT_WINDOW,
+                   help='Recent observations kept verbatim in the prompt (default 6, matching RECENT_WINDOW)')
+    p.add_argument('--memory-method', default=None,
+                   help="Memory method: 'none' (default, no persistent memory), "
+                        "or 'module:Factory' returning a ProbeMemory adapter")
+    p.add_argument('--memory-config',
+                   help='Optional JSON object or path to JSON file passed to an external --memory-method or --policy')
+    p.add_argument('--policy',
+                   help="Optional 'module:Factory' replacing the full decision policy (mutually exclusive with --memory-method)")
     p.add_argument('--timeout', type=float, default=90)
     p.add_argument('--carry-memory', action='store_true',
-                   help="Persistent-memory protocol: each episode starts with the previous episode's final memory")
+                   help='Persistent-memory protocol: carry memory state across --instances')
     args = p.parse_args()
-    if args.transport in ('codex', 'claude') and args.account_home is None:
+    if args.report:
+        report = summarize_probe_runs(args.report)
+        print(json.dumps(report, indent=2) if args.json else format_probe_report(report))
+        return
+    if not args.family or args.output is None:
+        p.error('--family and --output are required unless --report is used')
+    if args.policy and args.memory_method is not None:
+        p.error('--policy cannot be combined with --memory-method')
+    if args.transport == 'none' and not args.policy:
+        p.error('--transport none requires a self-contained --policy')
+    if args.transport in ('codex', 'claude', 'gemini') and args.account_home is None:
         p.error(f'--account-home is required for --transport {args.transport}')
+    if args.transport == 'gemini':
+        from .campaign_runner import check_gemini_args
+        check_gemini_args(p, args)
     knobs = knobs_for(args.family, parse_knobs(args.knob, args.family))
     tag = '-'.join(f'{k}{v}' for k, v in sorted(knobs.items()))
-    client, memory, results = client_for(args), '', []
-    for instance in args.instances:
+    try:
+        client = client_for(args)
+    except (ValueError, RuntimeError) as error:
+        if args.transport != 'gemini':
+            raise
+        p.error(f'Gemini preflight failed: {error}')
+
+    # Instantiate once when carrying memory across instances for external memory or custom policies.
+    memory_method_arg = args.memory_method
+    policy_arg = args.policy
+    if args.carry_memory and policy_arg is None and memory_method_arg not in (None, 'none'):
+        memory_method_arg, _ = build_memory_adapter(
+            memory_method_arg, config=args.memory_config, client=client, model=args.model, effort=args.effort,
+        )
+    elif args.carry_memory and policy_arg is not None:
+        sample_env = make_env(args.family, args.instances[0], knobs, args.control)
+        try:
+            policy_arg, _ = build_custom_policy(
+                policy_arg, action_space=sample_env.action_space, config=args.memory_config, client=client,
+                model=args.model, effort=args.effort, max_calls=args.max_calls,
+                history_steps=args.history_steps,
+            )
+        finally:
+            sample_env.close()
+
+    results = []
+    for idx, instance in enumerate(args.instances):
         name = f"{args.family}-{tag}{'-control' if args.control else ''}-i{instance}"
-        summary = run(args.family, instance, args.output / name, client, knobs=knobs, control=args.control,
-                      model=args.model, effort=args.effort, transport=args.transport, max_calls=args.max_calls,
-                      memory_chars=args.memory_chars, memory=memory if args.carry_memory else '')
-        memory = summary['final_memory']
-        results.append(dict(episode=name, score=summary['score'], stop_reason=summary['stop_reason'],
-                            delay=summary['probe']['delay'], decisions=summary['model_decisions']))
+        summary = run(
+            args.family, instance, args.output / name, client,
+            knobs=knobs, control=args.control, model=args.model, effort=args.effort,
+            transport=args.transport, max_calls=args.max_calls,
+            history_steps=args.history_steps,
+            memory_method=memory_method_arg, memory_config=args.memory_config, policy=policy_arg,
+            carry_memory=args.carry_memory, episode_index=idx,
+        )
+        results.append(dict(
+            episode=name, memory_method=summary['memory_method'], control=args.control,
+            score=summary['score'], validity=summary['probe'].get('validity'),
+            stop_reason=summary['stop_reason'], delay=summary['probe']['delay'],
+            decisions=summary['model_decisions'], memory_stats=summary['memory_stats'],
+        ))
         print(json.dumps(results[-1]), flush=True)
     save(args.output / f'results-{args.family}-{tag}.json', results)
 

@@ -9,7 +9,7 @@ from owb.bench.baselines import lemon_tart_model as ltm
 
 def good(**over):
     payload = dict(arm_move=[0.5, 0, -0.2], arm_rotate=[0, 0, 0], torso=0.0, base=[0, 0, 0],
-                   gripper="open", repeat=3, memory="note")
+                   gripper="open", repeat=3)
     payload.update(over)
     return payload
 
@@ -21,7 +21,7 @@ def test_decode_accepts_valid_action():
 
 @pytest.mark.parametrize("bad", [
     dict(arm_move=[2, 0, 0]), dict(arm_move=[0, 0]), dict(torso=float("nan")), dict(gripper="grasp"),
-    dict(repeat=0), dict(repeat=ltm.MAX_REPEAT + 1), dict(repeat=2.0), dict(memory="x" * 7000),
+    dict(repeat=0), dict(repeat=ltm.MAX_REPEAT + 1), dict(repeat=2.0), dict(memory="smuggled"),
     dict(arm_move=[True, 0, 0]),
 ])
 def test_decode_rejects_invalid_actions(bad):
@@ -67,7 +67,7 @@ class FakeClient:
         n = len(self.requests)
         # drive the base and the torso too: robosuite edits the action array in place, and a
         # log written after env.step only diverged once the base moved
-        payload = good(gripper="close" if n == 2 else "open", repeat=2, memory=f"decision {n}",
+        payload = good(gripper="close" if n == 2 else "open", repeat=2,
                        base=[-0.6, 0, 0.6] if n == 1 else [0, 0, 0], torso=0.5 if n == 1 else 0.0)
         usage = SimpleNamespace(input_tokens=1, output_tokens=1, model_dump=lambda: {})
         return SimpleNamespace(id=f"fake-{n}", model=request["model"], status="completed",
@@ -96,7 +96,7 @@ def test_short_episode_replays(tmp_path):
 
 def test_skill_decode_and_schema():
     from owb.bench.baselines import lemon_tart_skills as lts
-    payload = dict(skill="open", target=12, destination=0, direction="none", memory="m")
+    payload = dict(skill="open", target=12, destination=0, direction="none")
     action, repeat = lts.decode(payload)
     assert repeat == 1 and action == dict(skill="open", target=12, destination=0, direction="none")
     assert set(lts.schema()["required"]) == set(payload)
@@ -121,7 +121,6 @@ class FakeSkillClient(FakeClient):
         payload = [dict(skill="rotate", target=0, destination=0, direction="left"),
                    dict(skill="open", target=1, destination=0, direction="none"),
                    dict(skill="wait", target=0, destination=0, direction="none")][(n - 1) % 3]
-        payload["memory"] = f"decision {n}"
         usage = SimpleNamespace(input_tokens=1, output_tokens=1, model_dump=lambda: {})
         return SimpleNamespace(id=f"fake-{n}", model=request["model"], status="completed",
                                output_text=json.dumps(payload), usage=usage)

@@ -122,26 +122,27 @@ def test_control_posts_the_needed_information_at_the_test_site(family):
 
 
 class FakeResponses:
-    """A scripted stand-in for the model transport: it remembers the dispatch board
-    code in its memory note and keys it in on its turn."""
+    """A scripted stand-in for the model transport: solves the working probe
+    using the code supplied in recent_history (or external memory)."""
 
     def __init__(self):
         self.calls = 0
+        self.code = []
+        self.done = 0
 
     def create(self, **request):
         self.calls += 1
         payload = json.loads(request['input'][0]['content'][0]['text'])
-        text, memory = payload['observation']['text'], payload['memory']
+        text = payload['observation']['text']
         if (m := re.search(r'keypad code is ([\d ]+)\.', text)):
-            memory = 'code ' + m.group(1)
+            self.code = m.group(1).split()
         action = dict(move=[0, 0], look=[0, 0], vector=[0, 0, 0], buttons=[], command='none', target=0, slot=0,
-                      ingredients=[0, 0, 0, 0, 0], repeat=1, memory=memory)
+                      ingredients=[0, 0, 0, 0, 0], repeat=1)
         if 'Your turn:' in text:
-            digits = memory.split('code ')[1].split('|')[0].split()
             keys = {label[4:]: tid for tid, label in nearby(text).items() if label.startswith('key ')}
-            done = memory.count('|')
-            if done < len(digits):
-                action.update(command='operate', target=keys[digits[done]], memory=memory + '|')
+            if self.done < len(self.code):
+                action.update(command='operate', target=keys[self.code[self.done]])
+                self.done += 1
         return SimpleNamespace(id=f'r{self.calls}', model='fake', status='completed', usage=None,
                                output_text=json.dumps(action))
 

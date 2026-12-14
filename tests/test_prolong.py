@@ -11,7 +11,7 @@ import pytest
 from owb.bench.baselines.prolong import (AgentResult, MirroredCredential, ProLongError, ProLongPolicy, Sandbox,
                                         _interface)
 from owb.bench.baselines.skylands_model import SkylandsModelPolicy
-from owb.bench.baselines.wildlands_model import WildlandsModelPolicy
+from owb.bench.baselines.wildlands_model import WildlandsPolicy
 from owb.env.wildlands_reference import WildlandsReferenceEnv
 from owb.scripts.prolong_model import run
 from owb.scripts.wildlands_model import WILDLANDS
@@ -51,7 +51,7 @@ def no_render(monkeypatch):
 
 
 def make_policy(tmp_path, turns, **kwargs):
-    return ProLongPolicy(WildlandsModelPolicy(None), FakeBackend(turns), tmp_path / "p",
+    return ProLongPolicy(WildlandsPolicy(None), FakeBackend(turns), tmp_path / "p",
                          mission="Repair the intake.", **kwargs)
 
 
@@ -86,8 +86,8 @@ def test_action_cap_truncates(tmp_path):
 
 
 def test_prompt_reuses_course_interface_without_memory_protocol():
-    for guide in (WildlandsModelPolicy.guide, SkylandsModelPolicy.guide):
-        text = _interface(guide)
+    for policy_cls in (WildlandsPolicy, SkylandsModelPolicy):
+        text = _interface(policy_cls)
         assert "memory note" not in text and "supplied schema" not in text
         assert "repeat is 1..30" in text
 
