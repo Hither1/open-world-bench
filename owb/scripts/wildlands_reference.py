@@ -19,7 +19,8 @@ ROOT=Path(__file__).resolve().parents[2]
 SOURCES=('owb/env/wildlands_reference.py','owb/bench/baselines/wildlands_reference.py','owb/core/working_memory.py',
          'owb/scripts/wildlands_reference.py','owb/env/wildlands.py','owb/physics/character.py',
          'owb/physics/bodies.py','owb/physics/elements.py','owb/render/scene_export.py',
-         'owb/render/blender_scene.py','owb/render/dressing.py','owb/render/presentation.py','owb/render/video.py',
+         'owb/render/blender_scene.py','owb/render/dressing.py','owb/render/wildlands_assets.py',
+         'owb/render/fixtures.py','owb/render/presentation.py','owb/render/video.py',
          'owb/render/cycles_batch.py','owb/render/blender_batch.py',
          'owb/world/organic.py','owb/world/fauna.py','owb/entities/npc.py','owb/entities/agent.py',
          'owb/sim/riding.py','owb/sim/orchard.py','owb/render/creatures.py','owb/sim/survival.py','owb/world/relief.py')
@@ -30,7 +31,12 @@ LIMITATIONS=[
  'Thermal flights use native jump/glide physics with authored shaft updraft fields and measured service-deck landings.',
  'Flow and cooling are discrete authored networks, not a general fluid solver.',
  'Training procedures are readable local instructions plus observable practice, not a separately animated teacher.',
- 'Role mappings, material/shape transfer variants, regional temperature exposure, and learning-from-memory ablations remain incomplete.',
+ 'Training workshops withhold all procedural recipes and symbol-to-role tables; agents must discover all 5 roles per '
+ 'device family, 5 alloy slab masses (iron/copper/lead/tin/bronze), and 2x2 conditional operating laws through '
+ 'physical experimentation. Delayed transfer fixtures shuffle post positions, take load scales offline, defer fault '
+ 'verification until final engagement, enforce alloy corrosion rules on equal-sum wet lifts, weather-conditioned '
+ 'flue damping and soot purging, pressurized double-equalization, 2-hop semantic ledgers, superseding dispatches, '
+ 'decoy caches, 3/4-symbol cross-family interlocks (with retrospective station-order recall), and transformed WM probes.',
  'Repair parts use a separate persistent satchel; ordinary food uses native inventory and cooking.',
  'The road and bridge really change voxel collision; no controller teleportation or direct completion edits.',
  'Working-memory probes WM-WA07, WM-WB11 and WM-WB15 are physical requirements of A07, B11 and B15; '
@@ -40,9 +46,9 @@ LIMITATIONS=[
 # Working-memory cues, parsed from the observation text right after inspecting a
 # source (the environment shows a cue only within reach, for at most five seconds).
 CUES={
-    'WM-WA07':(r'locker code is ((?:\d ){3}\d)',lambda g: tuple(g[0].split())),
-    'WM-WB11':(r'pump coupling in bay (\d+); engine coupling in bay (\d+)',lambda g: (int(g[0]),int(g[1]))),
-    'WM-WB15':(r'red (\d+), yellow (\d+), blue (\d+) degrees',lambda g: dict(zip(('red','yellow','blue'),g))),
+    'WM-WA07':(r'locker code is ((?:\d ){4}\d)',lambda g: tuple(reversed(g[0].split()))),
+    'WM-WB11':(r'pump coupling in bay (\d+); engine coupling in bay (\d+); seal kit in bay (\d+)',lambda g: (int(g[0]),int(g[1]),int(g[2]))),
+    'WM-WB15':(r'red (\d+), yellow (\d+), blue (\d+) degrees; wind-gust trim: ([+-]\d+) degrees',lambda g: (dict(zip(('red','yellow','blue'),g[:3])),int(g[3]))),
 }
 
 
@@ -121,8 +127,9 @@ class WorkingMemoryReferencePolicy(WildlandsReferencePolicy):
         e=self.env; p=e.wm[probe]; held=self.wm_memory[probe]
         if probe=='WM-WB15':
             # Blade j+1's colour tag is listed beside the dial ("blade 2 red tag").
+            base_map,shift=held
             tags=[e.targets[m.targets[f'blade{j+1}']]['symbol'].split()[2] for j in range(3)]
-            sequence=[held[c] for c in tags]
+            sequence=[str(int(base_map[c])+shift) for c in tags]
         else: sequence=list(held)
         return self.at_target(m.targets[f'{prefix}{sequence[len(p.buffer)]}'],'operate')
 
@@ -245,10 +252,11 @@ def font(size,bold=False):
 
 
 class Overlay:
-    def __init__(self,task,samples=48,threads=8,route=None):
+    def __init__(self,task,samples=48,threads=8,route=None,checkpoints=False):
         self.renderer=CyclesBatchRenderer(width=960,height=540,samples=samples,threads=threads)
         self.route=route   # owb.render.route_map.RouteMap of this trace, drawn under the status lines
-        self.task=task; self.fonts={n:font(n) for n in (14,16,18,20,24)}; self.title=font(26,True)
+        self.task=task; self.checkpoints=checkpoints
+        self.fonts={n:font(n) for n in (14,16,18,20,24)}; self.title=font(26,True)
 
     def submit(self,env,row):
         """Export this state for Cycles and capture the caption panel; does not wait for the render."""
@@ -277,7 +285,7 @@ class Overlay:
                   f'Monsters out: {out} / {dens}',
                   f'Riding: {ride["gait"]}, {ride["distance"]:.0f} m'+(' (mounted)' if ride['mounted'] else ''),
                   '', 'MECHANISM']
-        if m.kind=='balance': lines += [f'Load: {s["load"]:.0f} kg',f'Target: {s["count"]*320} kg',f'Brake held: {s["braked"]}',f'Released: {s["released"]}',f'Stable: {s["stable"]:.1f} s']
+        if m.kind=='balance': lines += [f'Load: {s["load"]:.0f} kg',f'Target: {s["target_mass"]} kg',f'Brake held: {s["braked"]}',f'Released: {s["released"]}',f'Stable: {s["stable"]:.1f} s']
         elif m.kind=='thermal': lines += [f'Draft open: {s["vent"]}',f'Heat source: {s["heat"]}',f'Launch safe: {s["safe"]}',f'Updraft used: {s["updraft_seen"]}',f'Deck reached: {s["landed"]}']
         elif m.kind in ('flow','cool','prepare'): lines += [f'Inlet: {"OPEN" if s["inlet"] else "CLOSED"}',f'Outlets: '+''.join('O' if v else '-' for v in s['outlets']),f'Stable: {s["stable"]:.1f} s',f'Temperature: {s["temperature"]:.0f} C']
         elif m.kind=='calibrate': lines += [f'Parts installed: {s["installed"]}',f'Mark selected: {s["selected"]}',f'Stable: {s["elapsed"]:.1f} s']
@@ -298,7 +306,9 @@ class Overlay:
         caption=panel['caption']
         d.rectangle((16,646,1263,688),fill=(32,66,73))
         d.text((29,655),caption[:105],font=self.fonts[20],fill=(247,237,211))
-        d.text((22,698),'Selected simulator states; held for reading | Compact oracle course | Complete actions supplied for replay',font=self.fonts[14],fill=(159,188,183))
+        footer=('Selected simulator states; held for reading' if self.checkpoints
+                else 'Continuous action replay; key actions briefly held')
+        d.text((22,698),f'{footer} | Compact oracle course | Complete actions supplied for replay',font=self.fonts[14],fill=(159,188,183))
         return np.asarray(image)
 
     def close(self): self.renderer.close()
@@ -372,7 +382,7 @@ def render_chunk(directory,cache,first,last,*,stride=12,fps=10,samples=48,thread
     folder=cache/f'{directory.name}-{first:02}-{last:02}'
     folder.mkdir(parents=True,exist_ok=True)
     from owb.scripts.route_maps import route_map_for
-    overlay=Overlay(manifest['task'],samples,threads,route_map_for('wildlands',directory)[0]); entries=[]; previous=None
+    overlay=Overlay(manifest['task'],samples,threads,route_map_for('wildlands',directory)[0],checkpoints=checkpoints); entries=[]; previous=None
     selected=checkpoint_steps(rows) if checkpoints else None
     contract=dict(first=first,last=last,fps=fps,stride=stride,checkpoints=checkpoints,
                   presentation=overlay.renderer.metadata,trace_sha256=manifest['actions_sha256'],

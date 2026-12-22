@@ -24,6 +24,7 @@ no answer is scored here.
 """
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from .policy import Method, Step, Task
@@ -47,7 +48,9 @@ class AMem(Method):
     def context(self, task: Task, sensors: dict[str, Any]) -> tuple[str, str]:
         if not self.agent.memory_system.memories:
             return "", ""
-        question = f"{task.query()}\nObservation: {sensors.get('text', '')}"
+        raw_text = sensors.get("text", "")
+        obs_text = json.dumps(raw_text, allow_nan=False) if isinstance(raw_text, dict) else str(raw_text)
+        question = f"{task.query()}\nObservation: {obs_text}"
         self.llm_label("keywords")
         self.last_keywords = self.agent.generate_query_llm(question)
         context = self.agent.retrieve_memory(self.last_keywords, k=RETRIEVE_K)

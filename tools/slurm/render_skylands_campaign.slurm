@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #SBATCH --job-name=owb-skylands-full-cycles
 #SBATCH --partition=gpu
+#SBATCH --constraint=avx512  # replay digests differ on non-AVX-512 CPUs (AMD Milan)
 #SBATCH --gres=gpu:nvidia_a100-sxm4-80gb:1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=64G

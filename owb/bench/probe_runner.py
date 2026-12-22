@@ -1,4 +1,4 @@
-"""Run a model or pluggable memory method on tier-2 memory probes (docs/memory-dimensions.md).
+"""Run a model, published memory baseline, or pluggable memory method on tier-2 probes (docs/memory-dimensions.md).
 
 The default decision protocol is the memory-free Wildlands acting model (one image,
 allowlisted sensors, and six steps of recent history per decision). During a guided
@@ -12,17 +12,18 @@ Examples::
     python -B -m owb.bench.probe_runner --family spatial --knob route=5 --instances 0 1 2 \\
         --memory-method none --transport codex --account-home ~/.codex-eval --output runs/probes-none
 
-    # Pluggable external memory adapter (e.g. Mem0 / A-Mem / ACE / ReasoningBank / custom spatial store)
+    # Published memory baseline from owb.bench.baselines.memory (dc, ace, rbank, amem, mem0, sash, mirix)
+    python -B -m owb.bench.probe_runner --family episodic --knob delay=8 --instances 0 1 2 \\
+        --memory-method rbank --carry-memory \\
+        --transport codex --account-home ~/.codex-eval --output runs/probes-rbank-carry
+
+    # Pluggable external memory adapter (custom ProbeMemory)
     python -B -m owb.bench.probe_runner --family spatial --knob route=5 --instances 0 1 2 \\
         --memory-method examples.probe_memory:SpatialPlaceMemory --memory-config '{"max_entries": 64}' \\
         --transport codex --account-home ~/.codex-eval --output runs/probes-spatial-mem
 
-    # Persistent-memory protocol across episodes (external memory or custom policies)
-    python -B -m owb.bench.probe_runner --family semantic --knob exposures=0 --instances 0 1 2 \\
-        --memory-method mypkg.mem:Adapter --carry-memory --output runs/probes-carry
-
     # Compare replay-verified probe runs across memory methods
-    python -B -m owb.bench.probe_runner --report runs/probes-none runs/probes-spatial-mem
+    python -B -m owb.bench.probe_runner --report runs/probes-none runs/probes-rbank-carry
 """
 from __future__ import annotations
 
@@ -35,6 +36,12 @@ import time
 
 from ..env.wildlands_probes import WildlandsProbeEnv
 from ..env.wildlands_reference import COMMANDS, plain
+from .baselines.memory.probe import (
+    MethodProbePolicy,
+    MethodSession,
+    PROBE_BASELINE_METHODS,
+    is_baseline_method,
+)
 from .baselines.wildlands_model import describe
 from .probe_memory import (
     ExternalMemoryProbePolicy,
@@ -135,7 +142,9 @@ def verify(directory):
 
 
 def _build_policy(env, client, *, model, effort, max_calls, history_steps,
-                  memory_method, memory_config, policy):
+                  memory_method, memory_config, policy, directory=None,
+                  transport='codex', account_home=None, codex_executable='codex',
+                  memory_effort=None, timeout=1800.0, task_steps=None, chat=None):
     if policy is not None and memory_method is not None:
         raise ValueError('Specify either memory_method or policy, not both')
     parsed_cfg = load_config(memory_config)
@@ -145,13 +154,40 @@ def _build_policy(env, client, *, model, effort, max_calls, history_steps,
             model=model, effort=effort, max_calls=max_calls, history_steps=history_steps,
         )
         policy_label = policy if isinstance(policy, str) else getattr(agent_policy, 'policy_name', type(agent_policy).__qualname__)
-        return agent_policy, None, policy_label, parsed_cfg, source
+        return agent_policy, None, policy_label, parsed_cfg, source, None
     method = 'none' if memory_method is None else memory_method
     if method == 'none':
         agent_policy = NoMemoryProbePolicy(
             client, model=model, effort=effort, history_steps=history_steps, max_calls=max_calls,
         )
-        return agent_policy, 'none', 'wildlands_no_memory', parsed_cfg, None
+        return agent_policy, 'none', 'wildlands_no_memory', parsed_cfg, None, None
+    if isinstance(method, MethodProbePolicy):
+        return method, method.method.name, 'wildlands_baseline_memory', parsed_cfg, method.session.provenance, None
+    if isinstance(method, MethodSession):
+        agent_policy = MethodProbePolicy(
+            client, method, model=model, effort=effort, history_steps=history_steps, max_calls=max_calls,
+        )
+        return agent_policy, method.name, 'wildlands_baseline_memory', parsed_cfg, method.provenance, None
+    if is_baseline_method(method):
+        out_dir = Path(directory) / 'baseline' if directory is not None else Path('baseline')
+        steps_override = task_steps if task_steps is not None else parsed_cfg.get('task_steps')
+        session = MethodSession(
+            method,
+            model=model,
+            out_dir=out_dir,
+            chat=chat,
+            task_steps=steps_override,
+            transport=transport,
+            client=client,
+            account_home=account_home,
+            codex_executable=codex_executable,
+            memory_effort=memory_effort or effort,
+            timeout=timeout,
+        ).open()
+        agent_policy = MethodProbePolicy(
+            client, session, model=model, effort=effort, history_steps=history_steps, max_calls=max_calls,
+        )
+        return agent_policy, session.name, 'wildlands_baseline_memory', parsed_cfg, session.provenance, session
     adapter, source = build_memory_adapter(
         method, config=parsed_cfg, client=client, model=model, effort=effort,
     )
@@ -159,12 +195,14 @@ def _build_policy(env, client, *, model, effort, max_calls, history_steps,
         client, adapter, model=model, effort=effort, history_steps=history_steps, max_calls=max_calls,
     )
     method_label = method if isinstance(method, str) else getattr(adapter, 'name', type(adapter).__qualname__)
-    return agent_policy, method_label, 'wildlands_external_memory', parsed_cfg, source
+    return agent_policy, method_label, 'wildlands_external_memory', parsed_cfg, source, None
 
 
 def run(family, instance, directory, client, *, knobs=None, control=False, model='gpt-6.1-sol', effort='medium',
         transport='codex', max_calls=300, history_steps=RECENT_WINDOW, wall_seconds=3600,
-        memory_method=None, memory_config=None, policy=None, carry_memory=False, episode_index=0):
+        memory_method=None, memory_config=None, policy=None, carry_memory=False, episode_index=0,
+        account_home=None, codex_executable='codex', memory_effort=None, timeout=1800.0,
+        task_steps=None, chat=None):
     from PIL import Image
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=False)
@@ -173,11 +211,18 @@ def run(family, instance, directory, client, *, knobs=None, control=False, model
     knobs = knobs_for(family, knobs)
     env = make_env(family, instance, knobs, control)
     obs, _ = env.reset(seed=instance)
-    agent_policy, method_label, policy_label, parsed_cfg, memory_source = _build_policy(
-        env, client, model=model, effort=effort, max_calls=max_calls,
-        history_steps=history_steps, memory_method=memory_method,
-        memory_config=memory_config, policy=policy,
-    )
+    owned_session = None
+    try:
+        agent_policy, method_label, policy_label, parsed_cfg, memory_source, owned_session = _build_policy(
+            env, client, model=model, effort=effort, max_calls=max_calls,
+            history_steps=history_steps, memory_method=memory_method,
+            memory_config=memory_config, policy=policy, directory=directory,
+            transport=transport, account_home=account_home, codex_executable=codex_executable,
+            memory_effort=memory_effort, timeout=timeout, task_steps=task_steps, chat=chat,
+        )
+    except Exception:
+        env.close()
+        raise
     episode_meta = dict(
         family=family,
         dimension=FAMILIES[family].dimension,
@@ -193,7 +238,8 @@ def run(family, instance, directory, client, *, knobs=None, control=False, model
         call_hook(agent_policy.on_episode_start, episode_meta, carry_memory=bool(carry_memory and episode_index > 0))
     config = dict(
         tier=2, world='wildlands', family=family, dimension=FAMILIES[family].dimension, knobs=knobs,
-        control=control, instance=instance, world_seed=env.world_seed, model=model, transport=transport,
+        control=control, instance=instance, episode_index=int(episode_index),
+        world_seed=env.world_seed, model=model, transport=transport,
         reasoning_effort=effort, max_model_decisions=max_calls,
         memory_method=method_label, memory_config=parsed_cfg or None, memory_source=memory_source,
         policy=policy_label, history_steps=int(history_steps),
@@ -292,7 +338,8 @@ def run(family, instance, directory, client, *, knobs=None, control=False, model
                      if callable(getattr(agent_policy, 'memory_snapshot', None))
                      else getattr(agent_policy, 'memory', ''))
         summary = dict(
-            family=family, instance=instance, memory_method=method_label, policy=policy_label,
+            family=family, instance=instance, episode_index=int(episode_index),
+            memory_method=method_label, policy=policy_label,
             stop_reason=reason, failure=failure, probe=probe, score=probe.get('score'),
             model_decisions=episode_decisions,
             input_tokens=int(getattr(agent_policy, 'input_tokens', 0)) - start_input_tokens,
@@ -303,6 +350,8 @@ def run(family, instance, directory, client, *, knobs=None, control=False, model
             final_memory=final_mem, elapsed_wall_seconds=time.monotonic() - started,
         )
         save(directory / 'summary.json', summary)
+        if owned_session is not None:
+            owned_session.close()
         env.close()
     verify(directory)
     return summary
@@ -313,7 +362,11 @@ def client_for(args):
         return None
     if args.transport == 'codex':
         from .baselines.codex_policy import CodexClient
-        return CodexClient(args.account_home, executable=args.codex_executable, timeout=args.timeout)
+        client = CodexClient(args.account_home, executable=args.codex_executable, timeout=args.timeout)
+        if args.memory_method == 'sash':
+            from .baselines.memory.shim import MultiImageClient
+            return MultiImageClient(client)
+        return client
     if args.transport == 'claude':
         from .baselines.claude_policy import ClaudeClient
         return ClaudeClient(args.account_home, executable=args.claude_executable, timeout=args.timeout)
@@ -356,9 +409,14 @@ def main():
                    help='Recent observations kept verbatim in the prompt (default 6, matching RECENT_WINDOW)')
     p.add_argument('--memory-method', default=None,
                    help="Memory method: 'none' (default, no persistent memory), "
+                        f"a published baseline ({', '.join(PROBE_BASELINE_METHODS)}), "
                         "or 'module:Factory' returning a ProbeMemory adapter")
     p.add_argument('--memory-config',
                    help='Optional JSON object or path to JSON file passed to an external --memory-method or --policy')
+    p.add_argument('--memory-effort', choices=('low', 'medium', 'high', 'xhigh', 'max'), default=None,
+                   help='Reasoning effort for a published memory baseline\'s own LLM calls (default: --effort)')
+    p.add_argument('--task-steps', type=int, default=None,
+                   help='Override per-task step limit for published memory baselines (dc, rbank, mirix)')
     p.add_argument('--policy',
                    help="Optional 'module:Factory' replacing the full decision policy (mutually exclusive with --memory-method)")
     p.add_argument('--timeout', type=float, default=90)
@@ -389,13 +447,38 @@ def main():
             raise
         p.error(f'Gemini preflight failed: {error}')
 
-    # Instantiate once when carrying memory across instances for external memory or custom policies.
+    # Instantiate once when carrying memory across instances for baselines, external memory, or custom policies.
     memory_method_arg = args.memory_method
     policy_arg = args.policy
+    carried_session = None
+    parsed_cfg = load_config(args.memory_config)
     if args.carry_memory and policy_arg is None and memory_method_arg not in (None, 'none'):
-        memory_method_arg, _ = build_memory_adapter(
-            memory_method_arg, config=args.memory_config, client=client, model=args.model, effort=args.effort,
-        )
+        if is_baseline_method(memory_method_arg):
+            steps_override = args.task_steps if args.task_steps is not None else parsed_cfg.get('task_steps')
+            carried_session = MethodSession(
+                memory_method_arg,
+                model=args.model,
+                out_dir=args.output / f'baseline-{memory_method_arg}-{args.family}-{tag}',
+                task_steps=steps_override,
+                transport=args.transport,
+                client=client,
+                account_home=args.account_home,
+                codex_executable=args.codex_executable,
+                memory_effort=args.memory_effort or args.effort,
+                timeout=args.timeout,
+            ).open()
+            memory_method_arg = MethodProbePolicy(
+                client,
+                carried_session,
+                model=args.model,
+                effort=args.effort,
+                history_steps=args.history_steps,
+                max_calls=args.max_calls,
+            )
+        else:
+            memory_method_arg, _ = build_memory_adapter(
+                memory_method_arg, config=args.memory_config, client=client, model=args.model, effort=args.effort,
+            )
     elif args.carry_memory and policy_arg is not None:
         sample_env = make_env(args.family, args.instances[0], knobs, args.control)
         try:
@@ -408,23 +491,29 @@ def main():
             sample_env.close()
 
     results = []
-    for idx, instance in enumerate(args.instances):
-        name = f"{args.family}-{tag}{'-control' if args.control else ''}-i{instance}"
-        summary = run(
-            args.family, instance, args.output / name, client,
-            knobs=knobs, control=args.control, model=args.model, effort=args.effort,
-            transport=args.transport, max_calls=args.max_calls,
-            history_steps=args.history_steps,
-            memory_method=memory_method_arg, memory_config=args.memory_config, policy=policy_arg,
-            carry_memory=args.carry_memory, episode_index=idx,
-        )
-        results.append(dict(
-            episode=name, memory_method=summary['memory_method'], control=args.control,
-            score=summary['score'], validity=summary['probe'].get('validity'),
-            stop_reason=summary['stop_reason'], delay=summary['probe']['delay'],
-            decisions=summary['model_decisions'], memory_stats=summary['memory_stats'],
-        ))
-        print(json.dumps(results[-1]), flush=True)
+    try:
+        for idx, instance in enumerate(args.instances):
+            name = f"{args.family}-{tag}{'-control' if args.control else ''}-i{instance}"
+            summary = run(
+                args.family, instance, args.output / name, client,
+                knobs=knobs, control=args.control, model=args.model, effort=args.effort,
+                transport=args.transport, max_calls=args.max_calls,
+                history_steps=args.history_steps,
+                memory_method=memory_method_arg, memory_config=args.memory_config, policy=policy_arg,
+                carry_memory=args.carry_memory, episode_index=idx,
+                account_home=args.account_home, codex_executable=args.codex_executable,
+                memory_effort=args.memory_effort, timeout=args.timeout, task_steps=args.task_steps,
+            )
+            results.append(dict(
+                episode=name, episode_index=idx, memory_method=summary['memory_method'], control=args.control,
+                score=summary['score'], validity=summary['probe'].get('validity'),
+                stop_reason=summary['stop_reason'], delay=summary['probe']['delay'],
+                decisions=summary['model_decisions'], memory_stats=summary['memory_stats'],
+            ))
+            print(json.dumps(results[-1]), flush=True)
+    finally:
+        if carried_session is not None:
+            carried_session.close()
     save(args.output / f'results-{args.family}-{tag}.json', results)
 
 

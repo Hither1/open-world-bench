@@ -265,7 +265,8 @@ class CodexChat:
     """`complete(messages, response_format) -> (text, usage)` through `codex exec`."""
 
     def __init__(self, account_home: str | Path, *, model: str, effort: str,
-                 executable: str = "codex", timeout: float = 1800.0) -> None:
+                 executable: str = "codex", timeout: float = 1800.0,
+                 retries: Path | None = None) -> None:
         import shutil
         self.account_home = Path(account_home).expanduser().resolve()
         if not (self.account_home / "auth.json").is_file():
@@ -275,7 +276,7 @@ class CodexChat:
             raise ValueError(f"Codex executable not found: {executable}")
         self.executable = str(Path(exe).resolve())
         self.model, self.effort, self.timeout = model, effort, timeout
-        self.retry_log: Path | None = None
+        self.retry_log: Path | None = Path(retries) if retries is not None else None
 
     def complete(self, messages: list[dict[str, Any]],
                  response_format: dict[str, Any] | None = None) -> tuple[str, dict[str, int]]:

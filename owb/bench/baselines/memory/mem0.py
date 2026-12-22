@@ -23,6 +23,7 @@ current observation text, the message the README searches with. Telemetry is off
 """
 from __future__ import annotations
 
+import json
 import os
 from typing import Any
 
@@ -61,7 +62,9 @@ class Mem0(Method):
 
     def context(self, task: Task, sensors: dict[str, Any]) -> tuple[str, str]:
         self.llm_label("search")
-        hits = self.memory.search(query=str(sensors.get("text", "")), filters={"user_id": USER},
+        raw_text = sensors.get("text", "")
+        query = json.dumps(raw_text, allow_nan=False) if isinstance(raw_text, dict) else str(raw_text)
+        hits = self.memory.search(query=query, filters={"user_id": USER},
                                   top_k=TOP_K)
         self.last_hits = [h["memory"] for h in (hits or {}).get("results", [])]
         if not self.last_hits:

@@ -381,18 +381,28 @@ def _ground_detail(nodes, links, base, bump_normal, shader, image):
         node.inputs["Randomness"].default_value = .8
         links.new(coordinates.outputs["Object"], node.inputs["Vector"])
     shade = nodes.new("ShaderNodeSeparateColor"); links.new(cells.outputs["Color"], shade.inputs["Color"])
+    mode = STYLE.get("mode") if STYLE is not None else None
     stone_tone = nodes.new("ShaderNodeValToRGB")
-    stone_tone.color_ramp.elements[0].color = (*linear(np.array((.36, .34, .30))), 1)
-    stone_tone.color_ramp.elements[1].color = (*linear(np.array((.50, .47, .41))), 1)
+    if mode == "genshin":
+        stone_tone.color_ramp.elements[0].color = (*linear(np.array((.58, .55, .49))), 1)
+        stone_tone.color_ramp.elements[1].color = (*linear(np.array((.76, .73, .65))), 1)
+    elif mode == "botw":
+        stone_tone.color_ramp.elements[0].color = (*linear(np.array((.49, .47, .41))), 1)
+        stone_tone.color_ramp.elements[1].color = (*linear(np.array((.67, .64, .56))), 1)
+    else:
+        stone_tone.color_ramp.elements[0].color = (*linear(np.array((.36, .34, .30))), 1)
+        stone_tone.color_ramp.elements[1].color = (*linear(np.array((.50, .47, .41))), 1)
     links.new(shade.outputs[0], stone_tone.inputs["Fac"])
-    grime = nodes.new("ShaderNodeMixRGB"); grime.blend_type = "MULTIPLY"; grime.inputs[0].default_value = .55
-    links.new(stone_tone.outputs["Color"], grime.inputs[1]); links.new(tone((.62, .62, .58), (1, 1, 1)), grime.inputs[2])
+    grime = nodes.new("ShaderNodeMixRGB"); grime.blend_type = "MULTIPLY"
+    grime.inputs[0].default_value = .30 if mode == "genshin" else (.36 if mode == "botw" else .55)
+    links.new(stone_tone.outputs["Color"], grime.inputs[1]); links.new(tone((.68, .68, .64), (1, 1, 1)), grime.inputs[2])
     seam = nodes.new("ShaderNodeMapRange")
-    seam.inputs["From Min"].default_value = .012; seam.inputs["From Max"].default_value = .04
+    seam.inputs["From Min"].default_value = .010; seam.inputs["From Max"].default_value = .032
     links.new(joints.outputs["Distance"], seam.inputs["Value"])
     flag = nodes.new("ShaderNodeMixRGB")
     links.new(seam.outputs[0], flag.inputs[0])
-    flag.inputs[1].default_value = (*linear(np.array((.20, .24, .13))), 1)
+    seam_col = (.38, .40, .34) if mode == "genshin" else ((.28, .38, .18) if mode == "botw" else (.20, .24, .13))
+    flag.inputs[1].default_value = (*linear(np.array(seam_col)), 1)
     links.new(grime.outputs[0], flag.inputs[2])
     # The grass carpet uses this same world-space noise for its clumps; the
     # ground beneath a clump darkens with it so grass and soil read as one surface.
@@ -401,16 +411,28 @@ def _ground_detail(nodes, links, base, bump_normal, shader, image):
     links.new(coordinates.outputs["Object"], clumps.inputs["Vector"])
     under = nodes.new("ShaderNodeMapRange")
     under.inputs["From Min"].default_value = .45; under.inputs["From Max"].default_value = .7
-    under.inputs["To Max"].default_value = .55
+    under.inputs["To Max"].default_value = .28 if mode in ("genshin", "botw") else .55
     links.new(clumps.outputs["Fac"], under.inputs["Value"])
     shaded = nodes.new("ShaderNodeMixRGB"); shaded.blend_type = "MULTIPLY"
     links.new(under.outputs[0], shaded.inputs[0]); links.new(base, shaded.inputs[1])
-    shaded.inputs[2].default_value = (*linear(np.array((.62, .70, .50))), 1)
+    shaded.inputs[2].default_value = (*linear(np.array((.74, .82, .62) if mode in ("genshin", "botw") else (.62, .70, .50))), 1)
     color = shaded.outputs[0]
-    for factor, layer in ((rock, tone((.34, .33, .31), (.52, .51, .47))),
-                          (soil, tone((.24, .19, .13), (.37, .30, .21))),
-                          (path, tone((.38, .33, .24), (.52, .46, .34))),
-                          (paving, flag.outputs[0])):
+    if mode == "genshin":
+        layers = ((rock, tone((.46, .47, .50), (.66, .66, .64))),
+                  (soil, tone((.42, .34, .24), (.58, .48, .35))),
+                  (path, tone((.62, .52, .36), (.78, .68, .50))),
+                  (paving, flag.outputs[0]))
+    elif mode == "botw":
+        layers = ((rock, tone((.44, .43, .40), (.62, .60, .55))),
+                  (soil, tone((.38, .31, .21), (.52, .43, .30))),
+                  (path, tone((.52, .45, .31), (.68, .59, .42))),
+                  (paving, flag.outputs[0]))
+    else:
+        layers = ((rock, tone((.34, .33, .31), (.52, .51, .47))),
+                  (soil, tone((.24, .19, .13), (.37, .30, .21))),
+                  (path, tone((.38, .33, .24), (.52, .46, .34))),
+                  (paving, flag.outputs[0]))
+    for factor, layer in layers:
         mix = nodes.new("ShaderNodeMixRGB")
         links.new(factor, mix.inputs[0]); links.new(color, mix.inputs[1]); links.new(layer, mix.inputs[2])
         color = mix.outputs[0]
@@ -433,6 +455,7 @@ def _ground_detail(nodes, links, base, bump_normal, shader, image):
 # ---------------------------------------------------------------------------
 STYLE = None
 ANIME = dict(
+    mode="anime",
     view="Standard", look="None", exposure=0.0, sun_scale=0.72, sun_color=(1.0, 0.95, 0.84), sky_strength=1.0,
     zenith=(0.11, 0.36, 0.86), horizon=(0.66, 0.86, 0.98), toon=0.85, toon_size=0.55, toon_smooth=0.16,
     haze=dict(start=140.0, distance=1500.0, amount=0.8), haze_color=(0.66, 0.83, 0.97),
@@ -443,15 +466,47 @@ ANIME = dict(
     sand=(0.90, 0.84, 0.64),
     water=(0.06, 0.55, 0.70), clouds=0.5)
 
+# Vibrant painterly Genshin-inspired Cycles look: preserves biome vertex colors
+# (meadow, alpine snow, golden desert) and painted ground detail while bringing
+# sunlit azure skies, billowing cumulus clouds, warm sunlight, and soft toon fill.
+GENSHIN = dict(
+    mode="genshin",
+    view="AgX", look="AgX - Medium High Contrast", exposure=0.08,
+    sun_scale=1.05, sun_color=(1.0, 0.95, 0.84), sky_strength=0.96,
+    zenith=(0.13, 0.42, 0.88), mid_sky=(0.38, 0.69, 0.96), horizon=(0.76, 0.90, 0.98),
+    toon=0.34, toon_size=0.62, toon_smooth=0.28,
+    haze=dict(start=110.0, distance=1350.0, amount=0.78), haze_color=(0.72, 0.87, 0.98),
+    saturation=dict(terrain=1.12, foliage=1.20, cloth=1.18, stone=1.04, bark=1.10, metal=1.08, skin=1.06, surface=1.14),
+    value=dict(terrain=1.12, foliage=1.16, cloth=1.10, stone=1.16, bark=1.20, metal=1.12, skin=1.06, surface=1.10),
+    water=(0.09, 0.58, 0.74), clouds=0.52)
+
+# Painterly Breath of the Wild realism for Wildlands: preserves dynamic time-of-day
+# and weather (daylight azure, golden sunset, moonlit storm) while adding billowing
+# cumulus clouds, crisp cliff strata, sunlit meadows, and gentle painterly fill.
+BOTW = dict(
+    mode="botw",
+    view="AgX", look="AgX - Medium High Contrast", exposure=0.10,
+    sun_scale=1.12, sky_strength=0.88,
+    toon=0.22, toon_size=0.66, toon_smooth=0.32,
+    haze=dict(start=55.0, distance=560.0, amount=0.76),
+    saturation=dict(terrain=1.12, foliage=1.16, cloth=1.14, stone=1.05, bark=1.10, metal=1.06, skin=1.05, surface=1.10),
+    value=dict(terrain=1.10, foliage=1.14, cloth=1.08, stone=1.14, bark=1.16, metal=1.10, skin=1.05, surface=1.08),
+    water=(0.12, 0.60, 0.72), clouds=0.50)
+
 
 def style_settings(metadata):
     """Resolved style parameters, or None for the default look."""
     spec = metadata.get("style")
     if not spec:
         return None
-    if spec.get("name") != "anime":
-        raise ValueError(f"unknown presentation style: {spec.get('name')}")
-    return dict(ANIME, **{k: v for k, v in spec.items() if k != "name"})
+    name = spec.get("name")
+    if name == "anime":
+        return dict(ANIME, **{k: v for k, v in spec.items() if k != "name"})
+    if name == "genshin":
+        return dict(GENSHIN, **{k: v for k, v in spec.items() if k != "name"})
+    if name == "botw":
+        return dict(BOTW, **{k: v for k, v in spec.items() if k != "name"})
+    raise ValueError(f"unknown presentation style: {name}")
 
 
 def _rgb(nodes, color):
@@ -569,7 +624,10 @@ def _stylize(mat, kind, style, *, water=False, emission=False, terrain_color=Non
         for node in nodes:                       # foliage also feeds a translucent lobe
             if node.type == "BSDF_TRANSLUCENT":
                 links.new(source, node.inputs["Color"])
-    shader.inputs["Specular IOR Level"].default_value = .12 if kind == "metal" else .02
+    if STYLE is not None and STYLE.get("mode") in ("genshin", "botw"):
+        shader.inputs["Specular IOR Level"].default_value = .32 if kind == "metal" else .16
+    else:
+        shader.inputs["Specular IOR Level"].default_value = .12 if kind == "metal" else .02
     toon = nodes.new("ShaderNodeBsdfToon"); toon.component = "DIFFUSE"
     toon.inputs["Size"].default_value = style["toon_size"]; toon.inputs["Smooth"].default_value = style["toon_smooth"]
     links.new(source, toon.inputs["Color"])
@@ -577,10 +635,60 @@ def _stylize(mat, kind, style, *, water=False, emission=False, terrain_color=Non
         links.new(normal, toon.inputs["Normal"])
     def insert(nodes_, links_, socket):
         mix = nodes_.new("ShaderNodeMixShader")
-        mix.inputs[0].default_value = style["toon"] * (.55 if kind == "foliage" else 1.0)   # leaves keep soft light
+        weight = style["toon"] * (.55 if kind == "foliage" else (1.15 if kind in ("cloth", "skin") else 1.0))
+        mix.inputs[0].default_value = min(weight, 0.92)
         links_.new(socket, mix.inputs[1]); links_.new(toon.outputs[0], mix.inputs[2])
         return mix.outputs[0]
     _route_output(mat, insert)
+
+
+def _genshin_sky(nodes, links, background, style, sun_direction):
+    """Vibrant Genshin-inspired azure sky with sunlit cumulus clouds and warm solar glow."""
+    tex = nodes.new("ShaderNodeTexCoord")
+    separate = nodes.new("ShaderNodeSeparateXYZ"); links.new(tex.outputs["Generated"], separate.inputs["Vector"])
+    up = nodes.new("ShaderNodeMath"); up.operation = "ABSOLUTE"; links.new(separate.outputs["Z"], up.inputs[0])
+    ramp = nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.0
+    ramp.color_ramp.elements[0].color = (*linear(np.array(style["horizon"])), 1)
+    mid = ramp.color_ramp.elements.new(0.26)
+    mid.color = (*linear(np.array(style.get("mid_sky", (0.38, 0.69, 0.96)))), 1)
+    ramp.color_ramp.elements[2].position = 0.72
+    ramp.color_ramp.elements[2].color = (*linear(np.array(style["zenith"])), 1)
+    links.new(up.outputs[0], ramp.inputs["Fac"])
+    # Subtle warm sun halo in the sky dome.
+    sun_vec = np.asarray(sun_direction, float)
+    sun_vec = sun_vec / max(float(np.linalg.norm(sun_vec)), 1e-8)
+    dot = nodes.new("ShaderNodeVectorMath"); dot.operation = "DOT_PRODUCT"
+    links.new(tex.outputs["Generated"], dot.inputs[0])
+    dot.inputs[1].default_value = tuple(float(v) for v in sun_vec)
+    halo = _range(nodes, links, dot.outputs["Value"], 0.82, 0.996, 0.0, 0.42)
+    sky_base = _mix(nodes, links, halo, ramp.outputs["Color"], _rgb(nodes, (1.0, 0.95, 0.80)))
+    # Multi-layered painted cumulus clouds projected onto an overhead plane.
+    lift = nodes.new("ShaderNodeMath"); lift.operation = "ADD"
+    links.new(separate.outputs["Z"], lift.inputs[0]); lift.inputs[1].default_value = .19
+    plane = nodes.new("ShaderNodeVectorMath"); plane.operation = "DIVIDE"
+    links.new(tex.outputs["Generated"], plane.inputs[0])
+    spread = nodes.new("ShaderNodeCombineXYZ")
+    for k in range(3):
+        links.new(lift.outputs[0], spread.inputs[k])
+    links.new(spread.outputs[0], plane.inputs[1])
+    def density(offset, scale=1.35):
+        shift = nodes.new("ShaderNodeVectorMath"); shift.operation = "ADD"; shift.inputs[1].default_value = offset
+        links.new(plane.outputs["Vector"], shift.inputs[0])
+        return _noise(nodes, links, shift.outputs["Vector"], scale, 6)
+    main_cloud = _range(nodes, links, density((0.3, -0.2, 0.0), 1.35), 1.0 - style["clouds"] - .03, 1.0 - style["clouds"] + .10)
+    wisps = _range(nodes, links, density((2.1, 1.4, 0.0), 3.1), 0.56, 0.78, 0.0, 0.45)
+    cover = nodes.new("ShaderNodeMath"); cover.operation = "MAXIMUM"
+    links.new(main_cloud, cover.inputs[0]); links.new(wisps, cover.inputs[1])
+    toward_sun = (float(sun_vec[0]) * .14, float(sun_vec[1]) * .14, 0.0)
+    lit = _range(nodes, links, density((0.3 + toward_sun[0], -0.2 + toward_sun[1], 0.0), 1.35),
+                 1.0 - style["clouds"] - .07, 1.0 - style["clouds"] + .14)
+    shade = _mix(nodes, links, lit, _rgb(nodes, (1.0, .99, .95)), _rgb(nodes, (.68, .78, .94)))
+    above = nodes.new("ShaderNodeMath"); above.operation = "MULTIPLY"
+    links.new(cover.outputs[0], above.inputs[0])
+    links.new(_range(nodes, links, separate.outputs["Z"], .02, .14), above.inputs[1])
+    sky = _mix(nodes, links, above.outputs[0], sky_base, shade)
+    links.new(sky, background.inputs["Color"])
 
 
 def _anime_sky(nodes, links, background, style, sun_direction):
@@ -612,6 +720,74 @@ def _anime_sky(nodes, links, background, style, sun_direction):
     above = nodes.new("ShaderNodeMath"); above.operation = "MULTIPLY"
     links.new(cover, above.inputs[0]); links.new(_range(nodes, links, separate.outputs["Z"], .015, .12), above.inputs[1])
     sky = _mix(nodes, links, above.outputs[0], ramp.outputs["Color"], shade)
+    links.new(sky, background.inputs["Color"])
+
+
+def _botw_sky(nodes, links, background, lighting, style, sun_direction, weather_kind="clear"):
+    """Time-of-day and weather-aware BotW sky with billowing cumulus clouds."""
+    zenith = np.asarray(lighting["sky"], float)
+    horizon = np.asarray(lighting["horizon"], float)
+    sun_col = np.asarray(lighting["color"], float)
+    dayness = float(np.clip((float(lighting.get("strength", 0.5)) - 0.15) / 0.65, 0.0, 1.0))
+    if weather_kind in ("clear", "cloud") and dayness > 0.35:
+        k = (dayness - 0.35) / 0.65 * (0.55 if weather_kind == "clear" else 0.25)
+        zenith = zenith * (1.0 - k) + np.array((0.18, 0.48, 0.86)) * k
+        horizon = horizon * (1.0 - k) + np.array((0.76, 0.87, 0.92)) * k
+    elif weather_kind in ("rain", "storm"):
+        zenith = np.maximum(zenith * 0.72 + np.array((0.06, 0.09, 0.14)), 0.05)
+        horizon = np.maximum(horizon * 0.78 + np.array((0.10, 0.13, 0.18)), 0.09)
+    mid_sky = zenith * 0.52 + horizon * 0.48
+
+    tex = nodes.new("ShaderNodeTexCoord")
+    separate = nodes.new("ShaderNodeSeparateXYZ"); links.new(tex.outputs["Generated"], separate.inputs["Vector"])
+    up = nodes.new("ShaderNodeMath"); up.operation = "ABSOLUTE"; links.new(separate.outputs["Z"], up.inputs[0])
+    ramp = nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.0
+    ramp.color_ramp.elements[0].color = (*linear(horizon), 1)
+    mid = ramp.color_ramp.elements.new(0.28)
+    mid.color = (*linear(mid_sky), 1)
+    ramp.color_ramp.elements[2].position = 0.74
+    ramp.color_ramp.elements[2].color = (*linear(zenith), 1)
+    links.new(up.outputs[0], ramp.inputs["Fac"])
+
+    sun_vec = np.asarray(sun_direction, float)
+    sun_vec = sun_vec / max(float(np.linalg.norm(sun_vec)), 1e-8)
+    dot = nodes.new("ShaderNodeVectorMath"); dot.operation = "DOT_PRODUCT"
+    links.new(tex.outputs["Generated"], dot.inputs[0])
+    dot.inputs[1].default_value = tuple(float(v) for v in sun_vec)
+    halo_amt = 0.45 if weather_kind == "clear" else 0.15
+    halo = _range(nodes, links, dot.outputs["Value"], 0.80, 0.996, 0.0, halo_amt)
+    sky_base = _mix(nodes, links, halo, ramp.outputs["Color"], _rgb(nodes, np.clip(sun_col * 1.15, 0, 1)))
+
+    lift = nodes.new("ShaderNodeMath"); lift.operation = "ADD"
+    links.new(separate.outputs["Z"], lift.inputs[0]); lift.inputs[1].default_value = .19
+    plane = nodes.new("ShaderNodeVectorMath"); plane.operation = "DIVIDE"
+    links.new(tex.outputs["Generated"], plane.inputs[0])
+    spread = nodes.new("ShaderNodeCombineXYZ")
+    for k in range(3):
+        links.new(lift.outputs[0], spread.inputs[k])
+    links.new(spread.outputs[0], plane.inputs[1])
+
+    def density(offset, scale=1.35):
+        shift = nodes.new("ShaderNodeVectorMath"); shift.operation = "ADD"; shift.inputs[1].default_value = offset
+        links.new(plane.outputs["Vector"], shift.inputs[0])
+        return _noise(nodes, links, shift.outputs["Vector"], scale, 6)
+
+    cloud_cov = float(style.get("clouds", 0.50))
+    if weather_kind in ("cloud", "rain", "storm"):
+        cloud_cov = min(0.76, cloud_cov + 0.22)
+    raw = density((0, 0, 0), 1.30)
+    fine = density((1.9, -1.1, 0), 3.6)
+    blended = _mix(nodes, links, .24, raw, fine)
+    cover = _range(nodes, links, blended, 1.0 - cloud_cov - .03, 1.0 - cloud_cov + .12)
+    toward_sun = (float(sun_vec[0]) * .10, float(sun_vec[1]) * .10, 0.0)
+    lit = _range(nodes, links, density(toward_sun, 1.30), 1.0 - cloud_cov - .06, 1.0 - cloud_cov + .16)
+    lit_col = np.clip(horizon * 0.45 + sun_col * 0.55 + 0.14 * dayness, 0.08, 1.0)
+    shade_col = np.clip(zenith * 0.65 + horizon * 0.35, 0.06, 0.88)
+    cloud_col = _mix(nodes, links, lit, _rgb(nodes, lit_col), _rgb(nodes, shade_col))
+    above = nodes.new("ShaderNodeMath"); above.operation = "MULTIPLY"
+    links.new(cover, above.inputs[0]); links.new(_range(nodes, links, separate.outputs["Z"], .015, .14), above.inputs[1])
+    sky = _mix(nodes, links, above.outputs[0], sky_base, cloud_col)
     links.new(sky, background.inputs["Color"])
 
 
@@ -691,23 +867,43 @@ def material(name, *, emission=False, water=False, kind="surface", ground=None, 
             links.new(translucent.outputs[0],mix.inputs[2])
             links.new(mix.outputs[0],nodes.get("Material Output").inputs["Surface"])
         if kind=="terrain":
-            # Earth patches are tied to world coordinates and vertex biome color.
-            patches=nodes.new("ShaderNodeTexNoise")
-            patches.inputs["Scale"].default_value=.045
-            patches.inputs["Detail"].default_value=3
-            links.new(coordinates.outputs["Object"],patches.inputs["Vector"])
-            mask=nodes.new("ShaderNodeMapRange")
-            mask.inputs["From Min"].default_value=.50
-            mask.inputs["From Max"].default_value=.78
-            mask.inputs["To Max"].default_value=.48
-            links.new(patches.outputs["Fac"],mask.inputs["Value"])
-            earth=nodes.new("ShaderNodeMixRGB")
-            links.new(mask.outputs[0],earth.inputs[0])
-            links.new(multiply.outputs[0],earth.inputs[1])
-            earth.inputs[2].default_value=(*linear(np.array((.40,.35,.23))),1)
-            links.new(earth.outputs[0],shader.inputs["Base Color"])
-            if ground is not None:
-                _ground_detail(nodes,links,earth.outputs[0],bump.outputs["Normal"],shader,ground)
+            if STYLE is not None and STYLE.get("mode") in ("genshin", "botw"):
+                # Keep alpine snow pure white and meadows luminous: gentle tonal
+                # modulation instead of muddy brown earth patches across snowfields.
+                terrain_base = multiply.outputs[0]
+                links.new(terrain_base, shader.inputs["Base Color"])
+                if ground is not None:
+                    _ground_detail(nodes, links, terrain_base, bump.outputs["Normal"], shader, ground)
+                if STYLE.get("mode") == "botw":
+                    geom = nodes.new("ShaderNodeNewGeometry")
+                    n_sep = nodes.new("ShaderNodeSeparateXYZ"); links.new(geom.outputs["Normal"], n_sep.inputs["Vector"])
+                    steep = _range(nodes, links, n_sep.outputs["Z"], .78, .52)
+                    strata_n = _noise(nodes, links, coordinates.outputs["Object"], .35, 4.0)
+                    crag_b = nodes.new("ShaderNodeBump"); crag_b.inputs["Distance"].default_value = .16
+                    str_m = nodes.new("ShaderNodeMath"); str_m.operation = "MULTIPLY"; str_m.inputs[1].default_value = .65
+                    links.new(steep, str_m.inputs[0]); links.new(str_m.outputs[0], crag_b.inputs["Strength"])
+                    links.new(strata_n, crag_b.inputs["Height"])
+                    prev_n = shader.inputs["Normal"].links[0].from_socket if shader.inputs["Normal"].links else bump.outputs["Normal"]
+                    links.new(prev_n, crag_b.inputs["Normal"])
+                    links.new(crag_b.outputs["Normal"], shader.inputs["Normal"])
+            else:
+                # Earth patches are tied to world coordinates and vertex biome color.
+                patches=nodes.new("ShaderNodeTexNoise")
+                patches.inputs["Scale"].default_value=.045
+                patches.inputs["Detail"].default_value=3
+                links.new(coordinates.outputs["Object"],patches.inputs["Vector"])
+                mask=nodes.new("ShaderNodeMapRange")
+                mask.inputs["From Min"].default_value=.50
+                mask.inputs["From Max"].default_value=.78
+                mask.inputs["To Max"].default_value=.48
+                links.new(patches.outputs["Fac"],mask.inputs["Value"])
+                earth=nodes.new("ShaderNodeMixRGB")
+                links.new(mask.outputs[0],earth.inputs[0])
+                links.new(multiply.outputs[0],earth.inputs[1])
+                earth.inputs[2].default_value=(*linear(np.array((.40,.35,.23))),1)
+                links.new(earth.outputs[0],shader.inputs["Base Color"])
+                if ground is not None:
+                    _ground_detail(nodes,links,earth.outputs[0],bump.outputs["Normal"],shader,ground)
     if emission:
         links.new(colors.outputs["Color"], shader.inputs["Emission Color"])
         shader.inputs["Emission Strength"].default_value = 2.0
@@ -730,7 +926,8 @@ def material(name, *, emission=False, water=False, kind="surface", ground=None, 
         links.new(noise.outputs["Fac"], bump.inputs["Height"])
         links.new(bump.outputs["Normal"], shader.inputs["Normal"])
     if STYLE is not None:
-        terrain = _anime_terrain(nodes, links, shader, STYLE) if kind == "terrain" and ground is None else (None, None)
+        terrain = (_anime_terrain(nodes, links, shader, STYLE)
+                   if STYLE.get("mode") == "anime" and kind == "terrain" and ground is None else (None, None))
         _stylize(mat, kind, STYLE, water=water, emission=emission, terrain_color=terrain[0], normal=terrain[1])
     if not water and not emission:
         add_wetness(mat)
@@ -988,11 +1185,16 @@ def ground_cover(spec, objects, image=None):
     camera = nodes.new("GeometryNodeObjectInfo"); camera.inputs["Object"].default_value = bpy.context.scene.camera
     position = nodes.new("GeometryNodeInputPosition").outputs["Position"]
     near = math("LESS_THAN", vmath("DISTANCE", position, camera.outputs["Location"]), spec["radius"] + 6)
-    if "min_up" in spec:                          # level ground above the shore only
-        facing = nodes.new("ShaderNodeSeparateXYZ"); links.new(nodes.new("GeometryNodeInputNormal").outputs[0], facing.inputs[0])
-        height = nodes.new("ShaderNodeSeparateXYZ"); links.new(position, height.inputs[0])
-        near = math("MULTIPLY", near, math("GREATER_THAN", facing.outputs["Z"], spec["min_up"]))
-        near = math("MULTIPLY", near, math("GREATER_THAN", height.outputs["Z"], spec.get("min_height", 0.0)))
+    if "min_up" in spec or "max_height" in spec or "max_x" in spec:
+        pos_xyz = nodes.new("ShaderNodeSeparateXYZ"); links.new(position, pos_xyz.inputs[0])
+        if "min_up" in spec:                          # level ground above the shore only
+            facing = nodes.new("ShaderNodeSeparateXYZ"); links.new(nodes.new("GeometryNodeInputNormal").outputs[0], facing.inputs[0])
+            near = math("MULTIPLY", near, math("GREATER_THAN", facing.outputs["Z"], spec["min_up"]))
+            near = math("MULTIPLY", near, math("GREATER_THAN", pos_xyz.outputs["Z"], spec.get("min_height", 0.0)))
+        if "max_height" in spec:                      # stay below alpine snowfields
+            near = math("MULTIPLY", near, math("LESS_THAN", pos_xyz.outputs["Z"], spec["max_height"]))
+        if "max_x" in spec:                           # stay west of desert sand
+            near = math("MULTIPLY", near, math("LESS_THAN", pos_xyz.outputs["X"], spec["max_x"]))
     scatter = nodes.new("GeometryNodeDistributePointsOnFaces")
     scatter.inputs["Density"].default_value = spec["density"]
     scatter.inputs["Seed"].default_value = spec.get("seed", 0) % 10000
@@ -1094,7 +1296,10 @@ def setup_scene(metadata, samples, threads, device="CPU"):
     sun = bpy.data.lights.new("Sun", "SUN")
     sun.energy = (max(0, lighting["strength"]) * SUN_SCALE * (STYLE["sun_scale"] if STYLE else 1.0)
                   * grade.get("moon", 1.0))
-    sun.color = STYLE["sun_color"] if STYLE else lighting["color"]
+    if STYLE is not None and STYLE.get("mode") == "botw":
+        sun.color = lighting["color"]
+    else:
+        sun.color = STYLE["sun_color"] if STYLE else lighting["color"]
     sun.angle = np.radians(4)
     lamp = bpy.data.objects.new("Sun", sun)
     bpy.context.collection.objects.link(lamp)
@@ -1123,9 +1328,15 @@ def setup_scene(metadata, samples, threads, device="CPU"):
     links.new(separate.outputs["Z"], elevation.inputs[0])
     links.new(elevation.outputs[0], ramp.inputs["Fac"])
     links.new(ramp.outputs["Color"], background.inputs["Color"])
-    if STYLE is not None:
+    if STYLE is not None and STYLE.get("mode") == "botw":
+        weather_kind = (metadata.get("weather") or {}).get("kind", "clear")
+        background.inputs["Strength"].default_value = STYLE["sky_strength"] * grade.get("sky", 1.0)
+        _botw_sky(nodes, links, background, lighting, STYLE, -z_up(np.asarray(lighting["direction"], float)),
+                  weather_kind=weather_kind)
+    elif STYLE is not None and not grade:
         background.inputs["Strength"].default_value = STYLE["sky_strength"]
-        _anime_sky(nodes, links, background, STYLE, -z_up(np.asarray(lighting["direction"], float)))
+        sky_fn = _genshin_sky if STYLE.get("mode") == "genshin" else _anime_sky
+        sky_fn(nodes, links, background, STYLE, -z_up(np.asarray(lighting["direction"], float)))
     if metadata.get("night_sky"):
         _star_field(nodes, links, background, metadata["night_sky"])
     for index, spec in enumerate(metadata.get("point_lights", [])):
@@ -1142,7 +1353,9 @@ def setup_scene(metadata, samples, threads, device="CPU"):
             light.spot_blend = spec.get("blend", 0.5)
             lamp_obj.rotation_euler = Vector(z_up(spec["direction"])).to_track_quat("-Z", "Y").to_euler()
     if STYLE is not None:
-        haze_group(dict(metadata.get("haze") or {}, **STYLE["haze"]), STYLE["haze_color"], STYLE["sky_strength"])
+        haze_col = lighting["horizon"] if STYLE.get("mode") == "botw" else STYLE["haze_color"]
+        haze_str = STYLE["sky_strength"] * grade.get("sky", 1.0) if STYLE.get("mode") == "botw" else STYLE["sky_strength"]
+        haze_group(dict(metadata.get("haze") or {}, **STYLE["haze"]), haze_col, haze_str)
     else:
         haze_group(metadata.get("haze"), lighting["horizon"], SKY_STRENGTH)
     scene["owb_snapshot"] = json.dumps(metadata)

@@ -449,8 +449,19 @@ def _teyvat(native, size, view="presentation"):
         scene.metadata["night_grade"] = dict(moon=float(night.get("moon", .55)), sky=float(night.get("sky", 1.6)),
                                              exposure=float(night.get("exposure", 1.6)))
         scene.metadata["night_sky"] = dict(stars=float(night.get("stars", 1.0)), seed=int(native._episode_seed))
-    # Optional presentation dressing (set pieces, ground detail); none for Teyvat yet.
+    # Presentation-only Genshin-inspired Cycles look (clouds, sunlit warmth, painterly fill).
+    style = getattr(native, "presentation_style", {"name": "genshin"})
+    if style is not None:
+        scene.metadata["style"] = dict(style)
+    # Regional presentation dressing (torii gates, stone lanterns, frost crags/ruins,
+    # shrine courts, cobblestone town square, seamless camp roads); cached per island.
     layout = getattr(native, "presentation_layout", None)
+    island = getattr(native, "island", None)
+    if layout is None and island is not None and not getattr(native, "disable_presentation_layout", False):
+        from . import dressing
+        from open_world_bench.campaign_world import WORLD_VERSION
+        key = ("teyvat-island", WORLD_VERSION, round(float(island.scale), 3), dressing.LAYOUT_VERSION)
+        layout = dressing._cached(key, lambda: dressing.teyvat_island_layout(native))
     axis = np.linspace(-terrain.cfg.size / 2, terrain.cfg.size / 2, terrain.cfg.resolution)
     x, z = np.meshgrid(axis, axis, indexing="ij")
     triangles = _grid_triangles(np.stack((x, terrain.height, z), axis=-1))
@@ -460,9 +471,9 @@ def _teyvat(native, size, view="presentation"):
     wet = smoothstep(0.44, 0.66, terrain.moisture_at(p[:, 0], p[:, 2]))[:, None]
     color = BIOME_ALBEDO[MEADOW] * (1 - wet) + BIOME_ALBEDO[FOREST] * wet
     for weight, albedo in (
-        (smoothstep(np.radians(30), np.radians(52), slope), BIOME_ALBEDO[CLIFF]),
-        (smoothstep(terrain.cfg.snow_line - 30, terrain.cfg.snow_line + 4, p[:, 1])
-         * np.clip(1 - slope / np.radians(56), 0, 1), BIOME_ALBEDO[SNOW]),
+        (smoothstep(np.radians(26), np.radians(48), slope), BIOME_ALBEDO[CLIFF]),
+        (smoothstep(terrain.cfg.snow_line - 28, terrain.cfg.snow_line + 2, p[:, 1])
+         * np.clip(1 - slope / np.radians(52), 0, 1), BIOME_ALBEDO[SNOW]),
         (smoothstep(4.2, 0.6, p[:, 1]) * np.clip(1 - slope / np.radians(34), 0, 1), BIOME_ALBEDO[BEACH]),
     ):
         color = color * (1 - weight[:, None]) + albedo * weight[:, None]
@@ -474,17 +485,15 @@ def _teyvat(native, size, view="presentation"):
             active_seals=deepcopy(world.architecture.active()),
             closed_seals=deepcopy(world.architecture.closed()), island=native.island.metadata())
         # The desert is a region of the shared island, not a per-task recolour.
-        weight = smoothstep(np.radians(30), np.radians(52), slope)[:,None]
-        sand = np.array((.66,.49,.29))*(1-weight)+np.array((.49,.36,.24))*weight
+        weight = smoothstep(np.radians(28), np.radians(50), slope)[:, None]
+        sand = np.array((.84, .69, .44)) * (1 - weight) + np.array((.62, .45, .30)) * weight
         dry = sand_weight(p[:, 0], p[:, 2], native.geography_scale)[:, None]
-        color = color*(1-dry)+sand*dry
-    color = _graded_meadow(color, p)
-    scene.add("Island terrain", triangles, color, smooth=True, material="terrain")
-    island = getattr(native, "island", None)
-    if island is not None and getattr(island, "roads", ()):
-        # The camp road and the town square as earth laid on the ground: the 5 m
-        # terrain cells are too coarse to carry a 7 m road's edge.
-        scene.add("Roads", *_road_surface(island, terrain), smooth=True, material="terrain")
+        color = color * (1 - dry) + sand * dry
+    color = _genshin_terrain(color, p, terrain.cfg.snow_line)
+    scene.add("Island terrain", triangles, color, smooth=True, material="terrain", blend=True)
+    if layout is None and island is not None and getattr(island, "roads", ()):
+        # Fallback when ground-detail dressing is disabled.
+        scene.add("Roads", *_road_surface(island, terrain, lift=0.03), smooth=True, material="terrain")
     if world.architecture is not None:
         scene.metadata["architecture"] = dict(
             revision=1, collision="structural boxes; roofs are not traversal platforms",
@@ -492,33 +501,39 @@ def _teyvat(native, size, view="presentation"):
     extent = terrain.cfg.size * 4
     plane = np.array([[[-extent, terrain.cfg.sea_level, -extent], [-extent, terrain.cfg.sea_level, extent]],
                       [[extent, terrain.cfg.sea_level, -extent], [extent, terrain.cfg.sea_level, extent]]])
-    scene.add("Ocean", _grid_triangles(plane), (0.16, 0.61, 0.66), water=True)
+    scene.add("Ocean", _grid_triangles(plane), (0.12, 0.62, 0.74), water=True)
     if layout is not None:
         from . import dressing
         scene.metadata["presentation_landscape"] = dressing.layout_summary(layout)
         scene.add_texture("ground_detail", layout.mask_image, **layout.mask)
         prototypes = []
         for k in range(dressing.CARPET_VARIANTS):
-            vertices, colors, normals, _, _ = dressing.carpet_template(k)
+            vertices, colors, normals, _, _ = dressing.teyvat_carpet_template(k)
             name = f"Meadow grass prototype {k}"
             scene.add(name, vertices, colors, normals=normals, material="foliage")
             scene.meshes[-1]["prototype"] = True
             prototypes.append(name)
-        scene.metadata["ground_cover"] = dict(target="Island terrain", prototypes=prototypes,
-                                              radius=40.0, density=10.0, seed=int(native._episode_seed))
+        cover = dict(target="Island terrain", prototypes=prototypes, radius=46.0, density=14.0,
+                     seed=int(world.cfg.seed), min_up=0.72, min_height=float(terrain.cfg.sea_level) + 1.5,
+                     max_height=float(terrain.cfg.snow_line) - 18.0, clump_floor=0.38)
+        if hasattr(world, "campaign"):
+            cover["max_x"] = float(165.0 * native.geography_scale)
+        scene.metadata["ground_cover"] = cover
     half = terrain.cfg.size / 2
-    # Keyed to the world's identity, so a fixed island keeps its horizon.
-    _add_ridges(scene, ("teyvat-island", int(world.cfg.seed)),
-                [dict(center=(0, 0), half_extent=half, inner_gap=half * .55, depth=half * 1.4, floor=-16,
-                      peak=150, gaps=True, shoreline=terrain.cfg.sea_level + .4, snow=230)])
-    scene.metadata["haze"] = dict(start=70.0, distance=1100.0, amount=.85)
+    # Two-layer Genshin-inspired mountain horizon (karst foothills + distant snow peaks).
+    _add_ridges(scene, ("teyvat-island-v2", int(world.cfg.seed)),
+                [dict(center=(0, 0), half_extent=half, inner_gap=half * .36, depth=half * .85, floor=-14,
+                      peak=185, gaps=True, shoreline=terrain.cfg.sea_level + .4, snow=160),
+                 dict(center=(0, 0), half_extent=half, inner_gap=half * 1.05, depth=half * 1.7, floor=-12,
+                      peak=360, gaps=False, snow=210)])
+    scene.metadata["haze"] = dict(start=110.0, distance=1350.0, amount=.78)
     # Observation budgets must not reduce presentation geometry or vegetation.
     settings = replace(native.cfg.render, width=size[0], height=size[1],
                        draw_props=True, draw_entities=True,
                        # A caller that draws its own character sets ``presentation_hides_character``.
                        draw_character=view != "first_person" and not getattr(native, "presentation_hides_character", False),
                        ground_cover=layout is None,
-                       prop_draw_distance=max(260, native.cfg.render.prop_draw_distance))
+                       prop_draw_distance=max(300, native.cfg.render.prop_draw_distance))
     forward = _unit(target - eye)
     from . import pose
     batch = SoftRenderer(settings)._build_meshes(
@@ -529,7 +544,7 @@ def _teyvat(native, size, view="presentation"):
     third_person = view in ("presentation", "chase")
     if third_person:
         for n, entity in enumerate(world.entities.values()):
-            if entity.alive and _occludes(eye, head, entity.pos[[0, 2]], entity.pos[1], 3.6, 1.15):
+            if entity.alive and _occludes(eye, head, entity.pos[[0, 2]], entity.pos[1], 4.2, 0.85):
                 faded.add(100 + n)
     if layout is not None:
         from . import dressing
@@ -537,13 +552,70 @@ def _teyvat(native, size, view="presentation"):
         if third_person:
             occludes = lambda xz, base, height, radius: _occludes(eye, head, xz, base, height, radius)
         scene.metadata["presentation_landscape"]["visible"] = dressing.emit_pieces(
-            layout, batch, eye, forward, occludes=occludes)
-        dressing.meadow_tufts(layout, batch, eye)
+            layout, batch, eye, forward, max_distance=380.0, near_detail=110.0, occludes=occludes)
         faded.add(dressing.OBJ_FADED)
+    lights = _teyvat_point_lights(world, layout, eye)
+    if lights:
+        scene.metadata["point_lights"] = lights
     if faded:
         scene.metadata["faded_occluders"] = len(faded)
     _add_batch(scene, batch, faded)
     return scene
+
+
+def _genshin_terrain(color, points, snow_line):
+    """Vibrant painterly terrain variation: sunlit emerald meadows, crisp ice-white snow."""
+    from .dressing import fbm
+    broad = fbm(points[:, 0], points[:, 2], 62.0, 3, salt=91)[:, None]
+    fine = fbm(points[:, 0], points[:, 2], 14.0, 2, salt=92)[:, None]
+    out = color.copy()
+    # Meadow & forest greens: lift sunlit patches toward golden-chartreuse, deepen valleys slightly.
+    greenness = np.clip((color[:, 1] - color[:, 0]) * 4.0, 0.0, 1.0)[:, None]
+    sunlit = np.array((.54, .78, .28), np.float32)
+    deep = np.array((.26, .52, .22), np.float32)
+    meadow_tint = deep * (1.0 - broad) + sunlit * broad
+    out = out * (1.0 - 0.36 * greenness) + meadow_tint * (0.36 * greenness)
+    # Alpine snow: subtle wind-swept blue shadow variation without dulling white brilliance.
+    snow = np.clip((points[:, 1] - (snow_line - 24.0)) / 24.0, 0.0, 1.0)[:, None]
+    ice_tint = np.array((.84, .91, .99), np.float32)
+    out = out * (1.0 - 0.14 * snow * (1.0 - broad)) + ice_tint * (0.14 * snow * (1.0 - broad))
+    return np.clip(out * (.95 + .10 * fine), 0.0, 1.0).astype(np.float32)
+
+
+def _teyvat_point_lights(world, layout, eye, max_distance=75.0):
+    """Warm local Cycles lights on nearby campfires, glowing shrines, and lanterns."""
+    eye = np.asarray(eye, float)
+    lights = []
+    for e in world.entities.values():
+        if not e.alive:
+            continue
+        if float(np.linalg.norm((e.pos - eye)[[0, 2]])) > max_distance:
+            continue
+        role = getattr(e, "visual_role", "")
+        if role == "campaign_campfire":
+            lights.append(dict(pos=(float(e.pos[0]), float(e.pos[1]) + 1.1, float(e.pos[2])),
+                               color=[1.0, 0.56, 0.20], power=650.0, radius=0.45))
+        elif role == "campaign_spire":
+            lights.append(dict(pos=(float(e.pos[0]), float(e.pos[1]) + 4.8, float(e.pos[2])),
+                               color=[0.32, 0.84, 1.0], power=1400.0 if e.used else 550.0, radius=0.9))
+        elif role == "campaign_quartz":
+            lights.append(dict(pos=(float(e.pos[0]), float(e.pos[1]) + 1.2, float(e.pos[2])),
+                               color=[1.0, 0.28, 0.16], power=320.0, radius=0.4))
+        elif role == "campaign_ice" and not e.used:
+            lights.append(dict(pos=(float(e.pos[0]), float(e.pos[1]) + 2.0, float(e.pos[2])),
+                               color=[0.35, 0.85, 1.0], power=380.0, radius=0.6))
+    if layout is not None:
+        for piece in layout.pieces:
+            if piece.kind not in ("stone_lantern", "street_lamp"):
+                continue
+            if float(np.linalg.norm(piece.xz - eye[[0, 2]])) > max_distance:
+                continue
+            y = float(layout.ground(np.array([piece.xz[0]]), np.array([piece.xz[1]]))[0])
+            h = 3.15 if piece.kind == "street_lamp" else 1.75
+            lights.append(dict(pos=(float(piece.xz[0]), y + h, float(piece.xz[1])),
+                               color=[1.0, 0.78, 0.42], power=260.0 if piece.kind == "street_lamp" else 190.0,
+                               radius=0.35))
+    return lights[:24]
 
 
 def _graded_meadow(color, points):
@@ -559,11 +631,14 @@ def _graded_meadow(color, points):
 
 
 def _occludes(eye, head, center_xz, base_y, height, radius):
-    """Whether a vertical cylinder blocks the camera's line to the character."""
-    t = np.linspace(.04, .9, 32)[:, None]
+    """Whether a vertical cylinder blocks the camera's line to the character.
+
+    Stops short of the character (t <= 0.72) so interactive fixtures the traveler
+    is standing beside stay solid instead of turning ghostly."""
+    t = np.linspace(.0, .72, 28)[:, None]
     line = eye + (head - eye) * t
     near = np.linalg.norm(line[:, [0, 2]] - np.asarray(center_xz), axis=1) < radius
-    within = (line[:, 1] > base_y - .2) & (line[:, 1] < base_y + height)
+    within = (line[:, 1] > base_y - .3) & (line[:, 1] < base_y + height)
     return bool(np.any(near & within))
 
 
@@ -595,6 +670,92 @@ def weather_metadata(native):
                 seed=int(native._seed), wind=[float(v) for v in cl.wind])
 
 
+def _botw_terrain_colors(color, triangles, world):
+    """Painterly BotW terrain colour variation: sunlit Hyrule meadows, crisp
+    alpine snow, and warm sandstone/moss variation without altering voxels."""
+    from .dressing import fbm
+    p = triangles.mean(axis=1)
+    broad = fbm(p[:, 0], p[:, 2], 36.0, 3, salt=311)[:, None]
+    fine = fbm(p[:, 0], p[:, 2], 8.5, 2, salt=317)[:, None]
+    out = color.copy()
+    # Lift meadow greens into sunlit Hyrule emerald-to-chartreuse sweeps.
+    greenness = np.clip((color[:, 1] - color[:, 0]) * 3.8, 0.0, 1.0)[:, None]
+    sunlit = np.array((0.48, 0.70, 0.23), np.float32)
+    deep = np.array((0.23, 0.45, 0.17), np.float32)
+    meadow_tint = deep * (1.0 - broad) + sunlit * broad
+    out = out * (1.0 - 0.34 * greenness) + meadow_tint * (0.34 * greenness)
+    # Keep frostcrown snow bright and crisp with subtle cool sky shadow.
+    whiteness = np.clip((color.min(axis=1) - 0.72) / 0.18, 0.0, 1.0)[:, None]
+    ice_tint = np.array((0.86, 0.92, 0.99), np.float32)
+    out = out * (1.0 - 0.14 * whiteness * (1.0 - broad)) + ice_tint * (0.14 * whiteness * (1.0 - broad))
+    return np.clip(out * (0.94 + 0.12 * fine), 0.0, 1.0).astype(np.float32)
+
+
+def _wildlands_presentation_meshes(renderer, world, eye, forward, entities, ticks):
+    """Build Wildlands presentation meshes using BotW botanical trees & props.
+
+    Policy observations keep ``renderer._meshes`` unchanged; Cycles replaces
+    sphere-blob trees, cone campfires and sparse CPU grass with multi-branch
+    botanical trees, realistic camp props and Geometry Nodes meadow grass."""
+    from . import fixtures, models, wildlands_assets as WA
+    from ..core import blocks as B, noise as N
+    from ..world import mainland
+
+    class _WildlandsPresentationBatch(models.ModelBatch):
+        presentation_detail = True
+        def ellipsoid(self, center, radii, color, yaw=0, obj_id=1, sides=8, rings=4):
+            super().ellipsoid(center, radii, color, yaw, obj_id, max(sides, 18), max(rings, 8))
+        def cone(self, base, radius, height, color, sides=7, obj_id=1, emissive=0, taper=0):
+            super().cone(base, radius, height, color, max(sides, 16), obj_id, emissive, taper)
+        def tube(self, start, end, radius, color, obj_id=1, end_radius=None, sides=6):
+            super().tube(start, end, radius, color, obj_id, end_radius, max(sides, 12))
+        def box(self, center, size, color, yaw=0.0, obj_id=1, emissive=0.0):
+            if float(np.min(size)) < fixtures.MIN_THICKNESS:
+                return super().box(center, size, color, yaw, obj_id, emissive)
+            fixtures.rounded_box(self, center, size, color, yaw, obj_id, emissive)
+
+    batch = _WildlandsPresentationBatch()
+    reach = min(renderer.cfg.max_dist, 135)
+    reg_map = mainland.regions((world.size_x, world.size_z))
+
+    def visible(p, radius=2, limit=reach):
+        delta = np.asarray(p) - eye
+        return np.linalg.norm(delta) < limit + radius and np.dot(delta, forward) > -radius
+
+    for p, height, kind in renderer._trees:
+        distance = float(np.linalg.norm(np.asarray(p) - eye))
+        if distance < 52 or visible(np.asarray(p) + (0, height / 2, 0), height):
+            ix = int(np.clip(p[0], 0, world.size_x - 1))
+            iz = int(np.clip(p[2], 0, world.size_z - 1))
+            reg = mainland.REGIONS[int(reg_map[ix, iz])]
+            detail = 2 if distance < 34 else (1 if distance < 72 else 0)
+            snowy = reg == "frostcrown" or world.get(ix, max(0, int(p[1]) - 1), iz) in (B.SNOW, B.SNOW_PACK)
+            botw_kind = kind
+            if kind == "oak":
+                h_u = float(N.hash_unit(np.array([ix]), np.array([iz]), 97)[0])
+                if reg == "frostcrown":
+                    botw_kind = "frost_pine"
+                elif reg == "shelf":
+                    botw_kind = "acacia"
+                elif reg == "reedmere" and h_u < 0.65:
+                    botw_kind = "willow"
+                elif h_u > 0.84:
+                    botw_kind = "autumn"
+                elif h_u > 0.68:
+                    botw_kind = "birch"
+            WA.botw_tree(batch, p, height, botw_kind, ("world-tree", ix, int(p[1]), iz),
+                         detail=detail, snowy=snowy, sid=B.SEM_TREE)
+    for x, y, z in renderer._props:
+        p = (x + 0.5, y, z + 0.5)
+        if visible(p):
+            WA.botw_prop(batch, world.get(x, y, z), p, ticks * 0.1, identity=(x, y, z))
+    if renderer.cfg.entity_impostors:
+        for e in entities or ():
+            if visible(e["pos"], e.get("height", 2)):
+                models.entity(batch, e, ticks * 0.1)
+    return batch
+
+
 def _wildlands(native, size):
     from .landscape import LandscapeRenderer, _NATURAL
     from .camera import Camera, resolve_third_person
@@ -602,6 +763,7 @@ def _wildlands(native, size):
     from ..core import blocks as B
 
     world, cfg, agent = native.world, native.cfg, native.agent
+    is_wildlands = world.meta.get("theme") != "skylands"
     settings = replace(cfg.render_cfg, width=size[0], height=size[1], quality="high")
     renderer = LandscapeRenderer(settings)
     renderer._prepare(world)
@@ -625,28 +787,43 @@ def _wildlands(native, size):
         lighting=dict(direction=keys["sun"]["dir"].tolist(), color=keys["sun"]["color"].tolist(),
                       strength=keys["sun"]["intensity"], sky=keys["zenith"].tolist(), horizon=keys["horizon"].tolist()),
         weather=weather_metadata(native)))
+    if is_wildlands:
+        style = getattr(native, "presentation_style", {"name": "botw"})
+        if style is not None:
+            scene.metadata["style"] = dict(style)
     density, relaxed = _presentation_density(renderer, native)
     triangles = _isosurface(density)
     color = natural_terrain_colors(world.blocks_at, triangles)
     if relaxed is not None:
         color = _slope_colors(color, triangles, relaxed, int(native.world_seed) & 0xFFFF)
         scene.metadata["relaxed_slopes"] = dict(columns=int((relaxed > 0).sum()), collision=False, observation=False)
+    if is_wildlands:
+        color = _botw_terrain_colors(color, triangles, world)
     scene.add("Terrain with caves", triangles, color, smooth=True, material="terrain", blend=True)
     occupied = renderer._detail.vox != B.AIR
     if hasattr(native, "world_seed"):
-        # Shafts the presentation redraws as round columns (dressing); still solid in the simulation.
+        # Gate shafts and lintels redrawn as differentiated BotW architectures; still solid in simulation.
         from . import dressing
         for lo, hi in dressing.wildlands_hidden_voxels(native):
             occupied[lo[0]:hi[0] + 1, lo[1]:hi[1] + 1, lo[2]:hi[2] + 1] = False
     triangles, block = _voxel_faces(renderer._detail.vox, occupied)
     scene.add("Architecture", triangles, P.COLOR_F[block], material="stone")
-    # Presentation grade for dusk and night: a readable moonlit scene. Policy
-    # observations and the simulation are unaffected.
+    # Presentation grade for dusk, night and storms: atmospheric and clearly
+    # readable like BotW moonlit rainstorms. Policy observations are unaffected.
     sun_elevation = float(P.sky_colors(native.elements.climate.time)["sun"]["elevation"])
-    if getattr(native, "presentation_kind", "") == "wildlands_reference" and sun_elevation < 0.08:
-        k = float(np.clip((0.08 - sun_elevation) / 0.25, 0, 1))
-        scene.metadata["night_grade"] = dict(moon=1 + 2.0 * k, sky=1 + 3.5 * k, exposure=0.7 * k,
-                                             tint=[0.62, 0.72, 1.0])
+    weather_kind = native.elements.climate.weather
+    if getattr(native, "presentation_kind", "") == "wildlands_reference":
+        if sun_elevation < 0.12 or weather_kind in ("rain", "storm"):
+            k = float(np.clip((0.12 - sun_elevation) / 0.28, 0, 1))
+            storm_lift = 0.45 if weather_kind == "storm" else (0.25 if weather_kind == "rain" else 0.0)
+            scene.metadata["night_grade"] = dict(
+                moon=1.0 + 2.4 * k,
+                sky=1.0 + 3.8 * k + storm_lift * 1.4,
+                exposure=0.82 * k + storm_lift * 0.45,
+                tint=[0.64, 0.75, 1.0],
+            )
+            if sun_elevation < -0.02 and weather_kind == "clear":
+                scene.metadata["night_sky"] = dict(stars=0.85, seed=int(native.world_seed))
     triangles = _water_surface(world)
     scene.add("Water", triangles, (0.16, 0.61, 0.66), smooth=True, water=True)
     scene.metadata["water_volume"] = True
@@ -677,7 +854,11 @@ def _wildlands(native, size):
     # fixtures, at the same size and colour, as crafted forms (see fixtures).
     from . import fixtures
     boxes = [e for e in entities if fixtures.is_box(e)]
-    batch = renderer._meshes(world, cam.pos, forward, [e for e in entities if not fixtures.is_box(e)], native.ticks)
+    non_boxes = [e for e in entities if not fixtures.is_box(e)]
+    if is_wildlands:
+        batch = _wildlands_presentation_meshes(renderer, world, cam.pos, forward, non_boxes, native.ticks)
+    else:
+        batch = renderer._meshes(world, cam.pos, forward, non_boxes, native.ticks)
     if settings.entity_impostors:
         for e in boxes:
             if np.linalg.norm(np.asarray(e["pos"]) - cam.pos) < 137 + e.get("height", 2):
@@ -723,7 +904,7 @@ def _wildlands(native, size):
 
 def _wildlands_landscape(scene, native, batch, eye, forward):
     """Presentation landscape around voxel worlds; never collision or observation."""
-    from . import dressing
+    from . import dressing, wildlands_assets as WA
     world = native.world
     half = max(world.size_x, world.size_z) / 2
     center = (world.size_x / 2, world.size_z / 2)
@@ -747,10 +928,23 @@ def _wildlands_landscape(scene, native, batch, eye, forward):
         scene.add("Open sea (presentation only)", _grid_triangles(plane), (0.16, 0.61, 0.66), water=True)
     scene.metadata["haze"] = dict(start=45.0, distance=max(520.0, half * 6), amount=.82)
     if hasattr(native, "world_seed"):   # the one Wildlands world, with or without a course
-        key = ("wildlands-reference", int(native.world_seed))   # one world for every task and run
+        key = ("wildlands-reference-botw-v2", int(native.world_seed))
         layout = dressing._cached(key, lambda: dressing.wildlands_reference_layout(native))
         scene.add_texture("ground_detail", layout.mask_image, **layout.mask)
-        dressing.emit_pieces(layout, batch, eye, forward, max_distance=260, near_detail=60)
+        # Cycles Geometry Nodes windswept Hyrule meadow grass & wildflowers (off roads & paving).
+        prototypes = []
+        for k in range(WA.WILDLANDS_CARPET_VARIANTS):
+            vertices, colors, normals, _, _ = WA.wildlands_carpet_template(k)
+            name = f"Hyrule grass prototype {k}"
+            scene.add(name, vertices, colors, normals=normals, material="foliage")
+            scene.meshes[-1]["prototype"] = True
+            prototypes.append(name)
+        scene.metadata["ground_cover"] = dict(
+            target="Terrain with caves", prototypes=prototypes, radius=44.0, density=13.5,
+            seed=int(native.world_seed), min_up=0.72, min_height=float(sea) + 1.2,
+            max_height=40.5, clump_floor=0.38,
+        )
+        dressing.emit_pieces(layout, batch, eye, forward, max_distance=260, near_detail=65)
         dressing.wildlands_course_trim(native, batch)
         dressing.wildlands_structures(native, batch)
         summary = dressing.layout_summary(layout)

@@ -173,19 +173,29 @@ def _font(size, bold=False):
         return ImageFont.truetype(str(Path(matplotlib.get_data_path()) / "fonts" / "ttf" / name), size)
 
 
-MAP_WIDTH, MAP_MARGIN = 400, 50.0    # inset width in pixels; metres of sea kept around the island
-SAND = (222, 196, 138)               # the Zenith desert's ground cover, as the Cycles scene dresses it
+MAP_WIDTH, MAP_MARGIN = 416, 62.0    # inset width in pixels; metres of sea kept around the island
+SAND = (224, 198, 138)               # the Zenith desert's ground cover, as the Cycles scene dresses it
+
+
+def _draw_star(pen, x, y, outer, inner, fill, outline):
+    pts = []
+    for k in range(8):
+        a = k * np.pi / 4 - np.pi / 2
+        r = outer if k % 2 == 0 else inner
+        pts.append((x + np.cos(a) * r, y + np.sin(a) * r))
+    pen.polygon(pts, fill=fill, outline=outline)
 
 
 def route_map(manifest, rows=None):
-    """The whole island with its three regions, north up: ``(image, to_pixel)``.
+    """Genshin-inspired cartographic map of the three-region island, north up.
 
-    The same top-down surface as the policy's world map
-    (open_world_bench.world_map.terrain_surface), without its fog of war. The
-    desert's sand is presentation-only ground cover, so it is tinted here and
-    not on the policy's map."""
+    Built from the same terrain surface as the policy's world map
+    (open_world_bench.world_map.terrain_surface), enriched with presentation-only
+    topographic contour lines, coastal bathymetry rings, camp road traces,
+    waypoint/shrine sigils, Emberwick label, and a compass rose. Policy
+    observations and the policy's own map are unchanged."""
     from PIL import Image, ImageDraw
-    from open_world_bench.campaign_world import REGION_NAMES, REGIONS, TASKS, sand_weight, shared_world
+    from open_world_bench.campaign_world import REGION_NAMES, REGIONS, TASKS, TOWN_NAME, sand_weight, shared_world
     from open_world_bench.world_map import terrain_surface
     scale = manifest["geography_scale"]
     world = shared_world(scale)
@@ -194,11 +204,40 @@ def route_map(manifest, rows=None):
     n = base.shape[0]
     axis = x0 + (np.arange(n) + 0.5) * (x1 - x0) / n
     gx, gz = np.meshgrid(axis, axis, indexing="ij")
-    land = np.asarray(terrain.height_at(gx, gz)) > terrain.cfg.sea_level
+    h = np.asarray(terrain.height_at(gx, gz), np.float32)
+    sea = float(terrain.cfg.sea_level)
+    land = h > sea
     snow = base.min(-1) > 200                      # the massif's snow reaches into the desert's blend band
-    sand = (sand_weight(gx, gz, scale) * land * ~snow)[..., None] * 0.8
-    shade = base.astype(np.float32).mean(-1, keepdims=True) / max(float(base[land].mean()), 1.0)
-    base = (base * (1 - sand) + np.asarray(SAND, np.float32) * np.clip(shade, 0.6, 1.25) * sand).clip(0, 255).astype(np.uint8)
+    sand = (sand_weight(gx, gz, scale) * land * ~snow)[..., None] * 0.85
+    arr = base.astype(np.float32)
+    shade = arr.mean(-1, keepdims=True) / max(float(arr[land].mean()), 1.0)
+    # Warm cartographic parchment-emerald tint on Blightroot, crisp glacial tint on snow, golden sand on Zenith.
+    arr = arr * (1 - sand) + np.asarray(SAND, np.float32) * np.clip(shade, 0.65, 1.25) * sand
+    # Topographic elevation contour lines every 7 m on land.
+    contour_step = 7.0
+    level = np.floor(np.maximum(h - sea, 0.0) / contour_step)
+    edge = np.zeros_like(land)
+    edge[1:, :] |= level[1:, :] != level[:-1, :]
+    edge[:, 1:] |= level[:, 1:] != level[:, :-1]
+    contour = land & edge
+    arr[contour & ~snow] *= 0.80
+    arr[contour & snow] = arr[contour & snow] * 0.82 + np.array((155, 185, 220), np.float32) * 0.18
+    # Coastal bathymetry & sea-chart ripple rings around the shoreline.
+    depth = np.maximum(sea - h, 0.0)
+    water = ~land
+    sea_t = np.clip(depth / 9.5, 0.0, 1.0)[..., None]
+    sea_rgb = np.array((124, 198, 212), np.float32) * (1 - sea_t) + np.array((40, 86, 126), np.float32) * sea_t
+    chart_ring = water & (depth > 0.4) & (depth < 7.5) & (np.abs(((depth / 2.2) % 1.0) - 0.5) < 0.07)
+    sea_rgb[chart_ring] = sea_rgb[chart_ring] * 0.84 + np.array((218, 236, 240), np.float32) * 0.16
+    shore_foam = water & (depth < 0.65)
+    sea_rgb[shore_foam] = np.array((236, 244, 240), np.float32)
+    arr = np.where(water[..., None], sea_rgb, arr)
+    # Crisp dark shoreline stroke where land meets water.
+    coast_edge = np.zeros_like(land)
+    coast_edge[1:, :] |= land[1:, :] != land[:-1, :]
+    coast_edge[:, 1:] |= land[:, 1:] != land[:, :-1]
+    arr[coast_edge] = np.array((56, 78, 86), np.float32)
+    base = arr.clip(0, 255).astype(np.uint8)
     # Crop to the shore.
     ix, iz = np.nonzero(land.any(1))[0], np.nonzero(land.any(0))[0]
     pad = int(round(MAP_MARGIN / (x1 - x0) * n))
@@ -212,25 +251,56 @@ def route_map(manifest, rows=None):
                 ((z - z0) / cell - box[1]) / (box[3] - box[1]) * size[1])
 
     pen = ImageDraw.Draw(image)
+    # Draw winding camp roads cleanly on the map.
+    for road in world.roads:
+        pts = [to_pixel(p[0], p[1]) for p in road]
+        if len(pts) > 1:
+            pen.line(pts, fill=(120, 96, 68), width=3, joint="curve")
+            pen.line(pts, fill=(230, 212, 168), width=1, joint="curve")
+    # Building footprints as warm terracotta/slate dots.
     for building in world.buildings:
         q = to_pixel(building.pos[0], building.pos[2])
-        pen.rectangle((q[0] - 2, q[1] - 2, q[0] + 2, q[1] + 2), fill=(112, 86, 64), outline=(40, 32, 26))
-    for _, (x, z) in world.regions[manifest["task"]].sites:
+        pen.rectangle((q[0] - 2, q[1] - 2, q[0] + 2, q[1] + 2), fill=(166, 92, 68), outline=(48, 34, 28))
+    # Regional camps / Teleport Waypoints as crisp cyan-gold four-point stars.
+    for t in TASKS:
+        sx, sz = world.regions[t].spawn
+        q = to_pixel(sx, sz)
+        _draw_star(pen, q[0], q[1], 5.5, 2.2, fill=(104, 224, 240), outline=(26, 48, 62))
+    # Active task sites as luminous Genshin diamond sigils (final site larger gold star).
+    sites = world.regions[manifest["task"]].sites
+    site_fill = (128, 220, 250) if manifest["task"] == "summit" else (246, 210, 114)
+    for idx, (_, (x, z)) in enumerate(sites):
         q = to_pixel(x, z)
-        pen.polygon([(q[0], q[1] - 5), (q[0] + 4, q[1]), (q[0], q[1] + 5), (q[0] - 4, q[1])],
-                    fill=(236, 200, 110), outline=(60, 44, 20))
+        if idx == len(sites) - 1:
+            _draw_star(pen, q[0], q[1], 7.0, 3.2, fill=(252, 222, 120), outline=(72, 46, 18))
+        else:
+            pen.polygon([(q[0], q[1] - 5.5), (q[0] + 4.5, q[1]), (q[0], q[1] + 5.5), (q[0] - 4.5, q[1])],
+                        fill=site_fill, outline=(46, 36, 20))
+    # Region headers and Emberwick town label.
     font = _font(13, True)
+    small = _font(11, True)
     north = to_pixel(0, float(axis[iz[0]]))[1]
     for task in TASKS:
         name = REGION_NAMES[task].split()[0]        # Blightroot, Frostfall, Zenith: the full names collide
         x = to_pixel(REGIONS[task][0] * scale, 0)[0] - pen.textlength(name, font=font) / 2
-        pen.text((x, north + 14), name, font=font, fill=(250, 247, 235), stroke_width=2, stroke_fill=(24, 34, 38))
+        pen.text((x, north + 12), name, font=font, fill=(252, 248, 234), stroke_width=2, stroke_fill=(24, 34, 42))
+    if world.town is not None:
+        tx, ty = to_pixel(world.town[0], world.town[1])
+        tw = pen.textlength(TOWN_NAME, font=small)
+        pen.text((tx - tw / 2, ty + 6), TOWN_NAME, font=small, fill=(252, 238, 198),
+                 stroke_width=2, stroke_fill=(32, 26, 22))
+    # Subtle cartographic compass rose in the top-right corner & inner gold hairline frame.
+    cx, cy = size[0] - 20, 20
+    _draw_star(pen, cx, cy, 8, 2.6, fill=(238, 214, 148), outline=(44, 38, 26))
+    pen.text((cx - 4, cy - 19), "N", font=_font(10, True), fill=(246, 232, 188),
+             stroke_width=1, stroke_fill=(24, 34, 42))
+    pen.rectangle((2, 2, size[0] - 3, size[1] - 3), outline=(218, 192, 132), width=1)
     return image, to_pixel
 
 
 class Captions:
-    """A quiet overlay: task and goal top-left, progress top-right, the route
-    map bottom-right, provenance bottom."""
+    """A quiet Genshin-styled overlay: task and goal top-left, progress top-right,
+    the cartographic route map bottom-right, provenance bottom."""
 
     def __init__(self, task, manifest, renderer, rows=None):
         self.map, self.trail = (route_map(manifest, rows) if rows else (None, None)), []
@@ -245,7 +315,8 @@ class Captions:
     def _panel(self, image, box):
         from PIL import Image, ImageDraw
         layer = Image.new("RGBA", image.size, (0, 0, 0, 0))
-        ImageDraw.Draw(layer).rounded_rectangle(box, 8, fill=(12, 26, 32, 150))
+        ImageDraw.Draw(layer).rounded_rectangle(box, 8, fill=(16, 24, 34, 168),
+                                                outline=(216, 188, 128, 165), width=1)
         return Image.alpha_composite(image, layer)
 
     def __call__(self, rgb, meta, fresh):

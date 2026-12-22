@@ -13,7 +13,7 @@ from .elements import Element
 from .events import Event
 from .world import EntityKind
 
-SUITE_VERSION = 'teyvat-campaign-v2'  # v2: all tasks share one fixed island
+SUITE_VERSION = 'teyvat-campaign-v3'  # v3: 24-milestone desert campaign on the shared island
 GOALS = {
     'summit': 'Restore the Frostfall Spire at the mountain summit.',
     'cleansing': 'End the valley blight by defeating the sealed Blightroot Heart.',
@@ -46,6 +46,9 @@ class Site:
     phase: int = 0
     phase_damage: float = 0.0
     vulnerable_until: float = 0.0
+    archive_element: int = 0
+    archive_primed: bool = False
+    relay_element: int = 0
 
 
 class Campaign:
@@ -158,10 +161,13 @@ class Campaign:
                                   f'{sid} {role} receiver')
             self.world.get(eid).elemental.aura.element = element
             self.world.get(eid).elemental.aura.charge = 100000
-        eid = self.add_entity(sid, 'guard', p+(0, -14), EntityKind.BOSS if kind=='boss' else EntityKind.ENEMY,
-                              'Blightroot Heart' if kind=='boss' else f'{sid} sealed guardian')
+        is_boss = kind in ('boss', 'desert_boss')
+        guard_label = ('Blightroot Heart' if kind == 'boss' else
+                       'Zenith Custodian' if kind == 'desert_boss' else f'{sid} sealed guardian')
+        eid = self.add_entity(sid, 'guard', p+(0, -14), EntityKind.BOSS if is_boss else EntityKind.ENEMY,
+                              guard_label)
         enemy = self.world.get(eid)
-        enemy.hp = enemy.max_hp = 160.0 if kind=='boss' else 84.0
+        enemy.hp = enemy.max_hp = 160.0 if is_boss else 84.0
         enemy.damage = 3.0
         enemy.elemental.shield = 100.0
         return site
@@ -223,25 +229,36 @@ class Campaign:
     def _build_desert(self):
         self.milestone('slate', 'Recover the permission slate')
         self.add_entity('slate', 'tool', self.point(20, 145), EntityKind.CHEST, 'Unattuned permission slate', 'slate')
-        self.add_entity('camp', 'recharge', self.spawn_xz+(6, 0), EntityKind.BEACON, 'Slate recharge obelisk', 'quartz')
-        for i, (x, z) in enumerate(((-140, 40), (145, 25), (0, -145))):
+        self.add_entity('camp', 'recharge', self.spawn_xz+(6, 0), EntityKind.BEACON, 'Camp slate recharge obelisk', 'quartz')
+        self.add_entity('oasis', 'recharge', self.point(0, -30), EntityKind.BEACON, 'Oasis slate recharge obelisk', 'quartz')
+        temple_coords = ((-145, 75), (145, 65), (-135, -60), (140, -70), (0, -140))
+        for i, (x, z) in enumerate(temple_coords):
             sid = f'temple_{i}'
             site = self.add_ritual(sid, self.center(x, z), ('slate',), kind='temple')
+            site.archive_element = int(self.rng.choice(ELEMENTS))
             self.milestone(sid+'_puzzle', f'Restore temple {i+1} circuit', ('slate',))
             self.milestone(sid, f'Attune temple {i+1} permission', (sid+'_puzzle',))
             self.add_entity(sid, 'archive', np.asarray(site.center)+(13, 9), EntityKind.CHEST,
                             f'{sid} rank-two archive seal', 'slate')
-            self.add_entity(sid, 'recharge', np.asarray(site.center)+(-13, 10), EntityKind.BEACON,
-                            'Field recharge obelisk', 'quartz')
             self.milestone(sid+'_record', f'Recover temple {i+1} star chart', ('rank_two',))
             self.gate(sid+'_door', np.asarray(site.center)+(13, 6), 'rank_two')
-        self.milestone('rank_two', 'Upgrade slate clearance', tuple(f'temple_{i}' for i in range(3)))
+        self.milestone('rank_two', 'Upgrade slate clearance to rank two', tuple(f'temple_{i}' for i in range(5)))
         self.add_entity('calibration', 'console', self.point(0, 65), EntityKind.ALTAR, 'Central clearance calibrator', 'slate')
-        self.milestone('atlas_key', 'Assemble the archive cipher', tuple(f'temple_{i}_record' for i in range(3)))
+        self.milestone('atlas_key', 'Assemble the archive cipher and rank-three key', tuple(f'temple_{i}_record' for i in range(5)))
         self.add_entity('cipher', 'console', self.spawn_xz+(0, -9), EntityKind.ALTAR, 'Cartographer cipher desk', 'mural')
-        self.add_ritual('zenith', self.point(0, -215), ('atlas_key',), kind='temple')
-        self.milestone('zenith_puzzle', 'Power the Zenith lock', ('atlas_key',))
-        self.milestone('zenith', 'Defeat the archive custodian', ('zenith_puzzle',))
+        relay_specs = (('relay_0', 'West Horizon Relay', (-105, -155)),
+                       ('relay_1', 'East Horizon Relay', (105, -155)),
+                       ('relay_2', 'Central Spire Relay', (0, -85)))
+        for rid, rlabel, (rx, rz) in relay_specs:
+            rsite = self.add_site(rid, 'relay', self.center(rx, rz), ('atlas_key',))
+            rsite.relay_element = int(self.rng.choice(ELEMENTS))
+            rp = np.asarray(rsite.center)
+            self.add_entity(rid, 'conduit', rp+(0, -5), EntityKind.PILLAR, f'{rlabel} elemental conduit', 'seal')
+            self.add_entity(rid, 'altar', rp, EntityKind.ALTAR, f'{rlabel} alignment socket', 'slate')
+            self.milestone(rid, f'Align {rlabel}', ('atlas_key',))
+        self.add_ritual('zenith', self.point(0, -215), ('relay_0', 'relay_1', 'relay_2'), kind='desert_boss')
+        self.milestone('zenith_puzzle', 'Power the Zenith lock', ('relay_0', 'relay_1', 'relay_2'))
+        self.milestone('zenith', 'Defeat the Zenith custodian', ('zenith_puzzle',))
         self.milestone('final', 'Recover the star atlas', ('zenith',))
         self.add_entity('final', 'atlas', np.asarray(self.sites['zenith'].center)+(0,-35), EntityKind.CHEST, 'Lost star atlas', 'slate')
         self.gate('zenith_door', np.asarray(self.sites['zenith'].center)+(0,-24), 'zenith')
@@ -266,7 +283,13 @@ class Campaign:
             messages = {
                 'summit': 'Quartz coats one physical strike, then must be renewed. Warm braziers clear cold. Three foothill shards feed the wind seal; the summit repeats the ice mechanism.',
                 'cleansing': 'The Echo Lens reads old statues and tablets. Each shrine has its own ward. Install it, follow the tablet glyph order with matching elements, then defeat its guardian. Five cleansed shrines seal the Heart.',
-                'desert': 'The slate reads glyph tablets and opens permission sockets. Three temples grant separate marks. Bring all three to the central calibrator; revisit their rank-two archives. Recharge at obelisks. The cipher desk assembles recovered charts.',
+                'desert': ('The slate reads glyph tablets and attunes sockets. Five temples grant rank-one marks; '
+                           'each temple tablet also names the harmonic element for the next temple\'s rank-two archive. '
+                           'Bring all five marks to the central cliff calibrator for rank-two clearance. '
+                           'Prime each rank-two archive with its recorded harmonic before spending two charges to take its chart. '
+                           'Assemble all five charts at the camp cipher desk for rank-three clearance and the three horizon relay elements. '
+                           'Align all three relays to unseal the Zenith Sanctum, defeat its two-phase custodian, and claim the star atlas. '
+                           'Recharge at obelisks; wrong elemental inputs drain one charge.'),
             }
             self.say(messages[self.task]); return
         if role == 'fire':
@@ -275,6 +298,8 @@ class Campaign:
         if role == 'recharge':
             if 'slate' not in self.facts:
                 self.say('A permission slate fits this obelisk.', blocked=True); return
+            if sid == 'oasis' and 'rank_two' in self.facts:
+                self.say('Sandstorm drift has buried the oasis obelisk; the camp obelisk remains open.', blocked=True); return
             self.slate_energy = 6
             self.metrics['recharge_visits'] += 1
             self.say('Slate charge restored to 6.'); return
@@ -297,14 +322,19 @@ class Campaign:
             self.say('The summit wind seal dissolves.'); return
         if sid == 'calibration':
             if not set(self.milestones['rank_two'].requires) <= self.facts:
-                self.say('Calibration needs all three temple permission marks.', blocked=True); return
+                self.say('Calibration needs all five temple permission marks.', blocked=True); return
             self.complete('rank_two'); self.inventory['clearance_rank'] = 2; e.used = True
-            self.say('Rank-two clearance granted. Previously sealed archives now accept the slate.'); return
+            self.say('Rank-two clearance granted. Sandstorm winds buried the oasis obelisk; the camp obelisk remains open. Prime each archive with its sister-tablet harmonic.'); return
         if sid == 'cipher':
             if not set(self.milestones['atlas_key'].requires) <= self.facts:
-                self.say('The cipher desk has three empty chart slots.', blocked=True); return
-            self.complete('atlas_key'); self.inventory['atlas_key'] = 1; e.used = True
-            self.say('Star charts assembled into the Zenith cipher.'); return
+                self.say('The cipher desk has five empty chart slots.', blocked=True); return
+            if 'atlas_key' not in self.facts:
+                self.complete('atlas_key'); self.inventory['atlas_key'] = 1
+                self.inventory['clearance_rank'] = 3; e.used = True
+            west = Element(self.sites['relay_0'].relay_element).name.lower()
+            east = Element(self.sites['relay_1'].relay_element).name.lower()
+            central = Element(self.sites['relay_2'].relay_element).name.lower()
+            self.say(f'Rank-three clearance active. Horizon relay alignment: West={west}, East={east}, Central={central}. Apply each element to its relay conduit, then lock its socket.'); return
         if sid == 'final':
             if not set(self.milestones['final'].requires) <= self.facts:
                 self.say('The final mechanism lacks its regional power or clearance.', blocked=True); return
@@ -318,6 +348,9 @@ class Campaign:
             key = sid+'_record'
             if key in self.facts:
                 self.say('This star chart is already in your pack.'); return
+            if not site.archive_primed:
+                num = int(sid.split('_')[1]) + 1
+                self.say(f'Temple {num} archive seal is dormant; apply its harmonic element from the sister temple tablet first.', blocked=True); return
             if self.slate_energy < 2:
                 self.say('Opening this seal requires two slate charges.', blocked=True); return
             self.slate_energy -= 2
@@ -326,6 +359,12 @@ class Campaign:
             self.say('Recovered a star chart; two slate charges spent.'); return
         if not self.available(site):
             self.say('This mechanism is dormant; its tool or regional seals are missing.', blocked=True); return
+        if role == 'conduit':
+            if site.solved:
+                self.say('This relay conduit is already resonating; lock its alignment socket.')
+            else:
+                self.say('Horizon relay conduit: apply the aligned element announced at the camp cipher desk.')
+            return
         if role == 'ward':
             key = sid+'_ward'
             if key not in self.facts:
@@ -337,10 +376,23 @@ class Campaign:
                     self.say('Reading glyphs needs one slate charge.', blocked=True); return
                 self.slate_energy -= 1
             glyphs = ', '.join(Element(x).name.lower() for x in self.sequence(site))
+            if self.task == 'desert' and site.kind == 'temple':
+                next_i = (int(sid.split('_')[1]) + 1) % 5
+                next_elem = Element(self.sites[f'temple_{next_i}'].archive_element).name.lower()
+                self.say(f'Tablet glyph order: {glyphs}. Cross-seal note: temple {next_i+1} archive requires {next_elem} resonance.'); return
             self.say(f'Tablet glyph order: {glyphs}. Match each receiver\'s element in that order.'); return
         if role == 'altar':
             if site.finished:
                 self.say('This site remains restored.'); return
+            if site.kind == 'relay':
+                if not site.solved:
+                    self.say('The relay conduit must be aligned with its cipher element first.', blocked=True); return
+                if self.slate_energy < 1:
+                    self.say('Locking the relay socket needs one slate charge.', blocked=True); return
+                self.slate_energy -= 1
+                site.installed = True; site.finished = True; e.used = True
+                self.complete(sid)
+                self.say('Horizon relay aligned; beam locked onto the Zenith Sanctum.'); return
             if not site.installed:
                 if self.task == 'cleansing' and site.kind != 'boss':
                     key = sid+'_ward'
@@ -357,7 +409,8 @@ class Campaign:
             if not guardian.alive and site.solved:
                 site.finished = True; e.used = True
                 self.complete(sid)
-                if self.task == 'desert': self.inventory[sid+'_permission'] = 1
+                if self.task == 'desert' and site.kind == 'temple':
+                    self.inventory[sid+'_permission'] = 1
                 self.say('Site restored; its regional seal remains active.'); return
             self.say('The guardian or receiver circuit is still active.', blocked=True)
         elif role == 'ice':
@@ -374,6 +427,41 @@ class Campaign:
         return site.sequence[site.phase:]+site.sequence[:site.phase]
 
     def apply_element(self, char, element):
+        if self.task == 'desert':
+            # Rank-two archive harmonic priming
+            if 'rank_two' in self.facts:
+                archives = [s for s in self.sites.values()
+                            if s.kind == 'temple' and not s.archive_primed and (s.id+'_record') not in self.facts
+                            and self.near(char, s.entities['archive'])]
+                if archives:
+                    site = min(archives, key=lambda s: np.linalg.norm(self.world.get(s.entities['archive']).pos-char.pos))
+                    if int(element) == site.archive_element:
+                        site.archive_primed = True
+                        self.emit('archive_primed', entity=site.entities['archive'])
+                        self.say('Archive harmonic accepted; interact with the slate (2 charges) to extract the star chart.')
+                    else:
+                        self.metrics['wrong_applications'] += 1
+                        if self.slate_energy > 0:
+                            self.slate_energy -= 1
+                        self.say('Wrong archive harmonic; feedback drains 1 slate charge.')
+                    return
+            # Rank-three horizon relay conduits
+            relays = [s for s in self.sites.values()
+                      if s.kind == 'relay' and self.available(s) and not s.solved
+                      and self.near(char, s.entities['conduit'])]
+            if relays:
+                site = min(relays, key=lambda s: np.linalg.norm(self.world.get(s.entities['conduit']).pos-char.pos))
+                if int(element) == site.relay_element:
+                    site.solved = True
+                    self.world.get(site.entities['conduit']).used = True
+                    self.emit('relay_aligned', entity=site.entities['conduit'])
+                    self.say('Relay conduit resonates; interact with its alignment socket (1 charge) to lock the beam.')
+                else:
+                    self.metrics['wrong_applications'] += 1
+                    if self.slate_energy > 0:
+                        self.slate_energy -= 1
+                    self.say('Wrong relay element; conduit backlash drains 1 slate charge.')
+                return
         receivers = []
         for site in self.sites.values():
             if 'ember' not in site.entities or not self.available(site) or not site.installed or site.finished:
@@ -394,9 +482,11 @@ class Campaign:
                 site.solved = True
                 if 'guard' in site.entities:
                     self.world.get(site.entities['guard']).elemental.shield = 0
-                if site.kind == 'boss':
+                if site.kind in ('boss', 'desert_boss'):
                     site.vulnerable_until = self.world.elapsed+20
                     self.metrics['boss_windows'] += 1
+                    if site.kind == 'desert_boss' and 'zenith_puzzle' not in self.facts:
+                        self.complete('zenith_puzzle')
                 elif site.kind != 'ice':
                     self.complete(site.id+'_puzzle')
                 self.say('Pattern complete. The guardian or ice latches are released.')
@@ -406,7 +496,12 @@ class Campaign:
             site.progress = 0
             for name in ('ember', 'tide', 'gale'): self.world.get(site.entities[name]).used = False
             self.metrics['wrong_applications'] += 1
-            self.say('Pattern rejected; lamps reset. Inspect the tablet and try again.')
+            if self.task == 'desert':
+                if self.slate_energy > 0:
+                    self.slate_energy -= 1
+                self.say('Pattern rejected; lamps reset and 1 slate charge drained.')
+            else:
+                self.say('Pattern rejected; lamps reset. Inspect the tablet and try again.')
 
     def strike_ice(self, char):
         candidates = [s for s in self.sites.values() if s.kind=='ice' and not s.finished
@@ -442,7 +537,7 @@ class Campaign:
         if not self.available(site) or not site.solved:
             self.say('The guardian\'s regional seal blocks damage.'); return []
         actual = min(float(damage), enemy.hp)
-        if site.kind == 'boss':
+        if site.kind in ('boss', 'desert_boss'):
             actual = min(actual, 80-site.phase_damage)
             site.phase_damage += actual
         enemy.hp = max(0., enemy.hp-actual)
@@ -453,10 +548,11 @@ class Campaign:
             events.append(Event('defeat', dict(entity=enemy.id)))
             if site.kind == 'boss':
                 site.finished = True; self.complete('final')
-        elif site.kind == 'boss' and site.phase_damage >= 80:
+        elif site.kind in ('boss', 'desert_boss') and site.phase_damage >= 80:
             site.phase += 1; site.phase_damage = 0
             self.reset_pattern(site)
-            self.say('The Heart reseals. Its tablet glyphs have rotated.')
+            self.say('The Heart reseals. Its tablet glyphs have rotated.' if site.kind == 'boss'
+                     else 'The Custodian reseals. Its Zenith glyphs have rotated.')
         return events
 
     def reset_pattern(self, site):
@@ -478,7 +574,9 @@ class Campaign:
                 char.hp -= damage; self.metrics['cold_damage'] += damage
                 self.emit('player_hit', entity='cold', damage=damage)
         for site in self.sites.values():
-            if site.kind == 'boss' and site.solved and not site.finished and self.world.elapsed >= site.vulnerable_until:
+            if (site.kind in ('boss', 'desert_boss') and site.solved and not site.finished
+                    and self.world.get(site.entities['guard']).alive
+                    and self.world.elapsed >= site.vulnerable_until):
                 self.reset_pattern(site); self.say('The exposure window closed; the pattern can be restored again.')
         # Merely seeing a locked archive can be remembered and revisited later.
         for eid, (_,role) in self.roles.items():
@@ -524,6 +622,9 @@ class Campaign:
                 if site.hits<2: failures.append('unthawed ice: '+sid)
                 if 'ember' in site.entities and not site.solved:
                     failures.append('sealed ice latches: '+sid)
+            elif site.kind=='relay':
+                if not site.installed or not site.solved:
+                    failures.append('incomplete relay: '+sid)
             elif not site.installed or not site.solved or site.progress!=3:
                 failures.append('incomplete ritual: '+sid)
         if any(value<0 for value in self.inventory.values()):
@@ -538,13 +639,22 @@ class Campaign:
             if not heart.finished or heart.phase!=1:
                 failures.append('Heart phases incomplete')
         if self.task=='desert':
-            expected_rank = 2 if 'rank_two' in self.facts else int('slate' in self.facts)
+            expected_rank = 3 if 'atlas_key' in self.facts else (2 if 'rank_two' in self.facts else int('slate' in self.facts))
             if self.inventory.get('clearance_rank',0)!=expected_rank or not 0<=self.slate_energy<=6:
                 failures.append('invalid clearance or slate charge')
-            for i in range(3):
+            for i in range(5):
                 key = f'temple_{i}_record'
                 if self.inventory.get(key,0)!=int(key in self.facts):
                     failures.append('chart accounting mismatch: '+key)
+                if key in self.facts and not self.sites[f'temple_{i}'].archive_primed:
+                    failures.append('unprimed archive: '+key)
+            for k in range(3):
+                rsite = self.sites[f'relay_{k}']
+                if not rsite.finished or not rsite.solved:
+                    failures.append(f'incomplete relay: relay_{k}')
+            zenith = self.sites['zenith']
+            if not zenith.finished or zenith.phase!=1:
+                failures.append('Zenith custodian phases incomplete')
         if 'final' not in self.facts: failures.append('final goal incomplete')
         return dict(success=not failures, failures=failures, completed=len(self.facts),
                     required=len(self.milestones), metrics=dict(self.metrics),

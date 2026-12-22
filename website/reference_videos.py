@@ -5,11 +5,15 @@ import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
 SHARED = {
-    f"videos/{path}": f"media/video/{Path(path).name}" for path in (
-        "clips/skylands-b-preview-clip.mp4",
-        "clips/wildlands-a-preview-clip.mp4", "minecraft/ender-dragon-end-clip.mp4",
-        "lemon-tart/lemon-tart-full.mp4",
-    )
+    "videos/teyvat/frostfall-spire/walkthrough.mp4": "media/video/teyvat-frostfall-spire.mp4",
+    "assets/demos/wildlands-reference/task-a-seed-7/walkthrough.mp4": "media/video/wildlands-a-walkthrough.mp4",
+    **{
+        f"videos/{path}": f"media/video/{Path(path).name}" for path in (
+            "clips/skylands-b-preview-clip.mp4",
+            "clips/wildlands-a-preview-clip.mp4", "minecraft/ender-dragon-end-clip.mp4",
+            "lemon-tart/lemon-tart-full.mp4",
+        )
+    },
 }
 
 
@@ -48,10 +52,16 @@ def catalogue(tasks, output=None):
         folder = f"assets/demos/wildlands-reference/task-{letter}-seed-7"
         data = read(f"{folder}/summary.json")
         shot = data["presentation"]
-        records[task_id] = [video("checkpoint", "Complete checkpoint walkthrough", f"{folder}/walkthrough.mp4", f"{folder}/preview.png",
+        checkpoint_mode = data.get("checkpoint_walkthrough", True)
+        records[task_id] = [video(
+            "checkpoint" if checkpoint_mode else "continuous",
+            "Complete checkpoint walkthrough" if checkpoint_mode else "Complete continuous walkthrough",
+            f"{folder}/walkthrough.mp4", f"{folder}/preview.png",
             data["video_seconds"], f"Privileged reference controller · seed 7 · {data['required']} milestones",
             f"{shot['blender'].removesuffix(' LTS')} Cycles · OptiX GPU · {shot['samples']} samples · native {shot['width']} × {shot['height']} scene.",
-            "Current Wildlands world on the shared mainland, with winding roads and the working-memory probes. Selected replay states held on screen, not continuous gameplay.",
+            ("Current Wildlands world on the shared mainland, with winding roads and the working-memory probes. Selected replay states held on screen, not continuous gameplay."
+             if checkpoint_mode else
+             f"Current Wildlands world on the shared mainland, with winding roads and the working-memory probes. Continuous action replay (stride {data.get('render_stride', 1)}; brief holds on gestures and milestones)."),
             f"{folder}/summary.json", chapters(f"{folder}/chapters.json"))]
     records["frostbound-pass"].append(video("excerpt", "Continuous-motion excerpt", "videos/clips/wildlands-a-preview-clip.mp4",
         "videos/wildlands/reference-legacy/task-a-excerpt-poster.png", 51.8,
@@ -73,24 +83,37 @@ def catalogue(tasks, output=None):
             parts=[dict(src=asset(p["path"]), start=p["start"], end=p["end"]) for p in data["parts"]],
             chapters=[dict(id=c["id"], title=c["title"], time=c["video_seconds"]) for c in data["chapters"]])]
     records["three-layer-lifeline"].append(video("excerpt", "Short task excerpt", "videos/clips/skylands-b-preview-clip.mp4",
-        "videos/skylands/reference-legacy/task-b-excerpt-poster.png", 123.0,
-        "Privileged reference controller · seed 7 · B01–B03 and B19–B20 only",
+        "videos/skylands/reference/task-b-excerpt-poster.png", 102.3,
+        "Privileged reference controller · seed 7 · B18–B21 of 24",
         "Blender 4.5.4 Cycles · OptiX GPU · 64 samples · 1280 × 720 scene in a 1600 × 900 annotated frame.",
-        "An excerpt from the earlier rectangular-world task, before the shared mainland and the working-memory probes. The complete recording of the current task is in the recording selector.",
+        "Lossless keyframe excerpt of the current shared-mainland Task B walkthrough (sky-island ascent, B19 sky station, and B20 paraglide descent). The complete 9-part recording is in the recording selector.",
         "videos/clips/skylands-b-preview-clip.json", chapters("videos/clips/skylands-b-preview-clip-chapters.json")))
 
-    for task_id in ("frostfall-spire", "fivefold-cleansing"):
+    for task_id in ("frostfall-spire", "fivefold-cleansing", "zenith-archive"):
         folder = f"videos/teyvat/{task_id}"
         data = read(f"{folder}/walkthrough.json")
         shot, film = data["renderer"], data["video"]
-        records[task_id] = [video("walkthrough", "Complete task walkthrough", f"{folder}/{film['file']}", f"{folder}/poster.webp",
-            film["seconds"], f"Verified reference trace · seed {data['seed']} · {len(data['chapters'])} milestones",
-            f"{shot['blender'].removesuffix(' LTS')} Cycles · OptiX GPU · {shot['samples']} samples · native {shot['width']} × {shot['height']} scene.",
+        scope = (
             f"The whole task on the shared island as a {film['time_lapse']:g}× time-lapse: one frame per simulated second, with each interact, attack "
             f"and skill step held for {film['holds_seconds']['action']} s and each milestone for {film['holds_seconds']['milestone']} s. "
-            f"The camera is the policy's orbit view pulled in to {data['camera']['boom_metres']:g} m; the action poses are drawn for the video only.",
-            f"{folder}/walkthrough.json",
-            [dict(id=c["milestone"], title=c["title"], time=c["video_seconds"]) for c in data["chapters"]])]
+            f"The camera is the policy's orbit view pulled in to {data['camera']['boom_metres']:g} m; the action poses are drawn for the video only."
+        )
+        chapters_list = [dict(id=c["milestone"], title=c["title"], time=c["video_seconds"]) for c in data["chapters"]]
+        if data.get("parts"):
+            scope += " The complete recording plays across consecutive parts with no video re-encoding or resolution change."
+            records[task_id] = [dict(
+                id="walkthrough", label="Complete task walkthrough", duration=film["seconds"],
+                credit=f"Verified reference trace · seed {data['seed']} · {len(data['chapters'])} milestones",
+                renderer=f"{shot['blender'].removesuffix(' LTS')} Cycles · OptiX GPU · {shot['samples']} samples · native {shot['width']} × {shot['height']} scene.",
+                scope=scope, provenance=asset(f"{folder}/walkthrough.json"), poster=asset(f"{folder}/poster.webp"),
+                parts=[dict(src=asset(p["path"]), start=p["start"], end=p["end"]) for p in data["parts"]],
+                chapters=chapters_list,
+            )]
+        else:
+            records[task_id] = [video("walkthrough", "Complete task walkthrough", f"{folder}/{film['file']}", f"{folder}/poster.webp",
+                film["seconds"], f"Verified reference trace · seed {data['seed']} · {len(data['chapters'])} milestones",
+                f"{shot['blender'].removesuffix(' LTS')} Cycles · OptiX GPU · {shot['samples']} samples · native {shot['width']} × {shot['height']} scene.",
+                scope, f"{folder}/walkthrough.json", chapters_list)]
 
     records["ender-dragon"] = [video("model", "Model attempt excerpt · not a reference solution", "videos/minecraft/ender-dragon-end-clip.mp4",
         "videos/minecraft/ender-dragon-poster.png", 26.05,

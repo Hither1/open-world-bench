@@ -99,21 +99,41 @@ def first_person_camera(env,width=1280,height=720):
 
 
 def smooth_terrain(vox,chunk=64):
-    """Natural terrain as a smooth surface (marching tetrahedra over the same
-    narrow-filtered density as Wildlands), computed in x slabs to bound memory.
-    Collision stays voxel-exact; this is presentation geometry."""
+    """Natural terrain as a smooth surface (marching tetrahedra over a
+    relaxed density field), computed in x slabs to bound memory.
+    Level walking surfaces stay crisp while steep slopes and sky-island
+    undersides relax out of stair-stepped terraces. Collision stays voxel-exact."""
     from .scene_export import _isosurface
     sx,sy,sz=vox.shape; out=[]
     for c0 in range(0,sx+1,chunk):
         c1=min(c0+chunk,sx+1)
-        lo,hi=max(c0-3,0),min(c1+1,sx)
+        lo,hi=max(c0-4,0),min(c1+2,sx)
         density=_NATURAL[vox[lo:hi]].astype(np.float32)
-        for axis in (0,2):
-            pad=[(0,0)]*3; pad[axis]=(1,1)
-            padded=np.pad(density,pad,mode='edge')
-            a,b=[slice(None)]*3,[slice(None)]*3
-            a[axis],b[axis]=slice(0,-2),slice(2,None)
-            density=density*.84+(padded[tuple(a)]+padded[tuple(b)])*.08
+        # Two horizontal smoothing passes remove blocky hillside & cliff facets.
+        for _ in range(2):
+            for axis in (0,2):
+                pad=[(0,0)]*3; pad[axis]=(1,1)
+                padded=np.pad(density,pad,mode='edge')
+                a,b=[slice(None)]*3,[slice(None)]*3
+                a[axis],b[axis]=slice(0,-2),slice(2,None)
+                density=density*.64+(padded[tuple(a)]+padded[tuple(b)])*.18
+        # Gentle vertical relaxation + 3D ridged crag sculpting on sloped hills
+        # and sky undersides (never shifting flat walking decks at y=7, 47, 111).
+        pad_y=np.pad(density,((0,0),(1,1),(0,0)),mode='edge')
+        vert=density*.76+(pad_y[:,:-2,:]+pad_y[:,2:,:])*.12
+        flat_band=np.zeros(sy,bool)
+        for level in (7,47,111):
+            if 0<=level<sy: flat_band[max(0,level-1):min(sy,level+2)]=True
+        # Carve organic rocky ledges & crag relief on non-flat sloped surfaces.
+        xs=np.arange(lo,hi,dtype=np.float32)[:,None,None]
+        ys=np.arange(sy,dtype=np.float32)[None,:,None]
+        zs=np.arange(sz,dtype=np.float32)[None,None,:]
+        crag=(np.sin(xs*.21+ys*.14)*np.cos(zs*.19-ys*.11)
+              +.55*np.sin((xs+zs)*.43+ys*.29)
+              +.30*np.cos((xs-zs)*.77-ys*.37))*.11
+        boundary=(vert>.08)&(vert<.92)
+        vert=np.where(boundary,np.clip(vert+crag,0.0,1.0),vert)
+        density[:,~flat_band,:]=vert[:,~flat_band,:]
         index=np.arange(c0,c1+1)-1
         slab=np.zeros((len(index),sy+2,sz+2),np.float32)
         valid=(index>=0)&(index<sx)
@@ -133,17 +153,60 @@ def terrain_colors(vox,triangles):
     return natural_terrain_colors(lambda q:vox[tuple(np.clip(np.floor(q).astype(int),0,hi).T)],triangles)
 
 
+def _camera_layer(camera,levels=(8,48,112)):
+    eye_y=float(camera['eye'][1])
+    if eye_y<levels[0]+22: return 0
+    if eye_y>levels[2]-24: return 2
+    return 1
+
+
 def metadata(env,width=1280,height=720,camera=None):
     camera=safe_camera(env) if camera is None else camera
     keys=P.sky_colors(env.elements.climate.time,env.elements.climate.weather)
-    lights=env.presentation_lights()+[dict(pos=list(pos),color=[.28,.75,.85],power=500.,radius=1.3) for pos in env.world.meta['crystal_lights']]
+    lights=env.presentation_lights()+[dict(pos=list(pos),color=[.24,.84,.82],power=650.,radius=1.4) for pos in env.world.meta['crystal_lights']]
+    layer=_camera_layer(camera,getattr(env,'levels',(8,48,112)))
+    half=max(env.world.size_x,env.world.size_z)/2
+    sun_dir=keys['sun']['dir'].tolist()
+    sun_col=keys['sun']['color'].tolist()
+    sun_str=float(keys['sun']['intensity'])
+    zenith=keys['zenith'].tolist()
+    horizon=keys['horizon'].tolist()
+    weather=weather_metadata(env)
+    sky_strength=0.68
+    clouds=0.48
+    haze=dict(start=95.,distance=max(950.,half*2.2),amount=.78)
+    haze_color=horizon
+    haze_strength=sky_strength
+    if layer==0:
+        # Subterranean Depths: block exterior sky/sun/rain and enclose in cavern indigo mist.
+        sun_str=0.0
+        zenith=[0.014,0.018,0.042]
+        horizon=[0.032,0.042,0.086]
+        sky_strength=0.34
+        clouds=0.0
+        haze=dict(start=10.,distance=105.,amount=.96)
+        haze_color=[0.032,0.040,0.078]
+        haze_strength=0.34
+        weather=dict(kind='clear',seconds=0.0,seed=int(env._seed))
+    elif layer==2:
+        # High-altitude Sky archipelago: crisper sun, cerulean zenith, sunlit cumulus banks.
+        sun_str*=1.12
+        sky_strength=0.74
+        clouds=0.56
+        haze=dict(start=120.,distance=max(1200.,half*2.6),amount=.70)
+        haze_strength=sky_strength
     return dict(version=1,environment=getattr(env,'presentation_kind','skylands_campaign'),seed=env._seed,
-        reference_task=getattr(env,'objective',env.task),
+        reference_task=getattr(env,'objective',env.task),layer=layer,
+        skylands_pbr=dict(depths_top=float(getattr(env,'levels',(8,48,112))[0]+22),
+                          sky_base=float(getattr(env,'levels',(8,48,112))[2]-28),
+                          sky_top=float(getattr(env,'levels',(8,48,112))[2]+24),
+                          world_bounds=[float(env.world.size_x),float(env.world.size_z)],
+                          clouds=clouds),
+        sky_strength=sky_strength,clouds=clouds,haze=haze,haze_color=haze_color,haze_strength=haze_strength,
         time_of_day=float(env.elements.climate.time),coordinates='Y-up, metres',size=[width,height],
         camera=camera,
-        lighting=dict(direction=keys['sun']['dir'].tolist(),color=keys['sun']['color'].tolist(),
-            strength=keys['sun']['intensity'],sky=keys['zenith'].tolist(),horizon=keys['horizon'].tolist()),point_lights=lights,
-        weather=weather_metadata(env))
+        lighting=dict(direction=sun_dir,color=sun_col,strength=sun_str,sky=zenith,horizon=horizon),
+        point_lights=lights,weather=weather)
 
 
 def static_scene(env):
@@ -170,7 +233,8 @@ def static_scene(env):
         scene.add('All waterways',water,(.16,.61,.66),water=True)
     scene.metadata['geometry_contract']=dict(method='lossless coplanar voxel face merging',exposed_face_area=area,
         world_shape=list(vox.shape),spatial_culling=False,tree_detail=2,ground_cover_repeats=4)
-    batch=models.ModelBatch(); logs=vox==B.LOG; below=np.zeros_like(logs); below[:,1:]=logs[:,:-1]
+    from . import skylands_assets as SA
+    batch=_presentation_batch(); logs=vox==B.LOG; below=np.zeros_like(logs); below[:,1:]=logs[:,:-1]
     apple_trunks={(int(t['trunk'][0]),int(t['trunk'][2])) for t in env.orchard.trees} if organic and getattr(env,'orchard',None) else set()
     trees=[]
     for x,y,z in np.argwhere(logs & ~below):
@@ -187,17 +251,53 @@ def static_scene(env):
         elif y>env.levels[1]+6: kind='golden'
         leaves=vox[max(0,x-3):x+4,max(y,top-4):top+4,max(0,z-3):z+4]==B.LEAVES
         if not leaves.any(): kind='dead'
-        pos=(x+.5,float(y),z+.5); v=float(N.hash_unit(np.array([x]),np.array([z]),83)[0])
-        models.tree(batch,pos,top-y,kind,v,2); trees.append(pos)
+        pos=(x+.5,float(y),z+.5)
+        SA.botanical_tree(batch,pos,top-y,kind,(int(x),int(y),int(z)),detail=2); trees.append(pos)
     for x,y,z in np.argwhere(np.isin(vox,[B.BUSH,B.COOKPOT,B.CAMPFIRE,B.CAMPFIRE_LIT,B.TORCH_WALL,B.CRYSTAL,B.VINE,B.GLASS])):
-        models.prop(batch,int(vox[x,y,z]),(x+.5,y,z+.5),0)
+        blk=int(vox[x,y,z])
+        if blk==B.CRYSTAL:
+            layer=0 if y<30 else (2 if y>88 else 1)
+            SA.crystal_cluster(batch,(x+.5,float(y),z+.5),(int(x),int(y),int(z)),layer=layer)
+            # In the Depths, pair scattered crystals with giant bioluminescent fungi.
+            if layer==0 and N.hash_unit(np.array([x]),np.array([z]),509)[0]<.55:
+                ox=2.4 if (x%2==0) else -2.4
+                oz=2.2 if (z%2==0) else -2.2
+                mx,mz=int(np.clip(x+ox,2,w.size_x-3)),int(np.clip(z+oz,2,w.size_z-3))
+                if vox[mx,int(y),mz]==B.AIR and B.SOLID[vox[mx,max(0,int(y)-1),mz]]:
+                    mh=2.6+3.2*float(N.hash_unit(np.array([mx]),np.array([mz]),521)[0])
+                    SA.depths_giant_mushroom(batch,(mx+.5,float(y),mz+.5),mh,(mx,int(y),mz))
+        else:
+            models.prop(batch,blk,(x+.5,y,z+.5),0)
+    # Presentation-only TotK layer set pieces: Depths Lightroot trees & Sky underside crags.
     if organic:
+        seen_sites=set()
+        for sid,layer,sx_p,sz_p,elev in env.world_sites():
+            if (layer,sx_p,sz_p) in seen_sites: continue
+            seen_sites.add((layer,sx_p,sz_p))
+            if layer==0:
+                # Place a dramatic Lightroot sanctuary tree off to one side of each Depths site.
+                lx,lz=int(np.clip(sx_p+14,8,w.size_x-9)),int(np.clip(sz_p-14,8,w.size_z-9))
+                if not env._layer_roads[0][max(0,lx-3):lx+4,max(0,lz-3):lz+4].any():
+                    SA.depths_lightroot_tree(batch,(lx+.5,float(elev),lz+.5),9.5,(sid,lx,lz))
+            elif layer==2:
+                SA.sky_island_underside_dressing(batch,(sx_p+.5,sz_p+.5),float(elev-1),48.0,42.0,27.0,(sid,sx_p,sz_p))
+        for lx,lz in w.meta.get('depths_lightroots',()):
+            SA.depths_lightroot_tree(batch,(lx+.5,float(env.levels[0]),lz+.5),11.5,('lr-map',lx,lz))
+        for cx,cz,top_y,rx,rz,depth in w.meta.get('sky_archipelago',()):
+            SA.sky_island_underside_dressing(batch,(cx,cz),float(top_y),float(rx),float(rz),float(depth),('arch',cx,cz))
         from . import creatures
         dens={tuple(n.data['den']) for n in env.npcs.npcs if n.data.get('den')}
         for den in sorted(dens):
             creatures.den(batch,den,('den',int(env._seed))+tuple(np.round(den,1)))
     _add_batch(scene,batch)
     _landscape(scene,env)
+    # Presentation-only Sky-layer cloud sea floating between Surface and Sky (zero shadow cast).
+    if organic:
+        dx,dz=env.descent_xy; vx,vz=env.vertical_xy
+        holes=[(dx,dz,28.0),(dx+19,dz,28.0),(vx,vz,32.0)]
+        cloud_tris,cloud_cols=SA.sky_cloud_sea_mesh((w.size_x/2,w.size_z/2),max(w.size_x,w.size_z)/2,
+                                                    float(env.levels[1])+30.0,('cloud-sea',int(env.world_seed)),holes=holes)
+        scene.add('Sky cloud sea',cloud_tris,cloud_cols,smooth=True,material='cloud')
     if hasattr(env, 'static_presentation_meshes'):
         architecture_batch = _presentation_batch()
         env.static_presentation_meshes(architecture_batch)
@@ -205,19 +305,38 @@ def static_scene(env):
         scene.metadata['geometry_contract']['architecture'] = env.architecture
     # Match high-tier native ground-cover density, but keep the entire world.
     # Instance geometry in Blender instead of replicating millions of blades.
-    # Every exposed grass block, so ground beneath sky islands is covered too
-    # (not only the topmost natural block of each column).
+    # Biome-aware 24-variant instancing: lush Hyrule meadows & wildflowers on Surface,
+    # golden meadows & Sundelions on Sky, bioluminescent fungi/ferns in Depths.
     found=[]
     for start in range(0,w.size_x,32):
         sub=vox[start:start+32]; above=sub[:,1:]
-        exposed=(sub[:,:-1]==B.GRASS)&~B.SOLID[above]&(above!=B.WATER)
+        surface_or_sky=(sub[:,:-1]==B.GRASS)&~B.SOLID[above]&(above!=B.WATER)
+        depths_moss=(sub[:,:-1]==B.MOSS_STONE)&~B.SOLID[above]&(above!=B.WATER)
+        depths_moss[:,26:]=False
+        exposed=surface_or_sky | depths_moss
         x,y,z=np.nonzero(exposed); found.append(np.stack((x+start,y,z),axis=1))
     gx,gy,gz=np.concatenate(found).T
-    keep=N.hash_unit(gx,gz,731)>.12; gx,gy,gz=gx[keep],gy[keep],gz[keep]
+    # Slightly sparser organic clusters in Depths so glowing flora punctuates dark slate.
+    thresh=np.where(gy<26,0.72,0.12)
+    keep=N.hash_unit(gx,gz,731)>thresh; gx,gy,gz=gx[keep],gy[keep],gz[keep]
     points=np.stack((gx+.5,gy+1.,gz+.5),axis=1).astype(np.float32)
-    points=np.repeat(points,4,axis=0); i=np.arange(len(points))
+    points=np.repeat(points,4,axis=0); py_rep=np.repeat(gy,4); px_rep=np.repeat(gx,4); pz_rep=np.repeat(gz,4)
+    i=np.arange(len(points))
     points[:,0]+=(N.hash_unit(i,i,84)-.5)*.8;points[:,2]+=(N.hash_unit(i,i,32)-.5)*.8
-    variants=(N.hash_unit(i,i,12)*12).astype(np.int32).clip(0,11)
+    u=N.hash_unit(i,i,12)
+    # Assign biome variant range by world layer and mainland region:
+    # 0..7 surface meadow+flowers, 8..9 dry highland, 10..11 marsh reeds, 12..19 golden sky, 20..23 depths flora.
+    variants=np.floor(u*8).astype(np.int32).clip(0,7)
+    # Surface highland dry patches (NE shelf / SE greywall) & SW reedmere marsh
+    u_norm=px_rep/max(float(w.size_x),1.0); v_norm=pz_rep/max(float(w.size_z),1.0)
+    dry_zone=(py_rep>=26)&(py_rep<=env.levels[2]-18)&(((u_norm>0.74)&(v_norm<0.42))|(py_rep>env.levels[1]+10))
+    marsh_zone=(py_rep>=26)&(py_rep<=env.levels[1]+2)&(u_norm<0.32)&(v_norm>0.62)
+    variants=np.where(dry_zone&(u>0.45),8+np.floor(u*2).astype(np.int32).clip(0,1),variants)
+    variants=np.where(marsh_zone&(u>0.40),10+np.floor(u*2).astype(np.int32).clip(0,1),variants)
+    sky_mask=py_rep>env.levels[2]-18
+    variants=np.where(sky_mask,12+np.floor(u*8).astype(np.int32).clip(0,7),variants)
+    depths_mask=py_rep<26
+    variants=np.where(depths_mask,20+np.floor(u*4).astype(np.int32).clip(0,3),variants)
     scene.metadata['geometry_contract'].update(trees=len(trees),grass_instances=len(points))
     return scene,points,variants
 
@@ -250,10 +369,11 @@ def dynamic_scene(env,first_person=False):
     camera=first_person_camera(env) if first_person else None
     scene=SceneSnapshot(metadata(env,camera=camera)); batch=_presentation_batch()
     env.presentation_meshes(batch)
-    # Lifts and platforms keep their plank deck; rafts draw their own log deck
-    # in presentation_meshes.
-    for obj in env.movers.values():
-        if obj['under']: batch.box(obj['pos']+(.5,-.5,.5),(3,1,3),P.COLOR_F[B.PLANK])
+    # Lifts and platforms draw crafted Zonai hover-decks in presentation_meshes;
+    # keep the legacy plank deck only for non-organic runs.
+    if not getattr(env,'organic_world',False):
+        for obj in env.movers.values():
+            if obj['under']: batch.box(obj['pos']+(.5,-.5,.5),(3,1,3),P.COLOR_F[B.PLANK])
     bounds=[env.vault_gate] if env.task=='a' else [env.closure_bounds()]
     for lo,hi in bounds:
         for x in range(lo[0],hi[0]+1):
@@ -311,16 +431,17 @@ def dynamic_scene(env,first_person=False):
     if extra: raise RuntimeError(f'Unexpected dynamic mesh slots: {extra}')
     scene.meshes=[merged.get(name) or empty(name,material) for name,material in zip(names,MATERIAL_NAMES)]
     sun=float(P.sky_colors(env.elements.climate.time)['sun']['elevation'])
-    if sun<.08:
+    if sun<.08 and scene.metadata.get('layer',1)!=0:
         k=float(np.clip((.08-sun)/.25,0,1))
-        scene.metadata['night_grade']=dict(moon=1+2.0*k,sky=1+3.5*k,exposure=.7*k)
+        scene.metadata['night_grade']=dict(moon=1+2.2*k,sky=1+3.2*k,exposure=.55*k)
     return scene
 
 
 def grass_prototypes():
+    from . import skylands_assets as SA
     scene=SceneSnapshot(dict(version=1))
-    for k in range(12):
-        batch=models.ModelBatch(); models.grass(batch,(0,0,0),(k+.5)/12,0,detail=2)
+    for k in range(24):
+        batch=SA.ground_cover_prototype(k)
         before=len(scene.meshes);_add_batch(scene,batch)
         for mesh in scene.meshes[before:]: mesh['name']=f'Grass variant {k:02}'
     return scene

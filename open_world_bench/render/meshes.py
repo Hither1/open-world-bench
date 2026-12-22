@@ -162,7 +162,7 @@ def add_entity(batch: MeshBatch, kind_name: str, pos: np.ndarray, yaw: float, us
 def _humanoid(batch: MeshBatch, feet: np.ndarray, yaw: float, obj_id: int,
               tunic, hair, phase: float, scale: float = 1.0, lean: float = 0.0,
               arms_out: bool = False, skin=None, hair_style: int = 0,
-              gesture: str | None = None, glow=None) -> None:
+              gesture: str | None = None, glow=None, climbing: bool = False) -> None:
     """An original adventurer silhouette with fitted clothing and jointed limbs.
 
     ``gesture`` (presentation renders only) poses the arms for an action:
@@ -192,16 +192,27 @@ def _humanoid(batch: MeshBatch, feet: np.ndarray, yaw: float, obj_id: int,
     for side in (-1, 1):
         batch.current_material = 5
         hip = local(side * 0.12, 0.88, 0)
-        knee = local(side * 0.13, 0.49, side * swing)
-        ankle = local(side * 0.14, 0.12, -side * swing * 0.5)
+        if climbing:
+            ca = np.sin(phase * 2.0 * np.pi) * side
+            step = -ca
+            knee = local(side * 0.24, 0.56 + 0.14 * step, -0.26 - 0.04 * max(step, 0.0))
+            ankle = local(side * 0.20, 0.20 + 0.16 * step, -0.18 - 0.04 * max(step, 0.0))
+        else:
+            knee = local(side * 0.13, 0.49, side * swing)
+            ankle = local(side * 0.14, 0.12, -side * swing * 0.5)
         if not fine:
             batch.tube(hip, knee, 0.09 * s, (0.31, 0.34, 0.43), obj_id, end_radius=0.07 * s)
             batch.tube(knee, ankle, 0.075 * s, pal["boots"], obj_id, end_radius=0.055 * s)
             batch.ellipsoid(ankle + (0, -0.05 * s, 0), (0.08 * s, 0.065 * s, 0.14 * s),
                             pal["boots"], yaw, obj_id, sides=6, rings=3)
         shoulder = local(side * 0.23, 1.35, 0)
-        elbow = local(side * (0.48 if arms_out else 0.29), 1.23 if arms_out else 1.08, -side * swing)
-        hand = local(side * (0.70 if arms_out else 0.30), 1.35 if arms_out else 0.88, -side * swing * 1.3)
+        if climbing:
+            ca = np.sin(phase * 2.0 * np.pi) * side
+            elbow = local(side * 0.35, 1.46 + 0.11 * ca, -0.22 - 0.04 * max(ca, 0.0))
+            hand = local(side * 0.25, 1.78 + 0.20 * ca, -0.34 - 0.05 * max(ca, 0.0))
+        else:
+            elbow = local(side * (0.48 if arms_out else 0.29), 1.23 if arms_out else 1.08, -side * swing)
+            hand = local(side * (0.70 if arms_out else 0.30), 1.35 if arms_out else 0.88, -side * swing * 1.3)
         if gesture == "burst":
             elbow, hand = local(side * 0.34, 1.60, -0.06), local(side * 0.17, 1.92, -0.12)
         elif gesture and side > 0:                      # the acting arm
@@ -284,7 +295,7 @@ def add_character(batch: MeshBatch, st: CharacterState, obj_id: int = 2, spec=No
     gliding = st.state == MoveState.GLIDING
     climbing = st.state == MoveState.CLIMBING
     swimming = st.state == MoveState.SWIMMING
-    lean = 0.55 if gliding else (0.25 if climbing else 0.0)
+    lean = 0.55 if gliding else (-0.20 if climbing else 0.0)
     phase = st.anim_phase if st.state in (MoveState.GROUNDED, MoveState.CLIMBING) else 0.25
     feet = st.pos.copy()
     if swimming:
@@ -299,7 +310,7 @@ def add_character(batch: MeshBatch, st: CharacterState, obj_id: int = 2, spec=No
     acting = gesture if st.state in (MoveState.GROUNDED, MoveState.AIRBORNE) else None
     _humanoid(batch, feet, st.yaw, obj_id, tunic=pal["tunic"], hair=pal["hair"],
               phase=phase, scale=1.0, lean=(-0.12 if acting in ("attack", "skill") else lean),
-              arms_out=gliding or swimming, gesture=acting, glow=glow)
+              arms_out=gliding or swimming, gesture=acting, glow=glow, climbing=climbing)
 
     if gliding:
         batch.current_material = 5
@@ -330,20 +341,44 @@ def add_character(batch: MeshBatch, st: CharacterState, obj_id: int = 2, spec=No
         top = feet + np.array([0.0, 1.5, 0.0], dtype=np.float32)
         flap = 0.12 * np.sin(st.anim_phase * 6.28)
         if getattr(batch, "presentation_detail", False):
-            # Presentation: one light cloak hanging from the shoulders, gathered at
-            # the neck and swaying with the stride, in place of the two flat panels.
+            # Presentation: Genshin Traveler-inspired shoulder mantle with twin
+            # fluttering scarf tails, gold trim, and a glowing elemental Vision gem.
             from . import figure
             up = np.array([0.0, 1.0, 0.0], dtype=np.float32)
-            t = np.linspace(0, 1, 6)[:, None, None]
-            u = np.linspace(-1, 1, 9)[None, :, None]
-            fold = 0.018 * np.cos(u * 3 * np.pi) * t
-            points = (top - up * 0.06 + right * (u * (0.15 + 0.10 * t))
-                      + back * (0.105 + 0.17 * t + flap * t * t + 0.05 * (1 - u * u) * t + fold) - up * (0.74 * t))
-            normal = np.broadcast_to(back + up * 0.25, points.shape)
-            figure._grid(batch, points, normal / np.linalg.norm(back + up * 0.25), pal["cape"], obj_id, closed=False)
-            hem = points[-1]
-            for a, b in zip(hem[:-1], hem[1:]):
-                batch.tube(a, b, 0.008, (0.88, 0.74, 0.45), obj_id, sides=4)
+            gold = (0.92, 0.76, 0.42)
+            # Fitted mantle hugging the upper shoulders.
+            tm = np.linspace(0, 1, 4)[:, None, None]
+            um = np.linspace(-1, 1, 9)[None, :, None]
+            mantle = (top - up * 0.06 + right * (um * (0.15 + 0.08 * tm))
+                      + back * (0.065 + 0.065 * tm + 0.025 * (1 - um * um)) - up * (0.24 * tm))
+            n_m = (back + up * 0.35) / np.linalg.norm(back + up * 0.35)
+            figure._grid(batch, mantle, np.broadcast_to(n_m, mantle.shape), pal["cape"], obj_id, closed=False)
+            for a, b in zip(mantle[-1][:-1], mantle[-1][1:]):
+                batch.tube(a, b, 0.008, gold, obj_id, sides=4)
+            # Twin tapered scarf tails fluttering independently with the gait.
+            for side in (-1.0, 1.0):
+                t = np.linspace(0, 1, 7)[:, None, None]
+                u = np.linspace(-1, 1, 5)[None, :, None]
+                wave = 0.06 * np.sin(st.anim_phase * 6.28 + side * 0.9 - t * 2.2) * t
+                half_w = 0.056 * (1.0 - 0.52 * t)
+                center = (top - up * 0.16 + right * (side * (0.070 + 0.060 * t) + wave * 0.4)
+                          + back * (0.105 + 0.20 * t + (flap + wave) * t) - up * (0.72 * t))
+                pts = center + right * (u * half_w)
+                n_s = (back + up * 0.2) / np.linalg.norm(back + up * 0.2)
+                figure._grid(batch, pts, np.broadcast_to(n_s, pts.shape), pal["cape"], obj_id, closed=False)
+                for k in (0, -1):
+                    for a, b in zip(pts[:-1, k], pts[1:, k]):
+                        batch.tube(a, b, 0.006, gold, obj_id, sides=4)
+            # Glowing elemental Vision gem mounted at the back collar clasp.
+            vis_col = gold
+            if spec is not None:
+                from ..elements import ELEMENT_COLORS
+                vis_col = ELEMENT_COLORS.get(spec.element, gold)
+            batch.current_material = 4
+            clasp = top - up * 0.14 + back * 0.125
+            batch.ellipsoid(clasp, (0.055, 0.062, 0.028), gold, st.yaw, obj_id, sides=8, rings=4)
+            batch.ellipsoid(clasp + back * 0.015, (0.036, 0.042, 0.022), vis_col, st.yaw, obj_id, sides=8, rings=4)
+            batch.emissive[-1][:] = 1.8
             batch.current_material = 0
             return
         for side in (-1, 1):

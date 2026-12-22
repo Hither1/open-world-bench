@@ -426,3 +426,67 @@ withholding relevant memory has the intended measurable effect. Add B's third
 skill, applicability test, final composition, and bridge update after those
 mechanisms are reliable. Full session and paired-snapshot studies follow complete
 state restoration; uninterrupted rollouts can establish the initial behavior.
+
+## Hardened v4 executable course notes (`owb/env/wildlands_reference.py`)
+
+Both compact reference courses harden all **five memory dimensions** (procedural,
+semantic, episodic, spatial, and working memory) without altering world geometry
+or supplying recipes/symbol tables on plaques:
+
+- **Procedural memory — 5-role 2×2 conditional mechanisms + deferred transfer validation:**
+  - Every device family (`balance`, `thermal`, `flow`) now binds all five symbols
+    `('sun', 'wave', 'leaf', 'star', 'ring')` with independent per-family permutations:
+    - **Balance (`S1`):** `('brake', 'trim', 'pin', 'release', 'bleed')` with two
+      orthogonal conditions: *housing* (`seized` requires `bleed` before `brake`; `free`
+      forbids `bleed`) and *load regime* (`heavy` > 320 kg requires `trim` between
+      `brake` and `pin`; `light` ≤ 320 kg forbids `trim`). Workshops (`A02`, `B02`)
+      are `seized + heavy`; practice gates (`A04`, `B03`) are `free + light`.
+    - **Thermal (`S2`):** `('vent', 'purge', 'damper', 'heat', 'exposed_heat')` with
+      two orthogonal conditions: *soot* (`fouled` requires `purge` after `vent`; `clear`
+      forbids `purge`) and *moisture* (`damp` or `rain`/`storm` weather override requires
+      `damper` before `heat`). Workshops (`A03`, `B04`) are `damp + fouled`; practice
+      shafts (`A05`, `B05`) are `dry + clear`.
+    - **Flow (`S3`):** `('inlet', 'equalize', 'outlet0', 'outlet1', 'outlet2')` with
+      *line pressure* (`pressurized` sites `B06`, `B16`, `B22` require pre-equalizing
+      with all outlets closed *before* opening target outlets, then equalizing again
+      before opening `inlet`; `ambient` sites `B07`, `B17` forbid pre-equalization).
+  - **Deferred fault verification:** On delayed transfer sites (`A09`, `A10`, `B13`,
+    `B14`, `B16`, `B17`, `B18`, `B21`, `B22`, `B23`), intermediate controls click
+    neutrally without revealing per-step validity; the full conditional sequence,
+    load/corrosion check, and routing are validated only on final engagement (`release`,
+    `heat`, `inlet`), dealing 10 HP and resetting the fixture on any mismatch.
+- **Semantic memory — 5 alloys with equal-sum corrosion disambiguation, 2-hop ledgers, and 3/4-symbol interlocks:**
+  - **5 alloy slabs (`S1`):** `('iron', 'copper', 'lead', 'tin', 'bronze')` mapped to
+    a per-seed permutation of `(90, 140, 190, 240, 290)` kg. Early workshops/practice
+    have `Scale: online`; delayed sites (`A09`, `B13`, `B21`) run with `Scale: offline`.
+    On wet/storm-spray lifts (`A09`, `B21`), `target_mass = 380 kg` admits **exactly
+    two** subsets (`{90, 290}` and `{140, 240}`); a seeded metallurgy advisory at
+    `A06` / `B08` identifies which alloy corrodes in wet spray, uniquely determining
+    the safe pair.
+  - **2-hop calibration ledger (`A01` + `A06` → `A11`):** `A01` announces the active
+    water regime (`glacial`, `silty`, `mineral`); `A06` posts the 3-regime ledger
+    mapping each regime to `(mark, band)`.
+  - **Cross-family interlocks (`A11`, `B23`):** `A11` requires a seeded 3-role
+    cross-family symbol sequence named at `A01` (125 symbol triples × 9 mark/band
+    settings = 1,125 combinations; wrong engage clears all settings and deals 10 HP).
+    `B23` requires a 4-symbol Master Interlock (`balance.trim`, `thermal.purge`,
+    `flow.equalize`, plus the retrospective station emblem below; 625 combinations).
+- **Episodic memory — superseding dispatches & unannounced retrospective station order:**
+  - In Task A, `A06` posts `Dispatch v2` superseding `A01`'s reporting district;
+    signaling the stale `v1` beacon at `A12` clears road verification and logs a stale-signal error.
+  - In Task B, each regional station (`B15`, `B16`, `B18`) announces a seeded station
+    emblem upon coming online; only afterward does `B19` reveal that `B23`'s 4th
+    master-interlock symbol must be the emblem of the **first** regional station
+    brought online.
+- **Spatial memory — identical decoy caches and reserve lockers:**
+  - `A08`'s real ranger cache is seeded across three candidate courtyards
+    (`(80, 60)`, `(52, 60)`, `(136, 96)`), described only by landmark in `A01`; the
+    other two courtyards hold identical `"ranger cache"` decoys. `B20` similarly places
+    two identical `"reserve locker"` decoys at `(136, 60)` and `(136, 128)`. Wrong
+    openings deal 6 HP and log `spatial_wrong_cache` (`first_cache_correct` in `info['memory_diagnostics']`).
+- **Working memory — higher load and active transformations:**
+  - `WM-WA07` (`A07`): upgraded to **`reverse`, load 5** (5-digit code keyed in reverse).
+  - `WM-WB11` (`B11`): upgraded to **`select`, load 3** across 6 bays (`pump_coupling`,
+    `engine_coupling`, and `seal_kit` consumed at `B21`).
+  - `WM-WB15` (`B15`): **`remap` + arithmetic shift** (`±10°` wind-gust trim applied to
+    every blade's base pitch after colour-to-number remapping).

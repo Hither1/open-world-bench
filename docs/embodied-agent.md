@@ -43,6 +43,27 @@ in generation settings, `--api-timeout` bounds each CLI process, and
 than one request. This is a Gemini CLI baseline with its runtime instructions;
 offline adapter tests alone do not establish account access or live model behavior.
 
+### Long tasks and memory probes
+
+The campaign runners (`owb.scripts.wildlands_model`, `owb.scripts.skylands_model`)
+and `owb.bench.probe_runner` take `--transport gemini` with the same adapter. Here
+`--account-home` is the `.gemini` directory:
+
+```bash
+python -B -m owb.scripts.skylands_model --task a --seed 7 \
+  --transport gemini --account-home ~/.gemini --gemini-account-email you@gmail.com \
+  --model gemini-4-argon --effort medium --max-calls 20 --output runs/gemini-skylands-pilot
+```
+
+Before any episode starts, the runner checks the model prefix (`gemini-`), the
+effort (`low`/`medium`/`high`), that the CLI is installed and that it is signed
+in as the given account. Runs record `transport: gemini`, the adapter's source hash
+and `output_token_limit_enforced: true` (the policy's 4096-token cap is sent to the
+model). Timeouts and CLI failures retry within the decision budget, as for Codex
+and Claude. A usage limit ends the episode unscored, and `--resume` continues it
+once quota returns. Report these runs as a Gemini CLI baseline, separate from
+direct-API runs.
+
 Sources: [Gemini 4 Argon capabilities](https://aistudio.google.com/docs/models/gemini-4-argon),
 [Gemini CLI authentication](https://geminicli.com/docs/get-started/authentication/),
 [headless output](https://geminicli.com/docs/cli/headless/), and

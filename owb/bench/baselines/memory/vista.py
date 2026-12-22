@@ -32,8 +32,12 @@ def native_codex(executable: str | Path) -> Path:
     path = Path(executable).resolve()
     if path.name != 'codex.js':
         return path
-    vendor = path.parents[1].parent / 'codex-linux-x64' / 'vendor' / 'x86_64-unknown-linux-musl'
-    return vendor / 'bin' / 'codex'
+    rel = Path('codex-linux-x64') / 'vendor' / 'x86_64-unknown-linux-musl' / 'bin' / 'codex'
+    for base in (path.parents[1] / 'node_modules' / '@openai', path.parents[1].parent):
+        candidate = base / rel
+        if candidate.is_file():
+            return candidate
+    return path.parents[1].parent / rel
 
 
 class Channel:
@@ -220,7 +224,7 @@ def vista_policy(base: type, out: Path, *, world: str, task: str, seed: int, mod
 
             def run_player():
                 try:
-                    vista_model.drive(self.runtime, self.backend, self.session)
+                    vista_model.play_loop(self.session, self.runtime, self.backend)
                 except Exception as exc:  # noqa: BLE001
                     self.player_error = f'{type(exc).__name__}: {exc}'
                 finally:

@@ -42,6 +42,36 @@ def gesture(env):
     return GESTURES.get(name) if step == int(env.steps) else None
 
 
+def _climb_pose(env, agent):
+    """Wall-hugging climbing pose: faces into the cliff normal, anchors limb
+    phase to rock displacement, and holds a braced stance when hanging still."""
+    import numpy as np
+    vel = getattr(agent, "vel", None)
+    pos = getattr(agent, "pos", None)
+    speed = float(np.linalg.norm(vel)) if vel is not None else 1.0
+    hanging = (vel is not None) and (speed < 0.12)
+    if pos is not None:
+        t = float(pos[1]) * 4.5 + (float(pos[0]) + float(pos[2])) * 1.4
+    else:
+        t = float(env.elapsed) * 6.0
+    wall_yaw = None
+    world = getattr(env, "world", None)
+    if world is not None and pos is not None:
+        try:
+            from ..physics import collide as C
+            cfg = getattr(getattr(env, "cfg", None), "sim_cfg", None)
+            radius = float(getattr(cfg, "agent_radius", 0.35))
+            height = float(getattr(cfg, "agent_height", 1.75))
+            center = np.asarray(pos, np.float64) + np.array((0.0, height * 0.5, 0.0))
+            half = np.array((radius, height * 0.5, radius), np.float64)
+            hit, wall_n, _ = C.wall_contact(world, center, half)
+            if hit and np.hypot(wall_n[0], wall_n[2]) > 0.1:
+                wall_yaw = float(np.arctan2(-wall_n[2], -wall_n[0]))
+        except Exception:
+            wall_yaw = None
+    return dict(kind="climb", pitch=float(agent.pitch), t=t, hanging=hanging, wall_yaw=wall_yaw)
+
+
 def of(env):
     """Pose for models.traveler, or None for the plain walk cycle."""
     agent = env.agent
@@ -49,7 +79,7 @@ def of(env):
         return None                                   # the glide pose is the model's own
     kind = gesture(env)
     if kind is None:
-        if getattr(agent, "climbing", False): kind = "climb"
+        if getattr(agent, "climbing", False): return _climb_pose(env, agent)
         elif getattr(agent, "in_water", False): kind = "swim"
         elif not getattr(agent, "on_ground", True) and abs(float(agent.vel[1])) > 1.0: kind = "air"
         elif getattr(agent, "sprinting", False): kind = "sprint"

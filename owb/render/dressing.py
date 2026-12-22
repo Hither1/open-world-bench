@@ -27,7 +27,7 @@ from typing import Callable
 import numpy as np
 
 from open_world_bench.render.assets import (
-    BARK, FOLIAGE, STONE, _prop_template, _rock, appearance_seed)
+    BARK, CLOTH, FOLIAGE, STONE, _prop_template, _rock, appearance_seed)
 from open_world_bench.render.meshes import MeshBatch
 
 TERRAIN = 7  # MATERIAL_NAMES index of "terrain"
@@ -304,6 +304,340 @@ def structure_template(kind, seed):
         for tier in range(2):
             s = 2.2 - tier * .5
             batch.box((0, .12 + tier * .22, 0), (s, .24, s), _stone(rng, (.55, .53, .47)))
+    elif kind == "torii_gate":
+        # Inazuma/Liyue-inspired vermilion shrine approach gate; wide open span.
+        red = np.array((.76, .18, .13)) * rng.uniform(.94, 1.06)
+        dark = np.array((.16, .15, .17))
+        gold = np.array((.88, .66, .24))
+        stone = _stone(rng, (.46, .45, .42), .06)
+        span, height = 2.15, 4.35
+        for side in (-1, 1):
+            x = side * span
+            batch.current_material = STONE
+            batch.cone((x, -.15, 0), .44, .58, stone, sides=10, taper=.78)
+            batch.current_material = BARK
+            batch.tube((x, .38, 0), (x * .95, height, 0), .24, red, end_radius=.19, sides=12)
+            batch.current_material = STONE
+            batch.tube((x * .95, height - .15, 0), (x * .95, height + .06, 0), .24, dark, sides=12)
+        # Lower tie beam (nuki) with wedges and central gilded tablet (gakuzuka).
+        batch.current_material = BARK
+        batch.box((0, height - .85, 0), (span * 2.55, .24, .22), red)
+        for side in (-1, 1):
+            batch.box((side * span * .96, height - .85, 0), (.18, .36, .32), dark)
+        batch.box((0, height - .42, 0), (.52, .72, .16), dark)
+        batch.current_material = METAL
+        batch.box((0, height - .42, 0), (.36, .52, .20), gold, emissive=.35)
+        # Curved upper kasagi beam + dark tiled cap sweeping upward at both tips.
+        segs = 12
+        xs = np.linspace(-span * 1.48, span * 1.48, segs + 1)
+        for i in range(segs):
+            x0, x1 = xs[i], xs[i + 1]
+            t0, t1 = abs(x0) / (span * 1.48), abs(x1) / (span * 1.48)
+            y0, y1 = height + .08 + .42 * t0 ** 2.4, height + .08 + .42 * t1 ** 2.4
+            batch.current_material = BARK
+            batch.tube((x0, y0, 0), (x1, y1, 0), .18, red, sides=8)
+            batch.current_material = STONE
+            batch.tube((x0, y0 + .17, 0), (x1, y1 + .17, 0), .21, dark, sides=6)
+    elif kind == "stone_lantern":
+        # Mossy carved shrine lantern (toro) with warm glowing paper core.
+        tone = _stone(rng, (.56, .55, .50), .06)
+        dark = tone * .76
+        batch.current_material = STONE
+        batch.cone((0, -.12, 0), .56, .30, dark, sides=6, taper=.82)
+        batch.cone((0, .18, 0), .34, .16, tone, sides=6, taper=.75)
+        batch.tube((0, .32, 0), (0, 1.32, 0), .17, tone, end_radius=.15, sides=8)
+        batch.cone((0, 1.30, 0), .44, .18, dark, sides=6, taper=1.08)
+        # Firebox pillars around warm glowing paper chamber.
+        batch.current_material = METAL
+        batch.cone((0, 1.48, 0), .22, .44, (1.0, .78, .38), sides=6, taper=.96, emissive=2.8)
+        batch.current_material = STONE
+        for a in np.arange(6) * np.pi / 3:
+            p = np.array((np.cos(a) * .28, 1.48, np.sin(a) * .28))
+            batch.tube(p, p + (0, .46, 0), .038, dark, sides=5)
+        # Sweeping pagoda cap and lotus bud finial.
+        batch.cone((0, 1.92, 0), .68, .12, dark, sides=6, taper=.82)
+        batch.cone((0, 2.04, 0), .56, .34, tone, sides=6, taper=.18)
+        batch.ellipsoid((0, 2.45, 0), (.11, .16, .11), tone, sides=8, rings=5)
+    elif kind == "frost_crag":
+        # Dragonspine-inspired jagged dark slate crag with snow cap and cyan frost vein.
+        slate = (.27, .31, .38) if rng.random() < .6 else (.33, .37, .43)
+        h = rng.uniform(3.8, 7.6)
+        w = rng.uniform(1.8, 3.2)
+        lean = rng.uniform(-.35, .35, 2)
+        _crag(batch, rng, (0, h * .28, 0), (w, h * .65, w * rng.uniform(.7, 1.05)), slate)
+        # Secondary jutting shoulder slab + snow ledges.
+        for k in range(int(rng.integers(2, 4))):
+            a = k * 2.1 + rng.uniform(-.4, .4)
+            sh = h * rng.uniform(.35, .62)
+            sw = w * rng.uniform(.42, .68)
+            p = np.array((np.cos(a) * w * .72, sh * .18, np.sin(a) * w * .72))
+            _crag(batch, rng, p, (sw, sh * .55, sw * .85), np.asarray(slate) * rng.uniform(.88, 1.1))
+        # Snow cap resting on top ridge.
+        batch.current_material = STONE
+        batch.ellipsoid((lean[0] * .3, h * .68, lean[1] * .3), (w * .55, h * .14, w * .48), (.92, .96, 1.0),
+                        yaw=rng.uniform(0, 6.28), sides=10, rings=5)
+        # Subtle crystalline frost seam on one flank.
+        if rng.random() < .65:
+            batch.current_material = METAL
+            a = rng.uniform(0, 6.28)
+            p = np.array((np.cos(a) * w * .62, h * .22, np.sin(a) * w * .62))
+            batch.cone(p, .16, rng.uniform(.7, 1.4), (.38, .82, .96), sides=6, taper=.15, emissive=.55)
+    elif kind == "frost_ruin":
+        # Sal Vindagnyr ancient broken fluted pillars & runic snow-dusted arch fragment.
+        base = (.52, .56, .63)
+        dark = (.36, .40, .48)
+        snow = (.92, .96, 1.0)
+        glow = (.34, .82, .96)
+        batch.current_material = STONE
+        batch.box((0, .18, 0), (4.8, .44, 2.4), _stone(rng, dark, .05))
+        batch.box((0, .42, 0), (4.4, .12, 2.1), snow)
+        span = 3.2
+        for side, h in ((-1, rng.uniform(3.4, 4.6)), (1, rng.uniform(1.6, 2.5))):
+            col = MeshBatch(); _column(col, rng, h, radius=.42, base=base, broken=side > 0)
+            verts, cols, nrms, mats, emis = _pack(col)
+            batch.add(verts + (side * span / 2, .35, 0), cols, vertex_normals=nrms, material=mats)
+            batch.current_material = METAL
+            batch.tube((side * span / 2, 1.25, 0), (side * span / 2, 1.42, 0), .44, glow, sides=12)
+            batch.emissive[-1][:] = .65
+            batch.current_material = STONE
+        # Fallen column drum half-buried in snow.
+        batch.tube((.4, .45, 1.35), (1.3, .45, 1.55), .38, _stone(rng, base, .06), sides=12)
+        batch.ellipsoid((-span / 2, 4.1, 0), (.62, .16, .62), snow, sides=10, rings=4)
+    elif kind == "karst_crag":
+        # Liyue / Blightroot mossy tiered limestone crag outcrop.
+        tone = (.54, .52, .45) if rng.random() < .5 else (.48, .50, .44)
+        h = rng.uniform(3.2, 6.2)
+        w = rng.uniform(1.7, 2.9)
+        _crag(batch, rng, (0, h * .28, 0), (w, h * .68, w * rng.uniform(.75, 1.05)), tone)
+        for k in range(int(rng.integers(2, 4))):
+            a = k * 2.2 + rng.uniform(-.4, .4)
+            r = rng.uniform(.8, 1.6)
+            _crag(batch, rng, (np.cos(a) * w * .75, r * .25, np.sin(a) * w * .75),
+                  (r, r * rng.uniform(.7, 1.25), r * .85), tone)
+    elif kind == "desert_obelisk":
+        # Sumeru Desert weathered golden sandstone obelisk with turquoise band.
+        sand = (.76, .61, .38)
+        dark = (.56, .42, .25)
+        batch.current_material = STONE
+        batch.box((0, .24, 0), (2.2, .52, 2.2), _stone(rng, dark, .05))
+        batch.box((0, .62, 0), (1.65, .30, 1.65), _stone(rng, sand, .05))
+        h = rng.uniform(4.2, 6.4)
+        batch.cone((0, .76, 0), .68, h, _stone(rng, sand, .06), sides=4, taper=.42)
+        batch.current_material = METAL
+        batch.cone((0, .76 + h, 0), .30, .72, (.88, .70, .28), sides=4, taper=0.0, emissive=.25)
+        for y in (1.7, 2.8, 3.9):
+            if y < h:
+                r = .68 * (1 - .58 * (y - .76) / h) + .03
+                batch.cone((0, y, 0), r, .14, (.22, .68, .72), sides=4, taper=.98, emissive=.45)
+    elif kind == "town_fountain":
+        # Mondstadt plaza octagonal stone fountain with shimmering turquoise water.
+        stone = _stone(rng, (.72, .69, .62), .04)
+        trim = _stone(rng, (.60, .57, .50), .04)
+        water = (.18, .74, .82)
+        batch.current_material = STONE
+        batch.cone((0, -.12, 0), 3.15, .32, trim, sides=8, taper=.96)
+        batch.cone((0, .20, 0), 2.75, .72, stone, sides=8, taper=1.02)
+        batch.cone((0, .86, 0), 2.90, .14, trim, sides=8, taper=1.0)
+        batch.current_material = METAL
+        batch.cone((0, .76, 0), 2.48, .06, water, sides=16, taper=1.0, emissive=.22)
+        batch.current_material = STONE
+        batch.cone((0, .75, 0), .62, 1.25, stone, sides=8, taper=.62)
+        batch.cone((0, 1.95, 0), 1.32, .22, stone, sides=10, taper=1.08)
+        batch.current_material = METAL
+        batch.cone((0, 2.12, 0), 1.12, .05, water, sides=12, taper=1.0, emissive=.30)
+        batch.current_material = STONE
+        batch.cone((0, 2.10, 0), .32, .95, stone, sides=8, taper=.55)
+        batch.ellipsoid((0, 3.12, 0), (.26, .28, .26), (.84, .68, .32), sides=10, rings=6)
+    elif kind == "street_lamp":
+        # Mondstadt wrought-iron lamp post with warm glowing amber lantern.
+        iron = (.20, .21, .24)
+        stone = _stone(rng, (.64, .61, .55), .04)
+        batch.current_material = STONE
+        batch.cone((0, -.1, 0), .34, .46, stone, sides=8, taper=.76)
+        batch.current_material = METAL
+        batch.tube((0, .34, 0), (0, 3.45, 0), .075, iron, end_radius=.05, sides=8)
+        batch.tube((0, 3.35, 0), (.62, 3.58, 0), .04, iron, end_radius=.03, sides=6)
+        batch.tube((0, 2.95, 0), (.38, 3.45, 0), .028, iron, sides=6)
+        # Hanging lantern housing + warm glowing glass.
+        batch.cone((.62, 3.38, 0), .24, .18, iron, sides=6, taper=.25)
+        batch.cone((.62, 2.96, 0), .17, .42, (1.0, .80, .42), sides=6, taper=1.08, emissive=3.2)
+        batch.cone((.62, 2.86, 0), .12, .10, iron, sides=6, taper=1.4)
+    elif kind in ("hylian_ruin", "ancient_monolith", "wood_signpost", "supply_camp",
+                  "reeds_cluster", "sandstone_mesa", "basalt_crag"):
+        from . import wildlands_assets as WA
+        WA.botw_structure(batch, kind, seed)
+    elif kind == "torii_gate":
+        # Inazuma/Liyue-inspired vermilion shrine approach gate; wide open span.
+        red = np.array((.76, .18, .13)) * rng.uniform(.94, 1.06)
+        dark = np.array((.16, .15, .17))
+        gold = np.array((.88, .66, .24))
+        stone = _stone(rng, (.46, .45, .42), .06)
+        span, height = 2.15, 4.35
+        for side in (-1, 1):
+            x = side * span
+            batch.current_material = STONE
+            batch.cone((x, -.15, 0), .44, .58, stone, sides=10, taper=.78)
+            batch.current_material = BARK
+            batch.tube((x, .38, 0), (x * .95, height, 0), .24, red, end_radius=.19, sides=12)
+            batch.current_material = STONE
+            batch.tube((x * .95, height - .15, 0), (x * .95, height + .06, 0), .24, dark, sides=12)
+        # Lower tie beam (nuki) with wedges and central gilded tablet (gakuzuka).
+        batch.current_material = BARK
+        batch.box((0, height - .85, 0), (span * 2.55, .24, .22), red)
+        for side in (-1, 1):
+            batch.box((side * span * .96, height - .85, 0), (.18, .36, .32), dark)
+        batch.box((0, height - .42, 0), (.52, .72, .16), dark)
+        batch.current_material = METAL
+        batch.box((0, height - .42, 0), (.36, .52, .20), gold, emissive=.35)
+        # Curved upper kasagi beam + dark tiled cap sweeping upward at both tips.
+        segs = 12
+        xs = np.linspace(-span * 1.48, span * 1.48, segs + 1)
+        for i in range(segs):
+            x0, x1 = xs[i], xs[i + 1]
+            t0, t1 = abs(x0) / (span * 1.48), abs(x1) / (span * 1.48)
+            y0, y1 = height + .08 + .42 * t0 ** 2.4, height + .08 + .42 * t1 ** 2.4
+            batch.current_material = BARK
+            batch.tube((x0, y0, 0), (x1, y1, 0), .18, red, sides=8)
+            batch.current_material = STONE
+            batch.tube((x0, y0 + .17, 0), (x1, y1 + .17, 0), .21, dark, sides=6)
+    elif kind == "stone_lantern":
+        # Mossy carved shrine lantern (toro) with warm glowing paper core.
+        tone = _stone(rng, (.56, .55, .50), .06)
+        dark = tone * .76
+        batch.current_material = STONE
+        batch.cone((0, -.12, 0), .56, .30, dark, sides=6, taper=.82)
+        batch.cone((0, .18, 0), .34, .16, tone, sides=6, taper=.75)
+        batch.tube((0, .32, 0), (0, 1.32, 0), .17, tone, end_radius=.15, sides=8)
+        batch.cone((0, 1.30, 0), .44, .18, dark, sides=6, taper=1.08)
+        # Firebox pillars around warm glowing paper chamber.
+        batch.current_material = METAL
+        batch.cone((0, 1.48, 0), .22, .44, (1.0, .78, .38), sides=6, taper=.96, emissive=2.8)
+        batch.current_material = STONE
+        for a in np.arange(6) * np.pi / 3:
+            p = np.array((np.cos(a) * .28, 1.48, np.sin(a) * .28))
+            batch.tube(p, p + (0, .46, 0), .038, dark, sides=5)
+        # Sweeping pagoda cap and lotus bud finial.
+        batch.cone((0, 1.92, 0), .68, .12, dark, sides=6, taper=.82)
+        batch.cone((0, 2.04, 0), .56, .34, tone, sides=6, taper=.18)
+        batch.ellipsoid((0, 2.45, 0), (.11, .16, .11), tone, sides=8, rings=5)
+    elif kind == "frost_crag":
+        # Dragonspine-inspired jagged dark blue-slate rock spire cluster with snow ledges.
+        slate = (.34, .40, .48) if rng.random() < .6 else (.40, .45, .52)
+        h = rng.uniform(4.2, 8.2)
+        w = rng.uniform(1.6, 2.7)
+        # Sharp tapered rocky spire ridges instead of rounded spheres.
+        for k in range(3):
+            a = k * 2.15 + rng.uniform(-.35, .35)
+            kh = h * (1.0 if k == 0 else rng.uniform(.46, .74))
+            kw = w * (1.0 if k == 0 else rng.uniform(.52, .78))
+            ox, oz = (0.0, 0.0) if k == 0 else (np.cos(a) * w * .72, np.sin(a) * w * .72)
+            tilt = rng.uniform(-.45, .45, 2)
+            batch.current_material = STONE
+            # Stepped fractured slate prism spire.
+            batch.tube((ox, -.35, oz), (ox + tilt[0] * .5, kh * .55, oz + tilt[1] * .5),
+                       kw * .88, _stone(rng, slate, .08), end_radius=kw * .62, sides=7)
+            batch.tube((ox + tilt[0] * .5, kh * .52, oz + tilt[1] * .5), (ox + tilt[0], kh, oz + tilt[1]),
+                       kw * .62, _stone(rng, np.asarray(slate) * 1.12, .08), end_radius=kw * .14, sides=7)
+            # Crisp snow ledge clinging to the shoulder of each rock spire.
+            batch.ellipsoid((ox + tilt[0] * .45, kh * .56, oz + tilt[1] * .45),
+                            (kw * .56, kw * .18, kw * .52), (.92, .96, 1.0),
+                            yaw=rng.uniform(0, 6.28), sides=10, rings=4)
+        # Subtle crystalline frost seam on one flank.
+        if rng.random() < .65:
+            batch.current_material = METAL
+            a = rng.uniform(0, 6.28)
+            p = np.array((np.cos(a) * w * .58, h * .20, np.sin(a) * w * .58))
+            batch.cone(p, .16, rng.uniform(.7, 1.4), (.38, .82, .96), sides=6, taper=.15, emissive=.55)
+    elif kind == "frost_ruin":
+        # Sal Vindagnyr ancient broken fluted pillars & runic snow-dusted arch fragment.
+        base = (.52, .56, .63)
+        dark = (.36, .40, .48)
+        snow = (.92, .96, 1.0)
+        glow = (.34, .82, .96)
+        batch.current_material = STONE
+        batch.box((0, .18, 0), (4.8, .44, 2.4), _stone(rng, dark, .05))
+        batch.box((0, .42, 0), (4.4, .12, 2.1), snow)
+        span = 3.2
+        for side, h in ((-1, rng.uniform(3.4, 4.6)), (1, rng.uniform(1.6, 2.5))):
+            col = MeshBatch(); _column(col, rng, h, radius=.42, base=base, broken=side > 0)
+            verts, cols, nrms, mats, emis = _pack(col)
+            batch.add(verts + (side * span / 2, .35, 0), cols, vertex_normals=nrms, material=mats)
+            batch.current_material = METAL
+            batch.tube((side * span / 2, 1.25, 0), (side * span / 2, 1.42, 0), .44, glow, sides=12)
+            batch.emissive[-1][:] = .65
+            batch.current_material = STONE
+        # Fallen column drum half-buried in snow.
+        batch.tube((.4, .45, 1.35), (1.3, .45, 1.55), .38, _stone(rng, base, .06), sides=12)
+        batch.ellipsoid((-span / 2, 4.1, 0), (.62, .16, .62), snow, sides=10, rings=4)
+    elif kind == "karst_crag":
+        # Liyue / Blightroot stepped mossy limestone karst rock pillar cluster.
+        tone = (.58, .56, .48) if rng.random() < .5 else (.52, .54, .47)
+        moss = (.30, .52, .22)
+        h = rng.uniform(3.2, 6.0)
+        w = rng.uniform(1.5, 2.5)
+        for k in range(3):
+            a = k * 2.15 + rng.uniform(-.4, .4)
+            kh = h * (1.0 if k == 0 else rng.uniform(.42, .72))
+            kw = w * (1.0 if k == 0 else rng.uniform(.50, .76))
+            ox, oz = (0.0, 0.0) if k == 0 else (np.cos(a) * w * .72, np.sin(a) * w * .72)
+            batch.current_material = STONE
+            batch.tube((ox, -.35, oz), (ox, kh * .62, oz), kw * .88, _stone(rng, tone, .08), end_radius=kw * .72, sides=7)
+            batch.tube((ox, kh * .58, oz), (ox, kh, oz), kw * .66, _stone(rng, np.asarray(tone) * 1.08, .08), end_radius=kw * .45, sides=7)
+            # Lush moss cap crowning each karst terrace.
+            batch.current_material = FOLIAGE
+            batch.ellipsoid((ox, kh + .04, oz), (kw * .50, .24, kw * .46), moss, yaw=rng.uniform(0, 6.28), sides=10, rings=4)
+    elif kind == "desert_obelisk":
+        # Sumeru Desert weathered golden sandstone obelisk with turquoise band.
+        sand = (.76, .61, .38)
+        dark = (.56, .42, .25)
+        batch.current_material = STONE
+        batch.box((0, .24, 0), (2.2, .52, 2.2), _stone(rng, dark, .05))
+        batch.box((0, .62, 0), (1.65, .30, 1.65), _stone(rng, sand, .05))
+        h = rng.uniform(4.2, 6.4)
+        batch.cone((0, .76, 0), .68, h, _stone(rng, sand, .06), sides=4, taper=.42)
+        batch.current_material = METAL
+        batch.cone((0, .76 + h, 0), .30, .72, (.88, .70, .28), sides=4, taper=0.0, emissive=.25)
+        for y in (1.7, 2.8, 3.9):
+            if y < h:
+                r = .68 * (1 - .58 * (y - .76) / h) + .03
+                batch.cone((0, y, 0), r, .14, (.22, .68, .72), sides=4, taper=.98, emissive=.45)
+    elif kind == "town_fountain":
+        # Mondstadt plaza octagonal stone fountain with shimmering turquoise water.
+        stone = _stone(rng, (.72, .69, .62), .04)
+        trim = _stone(rng, (.60, .57, .50), .04)
+        water = (.18, .74, .82)
+        batch.current_material = STONE
+        batch.cone((0, -.12, 0), 3.15, .32, trim, sides=8, taper=.96)
+        batch.cone((0, .20, 0), 2.75, .72, stone, sides=8, taper=1.02)
+        batch.cone((0, .86, 0), 2.90, .14, trim, sides=8, taper=1.0)
+        batch.current_material = METAL
+        batch.cone((0, .76, 0), 2.48, .06, water, sides=16, taper=1.0, emissive=.22)
+        batch.current_material = STONE
+        batch.cone((0, .75, 0), .62, 1.25, stone, sides=8, taper=.62)
+        batch.cone((0, 1.95, 0), 1.32, .22, stone, sides=10, taper=1.08)
+        batch.current_material = METAL
+        batch.cone((0, 2.12, 0), 1.12, .05, water, sides=12, taper=1.0, emissive=.30)
+        batch.current_material = STONE
+        batch.cone((0, 2.10, 0), .32, .95, stone, sides=8, taper=.55)
+        batch.ellipsoid((0, 3.12, 0), (.26, .28, .26), (.84, .68, .32), sides=10, rings=6)
+    elif kind == "street_lamp":
+        # Mondstadt wrought-iron lamp post with warm glowing amber lantern.
+        iron = (.20, .21, .24)
+        stone = _stone(rng, (.64, .61, .55), .04)
+        batch.current_material = STONE
+        batch.cone((0, -.1, 0), .34, .46, stone, sides=8, taper=.76)
+        batch.current_material = METAL
+        batch.tube((0, .34, 0), (0, 3.45, 0), .075, iron, end_radius=.05, sides=8)
+        batch.tube((0, 3.35, 0), (.62, 3.58, 0), .04, iron, end_radius=.03, sides=6)
+        batch.tube((0, 2.95, 0), (.38, 3.45, 0), .028, iron, sides=6)
+        # Hanging lantern housing + warm glowing glass.
+        batch.cone((.62, 3.38, 0), .24, .18, iron, sides=6, taper=.25)
+        batch.cone((.62, 2.96, 0), .17, .42, (1.0, .80, .42), sides=6, taper=1.08, emissive=3.2)
+        batch.cone((.62, 2.86, 0), .12, .10, iron, sides=6, taper=1.4)
+    elif kind in ("hylian_ruin", "ancient_monolith", "wood_signpost", "supply_camp",
+                  "reeds_cluster", "sandstone_mesa", "basalt_crag"):
+        from . import wildlands_assets as WA
+        WA.botw_structure(batch, kind, seed)
     else:
         raise ValueError(f"unknown structure template {kind!r}")
     batch.current_material = 0
@@ -407,8 +741,60 @@ class Kit:
     meadow: tuple = (.31, .43, .18)
 
 
+@lru_cache(maxsize=16)
+def teyvat_carpet_template(variant):
+    """Lush Genshin-style meadow grass and wildflower clump for Blender instancing."""
+    rng = np.random.default_rng(8821 + variant)
+    batch = MeshBatch()
+    batch.current_material = FOLIAGE
+    hue = rng.uniform(0, 1)
+    base = np.array((.22, .48, .17)) * (1 - .28 * hue) + np.array((.30, .54, .18)) * .28 * hue
+    tip = np.array((.48, .76, .26)) * (1 - .32 * hue) + np.array((.64, .82, .30)) * .32 * hue
+    for _ in range(int(rng.integers(11, 17))):
+        a = rng.uniform(0, 2 * np.pi)
+        h = rng.uniform(.14, .34)
+        root = np.array((np.cos(a), 0, np.sin(a))) * rng.uniform(0, .18)
+        lean = np.array((np.cos(a), 0, np.sin(a))) * rng.uniform(.05, .16)
+        side = np.array((-np.sin(a), 0, np.cos(a)))
+        width = rng.uniform(.020, .034)
+        p0, p1, p2 = root, root + lean * .38 + (0, h * .55, 0), root + lean + (0, h, 0)
+        batch.add([[p0 - side * width, p0 + side * width, p1 + side * width * .6],
+                   [p0 - side * width, p1 + side * width * .6, p1 - side * width * .6]],
+                  np.clip(base * rng.uniform(.90, 1.10), 0, 1))
+        batch.add([[p1 - side * width * .6, p1 + side * width * .6, p2]],
+                  np.clip(tip * rng.uniform(.90, 1.12), 0, 1))
+    # Roughly half the clumps carry iconic Genshin meadow wildflowers.
+    if variant % 2 == 0:
+        palettes = ((.98, .86, .28), (.94, .36, .30), (.96, .96, .98), (.58, .86, .98))
+        petal = np.asarray(palettes[(variant // 2) % len(palettes)])
+        for _ in range(int(rng.integers(1, 3))):
+            a = rng.uniform(0, 2 * np.pi)
+            root = np.array((np.cos(a), 0, np.sin(a))) * rng.uniform(.02, .16)
+            top = root + (rng.uniform(-.04, .04), rng.uniform(.26, .42), rng.uniform(-.04, .04))
+            batch.tube(root, top, .007, (.26, .50, .18), sides=4)
+            for k in range(5):
+                b = k * 2 * np.pi / 5
+                d = np.array((np.cos(b), 0, np.sin(b))) * .05
+                e = np.array((-np.sin(b), 0, np.cos(b))) * .022
+                batch.add([[top, top + d + e, top + d * 1.45], [top, top + d * 1.45, top + d - e]],
+                          np.clip(petal * rng.uniform(.92, 1.05), 0, 1))
+    batch.current_material = 0
+    return _pack(batch)
+
+
+@lru_cache(maxsize=256)
+def _wildlands_tree(species, seed, detail):
+    from . import wildlands_assets as WA
+    batch = MeshBatch()
+    rng = np.random.default_rng(seed)
+    WA.botw_tree(batch, (0, 0, 0), float(rng.uniform(5.6, 9.0)), species, ("dressing", species, int(seed)), detail=detail)
+    batch.current_material = 0
+    return _pack(batch)
+
+
 TEYVAT_KIT = Kit("teyvat", _teyvat_tree, ("broadleaf", "sakura", "pine", "broadleaf"))
 VOXEL_KIT = Kit("voxel", _voxel_tree, ("oak", "pine", "oak", "birch"))
+WILDLANDS_KIT = Kit("wildlands", _wildlands_tree, ("oak", "pine", "oak", "birch", "autumn"))
 
 
 # ---------------------------------------------------------------------------
@@ -516,10 +902,39 @@ def _build_piece(layout, identity, kind, xz, yaw):
     rng = _rng(layout.identity, identity, kind)
     seed = lambda: int(rng.integers(2**31))
     radius = dict(ruin_wall=5.2, ruin_stair=4.8, column_pair=4.0, cairn=4.2, outcrop=4.4,
-                  boulders=3.2, grove=6.5, thicket=3.4)[kind]
+                  boulders=3.2, grove=6.5, thicket=3.4, torii_gate=3.6, stone_lantern=1.1,
+                  frost_crag=4.0, frost_ruin=3.8, karst_crag=4.0, desert_obelisk=2.8,
+                  town_fountain=3.6, street_lamp=1.0,
+                  hylian_ruin=4.4, ancient_monolith=2.4, wood_signpost=1.2, supply_camp=2.2,
+                  reeds_cluster=2.2, sandstone_mesa=3.8, basalt_crag=3.8)[kind]
     piece = Piece(identity, kind, np.asarray(xz, float), float(yaw), radius)
     species = _region_species(layout, xz)
-    if kind in ("ruin_wall", "ruin_stair", "column_pair", "cairn", "outcrop", "boulders"):
+    if kind in ("torii_gate", "stone_lantern", "town_fountain", "street_lamp", "wood_signpost", "supply_camp"):
+        piece.elements.append(Element(("structure", kind), seed(), (0, 0), 0.0, sink=.08))
+    elif kind == "reeds_cluster":
+        piece.elements.append(Element(("structure", kind), seed(), (0, 0), 0.0, sink=.06))
+        _scatter(rng, piece, ("tuft", False), int(rng.integers(4, 8)), 0.3, radius * 1.1)
+    elif kind in ("frost_crag", "frost_ruin", "desert_obelisk", "ancient_monolith", "sandstone_mesa", "basalt_crag"):
+        piece.elements.append(Element(("structure", kind), seed(), (0, 0), 0.0, sink=.16))
+        if kind in ("ancient_monolith", "sandstone_mesa", "basalt_crag"):
+            _scatter(rng, piece, ("tuft", True), int(rng.integers(3, 6)), radius * .55, radius * 1.15)
+    elif kind == "hylian_ruin":
+        piece.elements.append(Element(("structure", kind), seed(), (0, 0), 0.0, sink=.18))
+        _scatter(rng, piece, ("bush",), int(rng.integers(1, 3)), radius * .55, radius * .95, scale=float(rng.uniform(.85, 1.25)))
+        _scatter(rng, piece, ("tuft", True), int(rng.integers(5, 9)), radius * .45, radius * 1.15)
+        if rng.random() < .60:
+            a = rng.uniform(0, 2 * np.pi)
+            piece.elements.append(Element(("tree", species), seed(), (np.cos(a) * radius * .92, np.sin(a) * radius * .92),
+                                          float(rng.uniform(0, 2 * np.pi)), float(rng.uniform(.85, 1.15))))
+    elif kind == "karst_crag":
+        piece.elements.append(Element(("structure", kind), seed(), (0, 0), 0.0, sink=.18))
+        _scatter(rng, piece, ("bush",), int(rng.integers(1, 3)), radius * .55, radius * .95, scale=float(rng.uniform(.85, 1.3)))
+        _scatter(rng, piece, ("tuft", True), int(rng.integers(3, 7)), radius * .45, radius * 1.15)
+        if rng.random() < .6:
+            a = rng.uniform(0, 2 * np.pi)
+            piece.elements.append(Element(("tree", species), seed(), (np.cos(a) * radius * .9, np.sin(a) * radius * .9),
+                                          float(rng.uniform(0, 2 * np.pi)), float(rng.uniform(.85, 1.15))))
+    elif kind in ("ruin_wall", "ruin_stair", "column_pair", "cairn", "outcrop", "boulders"):
         piece.elements.append(Element(("structure", kind), seed(), (0, 0), 0.0, sink=.18))
         _scatter(rng, piece, ("bush",), int(rng.integers(1, 4)), radius * .45, radius * .9, scale=float(rng.uniform(.8, 1.3)))
         _scatter(rng, piece, ("tuft", False), int(rng.integers(8, 15)), radius * .4, radius * 1.1)
@@ -965,6 +1380,7 @@ def wildlands_reference_layout(native):
     """Set pieces on the natural ground around the Wildlands reference course."""
     from scipy import ndimage
     from ..env import wildlands_reference as W
+    from ..world import mainland
     world = native.world
     # One world for every task and run: keyed to the facility map and WORLD_SEED.
     surface, _, _ = W.course_ground(world.vox.shape[::2], set(W.FACILITIES), W.WORLD_SEED)
@@ -986,163 +1402,470 @@ def wildlands_reference_layout(native):
     roles = {"court": "survey", "balance": "lift", "thermal": "crossing", "depot": "exchange",
              "flow": "workshop", "kitchen": "lesson", "deck": "relay"}
     sites = [(f"{x},{z}", (x + 1.5, z), roles[kinds[0]]) for (x, z), kinds in sorted(W.FACILITIES.items())]
-    layout = voxel_layout(native, identity=("wildlands-reference", W.WORLD_SEED, LAYOUT_VERSION),
+    layout = voxel_layout(native, identity=("wildlands-reference-botw-v2", W.WORLD_SEED, LAYOUT_VERSION),
                           sites=sites, routes=np.asarray(segments, float), paths=paths,
                           region=(4, world.size_x - 4, 4, world.size_z - 4),
                           allowed=voxel_allowed(world, forbid, sea_level=world.sea_level))
+    layout.kit = WILDLANDS_KIT
     layout.point_margin = 12.0
     layout.footprint, layout.relief = .45, 1.2
-    plan_pieces(layout, ambient_spacing=12.0, ambient_density=.62)
+    plan_pieces(layout, ambient_spacing=11.0, ambient_density=.70)
+    # Upgrade ambient pieces and add regional BotW landmarks (Hylian ruins,
+    # ancient monoliths, sandstone mesas, basalt crags, frost ruins, river reeds).
+    reg_map = mainland.regions((world.size_x, world.size_z))
+    placed = list(layout.pieces)
+    for idx, piece in enumerate(placed):
+        ix = int(np.clip(piece.xz[0], 0, world.size_x - 1))
+        iz = int(np.clip(piece.xz[1], 0, world.size_z - 1))
+        reg = mainland.REGIONS[int(reg_map[ix, iz])]
+        rng = _rng(layout.identity, "regional", piece.identity)
+        new_kind = None
+        if reg == "frostcrown" and piece.kind in ("outcrop", "boulders", "ruin_wall"):
+            new_kind = "frost_ruin" if piece.kind == "ruin_wall" else "frost_crag"
+        elif reg == "shelf" and piece.kind in ("outcrop", "boulders", "thicket"):
+            new_kind = "sandstone_mesa"
+        elif reg == "greywall" and piece.kind in ("outcrop", "boulders"):
+            new_kind = "basalt_crag"
+        elif reg == "reedmere" and piece.kind in ("thicket", "boulders"):
+            new_kind = "reeds_cluster"
+        elif piece.kind == "ruin_wall" and rng.random() < 0.72:
+            new_kind = "hylian_ruin"
+        elif piece.kind == "cairn" and rng.random() < 0.65:
+            new_kind = "ancient_monolith"
+        elif piece.kind == "column_pair" and rng.random() < 0.60:
+            new_kind = "hylian_ruin"
+        if new_kind is not None:
+            cand = _build_piece(layout, piece.identity, new_kind, piece.xz, piece.yaw)
+            if cand.radius <= piece.radius + 0.1:
+                # Re-tune grove/ruin tree species for regional character.
+                placed[idx] = cand
+        # Retune tree species inside groves/ruins to match each mainland region.
+        p_cur = placed[idx]
+        if reg == "frostcrown":
+            for el in p_cur.elements:
+                if el.template[0] == "tree":
+                    el.template = ("tree", "frost_pine")
+        elif reg == "shelf":
+            for el in p_cur.elements:
+                if el.template[0] == "tree":
+                    el.template = ("tree", "acacia")
+        elif reg == "reedmere":
+            for el in p_cur.elements:
+                if el.template[0] == "tree":
+                    el.template = ("tree", "willow")
+    # Scatter compact regional accents (ancient monoliths, signposts, supply camps)
+    # strictly in already-cleared spaces so recorded traces retain full clearance.
+    rng_extra = _rng(layout.identity, "botw-accents")
+    for s_idx, (sid, sxz, srole) in enumerate(sites):
+        accent_kind = ("supply_camp" if srole in ("exchange", "lesson")
+                       else "ancient_monolith" if srole in ("crossing", "relay")
+                       else "wood_signpost")
+        probe = _build_piece(layout, f"accent:{sid}", accent_kind, sxz, 0.0)
+        for dist in (12.5, 15.0, 18.0):
+            done = False
+            base_a = float(rng_extra.uniform(0, 2 * np.pi))
+            for k in range(12):
+                a = base_a + k * (np.pi / 6.0)
+                pt = np.asarray(sxz, float) + dist * np.array((np.cos(a), np.sin(a)))
+                if _clear(layout, pt, probe.radius, placed):
+                    toward = np.asarray(sxz, float) - pt
+                    placed.append(_build_piece(layout, f"accent:{sid}", accent_kind, pt,
+                                               float(np.arctan2(toward[0], toward[1]))))
+                    done = True
+                    break
+            if done:
+                break
+    layout.pieces = placed
     layout.mask_image = paint_ground(layout, resolution=1024, margin=8)
     return layout
 
 
 def wildlands_hidden_voxels(native):
-    """Voxel boxes the presentation redraws itself: the courtyard gate shafts.
+    """Voxel boxes the presentation redraws itself: the courtyard gate shafts
+    and horizontal brick lintels.
 
     They stay solid in the simulation. The Cycles export leaves them out of the
-    voxel mesh and :func:`wildlands_course_trim` draws round drum columns
-    inscribed in the same 2 m square footprint."""
+    voxel mesh and :func:`wildlands_course_trim` draws differentiated BotW-style
+    timber stables, ancient shrines, aqueduct arches, workshops, and weathered
+    Hylian ruins inside the same footprint."""
     from ..env import wildlands_reference as W
-    return [((x + dx, 29, z + 6), (x + dx + 1, 33, z + 7)) for x, z in W.PADS for dx in (-5, 5)]
+    boxes = [((x + dx, 29, z + 6), (x + dx + 1, 33, z + 7)) for x, z in W.PADS for dx in (-5, 5)]
+    boxes += [((x - 5, 34, z + 6), (x + 6, 34, z + 7)) for x, z in W.PADS]
+    return boxes
 
 
-#: Courtyard gate style for each facility kind (first match wins), so a gate's
-#: look says what the site is for. Sites of one kind still differ in stone
-#: tone, drum heights and weathering, keyed to the site position.
-GATE_STYLES = (("thermal", "basalt"), ("balance", "octagon"), ("flow", "cluster"),
-               ("kitchen", "rustic"), ("depot", "rustic"), ("court", "drum"))
+#: Courtyard gate style for each facility kind (first match wins), so each site
+#: has an unmistakable BotW landmark silhouette instead of 20 identical gates.
+GATE_STYLES = (("thermal", "shrine"), ("balance", "workshop"), ("flow", "aqueduct"),
+               ("kitchen", "pavilion"), ("depot", "ruin"), ("court", "ruin"))
 
 
-def gate_style(kinds):
-    return next((style for kind, style in GATE_STYLES if kind in kinds), "drum")
+def gate_style(kinds, site=None):
+    if site == (24, 24):
+        return "stable"
+    return next((style for kind, style in GATE_STYLES if kind in kinds), "ruin")
 
 
-def _gate_shaft(batch, rng, style, cx, cz, tone):
+def _wildlands_region_stone(x, z):
+    """Regional stone tint matching the shared mainland plan."""
+    from ..world import mainland
+    reg = mainland.REGIONS[int(mainland.regions((160, 160))[int(np.clip(x, 0, 159)), int(np.clip(z, 0, 159))])]
+    return dict(
+        shelf=(.66, .54, .37),
+        greywall=(.32, .33, .36),
+        frostcrown=(.62, .65, .70),
+        reedmere=(.45, .48, .41),
+        westwood=(.49, .48, .42),
+        heartland=(.55, .52, .45),
+        downs=(.53, .50, .44),
+    ).get(reg, (.53, .50, .44)), reg
+
+
+def _pitched_roof(batch, rng, cx, y0, cz, length, depth, ridge_h, *, along_x=True,
+                  wood=(.34, .23, .14), shingle=(.28, .31, .35), snow=False, gable_finial=False):
+    """A timber-framed pitched gabled roof with layered slate/cedar shingles."""
+    from .fixtures import rounded_box
+    dark = np.asarray(wood) * .68
+    half_span = (depth if along_x else length) * .5
+    run = length if along_x else depth
+    # Exposed ridge beam & wall plates
+    batch.current_material = BARK
+    if along_x:
+        rounded_box(batch, (cx, y0 + ridge_h, cz), (run + .55, .22, .22), dark, radius=.04)
+        for s in (-1, 1):
+            rounded_box(batch, (cx, y0 + .08, cz + s * (half_span - .15)), (run + .35, .18, .20), dark, radius=.04)
+    else:
+        rounded_box(batch, (cx, y0 + ridge_h, cz), (.22, .22, run + .55), dark, radius=.04)
+        for s in (-1, 1):
+            rounded_box(batch, (cx + s * (half_span - .15), y0 + .08, cz), (.20, .18, run + .35), dark, radius=.04)
+    # Rafter pairs along the length
+    n_rafters = max(3, int(round(run / 1.55)) + 1)
+    for k in range(n_rafters):
+        u = -run * .48 + run * .96 * (k / max(n_rafters - 1, 1))
+        for s in (-1, 1):
+            if along_x:
+                a = (cx + u, y0 + ridge_h, cz)
+                b = (cx + u, y0 - .14, cz + s * (half_span + .35))
+            else:
+                a = (cx, y0 + ridge_h, cz + u)
+                b = (cx + s * (half_span + .35), y0 - .14, cz + u)
+            batch.tube(a, b, .075, _stone(rng, wood, .07), sides=6)
+    # Overlapping shingle courses up both roof slopes
+    rows = max(3, int(round(half_span / .42)))
+    slope_len = np.hypot(half_span + .38, ridge_h + .14)
+    pitch_y = (ridge_h + .14) / slope_len
+    pitch_h = (half_span + .38) / slope_len
+    for s in (-1, 1):
+        for r in range(rows):
+            f0 = r / rows
+            f1 = (r + 1.08) / rows
+            # Slight overlap from eaves up to ridge
+            t0 = f0 * (half_span + .36)
+            t1 = min(f1, 1.02) * (half_span + .36)
+            y_lo = y0 + ridge_h - f1 * (ridge_h + .16)
+            y_hi = y0 + ridge_h - f0 * (ridge_h + .16)
+            # Split along run into weathered slate/shingle tiles
+            n_tiles = max(4, int(round(run / 1.1)))
+            step = (run + .40) / n_tiles
+            for i in range(n_tiles):
+                u0 = -run * .5 - .20 + i * step
+                u1 = u0 + step - .025
+                col = _stone(rng, (.90, .94, .99) if (snow and r < rows - 1) else shingle, .10)
+                batch.current_material = STONE
+                if along_x:
+                    p0 = (cx + u0, y_lo + .05, cz + s * t1)
+                    p1 = (cx + u1, y_lo + .05, cz + s * t1)
+                    p2 = (cx + u1, y_hi + .08, cz + s * t0)
+                    p3 = (cx + u0, y_hi + .08, cz + s * t0)
+                else:
+                    p0 = (cx + s * t1, y_lo + .05, cz + u0)
+                    p1 = (cx + s * t1, y_lo + .05, cz + u1)
+                    p2 = (cx + s * t0, y_hi + .08, cz + u1)
+                    p3 = (cx + s * t0, y_hi + .08, cz + u0)
+                batch.quad(p0, p1, p2, p3, col)
+                # Underside dark soffit
+                off_y = -0.05
+                batch.quad((p0[0], p0[1] + off_y, p0[2]), (p3[0], p3[1] + off_y, p3[2]),
+                           (p2[0], p2[1] + off_y, p2[2]), (p1[0], p1[1] + off_y, p1[2]), dark * .8)
+    # Gable end timber triangles + optional BotW crossed stable finials
+    batch.current_material = BARK
+    for end in (-1, 1):
+        u = end * (run * .5)
+        if along_x:
+            apex = (cx + u, y0 + ridge_h, cz)
+            eL = (cx + u, y0 + .05, cz - half_span)
+            eR = (cx + u, y0 + .05, cz + half_span)
+            batch.add([[eL, eR, apex], [eR, eL, apex]], _stone(rng, wood * .85, .06))
+            if gable_finial:
+                for s in (-1, 1):
+                    batch.tube((cx + u, y0 + ridge_h - .25, cz - s * .38),
+                               (cx + u, y0 + ridge_h + .72, cz + s * .55), .07, (.74, .58, .25), sides=6)
+        else:
+            apex = (cx, y0 + ridge_h, cz + u)
+            eL = (cx - half_span, y0 + .05, cz + u)
+            eR = (cx + half_span, y0 + .05, cz + u)
+            batch.add([[eL, eR, apex], [eR, eL, apex]], _stone(rng, wood * .85, .06))
+
+
+def _gate_shaft(batch, rng, style, cx, cz, tone, side=1):
     """One gate support from y = 29 to the lintel at y = 34, inside the 2 m
     square voxel footprint (which the presentation leaves undrawn)."""
     from .fixtures import rounded_box
-    dark = np.asarray(tone) * .82
-    if style == "rustic":
-        # A square pier of rough courses, alternately proud and recessed.
-        y, k = 29.0, 0
-        for h in rng.uniform(.52, .74, 8):
-            top = min(y + h, 33.7) if k < 7 else 33.7
-            w = 1.96 if k % 2 == 0 else 1.74
-            rounded_box(batch, (cx, (y + top) / 2, cz), (w, top - y - .025, w), _stone(rng, tone, .09), radius=.06)
-            y, k = top, k + 1
-            if y >= 33.7: break
-        rounded_box(batch, (cx, 33.85, cz), (2.3, .3, 2.3), _stone(rng, dark, .05), radius=.07)
+    dark = np.asarray(tone) * .78
+    wood = np.array((.37, .26, .15))
+    wood_dark = wood * .68
+    iron = (.18, .18, .19)
+    if style == "stable":
+        # Hyrule Stable timber pier on a dressed stone plinth with diagonal knee brace.
+        batch.current_material = STONE
+        rounded_box(batch, (cx, 29.45, cz), (2.15, .90, 2.15), _stone(rng, tone, .06), radius=.06)
+        rounded_box(batch, (cx, 29.96, cz), (2.30, .18, 2.30), _stone(rng, dark, .05), radius=.04)
+        batch.current_material = BARK
+        rounded_box(batch, (cx, 31.95, cz), (1.05, 3.90, 1.05), _stone(rng, wood, .08), radius=.06)
+        for sx in (-.48, .48):
+            for sz in (-.48, .48):
+                batch.tube((cx + sx, 30.02, cz + sz), (cx + sx, 33.90, cz + sz), .13, _stone(rng, wood_dark, .06), sides=8)
+        # Diagonal timber knee brace pointing inward toward the gateway span.
+        batch.tube((cx - side * .45, 32.35, cz), (cx - side * 1.95, 33.95, cz), .15, _stone(rng, wood_dark, .06), sides=8)
+        batch.current_material = METAL
+        for y in (30.65, 32.20, 33.55):
+            rounded_box(batch, (cx, y, cz), (1.16, .11, 1.16), iron, radius=.02)
+        batch.current_material = STONE
         return
-    rounded_box(batch, (cx, 29.18, cz), (2.9, .36, 2.9), _stone(rng, tone, .05))
-    rounded_box(batch, (cx, 29.5, cz), (2.5, .28, 2.5), _stone(rng, tone, .05))
-    if style == "cluster":
-        # Four slender shafts tied by two collars.
+    if style == "pavilion":
+        # Rustic stone base + warm four-post timber pergola pier.
+        batch.current_material = STONE
+        y, k = 29.0, 0
+        for h in rng.uniform(.46, .62, 3):
+            top = min(y + h, 30.6)
+            w = 2.02 if k % 2 == 0 else 1.84
+            rounded_box(batch, (cx, (y + top) / 2, cz), (w, top - y - .025, w), _stone(rng, tone, .09), radius=.05)
+            y, k = top, k + 1
+        rounded_box(batch, (cx, 30.68, cz), (2.16, .16, 2.16), _stone(rng, dark, .05), radius=.04)
+        batch.current_material = BARK
         for sx in (-.52, .52):
             for sz in (-.52, .52):
-                batch.tube((cx + sx, 29.64, cz + sz), (cx + sx, 33.4, cz + sz), .4, _stone(rng, tone, .07), end_radius=.36, sides=16)
-        for y in (31.0, 32.6):
-            rounded_box(batch, (cx, y, cz), (1.94, .16, 1.94), _stone(rng, dark, .05), radius=.06)
-    elif style == "octagon":
-        # An eight-sided pier with three iron bands.
-        batch.tube((cx, 29.64, cz), (cx, 33.4, cz), .98, _stone(rng, tone, .06), end_radius=.9, sides=8)
+                batch.tube((cx + sx, 30.72, cz + sz), (cx + sx, 33.95, cz + sz), .17, _stone(rng, wood, .08), end_radius=.15, sides=8)
+        batch.tube((cx - side * .50, 32.50, cz), (cx - side * 1.75, 33.95, cz), .12, wood_dark, sides=7)
+        batch.current_material = STONE
+        return
+    if style == "shrine":
+        # Ancient Sheikah-inspired tapered basalt pylon with glowing filigree collar.
+        slate = np.asarray(tone) * .88
+        batch.current_material = STONE
+        rounded_box(batch, (cx, 29.22, cz), (2.55, .44, 2.55), _stone(rng, slate * .82, .05), radius=.06)
+        rounded_box(batch, (cx, 29.62, cz), (2.18, .36, 2.18), _stone(rng, slate, .05), radius=.05)
+        rounded_box(batch, (cx, 31.78, cz), (1.88, 3.96, 1.88), _stone(rng, slate, .06), radius=.07, taper=.24)
+        # Carved horizontal rune band with subtle Sheikah cyan glow
         batch.current_material = METAL
-        for y in (30.4, 31.6, 32.8):
-            r = .98 - .08 * (y - 29.64) / 3.76 + .012
-            batch.tube((cx, y - .07, cz), (cx, y + .07, cz), r, (.19, .18, .17), sides=8)
+        batch.box((cx, 31.35, cz), (1.76, .10, 1.76), (.22, .84, .92), emissive=.85)
+        batch.box((cx, 32.85, cz), (1.58, .08, 1.58), (.22, .84, .92), emissive=.75)
         batch.current_material = STONE
-    else:
-        # Stacked drums with entasis; "basalt" is darker, squatter and more tapered.
-        r_foot, taper = (.97, .16) if style == "basalt" else (.94, .10)
-        batch.tube((cx, 29.64, cz), (cx, 29.82, cz), r_foot + .14, _stone(rng, tone, .05), end_radius=r_foot + .03, sides=24)
-        y, drums = 29.82, (4 if style == "basalt" else 5)
-        for k, h in enumerate(rng.uniform(.8, 1.2, drums)):
-            top = min(y + h * 3.46 / drums, 33.28) if k < drums - 1 else 33.28
-            r0 = r_foot - taper * ((y - 29.82) / 3.46) ** 1.6
-            r1 = r_foot - taper * ((top - 29.82) / 3.46) ** 1.6
-            batch.tube((cx, y + .02, cz), (cx, top - .02, cz), r0, _stone(rng, tone, .08), end_radius=r1, sides=24)
-            batch.tube((cx, top - .022, cz), (cx, top + .022, cz), r1 * .955, np.asarray(tone) * .45, sides=24)   # recessed joint
-            y = top
-        batch.tube((cx, 33.16, cz), (cx, 33.26, cz), r1 + .07, _stone(rng, tone, .05), sides=24)
-    batch.tube((cx, 33.28, cz), (cx, 33.46, cz), .86, _stone(rng, tone, .05), end_radius=1.14, sides=8 if style == "octagon" else 24)
-    rounded_box(batch, (cx, 33.55, cz), (2.25, .18, 2.25), _stone(rng, dark, .05))
-    rounded_box(batch, (cx, 33.78, cz), (2.6, .3, 2.6), _stone(rng, tone, .05))
+        rounded_box(batch, (cx, 33.76, cz), (2.25, .36, 2.25), _stone(rng, slate * 1.08, .05), radius=.06)
+        return
+    if style == "aqueduct":
+        # Weathered Hylian limestone aqueduct pier with clustered shafts & cutwater plinth.
+        batch.current_material = STONE
+        rounded_box(batch, (cx, 29.24, cz), (2.60, .48, 2.60), _stone(rng, dark, .06), radius=.06)
+        rounded_box(batch, (cx, 29.62, cz), (2.24, .30, 2.24), _stone(rng, tone, .05), radius=.05)
+        for sx in (-.50, .50):
+            for sz in (-.50, .50):
+                batch.tube((cx + sx, 29.75, cz + sz), (cx + sx, 33.45, cz + sz), .38, _stone(rng, tone, .07), end_radius=.35, sides=14)
+        for y in (31.05, 32.55):
+            rounded_box(batch, (cx, y, cz), (1.92, .16, 1.92), _stone(rng, dark, .05), radius=.05)
+        rounded_box(batch, (cx, 33.68, cz), (2.32, .38, 2.32), _stone(rng, tone, .05), radius=.06)
+        return
+    if style == "workshop":
+        # Octagonal stone & iron-banded industrial workshop pier with timber bolster.
+        batch.current_material = STONE
+        rounded_box(batch, (cx, 29.22, cz), (2.55, .44, 2.55), _stone(rng, dark, .05), radius=.06)
+        batch.tube((cx, 29.42, cz), (cx, 33.42, cz), .96, _stone(rng, tone, .06), end_radius=.88, sides=8)
+        batch.current_material = METAL
+        for y in (30.45, 31.65, 32.85):
+            r = .96 - .08 * (y - 29.42) / 4.0 + .018
+            batch.tube((cx, y - .07, cz), (cx, y + .07, cz), r, iron, sides=8)
+        batch.current_material = BARK
+        batch.tube((cx - side * .62, 32.25, cz), (cx - side * 1.90, 33.90, cz), .14, wood_dark, sides=7)
+        batch.current_material = STONE
+        rounded_box(batch, (cx, 33.68, cz), (2.30, .42, 2.30), _stone(rng, tone, .05), radius=.06)
+        return
+    # "ruin": weathered Hylian ashlar stone pier with stepped plinth & moss accents.
+    batch.current_material = STONE
+    rounded_box(batch, (cx, 29.22, cz), (2.48, .44, 2.48), _stone(rng, dark, .06), radius=.06)
+    y, k = 29.44, 0
+    while y < 33.52:
+        h = min(float(rng.uniform(.52, .72)), 33.52 - y)
+        w = 1.94 if k % 2 == 0 else 1.80
+        c = _stone(rng, tone, .09)
+        if k in (1, 4) and rng.random() < .45:
+            c = c * .72 + np.array((.28, .42, .18)) * .28   # mossy weathered block
+        rounded_box(batch, (cx + rng.uniform(-.03, .03), y + h * .5, cz + rng.uniform(-.02, .02)),
+                    (w, h - .025, w), c, radius=.05)
+        y += h
+        k += 1
+    rounded_box(batch, (cx, 33.76, cz), (2.34, .36, 2.34), _stone(rng, dark, .05), radius=.06)
 
 
-def _gate_crown(batch, rng, style, x, z, tone):
-    """What sits on and along the lintel voxels (x-5..x+7, y 34..35, z+6..z+8)."""
+def _gate_crown(batch, rng, style, x, z, tone, reg="heartland"):
+    """Sculpted lintel & crown replacing the hidden y=34 brick voxels."""
     from .fixtures import rounded_box
-    cx, cz, dark = x + 1.0, z + 7.0, np.asarray(tone) * .84
-    rounded_box(batch, (cx, 35.1, cz), (12.9, .26, 2.5), _stone(rng, tone, .05))
-    if style == "basalt":
-        # A stepped pediment with a fire bowl at each end.
-        for k, (w, h) in enumerate(((10.4, .3), (7.2, .3), (3.8, .34))):
-            rounded_box(batch, (cx, 35.38 + .31 * k, cz), (w, h, 2.1 - .3 * k), _stone(rng, dark if k % 2 else tone, .05), radius=.07)
-        for ex in (-5.6, 5.6):
-            batch.tube((cx + ex, 35.23, cz), (cx + ex, 35.5, cz), .3, _stone(rng, dark, .05), end_radius=.5, sides=16)
-    elif style == "octagon":
-        # Heavy timber beam ends through the lintel, and a ridge beam.
+    cx, cz = x + 1.0, z + 7.0
+    dark = np.asarray(tone) * .80
+    wood = np.array((.38, .26, .16))
+    wood_dark = wood * .68
+    snow = reg == "frostcrown"
+
+    if style == "stable":
+        # Heavy oak lintel truss + pitched cedar-shingle gabled roof + Hyrule pennants!
         batch.current_material = BARK
-        wood = np.array((.36, .25, .15))
-        for k in range(7):
-            bx = cx - 5.4 + 1.8 * k
-            rounded_box(batch, (bx, 34.62, cz), (.34, .34, 2.9), wood * rng.uniform(.85, 1.1), radius=.07)
-        rounded_box(batch, (cx, 35.38, cz), (13.3, .3, .5), wood * .9, radius=.08)
+        rounded_box(batch, (cx, 34.35, cz), (12.4, .56, 1.75), _stone(rng, wood_dark, .06), radius=.06)
+        rounded_box(batch, (cx, 34.82, cz), (12.8, .30, 2.15), _stone(rng, wood, .06), radius=.05)
+        _pitched_roof(batch, rng, cx, 34.96, cz, 12.6, 3.0, 1.95, along_x=True,
+                      wood=wood, shingle=(.50, .28, .17), snow=snow, gable_finial=True)
+        # Decorative Hyrule teal-and-gold pennant flags hanging beneath the eave
+        batch.current_material = CLOTH
+        for k in range(5):
+            px = cx - 3.6 + k * 1.8
+            col = (.15, .48, .56) if k % 2 == 0 else (.82, .65, .24)
+            for face_z in (cz - 1.15, cz + 1.15):
+                batch.add([[(px - .36, 34.22, face_z), (px + .36, 34.22, face_z), (px, 33.32, face_z)],
+                           [(px + .36, 34.22, face_z), (px - .36, 34.22, face_z), (px, 33.32, face_z)]], col)
         batch.current_material = STONE
-    elif style == "cluster":
-        # A row of dentils under a thin double cornice.
-        for k in range(21):
-            dx = cx - 6.0 + .6 * k
-            for dz in (-1.06, 1.06):
-                rounded_box(batch, (dx, 34.84, cz + dz), (.3, .24, .16), _stone(rng, dark, .06), radius=.03)
-        rounded_box(batch, (cx, 35.3, cz), (13.2, .12, 2.8), _stone(rng, dark, .05), radius=.04)
-        rounded_box(batch, (cx, 35.43, cz), (12.6, .14, 2.3), _stone(rng, tone, .05), radius=.05)
-    elif style == "rustic":
-        # A lean-to roof of overlapping slates on timber rafters.
+        return
+
+    if style == "pavilion":
+        # Warm rustic timber pergola lintel with thatched/cedar pitched roof & signage!
         batch.current_material = BARK
+        rounded_box(batch, (cx, 34.30, cz), (12.2, .48, 1.65), _stone(rng, wood_dark, .06), radius=.05)
         for k in range(9):
-            rounded_box(batch, (cx - 6.0 + 1.5 * k, 35.3, cz), (.2, .18, 3.2), np.array((.33, .23, .14)) * rng.uniform(.85, 1.1), radius=.04)
+            bx = cx - 5.2 + 1.3 * k
+            rounded_box(batch, (bx, 34.68, cz), (.24, .24, 2.55), _stone(rng, wood, .08), radius=.04)
+        _pitched_roof(batch, rng, cx, 34.84, cz, 12.4, 2.6, 1.55, along_x=True,
+                      wood=wood, shingle=(.60, .50, .30), snow=snow, gable_finial=False)
         batch.current_material = STONE
-        for row in range(4):
-            zc, yc = cz - 1.3 + .78 * row, 35.62 - .075 * row
-            xs = cx - 6.4 + (.32 if row % 2 else 0)
-            while xs < cx + 6.4:
-                w = float(rng.uniform(.5, .8))
-                rounded_box(batch, (xs + w / 2, yc, zc), (w - .03, .06, .95), _stone(rng, (.33, .35, .38), .12), radius=.02)
-                xs += w
-    else:
-        rounded_box(batch, (cx, 35.32, cz), (12.4, .18, 2.2), _stone(rng, dark, .05))
-    rounded_box(batch, (x + .5, 34.5, z + 5.94), (1.0, 1.1, .14), _stone(rng, np.clip(np.asarray(tone) * 1.12, 0, 1), .05))
+        return
+
+    if style == "shrine":
+        # Ancient Sheikah carved basalt architrave with glowing rune strip & twin fire bowls.
+        # Keep z-depth <= 2.15 so it stays completely clear of the thermal loft deck at z+3..z+6!
+        slate = np.asarray(tone) * .88
+        batch.current_material = STONE
+        rounded_box(batch, (cx, 34.36, cz), (12.2, .72, 1.92), _stone(rng, slate, .06), radius=.06)
+        rounded_box(batch, (cx, 34.88, cz), (12.6, .34, 2.12), _stone(rng, slate * 1.10, .05), radius=.06)
+        batch.current_material = METAL
+        batch.box((cx, 34.36, cz), (11.6, .10, 1.98), (.22, .84, .92), emissive=.85)
+        batch.current_material = STONE
+        # Stepped ancient stone pediment + twin glowing stone brazier bowls
+        for k, (w, h) in enumerate(((8.6, .34), (5.2, .36), (2.4, .40))):
+            rounded_box(batch, (cx, 35.20 + .34 * k, cz), (w, h, 1.85 - .22 * k),
+                        _stone(rng, slate * (.88 if k % 2 else 1.05), .05), radius=.06)
+        for ex in (-5.0, 5.0):
+            batch.current_material = STONE
+            batch.tube((cx + ex, 35.05, cz), (cx + ex, 35.42, cz), .36, slate * .85, end_radius=.58, sides=14)
+            batch.current_material = 0
+            batch.ellipsoid((cx + ex, 35.54, cz), (.32, .22, .32), (1.0, .60, .18), sides=10, rings=5)
+            batch.emissive[-1][:] = 1.6
+        batch.current_material = STONE
+        return
+
+    if style == "aqueduct":
+        # Graceful multi-voussoir limestone aqueduct arch + upper water channel cornice!
+        batch.current_material = STONE
+        rounded_box(batch, (cx, 34.56, cz), (12.4, .58, 1.96), _stone(rng, tone, .06), radius=.06)
+        # Segmental stone arch voussoirs curving underneath the lintel between the piers
+        n_v = 11
+        for k in range(n_v):
+            t = (k + .5) / n_v
+            ang = np.pi * (1.0 - t)
+            vx = cx + np.cos(ang) * 4.25
+            vy = 33.48 + np.sin(ang) * 0.96
+            rounded_box(batch, (vx, vy, cz), (.88, .54, 1.82), _stone(rng, dark if k % 2 else tone, .08), radius=.04)
+        # Aqueduct parapet walls along top edges framing a shallow stone trough
+        for sz in (-.82, .82):
+            rounded_box(batch, (cx, 35.10, cz + sz), (12.6, .52, .34), _stone(rng, dark, .06), radius=.05)
+        batch.current_material = METAL
+        batch.box((cx, 34.92, cz), (11.8, .08, 1.24), (.16, .62, .72))   # aqueduct water channel glint
+        batch.current_material = STONE
+        return
+
+    if style == "workshop":
+        # Heavy oak gantry beams + pitched slate shed roof + wrought-iron brackets.
+        batch.current_material = BARK
+        rounded_box(batch, (cx, 34.34, cz), (12.5, .64, 1.78), _stone(rng, wood_dark, .06), radius=.06)
+        for k in range(7):
+            bx = cx - 4.8 + 1.6 * k
+            rounded_box(batch, (bx, 34.62, cz), (.30, .30, 2.45), _stone(rng, wood, .08), radius=.05)
+        _pitched_roof(batch, rng, cx, 34.86, cz, 12.6, 2.5, 1.35, along_x=True,
+                      wood=wood, shingle=(.30, .33, .37), snow=snow)
+        batch.current_material = STONE
+        return
+
+    # "ruin": weathered Hylian stone lintel with segmental arch, broken battlements & moss!
+    batch.current_material = STONE
+    # Segmented weathered stone blocks across the lintel span
+    xs = cx - 6.0
+    while xs < cx + 5.95:
+        w = min(float(rng.uniform(1.1, 1.85)), cx + 6.0 - xs)
+        c = _stone(rng, tone, .10)
+        if rng.random() < .30:
+            c = c * .74 + np.array((.28, .44, .18)) * .26
+        rounded_box(batch, (xs + w * .5, 34.42 + rng.uniform(-.03, .03), cz),
+                    (w - .03, .82, 1.92), c, radius=.05)
+        xs += w
+    # Decorative arched corbel stones underneath each end
+    for side in (-1, 1):
+        rounded_box(batch, (cx + side * 4.35, 33.86, cz), (1.45, .44, 1.76), _stone(rng, dark, .06), radius=.05)
+        rounded_box(batch, (cx + side * 3.55, 34.08, cz), (1.10, .34, 1.70), _stone(rng, dark, .06), radius=.05)
+    # Asymmetric weathered merlons/battlements along the top (broken ruin silhouette!)
+    for k in range(5):
+        if rng.random() < .28:
+            continue
+        mx = cx - 4.4 + k * 2.2 + rng.uniform(-.15, .15)
+        mh = float(rng.uniform(.42, .88))
+        rounded_box(batch, (mx, 34.84 + mh * .5, cz), (1.35, mh, 1.55),
+                    _stone(rng, (.90, .94, .99) if snow else dark, .08), radius=.06)
+    # Keystone medallion
+    rounded_box(batch, (x + .5, 34.48, z + 5.98), (.95, 1.05, .18),
+                _stone(rng, np.clip(np.asarray(tone) * 1.12, 0, 1), .05), radius=.04)
 
 
 def wildlands_course_trim(native, batch):
-    """Columns, bases, capitals and crowns for the courtyard gates.
+    """Differentiated BotW architectures for the courtyard gateways & lanterns.
 
-    The voxel columns and lintel are the collision geometry and stay as they
-    are in the simulation. The presentation draws each support inside the
-    voxel footprint in the style of its facility (:data:`GATE_STYLES`) and
-    crowns the lintel to match, so gates differ by site and by purpose.
-    """
+    The voxel columns and lintels remain solid collision geometry in the
+    simulation, while Cycles renders them as distinct BotW timber stables,
+    ancient basalt shrines, limestone aqueducts, workshops, pavilions, and
+    weathered regional Hylian ruins."""
     from ..env import wildlands_reference as W
-    tones = dict(drum=(.47, .45, .40), basalt=(.27, .28, .30), octagon=(.50, .45, .38),
-                 cluster=(.42, .47, .50), rustic=(.50, .46, .40))
     batch.current_material = STONE
     for x, z in W.PADS:
-        rng = _rng("wildlands-gate", W.WORLD_SEED, x, z)
-        style = gate_style(W.FACILITIES[(x, z)])
-        tone = np.asarray(tones[style]) * rng.uniform(.9, 1.1) + rng.uniform(-.015, .015, 3)
-        for dx in (-5, 5):
-            _gate_shaft(batch, rng, style, x + dx + 1.0, z + 7.0, tone)
-        _gate_crown(batch, rng, style, x, z, tone)
-    # Hanging lanterns under the lintel; their glass glows after dusk.
-    lit = 1.6 if hasattr(native, "lantern_positions") and (native.elements.climate.time > .72 or native.elements.climate.time < .28) else 0.0
+        rng = _rng("wildlands-gate-v2", W.WORLD_SEED, x, z)
+        style = gate_style(W.FACILITIES[(x, z)], site=(x, z))
+        reg_stone, reg = _wildlands_region_stone(x, z)
+        style_tones = dict(
+            stable=reg_stone,
+            shrine=(.25, .27, .31),
+            aqueduct=(.52, .53, .49) if reg != "shelf" else reg_stone,
+            workshop=reg_stone,
+            pavilion=(.54, .49, .41),
+            ruin=reg_stone,
+        )
+        tone = np.asarray(style_tones[style]) * rng.uniform(.92, 1.08) + rng.uniform(-.015, .015, 3)
+        for side, dx in ((-1, -5), (1, 5)):
+            _gate_shaft(batch, rng, style, x + dx + 1.0, z + 7.0, tone, side=side)
+        _gate_crown(batch, rng, style, x, z, tone, reg=reg)
+    # Wrought-iron hanging lanterns under each gateway; warm glow after dusk.
+    lit = 2.2 if hasattr(native, "lantern_positions") and (native.elements.climate.time > .70 or native.elements.climate.time < .28) else 0.25
     for lx, ly, lz in getattr(native, "lantern_positions", lambda: [])():
         batch.current_material = METAL
-        batch.tube((lx, 34.0, lz), (lx, ly + .32, lz), .015, (.18, .17, .16))
-        batch.box((lx, ly + .3, lz), (.3, .05, .3), (.2, .19, .17))
-        batch.box((lx, ly - .22, lz), (.26, .05, .26), (.2, .19, .17))
+        batch.tube((lx, 34.05, lz), (lx, ly + .36, lz), .018, (.18, .17, .16), sides=6)
+        batch.cone((lx, ly + .32, lz), .26, .16, (.18, .18, .19), sides=6, taper=.25)
+        batch.cone((lx, ly - .24, lz), .18, .08, (.18, .18, .19), sides=6, taper=1.2)
+        for a in np.arange(4) * (np.pi / 2) + .78:
+            p = np.array((lx + np.cos(a) * .16, ly - .20, lz + np.sin(a) * .16))
+            batch.tube(p, p + (0, .52, 0), .014, (.18, .18, .19), sides=5)
         batch.current_material = 0
-        batch.box((lx, ly + .04, lz), (.22, .44, .22), (1.0, .78, .45), emissive=lit)
+        batch.cone((lx, ly - .18, lz), .14, .46, (1.0, .80, .44), sides=6, taper=1.08, emissive=lit)
     batch.current_material = 0
 
 
@@ -1301,18 +2024,137 @@ def _brick_wall(batch, rng, lo, hi, brick=(.55, .33, .24)):
     batch.current_material = 0
 
 
+def _dress_stores_warehouse(batch, rng, W):
+    """Dress the stores warehouse exterior (pitched timber-and-slate roof,
+    framed brick walls, stone dock, awning) and interior aisles (oak ceiling
+    beams, stocked timber racks, stone baseboards)."""
+    from .fixtures import rounded_box
+    x0, z0, x1, z1 = W.STORES
+    F = float(W.STORES_FLOOR)
+    wood = np.array((.37, .26, .16))
+    wood_dark = wood * .66
+    # Stone loading dock masonry trim (y = 29..32)
+    _masonry_block(batch, rng, (x0, 29.0, z0), (x1 + 1.0, F, z1 + 1.0), base=(.50, .48, .44), quoins=True)
+    # Timber framing pilasters & horizontal wall plates around exterior brick walls (y = 32..34)
+    batch.current_material = BARK
+    for z_face, sz in ((z0, -1), (z1 + 1.0, 1)):
+        for x in range(x0, x1 + 2, 2):
+            rounded_box(batch, (x, F + 1.0, z_face + sz * .05), (.24, 2.04, .18), _stone(rng, wood_dark, .07), radius=.03)
+        rounded_box(batch, ((x0 + x1 + 1.0) / 2, F + 1.96, z_face + sz * .06), (x1 - x0 + 1.3, .22, .22), wood_dark, radius=.03)
+    for x_face, sx in ((x0, -1), (x1 + 1.0, 1)):
+        for z in range(z0, z1 + 2, 2):
+            if sx == 1 and z == W.STORES_DOOR[1]:
+                continue
+            rounded_box(batch, (x_face + sx * .05, F + 1.0, z), (.18, 2.04, .24), _stone(rng, wood_dark, .07), radius=.03)
+        rounded_box(batch, (x_face + sx * .06, F + 1.96, (z0 + z1 + 1.0) / 2), (.22, .22, z1 - z0 + 1.3), wood_dark, radius=.03)
+    # Timber doorway lintel & awning above east loading door (120, 57)
+    dx, dz = W.STORES_DOOR
+    rounded_box(batch, (dx + 1.10, F + 1.95, dz + .5), (.30, .20, 1.32), wood_dark, radius=.03)
+    for side in (-.58, .58):
+        batch.tube((dx + 1.06, F + 1.45, dz + .5 + side), (dx + 1.85, F + 2.08, dz + .5 + side), .06, wood_dark, sides=6)
+    rounded_box(batch, (dx + 1.55, F + 2.18, dz + .5), (1.05, .10, 1.55), _stone(rng, (.32, .34, .37), .08), radius=.02)
+    # Pitched gabled cedar-and-slate roof crowning the flat voxel roof (y = 35..38.0)
+    _pitched_roof(batch, rng, (x0 + x1 + 1.0) / 2, F + 3.02, (z0 + z1 + 1.0) / 2,
+                  float(x1 - x0 + 1.0), float(z1 - z0 + 1.0), 2.85,
+                  along_x=True, wood=wood, shingle=(.31, .34, .38), gable_finial=False)
+    # Interior aisles (A07/A08): warm oak ceiling rafters, baseboards & shelf uprights!
+    batch.current_material = BARK
+    for ax in range(x0 + 2, x1, 2):
+        # Cross beams snugly against ceiling (y = 33.88..34.0) across all four aisles
+        rounded_box(batch, (ax + .5, F + 1.92, (z0 + z1 + 1.0) / 2), (.16, .14, float(z1 - z0 - 1.0)), wood_dark, radius=.02)
+    # Framed timber uprights & horizontal shelf rails hugging each rack face (<= 0.06 m protrusion)
+    for rz, gap in W.STORES_RACKS:
+        for side in (-.04, 1.04):
+            # Two horizontal shelf battens per aisle side (skipping the aisle gap cell)
+            for seg_a, seg_b in ((x0 + 1, gap), (gap + 1, x1)):
+                if seg_b <= seg_a:
+                    continue
+                for sy in (F + .52, F + 1.22):
+                    rounded_box(batch, ((seg_a + seg_b) / 2, sy, rz + side), (seg_b - seg_a, .06, .08), wood_dark, radius=.015)
+            for ux in range(x0 + 1, x1 + 1, 2):
+                if ux == gap:
+                    continue
+                rounded_box(batch, (ux, F + .96, rz + side), (.08, 1.90, .08), wood_dark, radius=.015)
+    # Stone skirting baseboards along the interior perimeter walls
+    batch.current_material = STONE
+    for z_wall in (z0 + 1.04, z1 - .04):
+        rounded_box(batch, ((x0 + x1 + 1.0) / 2, F + .10, z_wall), (float(x1 - x0 - 1.0), .20, .07), (.42, .41, .38), radius=.02)
+    batch.current_material = 0
+
+
+def _dress_bay_store(batch, rng, W):
+    """Dress the coupling-bay storehouse with a pitched slate roof & bay framing."""
+    from .fixtures import rounded_box
+    x0, z0, x1, z1 = W.BAY_STORE
+    wood = np.array((.36, .25, .15))
+    wood_dark = wood * .66
+    batch.current_material = BARK
+    # Timber framing dividers between the 6 bay doors (leaving bay numbers & labels clear)
+    for bx in range(x0 + 1, x1 + 1):
+        rounded_box(batch, (float(bx), 30.0, float(z1) + 1.03), (.12, 1.94, .10), wood_dark, radius=.02)
+    rounded_box(batch, ((x0 + x1 + 1.0) / 2, 31.86, float(z1) + 1.05), (float(x1 - x0 + 1.2), .18, .16), wood_dark, radius=.03)
+    # Pitched roof starting cleanly above y = 32.0 (above the bay number plates at y = 31.2)
+    _pitched_roof(batch, rng, (x0 + x1 + 1.0) / 2, 32.02, (z0 + z1 + 1.0) / 2,
+                  float(x1 - x0 + 1.0), float(z1 - z0 + 1.0), 1.55,
+                  along_x=True, wood=wood, shingle=(.30, .33, .37))
+    batch.current_material = 0
+
+
+def _dress_river_bridges(batch, rng, world, W):
+    """Weathered mossy stone arch ribs & bank piers where roads cross the river.
+
+    Placed strictly below deck height (y <= 28.88) along the river banks so
+    no geometry ever intrudes onto walkable road cells."""
+    from .fixtures import rounded_box
+    from ..core import blocks as B
+    # Roads cross the north-south river at z ≈ 60, 96, 128 (x ≈ 43) and east-west at x ≈ 24 (z ≈ 38.5).
+    crossings = ((43.0, 60.5, True), (43.0, 96.5, True), (43.5, 128.5, True), (24.5, 38.5, False))
+    stone = (.47, .46, .41)
+    moss_stone = (.38, .44, .30)
+    batch.current_material = STONE
+    for cx, cz, ns_river in crossings:
+        # Check that water actually flows near this crossing
+        ix, iz = int(np.clip(cx, 2, world.size_x - 3)), int(np.clip(cz, 2, world.size_z - 3))
+        if not (world.vox[ix - 2:ix + 3, 22:29, iz - 2:iz + 3] == B.WATER).any():
+            continue
+        for side in (-1, 1):
+            if ns_river:
+                # Two stone abutment piers flanking the river channel on the north/south sides of the bridge
+                for bank in (-1, 1):
+                    px = cx + bank * 2.45
+                    pz = cz + side * 2.55
+                    rounded_box(batch, (px, 27.6, pz), (.95, 2.4, .95), _stone(rng, stone, .07), radius=.06)
+                    rounded_box(batch, (px, 28.84, pz), (1.12, .22, 1.12), _stone(rng, moss_stone, .07), radius=.04)
+                # Stone arch voussoir header spanning across the water channel under the road lip
+                for k in range(7):
+                    t = -1.0 + 2.0 * (k / 6.0)
+                    rounded_box(batch, (cx + t * 2.0, 28.35 + .22 * (1.0 - t * t), cz + side * 2.55),
+                                (.72, .42, .56), _stone(rng, stone, .08), radius=.04)
+            else:
+                for bank in (-1, 1):
+                    px = cx + side * 2.55
+                    pz = cz + bank * 2.45
+                    rounded_box(batch, (px, 27.6, pz), (.95, 2.4, .95), _stone(rng, stone, .07), radius=.06)
+                    rounded_box(batch, (px, 28.84, pz), (1.12, .22, 1.12), _stone(rng, moss_stone, .07), radius=.04)
+                for k in range(7):
+                    t = -1.0 + 2.0 * (k / 6.0)
+                    rounded_box(batch, (cx + side * 2.55, 28.35 + .22 * (1.0 - t * t), cz + t * 2.0),
+                                (.56, .42, .72), _stone(rng, stone, .08), radius=.04)
+    batch.current_material = 0
+
+
 def wildlands_structures(native, batch):
     """Presentation dressing for the facilities' voxel structures.
 
-    Counterweight gates become framed timber gates, the service towers and
-    lift platforms get masonry courses and paving, and plank slabs get boards
-    and beams. Each piece is drawn only while its voxels are in place (a gate
-    that has opened is gone), sits on or just outside the voxel faces, and is
-    keyed to the facility's fixed position: no collision, not observed.
-    """
+    Counterweight gates become framed timber gates, service towers get ancient
+    masonry buttresses and rune bands, plank slabs get boards and beams, the
+    stores warehouse and coupling-bay store get pitched BotW slate-and-timber
+    roofs plus beamed warehouse interiors, and river crossings get stone bridge
+    arches. Every piece sits on or outside its voxel faces and never collides."""
     from ..env import wildlands_reference as W
     from ..core import blocks as B
     from . import palette as P
+    from .fixtures import rounded_box
     world = native.world
     wood = np.asarray(P.COLOR_F[B.PLANK][:3], float)
 
@@ -1331,7 +2173,18 @@ def wildlands_structures(native, batch):
                                        (x + 11, y + 1, z + 3), base=(.55, .47, .40), quoins=False)
         if "thermal" in kinds:
             if solid((x + 10, 32, z), B.BRICK):
-                _masonry_block(batch, _rng("wildlands-tower", W.WORLD_SEED, x, z), (x + 8, 29, z - 3), (x + 14, 33, z + 4))
+                rng_t = _rng("wildlands-tower", W.WORLD_SEED, x, z)
+                reg_stone, _ = _wildlands_region_stone(x, z)
+                _masonry_block(batch, rng_t, (x + 8, 29, z - 3), (x + 14, 33, z + 4), base=reg_stone)
+                # Corner stone buttresses & subtle recessed Sheikah slate/cyan inlay band
+                batch.current_material = STONE
+                for bx, sx in ((x + 8, -1), (x + 14, 1)):
+                    for bz, sz in ((z - 3, -1), (z + 4, 1)):
+                        rounded_box(batch, (bx + sx * .18, 30.2, bz + sz * .18), (.72, 2.35, .72),
+                                    _stone(rng_t, np.asarray(reg_stone) * .85, .05), radius=.06, taper=.25)
+                batch.current_material = METAL
+                batch.box((x + 11.0, 31.45, z + 0.5), (6.16, .09, 7.16), (.22, .84, .92), emissive=.65)
+                batch.current_material = 0
             if solid((x + 1, 35, z + 4), B.PLANK):
                 _plank_deck(batch, _rng("wildlands-loft", W.WORLD_SEED, x, z), (x - 1, 35, z + 3), (x + 5, 36, z + 6), wood)
     lo, hi = W.DECK_PARAPET
@@ -1339,6 +2192,12 @@ def wildlands_structures(native, batch):
         _brick_wall(batch, _rng("wildlands-parapet", W.WORLD_SEED), lo, (hi[0] + 1, hi[1] + 1, hi[2] + 1))
     if solid((129, 28, 96), B.PLANK):           # the storm bridge
         _plank_deck(batch, _rng("wildlands-bridge", W.WORLD_SEED), (127, 28, 95), (132, 29, 98), wood)
+    # Stores warehouse (exterior + beamed interior), coupling-bay store, and river bridge stonework
+    if solid((W.STORES[0], int(W.STORES_FLOOR), W.STORES[1]), B.BRICK):
+        _dress_stores_warehouse(batch, _rng("wildlands-stores-v2", W.WORLD_SEED), W)
+    if solid((W.BAY_STORE[0], 29, W.BAY_STORE[1]), B.BRICK):
+        _dress_bay_store(batch, _rng("wildlands-baystore-v2", W.WORLD_SEED), W)
+    _dress_river_bridges(batch, _rng("wildlands-bridges-v2", W.WORLD_SEED), world, W)
 
 
 def skylands_campaign_layout(env):
@@ -1374,4 +2233,194 @@ def skylands_campaign_layout(env):
     layout.footprint, layout.relief = .6, .8
     plan_pieces(layout, ambient_spacing=19.0, ambient_density=.55)
     layout.mask_image = paint_ground(layout, resolution=2048, margin=8)
+    return layout
+
+
+def teyvat_island_layout(native):
+    """Genshin-inspired regional presentation dressing for the shared Teyvat island.
+
+    Presentation only: never collides, enters policy observations, or reads the
+    simulation RNG. Every piece clears all task fixtures, pairwise corridors,
+    buildings, and camp roads so verified traces stay completely unobstructed.
+    """
+    from open_world_bench.architecture import RADII
+    from open_world_bench.campaign_world import (
+        PLAZA_RADIUS, ROAD_WIDTH, TASKS, TOWN_RADIUS, WORLD_VERSION, region_weights)
+    island = getattr(native, "island", None)
+    if island is None:
+        return None
+    scale = float(island.scale)
+    terrain = island.terrain
+    # Gather protected geometry from ALL three regions so the island dressing is
+    # identical regardless of which task is active.
+    all_points = np.concatenate([island.regions[t].points for t in TASKS])
+    route_segs = []
+    for t in TASKS:
+        pts = island.regions[t].points
+        if len(pts) > 1:
+            pairs = np.array([(a, b) for i, a in enumerate(pts) for b in pts[i + 1:]]).reshape(-1, 2, 2)
+            route_segs.append(pairs)
+    camps = np.array([island.regions[t].spawn for t in TASKS])
+    route_segs.append(np.stack((camps[:-1], camps[1:]), 1))
+    for road in island.roads:
+        if len(road) > 1:
+            route_segs.append(np.stack((road[:-1], road[1:]), 1))
+    if island.town is not None:
+        tc = np.asarray(island.town, float)
+        route_segs.append(np.array([[(tc[0] - TOWN_RADIUS, tc[1]), (tc[0] + TOWN_RADIUS, tc[1])]]))
+    routes = np.concatenate(route_segs) if route_segs else np.empty((0, 2, 2))
+    obstacles = [(np.asarray(b.pos)[[0, 2]], RADII[b.kind] + 2.2) for b in island.buildings]
+
+    # Painted ground detail: camp roads, Emberwick cobblestone square, shrine courts,
+    # and winding connecting trails between sites.
+    paths = [dict(points=r, halfwidth=np.full(len(r), ROAD_WIDTH * .52)) for r in island.roads]
+    courts = []
+    if island.town is not None:
+        tc = np.asarray(island.town, float)
+        courts.append((tc + (0.0, 3.0), PLAZA_RADIUS + 2.0, 0.0, "round"))
+        # Paved Emberwick main street through the town.
+        street_pts = np.stack((np.linspace(tc[0] - TOWN_RADIUS * .72, tc[0] + TOWN_RADIUS * .72, 18),
+                               np.full(18, tc[1])), axis=1)
+        paths.append(dict(points=street_pts, halfwidth=np.full(18, ROAD_WIDTH * .56)))
+    for t in TASKS:
+        plan = island.regions[t]
+        # Subtle footpath from regional camp to consecutive sites.
+        chain = [plan.spawn] + [np.asarray(center, float) for _, center in plan.sites]
+        for a, b in zip(chain[:-1], chain[1:]):
+            n_seg = max(4, int(np.linalg.norm(b - a) / 28))
+            u = np.linspace(0, 1, n_seg)
+            line = a + (b - a) * u[:, None]
+            paths.append(dict(points=line, halfwidth=np.full(n_seg, 1.65)))
+        for _, center in plan.sites:
+            r = 12.0 if t == "cleansing" else 9.0
+            courts.append((np.asarray(center, float), r, 0.0, "round"))
+
+    # Tight bounding box around the dry island for high ground-detail resolution.
+    pad = 80.0 * scale
+    lo = all_points.min(0) - pad
+    hi = all_points.max(0) + pad
+    if island.town is not None:
+        tc = np.asarray(island.town, float)
+        lo = np.minimum(lo, tc - TOWN_RADIUS - 40)
+        hi = np.maximum(hi, tc + TOWN_RADIUS + 40)
+    half = float(terrain._half) - 24.0
+    region = (max(-half, float(lo[0])), min(half, float(hi[0])),
+              max(-half, float(lo[1])), min(half, float(hi[1])))
+
+    sea = float(terrain.cfg.sea_level) + 2.0
+
+    def allowed(xz):
+        h = np.asarray(terrain.height_at(xz[:, 0], xz[:, 1]), float)
+        s = np.asarray(terrain.slope_at(xz[:, 0], xz[:, 1]), float)
+        return (h > sea) & (s < np.radians(38.0))
+
+    def ground(x, z):
+        return np.asarray(terrain.height_at(x, z), float)
+
+    layout = Layout(
+        identity=("teyvat-island", WORLD_VERSION, round(scale, 3), LAYOUT_VERSION),
+        kit=TEYVAT_KIT, ground=ground, region=region, routes=routes, points=all_points,
+        obstacles=obstacles, sites=[], paths=paths, courts=courts, allowed=allowed,
+        route_margin=5.5, point_margin=9.5, footprint=.65, relief=.65,
+    )
+
+    placed = []
+    # 1. Region-specific site vignettes (shrine torii + stone lanterns in Blightroot;
+    #    Dragonspine ruins & jagged crags in Frostfall; obelisks in Zenith).
+    for t in TASKS:
+        plan = island.regions[t]
+        for s_idx, (sid, center) in enumerate(plan.sites):
+            cx = np.asarray(center, float)
+            rng = _rng(layout.identity, "site", t, sid)
+            phase = rng.uniform(0, 2 * np.pi)
+            if t == "cleansing":
+                vignettes = ("torii_gate", "stone_lantern", "stone_lantern", "karst_crag", "grove")
+                dists = (13.0, 15.5, 18.5, 22.0, 26.0)
+            elif t == "summit":
+                vignettes = ("frost_ruin", "frost_crag", "frost_crag", "cairn")
+                dists = (14.0, 17.5, 21.0, 25.0, 30.0)
+            else:
+                vignettes = ("desert_obelisk", "ruin_wall", "outcrop")
+                dists = (14.0, 18.0, 22.0, 27.0)
+            for n, kind in enumerate(vignettes):
+                probe = _build_piece(layout, f"{t}:{sid}:{n}", kind, cx, 0.0)
+                done = False
+                for dist in dists:
+                    for k in range(16):
+                        a = phase + n * 1.35 + k * np.pi / 8
+                        p = cx + dist * np.array((np.cos(a), np.sin(a)))
+                        if _clear(layout, p, probe.radius, placed):
+                            toward = cx - p
+                            yaw = float(np.arctan2(toward[0], toward[1]))
+                            placed.append(_build_piece(layout, f"{t}:{sid}:{n}", kind, p, yaw))
+                            done = True
+                            break
+                    if done:
+                        break
+        # Framing lantern / ruin markers near each regional camp.
+        camp = np.asarray(plan.spawn, float)
+        camp_kinds = ("stone_lantern", "stone_lantern", "karst_crag") if t == "cleansing" else (
+            ("frost_crag", "frost_ruin") if t == "summit" else ("desert_obelisk",))
+        for n, kind in enumerate(camp_kinds):
+            probe = _build_piece(layout, f"camp:{t}:{n}", kind, camp, 0.0)
+            for dist in (12.0, 15.0, 19.0):
+                done = False
+                for k in range(12):
+                    a = n * 2.1 + k * np.pi / 6
+                    p = camp + dist * np.array((np.cos(a), np.sin(a)))
+                    if _clear(layout, p, probe.radius, placed):
+                        toward = camp - p
+                        placed.append(_build_piece(layout, f"camp:{t}:{n}", kind, p, float(np.arctan2(toward[0], toward[1]))))
+                        done = True
+                        break
+                if done:
+                    break
+
+    # 2. Emberwick town dressing: Mondstadt streetlamps, plaza fountain, perimeter groves.
+    if island.town is not None:
+        tc = np.asarray(island.town, float)
+        # Central fountain positioned just north-east of the street clear of buildings & routes.
+        for candidate in ((tc[0] - 12.0, tc[1] + 9.0), (tc[0] + 12.0, tc[1] + 9.0), (tc[0], tc[1] - 20.0)):
+            p = np.asarray(candidate, float)
+            if _clear(layout, p, 3.6, placed):
+                placed.append(_build_piece(layout, "town:fountain", "town_fountain", p, 0.0))
+                break
+        for idx, along in enumerate((-42.0, -22.0, -8.0, 10.0, 24.0, 42.0)):
+            for side in (-1, 1):
+                p = np.array((tc[0] + along, tc[1] + side * 7.2))
+                if _clear(layout, p, 1.0, placed):
+                    yaw = -np.pi / 2 if side > 0 else np.pi / 2
+                    placed.append(_build_piece(layout, f"town:lamp:{idx}:{side}", "street_lamp", p, yaw))
+
+    # 3. Region-aware ambient landmarks across the island (breaks up flat expanses).
+    spacing = 36.0 * max(0.75, scale * .5)
+    xmin, xmax, zmin, zmax = layout.region
+    snow_y = float(terrain.cfg.snow_line) - 18.0
+    for gx in np.arange(xmin + spacing * .5, xmax, spacing):
+        for gz in np.arange(zmin + spacing * .5, zmax, spacing):
+            cell = (int(round(gx / spacing)), int(round(gz / spacing)))
+            jitter = np.array((_hash(cell[0], cell[1], 171), _hash(cell[0], cell[1], 172))) - .5
+            p = np.array((gx, gz)) + spacing * .72 * jitter
+            if fbm(p[0], p[1], 110.0, 3, salt=711) < .46:
+                continue
+            y = float(terrain.height_at(p[0], p[1]))
+            if y <= sea:
+                continue
+            w = region_weights(p[0] / scale, p[1] / scale)
+            choice = _hash(cell[0], cell[1], 173)
+            if float(w["desert"]) >= 0.5:
+                kind = "desert_obelisk" if choice < .28 else "outcrop" if choice < .68 else "boulders"
+            elif float(w["summit"]) >= 0.5 and y >= snow_y:
+                kind = "frost_crag" if choice < .64 else "frost_ruin" if choice < .84 else "cairn"
+            elif float(w["summit"]) >= 0.5:
+                kind = "frost_crag" if choice < .36 else "grove" if choice < .70 else "outcrop"
+            else:  # Blightroot Valley: lush groves, mossy karst crags, occasional ruins
+                kind = "grove" if choice < .42 else "karst_crag" if choice < .70 else "thicket" if choice < .86 else "ruin_wall"
+            probe = _build_piece(layout, f"ambient:{cell}", kind, p, 0.0)
+            if _clear(layout, p, probe.radius, placed):
+                yaw = float(_hash(cell[0], cell[1], 174) * 2 * np.pi)
+                placed.append(_build_piece(layout, f"ambient:{cell}", kind, p, yaw))
+
+    layout.pieces = placed
+    layout.mask_image = paint_ground(layout, resolution=2048, margin=24.0)
     return layout

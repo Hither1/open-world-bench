@@ -1,7 +1,7 @@
 # Teyvat: branching long-horizon tasks
 
-Suite version: `teyvat-campaign-v2`. All three tasks share one fixed island (v1 gave each task its own
-map, and site positions moved with the seed).
+Suite version: `teyvat-campaign-v3`. All regions share one fixed island (v1 gave each task its own
+map, and site positions moved with the seed; v3 expands `desert` to 24 milestones across three clearance tiers, and `summit` is removed from the active benchmark).
 
 Three playable, original tasks adapt the mountain expedition, multi-shrine
 cleansing, and desert-clearance structures described in the design request.
@@ -16,9 +16,9 @@ not reproduce the original games' quest scripts.
 
 | Proposed tier | Task | Final goal | Persistent milestones | Main demands |
 | --- | --- | --- | ---: | --- |
-| Easy | `summit` — Frostfall Spire | Restore the summit spire | 9 | Exploration, cold management, quartz discovery, combat, elemental latches, delayed reuse |
+| Removed | `summit` — Frostfall Spire | Restore the summit spire | 9 | Removed from the active benchmark (`teyvat/summit-v1`) |
 | Medium | `cleansing` — Fivefold Cleansing | Defeat the Blightroot Heart | 17 | Five independent branches, local wards, reusable puzzle procedure, two boss phases |
-| Hard | `desert` — Zenith Archive | Recover the lost star atlas | 15 | Permission upgrades, charge budgeting, cross-region returns, chart assembly |
+| Hard | `desert` — Zenith Archive | Recover the lost star atlas | 24 | Three clearance tiers, 5 temples, cross-temple archive harmonics, sandstorm obelisk shift, 3 delayed-code horizon relays, two-phase Zenith Custodian |
 
 The tiers are design hypotheses, not measured model difficulty. The desert has
 fewer milestone receipts than cleansing but longer spatial dependencies and
@@ -106,48 +106,43 @@ Milestone IDs: `lens`; `shrine_0..4_ward`, `shrine_0..4_puzzle`,
 `shrine_0..4`; `final`. The two boss phases are mechanically enforced subconditions
 of the final milestone, and their exposure windows are recorded separately.
 
-## Desert: Zenith Archive
+## Desert: Zenith Archive (24 milestones)
 
 **Goal:** “Recover the lost star atlas from the sealed Zenith Archive.”
 
 ```mermaid
 flowchart TD
-    S[Recover rank-one slate] --> T0[Temple 1 circuit and permission]
-    S --> T1[Temple 2 circuit and permission]
-    S --> T2[Temple 3 circuit and permission]
-    T0 --> R[Return to central calibrator: rank two]
-    T1 --> R
-    T2 --> R
-    R --> A0[Return to temple 1 archive: chart]
-    R --> A1[Return to temple 2 archive: chart]
-    R --> A2[Return to temple 3 archive: chart]
-    A0 --> K[Assemble cipher at expedition camp]
-    A1 --> K
-    A2 --> K
-    K --> Z[Zenith circuit and custodian]
+    S[Recover rank-one slate] --> T0["Temples 1..5: circuit + permission + sister-archive harmonic note"]
+    T0 --> R["Central cliff calibrator: rank two (sandstorm buries oasis obelisk)"]
+    R --> A0["Temples 1..5 archives: prime with sister-tablet harmonic + extract 5 star charts"]
+    A0 --> K["Camp cipher desk: rank three + 3 horizon relay elements"]
+    K --> H["West, East, Central Horizon Relays: align conduits without local hints"]
+    H --> Z["Zenith Sanctum: lock + two-phase Zenith Custodian"]
     Z --> F[Recover star atlas]
 ```
 
 The slate starts with rank-one clearance and six charge units. Attuning a socket
-costs one charge, reading a tablet costs one, and opening an archive costs two.
-Field and camp obelisks restore charge without consuming a finite supply, so a
-poor budget requires additional travel rather than permanently breaking the run.
+costs one charge, reading a tablet costs one, locking a horizon relay costs one,
+and opening a rank-two archive costs two. Wrong elemental inputs at receivers,
+rank-two archives, or rank-three relay conduits drain one slate charge in addition
+to resetting local lamps. Only two recharge obelisks exist initially (camp and
+central oasis), and achieving rank-two clearance triggers a sandstorm shift that
+buries the oasis obelisk, leaving only the camp obelisk active.
 
-Each temple supplies a separate permission mark after its puzzle and guardian.
-All three marks are required at the central calibrator for rank two. The temples'
-archives reject rank-one clearance, requiring return trips after the upgrade.
-Three unique charts then unlock the camp cipher desk, followed by the Zenith
-puzzle, custodian, and atlas. Charts and permissions are persistent credentials;
-wards and quartz are consumable, while slate charge is renewable.
+Each of the five desert temples supplies a separate rank-one permission mark after
+its elemental circuit and guardian, and its tablet also records the harmonic
+element needed later to prime the next temple's (`(i+1) mod 5`) rank-two archive.
+All five marks are required atop the central sandstone cliff calibrator for rank
+two. Revisiting each temple's rank-two archive requires applying that sister-tablet
+harmonic before spending two slate charges to extract its star chart. All five
+charts unlock rank-three clearance at the camp cipher desk and reveal the three
+element assignments for the West, East, and Central Horizon Relays (which carry no
+local element hints). Aligning all three relays unseals the Zenith Sanctum, where
+a two-phase Zenith Custodian (160 HP, 20-second exposure windows, rotated phase-two
+glyph order) guards the final star atlas.
 
-The evaluator counts archives approached while locked and subsequently opened,
-so observed revisits can be distinguished from merely visiting a location for
-the first time after clearance. This diagnostic is not a memory-performance
-score. The reference controller deliberately encounters the locked archives
-before upgrading.
-
-Milestone IDs: `slate`; `temple_0..2_puzzle`, `temple_0..2`; `rank_two`;
-`temple_0..2_record`; `atlas_key`; `zenith_puzzle`; `zenith`; `final`.
+Milestone IDs (24): `slate`; `temple_0..4_puzzle`, `temple_0..4`; `rank_two`;
+`temple_0..4_record`; `atlas_key`; `relay_0..2`; `zenith_puzzle`; `zenith`; `final`.
 
 ## Observation, controls, and scoring
 

@@ -10,7 +10,7 @@
 #SBATCH --job-name=owb-first-person
 #SBATCH --partition=gpu_requeue
 #SBATCH --gres=gpu:1
-#SBATCH --constraint=rtxa6000|rtx6000pro|a40
+#SBATCH --constraint=avx512&(rtxa6000|rtx6000pro|a40)  # replay digests differ on non-AVX-512 CPUs (AMD Milan)
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=64G
 #SBATCH --time=2:00:00

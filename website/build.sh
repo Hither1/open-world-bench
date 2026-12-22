@@ -15,12 +15,21 @@ OUT="${1:-$ROOT/_site}"
 rm -rf "$OUT"
 mkdir -p "$OUT/media/gif" "$OUT/media/img" "$OUT/media/video"
 
+PYTHON="${PYTHON:-}"
+if [ -z "$PYTHON" ]; then
+  if command -v python3.12 >/dev/null 2>&1; then
+    PYTHON="python3.12"
+  else
+    PYTHON="python3"
+  fi
+fi
+
 cp "$ROOT/website/"{index.html,style.css,main.js,leaderboard-data.js,leaderboard.js,task-explorer.css,task-explorer.js,reference-player.js} "$OUT/"
-python3 "$ROOT/website/build_task_data.py" "$OUT/task-data.js" --media-output "$OUT"
+"$PYTHON" "$ROOT/website/build_task_data.py" "$OUT/task-data.js" --media-output "$OUT"
 touch "$OUT/.nojekyll"
 
 # Animated previews (8 s, 480 px) cut from the MP4s below.
-cp "$ROOT"/assets/demos/readme/{skylands,wildlands,minecraft-ender-dragon,lemon-tart}.gif "$OUT/media/gif/"
+cp "$ROOT"/assets/demos/readme/{teyvat,skylands,wildlands,minecraft-ender-dragon,lemon-tart}.gif "$OUT/media/gif/"
 
 # Blender Cycles stills (seed 7).
 cp "$ROOT"/assets/screenshots/wildlands-blender.png "$OUT/media/img/"

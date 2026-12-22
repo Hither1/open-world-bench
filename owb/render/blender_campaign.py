@@ -98,18 +98,31 @@ def update_scene(scene,metadata):
     camera.data.lens=camera.data.sensor_height/(2*np.tan(np.radians(metadata['camera']['fov_y'])/2))
     grade=metadata.get('night_grade') or {}
     lighting=metadata['lighting'];sun=bpy.data.objects['Sun'];sun.data.energy=max(0,lighting['strength'])*3*grade.get('moon',1.);sun.data.color=lighting['color']
-    background=next(n for n in scene.world.node_tree.nodes if n.type=='BACKGROUND')
-    background.inputs['Strength'].default_value=SKY_STRENGTH*grade.get('sky',1.)
+    sky_strength=float(metadata.get('sky_strength',SKY_STRENGTH))
+    world_nodes=scene.world.node_tree.nodes
+    background=next(n for n in world_nodes if n.type=='BACKGROUND')
+    background.inputs['Strength'].default_value=sky_strength*grade.get('sky',1.)
     scene.view_settings.exposure=grade.get('exposure',0.)
     sun.rotation_euler=Vector(-z_up(lighting['direction'])).to_track_quat('-Z','Y').to_euler()
-    ramp=next(n for n in scene.world.node_tree.nodes if n.type=='VALTORGB').color_ramp
+    ramp_node=world_nodes.get('Sky ramp') or next(n for n in world_nodes if n.type=='VALTORGB')
+    ramp=ramp_node.color_ramp
     ramp.elements[0].color=(*linear(np.array(lighting['horizon'])),1);ramp.elements[1].color=(*linear(np.array(lighting['sky'])),1)
-    configure_haze(metadata.get('haze'),lighting['horizon'],SKY_STRENGTH)
-    for index,spec in enumerate(metadata['point_lights']):
+    cloud_node=world_nodes.get('Sky clouds')
+    if cloud_node is not None:
+        cloud_node.outputs[0].default_value=float(metadata.get('clouds',0.48))
+    haze_color=metadata.get('haze_color',lighting['horizon'])
+    haze_strength=float(metadata.get('haze_strength',sky_strength))
+    configure_haze(metadata.get('haze'),haze_color,haze_strength)
+    lights=metadata['point_lights']
+    for index,spec in enumerate(lights):
         name=f'Task lamp {index}';obj=bpy.data.objects.get(name)
         if obj is None:
             light=bpy.data.lights.new(name,'POINT');obj=bpy.data.objects.new(name,light);bpy.context.collection.objects.link(obj)
         obj.location=z_up(spec['pos']);obj.data.energy=spec['power'];obj.data.color=spec['color'];obj.data.shadow_soft_size=spec['radius']
+    # Silence any extra lamps created by an earlier frame with more point lights.
+    extra=len(lights)
+    while (obj:=bpy.data.objects.get(f'Task lamp {extra}')) is not None:
+        obj.data.energy=0.0; extra+=1
     blender_scene.apply_weather(scene,metadata)
 
 

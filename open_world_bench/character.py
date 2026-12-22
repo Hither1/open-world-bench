@@ -171,6 +171,33 @@ class CharacterController:
                 st.state = MoveState.AIRBORNE
                 if st.stamina <= 0.0:
                     events.append("stamina_depleted")
+            else:
+                inward = -mth.norm(np.array([st.climb_normal[0], 0.0, st.climb_normal[2]], dtype=np.float32))
+                wall_n = self._wall_contact(st, inward, active=True)
+                if wall_n is None and float(np.linalg.norm(wish_dir)) > 1e-3:
+                    wall_n = self._wall_contact(st, wish_dir, active=True)
+                if wall_n is not None:
+                    st.climb_normal = wall_n
+                else:
+                    # Top out cleanly onto a walkable ledge at the cliff rim instead of climbing into air.
+                    ahead = st.pos + inward * (c.radius + 0.45)
+                    ax, az = self.terrain.clamp_to_bounds(float(ahead[0]), float(ahead[2]), margin=3.0)
+                    ahead_h = float(self.terrain.height_at(ax, az))
+                    ahead_slope = float(self.terrain.slope_at(ax, az))
+                    if ahead_slope <= np.radians(c.max_walk_slope_deg) and st.pos[1] >= ahead_h - c.step_height:
+                        st.pos[0], st.pos[2] = ax, az
+                        self._resolve_props(st)
+                        st.pos[1] = float(self.terrain.height_at(st.pos[0], st.pos[2]))
+                        st.vel[:] = 0.0
+                        st.state = MoveState.GROUNDED
+                        events.append("land")
+                    elif slope <= np.radians(c.max_walk_slope_deg) and st.pos[1] <= ground_h + c.step_height:
+                        st.pos[1] = ground_h
+                        st.vel[:] = 0.0
+                        st.state = MoveState.GROUNDED
+                        events.append("land")
+                    else:
+                        st.state = MoveState.AIRBORNE
         elif st.state in (MoveState.GROUNDED, MoveState.AIRBORNE):
             wall_n = self._wall_contact(st, wish_dir)
             if cmd.climb and wall_n is not None and st.stamina > 1.0:
@@ -229,13 +256,14 @@ class CharacterController:
 
         elif st.state == MoveState.CLIMBING:
             n = st.climb_normal
-            # Build a tangent frame on the wall so input maps to up/sideways.
-            side = mth.norm(np.cross(mth.UP, n))
+            flat_n = mth.norm(np.array([n[0], 0.0, n[2]], dtype=np.float32))
+            # Build a tangent frame on the 3D cliff face so climbing hugs sloped rock as well as vertical walls.
+            side = mth.norm(np.cross(mth.UP, flat_n))
             up_t = mth.norm(np.cross(n, side))
             st.vel[:] = (side * float(np.dot(wish_dir, side)) + up_t * max(mag, 0.0) * 0.85) * c.climb_speed
             if mag < 1e-3:
                 st.vel[:] = 0.0
-            st.vel -= n * 0.4           # stay pressed against the face
+            st.vel -= flat_n * 0.4      # stay pressed against the face
             st.stamina -= c.climb_cost * dt * (1.0 if mag > 0.1 else 0.35)
             st._regen_timer = c.stamina_regen_delay
 
@@ -348,20 +376,25 @@ class CharacterController:
         st.vel[0] *= scale
         st.vel[2] *= scale
 
-    def _wall_contact(self, st: CharacterState, wish_dir: np.ndarray) -> np.ndarray | None:
-        """Return the normal of a climbable surface right in front, if any."""
+    def _wall_contact(self, st: CharacterState, wish_dir: np.ndarray, *, active: bool = False) -> np.ndarray | None:
+        """Return the outward normal of a climbable surface right in front, if any."""
         c = self.cfg
         probe_dir = wish_dir if float(np.linalg.norm(wish_dir)) > 1e-3 else mth.yaw_pitch_to_dir(st.yaw, 0.0)
+        # When already climbing a sloped rock face, sample slightly further ahead too so we stay anchored up to the lip.
+        offsets = (c.radius + 0.35, c.radius + 0.75, 0.0) if active else (c.radius + 0.35,)
+        min_rise = 0.15 if active else 0.35
+        for dist in offsets:
+            probe = st.pos + probe_dir * dist
+            gh = float(self.terrain.height_at(probe[0], probe[2]))
+            if gh > st.pos[1] + min_rise or (active and dist == 0.0 and abs(gh - st.pos[1]) < 0.75):
+                n = np.asarray(self.terrain.normal_at(probe[0], probe[2]), dtype=np.float32)
+                slope = float(np.arccos(np.clip(n[1], -1.0, 1.0)))
+                if slope >= np.radians(c.min_climb_slope_deg):
+                    flat = np.array([n[0], 0.0, n[2]], dtype=np.float32)
+                    if float(np.linalg.norm(flat)) > 1e-3:
+                        return mth.norm(n)
+                    return -probe_dir
         probe = st.pos + probe_dir * (c.radius + 0.35)
-        gh = float(self.terrain.height_at(probe[0], probe[2]))
-        if gh > st.pos[1] + 0.35:
-            n = np.asarray(self.terrain.normal_at(probe[0], probe[2]), dtype=np.float32)
-            slope = float(np.arccos(np.clip(n[1], -1.0, 1.0)))
-            if slope >= np.radians(c.min_climb_slope_deg):
-                flat = np.array([n[0], 0.0, n[2]], dtype=np.float32)
-                if float(np.linalg.norm(flat)) > 1e-3:
-                    return mth.norm(flat)
-                return -probe_dir
         if self.props is not None:
             # Tree trunks and boulders are climbable too.
             idx = self.props.solid_near(float(probe[0]), float(probe[2]), c.radius)

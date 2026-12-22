@@ -1028,8 +1028,8 @@ class SkylandsReferenceEnv(SkylandsEnv):
             box(q+((0,.25,-.7) if slot is not None else (0,.3,0)),.3,.6,(31,166,148))
 
     def presentation_meshes(self,batch):
-        # Lashed log rafts (owb/render/craft.py) on the simulated 3 x 3 deck.
-        from ..render import craft
+        # Lashed log rafts (owb/render/craft.py) & carved Zonai mechanisms (skylands_assets.py).
+        from ..render import craft, skylands_assets as SA
         for rid,r in self.rafts.items():
             parts={k:self.parts[pid]['kind'] for k,pid in enumerate(r['parts']) if pid is not None}
             craft.raft(batch,r,rid,parts,self.elapsed)
@@ -1038,50 +1038,39 @@ class SkylandsReferenceEnv(SkylandsEnv):
             q=self.agent.pos+(0,1.5,1) if self.held_part==pid else p['pos']
             craft.loose(batch,p['kind'],q,pid)
         for cid,c in self.cargo.items():
-            q=c['pos']; core=cid=='core'
-            batch.box(q+(0,.15,0),(1.5,.3,1.5),(.25,.22,.18))
-            if core:
-                # Faceted original navigation core with bronze ribs and crystal.
-                for k in range(6):
-                    angle=k*np.pi/3; off=np.array((np.cos(angle)*.55,0,np.sin(angle)*.55))
-                    batch.tube(q+off+(0,.3,0),q+off*.7+(0,1.7,0),.09,(.57,.41,.18))
-                batch.box(q+(0,.95,0),(.7,1.2,.7),(.12,.7,.73),yaw=.4,emissive=.5)
+            q=c['pos']
+            if cid=='core':
+                SA.zonai_navigation_core(batch,q)
             else:
-                batch.box(q+(0,.7,0),(1.25,1.1,1.25),(.42,.27,.13))
-                for dx in (-.45,.45): batch.box(q+(dx,.72,0),(.1,1.15,1.28),(.27,.34,.34))
-                batch.box(q+(0,1.28,0),(.5,.06,.5),(.18,.7,.61),emissive=.3)
+                SA.zonai_cargo_crate(batch,q)
         for name,mv in self.movers.items():
             q=mv['pos']
-            batch.box(q+(0,-.15,0),(3,.3,3),(.38,.35,.27))
-            for dz in (-1.3,1.3):
-                batch.tube(q+(-1.3,.1,dz),q+(-1.3,1.2,dz),.08,(.31,.41,.39))
-            if mv['kind']!='shuttle':
-                for dx,dz in ((-1.4,-1.4),(1.4,1.4)):
-                    batch.tube(q+(dx,.1,dz),(q[0]+dx,108,q[2]+dz),.045,(.25,.3,.27))
-            else:
-                color=(.18,.9,.72) if mv['reverse'] else (.68,.5,.2)
-                batch.box(q+(0,-.02,0),(1.3,.05,1.3),color,emissive=.5)
+            SA.zonai_hover_platform(batch,q,kind=mv['kind'],reverse=bool(mv.get('reverse')),
+                                    top_y=float(mv['top']) if mv.get('top') is not None else 108.0)
         for m in self.milestones:
             q=self.targets[m.state['control']]['pos']
-            batch.box(q+(0,-.6,0),(.7,1.2,.6),(.39,.4,.32))
-            batch.box(q+(0,.05,0),(.8,.18,.65),(.17,.53,.48) if m.state['done'] else (.58,.41,.16))
-            batch.tube(q+(0,.1,0),q+(.3,.5,0),.07,(.42,.5,.48))
+            SA.zonai_control_terminal(batch,q,done=bool(m.state['done']),identity=m.id)
             if m.layer==0:
-                lamp=m.pos+(-3,4,-3)
-                batch.tube(m.pos+(-3,0,-3),lamp,.10,(.28,.29,.25))
-                batch.box(lamp,(.6,.8,.6),(.2,.8,.7),emissive=4)
+                SA.depths_lightroot_lantern(batch,m.pos+(-3,0,-3),identity=m.id)
         if self.task=='b':
-            r=self.rafts['B23']
             for k in range(2):
                 q=self.refuge_position(k)
-                batch.box(q+(0,-.05,0),(2.4,.1,2.4),(.24,.42,.37))
-                batch.tube(q+(1,0,0),q+(1,2,0),.09,(.43,.34,.19))
-                for j in range(k+1): batch.box(q+(1,1.7-j*.35,0),(.12,.18,.7),(.2,.8,.65),emissive=.3)
+                batch.current_material=1
+                batch.box(q+(0,-.05,0),(2.5,.12,2.5),SA.ZONAI_STONE)
+                batch.box(q+(0,.02,0),(2.0,.06,2.0),SA.ZONAI_JADE_DARK)
+                batch.current_material=4
+                batch.tube(q+(1.05,0,0),q+(1.05,2.2,0),.09,SA.ZONAI_BRONZE,end_radius=.06,sides=10)
+                batch.cone(q+(1.05,2.2,0),.14,.26,SA.ZONAI_GOLD,sides=6)
+                for j in range(k+1):
+                    batch.box(q+(1.05,1.8-j*.36,0),(.14,.20,.76),SA.ZONAI_JADE,emissive=.9)
+                batch.current_material=0
         for k,items in self.cache_contents.items():
             q=self.cache_position(k)
-            batch.box(q+(0,.6,0),(1.5,1.2,1.5),(.3,.24,.16))
-            batch.box(q+(0,1.25,0),(1.6,.15,1.6),(.18,.45,.4))
-            if items: batch.box(q+(0,1.4,0),(.5,.15,.5),(.3,.8,.6),emissive=.5)
+            SA.zonai_cargo_crate(batch,q)
+            if items:
+                batch.current_material=4
+                batch.cone(q+(0,1.38,0),.20,.30,SA.ZONAI_JADE,sides=6,emissive=1.3)
+                batch.current_material=0
         if getattr(self,'wm_sites',None): self._wm_fixture_meshes(batch)
 
     def _wm_fixture_meshes(self,batch):

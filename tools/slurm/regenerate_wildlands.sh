@@ -27,4 +27,4 @@ done
 "$py" owb/scripts/stage_blender.py --mirror-only >/dev/null
 render_job=$(sbatch --parsable tools/slurm/render_wildlands.slurm)
 assemble_job=$(sbatch --parsable --dependency="afterok:${render_job}" tools/slurm/assemble_wildlands.slurm)
-echo "Submitted: render ${render_job} (6 chunks) -> assemble ${assemble_job}"
+echo "Submitted: render ${render_job} (23 continuous stride-1 chunks) -> assemble ${assemble_job}"

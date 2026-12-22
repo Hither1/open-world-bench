@@ -308,9 +308,21 @@ def _camp(record):
 
 
 def settlement_meshes(records, batch):
+    from . import skylands_arch as SA
     for record in records:
         kind = record["kind"]
-        b = (_cottage(record) if kind == "cottage" else _castle(record) if kind == "castle"
-             else _camp(record) if kind == "camp" else functional_building(record))
+        layer = int(record.get("layer", 1))
+        if layer == 2:
+            b = SA.sky_zonai_structure(record)
+        elif layer == 0:
+            b = SA.depths_zonai_structure(record)
+        elif kind == "cottage":
+            b = SA.surface_hyrule_cottage(record)
+        elif kind == "castle":
+            b = SA.surface_hyrule_castle(record)
+        elif kind == "camp":
+            b = _camp(record)
+        else:
+            b = functional_building(record)
         for name in ("verts", "colors", "emissive", "ids", "normals", "material_ids"):
             getattr(batch, name).extend(getattr(b, name))

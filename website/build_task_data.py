@@ -152,6 +152,29 @@ task("teyvat", "fivefold-cleansing", "Fivefold Cleansing", doc, "End the valley 
      memory=[["shrine_0_puzzle", "shrine_4_puzzle", "Transfer the role-based puzzle procedure across shrines; each local tablet has its own order."], ["shrine_4_puzzle", "final", "Adapt the procedure again when the Heart rotates its pattern."]],
      route="Solid lines are prerequisites. All five shrines are available after the lens, in any order. All five must be cleansed to unlock the Heart.")
 
+ms = [item("slate", "Recover the permission slate", "Recover the rank-one slate (six renewable charge units). Attuning a socket costs one charge, reading a tablet costs one, and opening an archive costs two; obelisks recharge it.")]
+ps = [phase("Recover slate", "slate", "Rank-one clearance opens three desert temples.")]
+for i in range(3):
+    ms += [item(f"temple_{i}_puzzle", f"Restore temple {i + 1} circuit", "Read the temple tablet and solve its seeded elemental circuit."),
+           item(f"temple_{i}", f"Attune temple {i + 1} permission", "Defeat the temple guardian and attune its permission mark. The temple's archive still rejects rank-one clearance.")]
+    ps.append(phase(f"Temple {i + 1} permission", f"temple_{i}_puzzle temple_{i}", "Circuit · guardian · mark"))
+ms.append(item("rank_two", "Upgrade slate clearance", "Bring all three permission marks to the central calibrator to upgrade the slate to rank two."))
+ps.append(phase("Upgrade to rank two", "rank_two", "All three temple marks converge here."))
+for i in range(3):
+    ms.append(item(f"temple_{i}_record", f"Recover temple {i + 1} star chart", "Return to the temple's previously locked archive with rank-two clearance and two slate charges to collect its unique star chart."))
+    ps.append(phase(f"Temple {i + 1} archive", f"temple_{i}_record", "Revisit with rank-two clearance."))
+ms += [item("atlas_key", "Assemble the archive cipher", "Combine all three star charts at the expedition camp cipher desk."),
+       item("zenith_puzzle", "Power the Zenith lock", "Solve the Zenith Archive's seeded circuit to unseal the custodian."),
+       item("zenith", "Defeat the archive custodian", "Defeat the custodian guarding the inner vault."),
+       item("final", "Recover the star atlas", "Open the Zenith Archive and recover the lost star atlas.")]
+ps += [phase("Assemble cipher", "atlas_key", "All three star charts converge here."),
+       phase("Zenith Archive", "zenith_puzzle zenith final", "Circuit · custodian · star atlas")]
+task("teyvat", "zenith-archive", "Zenith Archive", doc, "Recover the lost star atlas from the sealed Zenith Archive.", "Playable branching task", ps, ms, count=15,
+     edges=[[0, 1], [0, 2], [0, 3], [1, 4], [2, 4], [3, 4], [4, 5], [4, 6], [4, 7], [5, 8], [6, 8], [7, 8], [8, 9]],
+     memory=[["temple_0", "temple_0_record", "Remember each temple's locked archive location and return once the slate reaches rank two."],
+             ["temple_2_puzzle", "zenith_puzzle", "Manage slate charge across obelisks and reuse the circuit procedure at the Zenith lock."]],
+     route="Solid lines are prerequisites. The three temples can be attuned in any order, and after upgrading to rank two their archives can be revisited in any order.")
+
 # Milestone-based courses. Each stage labels consecutive source-table IDs.
 task("wildlands", "frostbound-pass", "The Frostbound Pass", "wildlands-long-horizon-tasks.md", "Repair the mountain intake, drain the flooded pass, and return to Reedbank with the road open.", "Task design · compact reference available", [
     phase("Commission", "A01", "Read the work order and the ranger cache's landmark."),

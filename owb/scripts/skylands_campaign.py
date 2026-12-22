@@ -46,11 +46,15 @@ class SkylandsWMCampaignPolicy(WorkingMemoryControl,SkylandsCampaignPolicy):
             e=self.env; y=int(round(float(pos[1])))
             if not (e.agent.on_ground and .5<y-float(e.agent.pos[1])<1.6): raise
             x,z=np.floor(e.agent.pos[[0,2]]).astype(int)
-            cells=[(x+dx,z+dz) for dx in range(-3,4) for dz in range(-3,4) if self.walkable(x+dx,z+dz,y)]
+            cells=[]
+            for r in (3,12,24):
+                cells=[(x+dx,z+dz) for dx in range(-r,r+1) for dz in range(-r,r+1) if self.walkable(x+dx,z+dz,y)]
+                if cells: break
             if not cells: raise
             cx,cz=min(cells,key=lambda c:(float(np.hypot(c[0]+.5-e.agent.pos[0],c[1]+.5-e.agent.pos[2])),c))
             self.path=[]; self.key=None
-            a=self.steer((cx+.5,y+.01,cz+.5)); a['buttons'][0]=1
+            a=self.steer((cx+.5,y+.01,cz+.5))
+            if float(np.hypot(cx+.5-e.agent.pos[0],cz+.5-e.agent.pos[2]))<2.5: a['buttons'][0]=1
             self.explanation='Hop out of the dip back onto the trail'; return a
 
 

@@ -188,8 +188,10 @@ def native_policy(base: type, method: Method, out: Path) -> type:
             except Exception as e:  # noqa: BLE001 - a failed update must not end the episode
                 info = {"error": f"{type(e).__name__}: {e}"}
             if info is not None:
-                self._log("end_task", task=task.index, end=why, steps=len(task.steps),
-                          seconds=round(time.monotonic() - t, 1), **info)
+                rec = {k: v for k, v in info.items() if k not in ("kind", "decision")}
+                rec.update(task=task.index, end=why, steps=len(task.steps),
+                           seconds=round(time.monotonic() - t, 1))
+                self._log("end_task", **rec)
             self._save_state()
 
         def _start(self, mission: str, objective: str) -> None:
@@ -201,8 +203,10 @@ def native_policy(base: type, method: Method, out: Path) -> type:
             except Exception as e:  # noqa: BLE001
                 info = {"error": f"{type(e).__name__}: {e}"}
             if info:
-                self._log("start_task", task=self.tasks, objective=objective,
-                          seconds=round(time.monotonic() - t, 1), **info)
+                rec = {k: v for k, v in info.items() if k not in ("kind", "decision")}
+                rec.update(task=self.tasks, objective=objective,
+                           seconds=round(time.monotonic() - t, 1))
+                self._log("start_task", **rec)
 
         def _save_state(self) -> None:
             try:

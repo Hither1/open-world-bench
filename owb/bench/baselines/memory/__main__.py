@@ -27,7 +27,7 @@ SCORED_MILESTONES = {("skylands", "a"): 5}
 WORLD_TASKS = {
     "wildlands": ("a", "b"),
     "skylands": ("a", "b"),
-    "teyvat": ("summit", "cleansing", "desert"),
+    "teyvat": ("cleansing", "desert"),
     "lemon_tart": ("lemon_tart",),
     "guest_dessert": ("guest_dessert",),
 }
@@ -64,7 +64,7 @@ def main(argv: list[str] | None = None) -> dict:
     p.add_argument("--method", choices=tuple(METHODS), required=True)
     p.add_argument("--world", choices=tuple(WORLD_TASKS), default="wildlands")
     p.add_argument("--task", default=None,
-                   help="a | b (Wildlands, Skylands); summit | cleansing | desert (Teyvat); "
+                   help="a | b (Wildlands, Skylands); cleansing | desert (Teyvat); "
                         "lemon_tart | guest_dessert (RoboCasa; defaults to world name)")
     p.add_argument("--interface", choices=("middle", "skills", "low_level"), default="middle",
                    help="RoboCasa action interface (lemon_tart, guest_dessert only; default middle)")
@@ -138,25 +138,12 @@ def main(argv: list[str] | None = None) -> dict:
     nv = vista_info = npl = env_ref = None
     is_prolong = a.method == "prolong"
     is_vista = a.method == "vista"
-    if is_vista:
-        from . import vista as nv
-        vista_info = nv.import_vista(owb_root, a.vista_source)
-        method = SimpleNamespace(name="vista", source=nv.SOURCE, state=lambda: {}, max_steps=None)
-    elif is_prolong:
-        from . import prolong as npl
-        env_ref = npl.EnvRef()
-        method = SimpleNamespace(name="prolong", source=npl.SOURCE_PROLONG, state=lambda: {},
-                                 max_steps=None)
-    else:
-        method = get(a.method, a.model)
-        if a.task_steps is not None:
-            method.max_steps = a.task_steps
 
     chat = CodexChat(a.account_home, model=a.model, effort=a.memory_effort or a.effort,
                      executable=a.codex_executable, timeout=a.timeout,
                      retries=ndir / "retries.jsonl")
 
-    def build_policy(base_policy: type) -> type:
+    def build_policy(base_policy: type, method) -> type:
         if is_vista:
             return nv.vista_policy(
                 base_policy, ndir, world=a.world, task=a.task, seed=a.seed, model=a.model,
@@ -168,12 +155,25 @@ def main(argv: list[str] | None = None) -> dict:
             return npl.prolong_policy(
                 base_policy, ndir,
                 backend_factory=lambda: CodexBackend(
-                    a.account_home, a.model, effort=a.effort,
+                    a.account_home, model=a.model, effort=a.effort,
                     executable=a.codex_executable, timeout=a.timeout),
                 env_ref=env_ref, retries=ndir / "retries.jsonl", action_cap=a.action_cap)
         return native_policy(base_policy, method, ndir)
 
     with Shim(chat, ndir / "llm") as shim:
+        if is_vista:
+            from . import vista as nv
+            vista_info = nv.import_vista(owb_root, a.vista_source)
+            method = SimpleNamespace(name="vista", source=nv.SOURCE, state=lambda: {}, max_steps=None)
+        elif is_prolong:
+            from . import prolong as npl
+            env_ref = npl.EnvRef()
+            method = SimpleNamespace(name="prolong", source=npl.SOURCE_PROLONG, state=lambda: {},
+                                     max_steps=None)
+        else:
+            method = get(a.method, a.model)
+            if a.task_steps is not None:
+                method.max_steps = a.task_steps
         if hasattr(method, "bind"):
             method.bind(ndir, shim)
         config.update(source=method.source, max_steps=getattr(method, "max_steps", None))
@@ -188,14 +188,14 @@ def main(argv: list[str] | None = None) -> dict:
 
         if is_teyvat:
             from .. import teyvat_model as ty
-            policy = build_policy(ty.TeyvatPolicy)
+            policy = build_policy(ty.TeyvatPolicy, method)
             summary = ty.run(a.task, a.output / episode, client, policy_cls=policy, seed=a.seed,
                              model=a.model, effort=a.effort, max_calls=a.max_calls,
                              max_actions=a.max_actions, wall_seconds=a.wall_seconds,
                              make=env_ref.wrap(ty.make_env) if is_prolong else None)
         elif is_kitchen:
             base_policy = _kitchen_base_policy(a.world, a.interface)
-            policy = build_policy(base_policy)
+            policy = build_policy(base_policy, method)
             if a.world == "lemon_tart":
                 from owb.scripts import lemon_tart_model as kr
             else:
@@ -206,7 +206,7 @@ def main(argv: list[str] | None = None) -> dict:
                              stop_after=a.stop_after_milestones, interface=a.interface,
                              policy_cls=policy, on_env=env_ref.attach if is_prolong else None)
         else:
-            policy = build_policy(course.policy)
+            policy = build_policy(course.policy, method)
             run_course = replace(course, policy=policy,
                                  make_env=env_ref.wrap(course.make_env) if is_prolong else course.make_env)
             summary = cr.run(a.task, a.output / episode, client, seed=a.seed, model=a.model,

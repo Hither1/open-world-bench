@@ -80,34 +80,53 @@ def floats(batch, centre, ident, side):
 
 
 def fan(batch, centre, ident, phase):
-    """Wind fan at the bow-port corner: a slim mast and a light four-blade rotor."""
+    """Zonai shrouded stone-and-bronze turbine fan at the stern/port deck corner."""
     cx, top, cz = (float(v) for v in centre)
     base = np.array((cx - 1.1, top, cz))
-    hub = base + (0, 1.45, 0)
-    pole = _tone(HEARTWOOD, 'fan-mast', ident)
-    # Tripod mast lashed to the deck.
-    for a in (0, 2.1, 4.2):
-        foot = base + (.38 * np.cos(a), 0, .38 * np.sin(a))
-        batch.tube(foot, hub - (0, .1, 0), .03, pole)
-    batch.tube(hub - (.18, 0, 0), hub + (.10, 0, 0), .06, TAR)
-    batch.ellipsoid(hub + (.12, 0, 0), (.07, .07, .07), BRASS)
-    for angle in np.arange(4) * np.pi / 2 + phase:
+    hub = base + (0, 0.88, 0)
+    stone = np.asarray(_tone(np.array((.52, .52, .46)), 'fan-stone', ident))
+    jade = (.16, .84, .68)
+    # Stone cradle & bronze support struts gripping the turbine shroud.
+    batch.box(base + (0, .14, 0), (.56, .28, .92), stone * .82)
+    for sz in (-.38, .38):
+        batch.tube(base + (0, .20, sz), hub + (0, -.32, sz * 1.1), .055, BRASS, sides=8)
+    # Cylindrical Zonai stone-and-bronze cowling ring (16 segments around X axis).
+    r_ring = .56
+    seg = 16
+    for i in range(seg):
+        a0, a1 = i * 2 * np.pi / seg, (i + 1) * 2 * np.pi / seg
+        p0 = hub + (0, np.cos(a0) * r_ring, np.sin(a0) * r_ring)
+        p1 = hub + (0, np.cos(a1) * r_ring, np.sin(a1) * r_ring)
+        batch.tube(p0, p1, .11, stone, sides=8)
+        batch.tube(p0 + (.10, 0, 0), p1 + (.10, 0, 0), .05, BRASS, sides=6)
+    # Glowing emerald Zonai intake core & 6 pitched bronze turbine blades.
+    batch.tube(hub - (.18, 0, 0), hub + (.12, 0, 0), .13, TAR, sides=12)
+    batch.ellipsoid(hub + (.14, 0, 0), (.07, .12, .12), jade, sides=10, rings=6)
+    batch.ellipsoid(hub - (.20, 0, 0), (.05, .10, .10), jade, sides=10, rings=6)
+    for angle in np.arange(6) * (np.pi / 3) + phase:
         d = np.array((0, np.cos(angle), np.sin(angle)))
-        tip = hub + d * .78
-        batch.tube(hub + d * .08, tip, .018, pole)
-        # Thin cloth vane stretched on each spoke, set at a slight pitch.
-        mid = hub + d * .5
-        batch.box(mid + (.04, 0, 0), (.015, .5, .2) if abs(d[1]) > .5 else (.015, .2, .5), SAIL)
+        tip = hub + d * .47
+        batch.tube(hub + d * .10, tip, .032, BRASS, end_radius=.018, sides=6)
+        mid = hub + d * .30
+        batch.box(mid + (.02, 0, 0), (.04, .26, .11) if abs(d[1]) > .5 else (.04, .11, .26),
+                  _tone(np.array((.22, .56, .48)), 'fan-blade', ident))
 
 
 def engine(batch, centre, ident, *, lit):
-    """Engine core in a rope-bound barrel at the stern-starboard corner."""
+    """Zonai Energy Cell battery pack: stone base, bronze cage & glowing emerald vial."""
     cx, top, cz = (float(v) for v in centre)
-    p = np.array((cx, top, cz - .7))
-    batch.tube(p, p + (0, .62, 0), .27, _tone(HEARTWOOD * .85, 'barrel', ident), end_radius=.25)
-    for h in (.12, .5):
-        batch.tube(p + (0, h, 0), p + (0, h + .035, 0), .285, BRASS)
-    batch.cone(p + (0, .62, 0), .13, .28, (.25, .9, .72), sides=6, emissive=1.0 if lit else .25)
+    p = np.array((cx, top, cz - .72))
+    stone = np.asarray(_tone(np.array((.52, .51, .45)), 'cell-stone', ident))
+    jade = (.16, .92, .68)
+    batch.tube(p, p + (0, .18, 0), .34, stone * .85, end_radius=.30, sides=10)
+    batch.tube(p + (0, .18, 0), p + (0, .74, 0), .20, jade, end_radius=.20, sides=10)
+    for k in range(4):
+        a = k * (np.pi / 2) + .4
+        off = np.array((np.cos(a) * .27, 0, np.sin(a) * .27))
+        batch.tube(p + off + (0, .16, 0), p + off + (0, .78, 0), .036, BRASS, sides=6)
+    for h in (.24, .50, .76):
+        batch.tube(p + (0, h, 0), p + (0, h + .045, 0), .30, BRASS, sides=12)
+    batch.cone(p + (0, .80, 0), .16, .26, jade, sides=6, emissive=1.5 if lit else .35)
 
 
 def loose(batch, kind, at, ident):
@@ -117,14 +136,9 @@ def loose(batch, kind, at, ident):
         batch.tube(q + (-.8, .2, 0), q + (.8, .2, 0), .17, _tone(BARK, 'loose-float', ident), end_radius=.12)
         _lash(batch, q + (0, .38, 0), 'z', .015, .2)
     elif kind == 'fan':
-        batch.tube(q + (0, 0, 0), q + (0, .9, 0), .035, _tone(HEARTWOOD, 'loose-mast', ident))
-        for angle in np.arange(4) * np.pi / 2:
-            d = np.array((0, np.cos(angle), np.sin(angle)))
-            batch.tube(q + (0, .9, 0) + d * .06, q + (0, .9, 0) + d * .6, .018, _tone(HEARTWOOD, 'loose-spoke', ident))
-            batch.box(q + (.03, .9, 0) + d * .38, (.02, .36, .12) if abs(d[1]) > .5 else (.02, .12, .36), SAIL)
+        fan(batch, q + (1.1, 0.0, 0.0), ident, 0.3)
     else:
-        batch.tube(q, q + (0, .55, 0), .24, _tone(HEARTWOOD * .85, 'loose-barrel', ident), end_radius=.22)
-        batch.cone(q + (0, .55, 0), .11, .24, (.25, .9, .72), sides=6, emissive=.4)
+        engine(batch, q + (0.0, 0.0, 0.72), ident, lit=False)
 
 
 def raft(batch, r, ident, parts, elapsed):

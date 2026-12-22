@@ -47,7 +47,7 @@ def ellipsoid(batch, pos, radii, color, semantic, yaw=0):
         c, s = np.cos(yaw), np.sin(yaw)
         vertices = vertices @ np.array(((c, 0, -s), (0, 1, 0), (s, 0, c)), np.float32)
         normals = normals @ np.array(((c, 0, -s), (0, 1, 0), (s, 0, c)), np.float32)
-    batch.add(vertices + np.asarray(pos, np.float32), color, semantic, normals=normals)
+    batch.add(vertices + np.asarray(pos, np.float32), color, semantic, vertex_normals=normals)
 
 
 def branch(batch, start, end, radius, color, semantic, taper=0.7):
@@ -86,7 +86,7 @@ def leaf_spray(batch, center, radius, color, seed, count=24):
                    [centers[k] + axis[k], centers[k] - side[k], mid],
                    [centers[k] - side[k], centers[k] - axis[k], mid]],
                   np.asarray(color) * (0.80 + u[k] * 0.38), B.SEM_TREE,
-                  normals=np.tile((d[k] + (0, 1.8, 0)) / np.linalg.norm(d[k] + (0, 1.8, 0)), (4, 3, 1)))
+                  vertex_normals=np.tile((d[k] + (0, 1.8, 0)) / np.linalg.norm(d[k] + (0, 1.8, 0)), (4, 3, 1)))
 
 
 def tree(batch, pos, height, kind, variation, detail=1):
@@ -159,7 +159,7 @@ def grass(batch, pos, variation, time, flower=False, detail=1):
         col = np.array((0.42, 0.55, 0.22)) * (0.78 + 0.035 * k + variation * 0.28)
         batch.add([[base - right, base + right, mid + right * 0.6],
                    [base - right, mid + right * 0.6, tip]], col, B.SEM_PLANT,
-                  normals=np.tile((0, 1, 0), (2, 3, 1)))
+                  vertex_normals=np.tile((0, 1, 0), (2, 3, 1)))
     if flower:
         ellipsoid(batch, p + (0, 0.6, 0), (0.13, 0.10, 0.13), (0.92, 0.80, 0.47), B.SEM_PLANT)
 
@@ -179,11 +179,15 @@ def traveler(batch, feet, yaw, height=1.75, color=(0.22, 0.51, 0.62),
     right = np.array((-forward[2], 0, forward[0]))
     kind = pose["kind"] if pose else None
     t = pose.get("t", phase) if pose else phase
+    if kind == "climb" and pose and pose.get("wall_yaw") is not None:
+        yaw = float(pose["wall_yaw"])
+        forward = np.array((np.cos(yaw), 0, np.sin(yaw)))
+        right = np.array((-forward[2], 0, forward[0]))
     # Lean of the whole figure (radians, forward positive) about ``pivot``
     # metres up, and how far the body above the knees sinks.
     lean, pivot, sink = dict(sprint=(.2, 0, 0), swim=(1.05, .8, 0), pull=(-.2, 0, 0), crouch=(.3, 0, .3),
                              strike=(-.08, 0, 0), two_hand=(.1, 0, 0), reach=(.07, 0, 0),
-                             air=(.1, 0, 0)).get(kind, (0, 0, 0))
+                             air=(.1, 0, 0), climb=(.09, .75, 0)).get(kind, (0, 0, 0))
 
     def p(x, y, z=0):
         if sink and y > 0.5:
@@ -206,7 +210,13 @@ def traveler(batch, feet, yaw, height=1.75, color=(0.22, 0.51, 0.62),
         a = np.sin(t) * sign
         if kind == "two_hand": return aimed(sign, pitch, .13)
         if kind == "pull": return aimed(sign, -.5, .12, .6)
-        if kind == "climb": return (sign * .30, 1.50 + .08 * a, .22), (sign * .24, 1.78 + .14 * a, .34)
+        if kind == "climb":
+            # Braced 4-point cliff grip sized to agent_radius=0.35 m so hands and
+            # toes meet the rock face cleanly without torso/knee wall clipping.
+            c_a = (0.45 * sign) if (pose and pose.get("hanging")) else a
+            reach_z = 0.04 * max(c_a, 0.0)
+            return ((sign * 0.35, 1.44 + 0.11 * c_a, 0.16 + reach_z * 0.6),
+                    (sign * 0.25, 1.76 + 0.20 * c_a, 0.28 + reach_z))
         if kind == "swim": return (sign * .36, 1.52, .12), (sign * (.3 + .2 * max(a, 0)), 1.86 + .1 * a, .10)
         if kind == "air": return (sign * .50, 1.40, 0), (sign * .72, 1.52, .05)
         if sign > 0:
@@ -225,7 +235,13 @@ def traveler(batch, feet, yaw, height=1.75, color=(0.22, 0.51, 0.62),
         if kind == "crouch": return (sign * .16, .38, .24), (sign * .15, .10, 0), (sign * .15, .08, .08)
         if kind == "air": return (sign * .15, .50, .16), (sign * .15, .26, -.10), (sign * .15, .22, -.04)
         if kind == "climb":
-            return (sign * .17, .50 + .10 * a, .20), (sign * .16, .16 + .14 * a, .10), (sign * .16, .14 + .14 * a, .18)
+            # Opposite-limb coordination: knee rises with the opposite reaching hand.
+            c_a = (0.45 * sign) if (pose and pose.get("hanging")) else a
+            step = -c_a
+            push_z = 0.04 * max(step, 0.0)
+            return ((sign * 0.25, 0.56 + 0.14 * step, 0.18 + push_z),
+                    (sign * 0.20, 0.20 + 0.16 * step, 0.15 + push_z),
+                    (sign * 0.20, 0.18 + 0.16 * step, 0.24 + push_z))
         if kind == "swim":
             k = np.sin(t * 1.5) * .12 * sign
             return (sign * .13, .43, -k * .5), (sign * .15, .10, k), (sign * .15, .04, k)
@@ -281,20 +297,40 @@ def traveler(batch, feet, yaw, height=1.75, color=(0.22, 0.51, 0.62),
                    0.055 * scale, hair, semantic, taper=0.06)
             ellipsoid(batch, p(sign * 0.065, 1.57, 0.15), np.array((0.023, 0.027, 0.012)) * scale,
                       (0.15, 0.26, 0.27), semantic, -yaw)
-    # A short ochre scarf, satchel and diagonal scabbard distinguish the traveler.
-    batch.quad(p(-0.20, 1.35, -0.15), p(0.20, 1.35, -0.15),
-               p(0.25, 0.84, -0.28), p(-0.15, 0.92, -0.32), (0.70, 0.53, 0.27), semantic)
+    # Draped Hylian shoulder mantle/hood (presentation) or short ochre scarf,
+    # satchel and diagonal scabbard distinguish the traveler.
+    if fine:
+        mantle = (0.34, 0.25, 0.16)
+        trim = (0.72, 0.56, 0.28)
+        # Soft hood collar tucked behind the neck + curved 2-segment back cape.
+        batch.ellipsoid(p(0, 1.36, -0.09), np.array((0.18, 0.08, 0.12)) * scale, mantle, -yaw, semantic, sides=12, rings=6)
+        batch.quad(p(-0.18, 1.35, -0.11), p(0.18, 1.35, -0.11),
+                   p(0.22, 1.06, -0.19), p(-0.22, 1.06, -0.19), mantle, semantic)
+        batch.quad(p(-0.22, 1.06, -0.19), p(0.22, 1.06, -0.19),
+                   p(0.26, 0.72, -0.25), p(-0.26, 0.72, -0.25), np.asarray(mantle) * 0.92, semantic)
+        batch.quad(p(-0.26, 0.72, -0.25), p(0.26, 0.72, -0.25),
+                   p(0.265, 0.67, -0.26), p(-0.265, 0.67, -0.26), trim, semantic)
+    else:
+        batch.quad(p(-0.20, 1.35, -0.15), p(0.20, 1.35, -0.15),
+                   p(0.25, 0.84, -0.28), p(-0.15, 0.92, -0.32), (0.70, 0.53, 0.27), semantic)
     ellipsoid(batch, p(-0.25, 0.82, -0.05), np.array((0.12, 0.15, 0.12)) * scale, leather, semantic)
     branch(batch, p(-0.25, 0.65, -0.27), p(0.30, 1.42, -0.27), 0.04 * scale, boot, semantic)
     branch(batch, p(0.22, 1.37, -0.27), p(0.39, 1.57, -0.27), 0.03 * scale, leather, semantic)
     branch(batch, p(0.21, 1.51, -0.27), p(0.40, 1.36, -0.27), 0.022 * scale,
            (0.71, 0.65, 0.43), semantic)
     if gliding:
+        # Sculpted wooden-framed Hylian paraglider with cambered sail panels.
+        branch(batch, p(-0.62, 1.58, 0.0), p(0.62, 1.58, 0.0), 0.024, leather, semantic)
+        branch(batch, p(0.0, 2.38, -0.52), p(0.0, 2.40, 0.92), 0.030, leather, semantic)
         for sign in (-1, 1):
-            batch.quad(p(0, 2.4, -0.45), p(sign * 1.7, 2.05, -0.25),
-                       p(sign * 1.25, 2.15, 1.15), p(0, 2.4, 0.85), (0.81, 0.72, 0.48), semantic)
-            branch(batch, p(sign * 0.65, 1.58), p(sign * 1.2, 2.16, 0.15),
-                   0.015, leather, semantic)
+            # Inner & outer cambered cloth panels + leading/trailing spars.
+            batch.quad(p(0, 2.40, -0.48), p(sign * 0.95, 2.24, -0.36),
+                       p(sign * 0.82, 2.28, 0.98), p(0, 2.40, 0.88), (0.86, 0.79, 0.58), semantic)
+            batch.quad(p(sign * 0.95, 2.24, -0.36), p(sign * 1.78, 1.98, -0.18),
+                       p(sign * 1.36, 2.08, 1.12), p(sign * 0.82, 2.28, 0.98), (0.20, 0.48, 0.56), semantic)
+            branch(batch, p(0, 2.40, -0.48), p(sign * 1.78, 1.98, -0.18), 0.026, leather, semantic)
+            branch(batch, p(0, 2.40, 0.20), p(sign * 1.52, 2.04, 0.46), 0.018, leather, semantic)
+            branch(batch, p(sign * 0.60, 1.58, 0.0), p(sign * 1.05, 2.22, 0.12), 0.018, leather, semantic)
 
 
 def prop(batch, block, pos, time=0):

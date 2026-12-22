@@ -360,12 +360,12 @@ class SkylandsTaskAdapter(_AuthoredTask, SkylandsAdapter):
 
 
 def _teyvat(config, native_config):
-    # Every Teyvat task runs on the one shared island; with no task, summit is used.
+    # Every Teyvat task runs on the one shared island; with no task, cleansing is used.
     from open_world_bench.campaign_env import TeyvatCampaignEnv
 
     if native_config is not None:
-        raise ValueError("teyvat takes no native_config; choose task='summit', 'cleansing', or 'desert'")
-    env = TeyvatCampaignEnv(config.task or "summit", config.seed, width=config.image_size[0],
+        raise ValueError("teyvat takes no native_config; choose task='cleansing' or 'desert'")
+    env = TeyvatCampaignEnv(config.task or "cleansing", config.seed, width=config.image_size[0],
                             height=config.image_size[1],
                             geography_scale=.5 if config.variant == "small" else 2.0,
                             max_steps=config.max_steps, presentation=config.render_quality == "presentation")

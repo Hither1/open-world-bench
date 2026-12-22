@@ -7,6 +7,7 @@ on:
       - "website/**"
       - "docs/**"
       - "assets/demos/readme/**"
+      - "assets/demos/wildlands-reference/**"
       - "assets/demos/teyvat-reference-cycles/**"
       - "assets/demos/teyvat-fullscale-b/**"
       - "assets/screenshots/**"

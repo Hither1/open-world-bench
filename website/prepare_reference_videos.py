@@ -117,6 +117,44 @@ def prepare(ffmpeg):
         (output / f"task-{name}.json").write_text(json.dumps(data, indent=2) + "\n")
         print(f"Wildlands {name}: restored original Cycles checkpoint walkthrough", flush=True)
 
+    for folder in sorted((ROOT / "videos/teyvat").iterdir()):
+        manifest = folder / "walkthrough.json"
+        video = folder / "walkthrough.mp4"
+        if not (folder.is_dir() and manifest.is_file() and video.is_file()):
+            continue
+        if video.stat().st_size < 95 * 1024 * 1024:
+            continue
+        data = read(manifest)
+        source_sha = digest(video)
+        if data.get("source_sha256") == source_sha and data.get("parts"):
+            if all((ROOT / p["path"]).is_file() for p in data["parts"]):
+                continue
+        for stale in folder.glob("walkthrough-part-*.mp4"):
+            stale.unlink()
+        listing = folder / "walkthrough-segments.csv"
+        run(ffmpeg, "-n", "-i", video, "-map", "0:v:0", "-c", "copy", "-f", "segment",
+            "-segment_time", "60", "-reset_timestamps", "1", "-segment_start_number", "1",
+            "-segment_format", "mp4", "-segment_format_options", "movflags=+faststart",
+            "-segment_list", listing, "-segment_list_type", "csv", folder / "walkthrough-part-%02d.mp4")
+        parts, published_packets = [], []
+        for filename, start, end in csv.reader(listing.read_text().splitlines()):
+            path = folder / Path(filename).name
+            assert path.stat().st_size < 95 * 1024 * 1024, f"Part too large: {path}"
+            hashes = packets(ffmpeg, path)
+            published_packets.extend(hashes)
+            parts.append(dict(path=str(path.relative_to(ROOT)), start=float(start), end=float(end),
+                              frames=len(hashes), bytes=path.stat().st_size, sha256=digest(path)))
+        original_packets = packets(ffmpeg, video)
+        assert original_packets == published_packets, "Remux changed, lost or reordered video packets"
+        assert len(original_packets) == data["video"]["frames"]
+        data["source_sha256"] = source_sha
+        data["processing"] = "FFmpeg stream copy at keyframes; no video re-encoding or rescaling"
+        data["encoded_packet_hashes_match"] = True
+        data["parts"] = parts
+        manifest.write_text(json.dumps(data, indent=2) + "\n")
+        listing.unlink()
+        print(f"Teyvat {folder.name}: {len(parts)} parts, {len(original_packets)} unchanged encoded frames", flush=True)
+
     # Exact first frames of the other recordings; no poster rescaling.
     for filename, destination in [
         ("videos/clips/wildlands-a-preview-clip.mp4", "videos/wildlands/reference-legacy/task-a-excerpt-poster.png"),

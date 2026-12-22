@@ -1,0 +1,16 @@
+{
+  "meta": {
+    "task": "Wildlands Task A (seed 7, GPT-6.1-Sol, 400-decision / 10h pilot)",
+    "total_milestones": 12,
+    "preliminary": true,
+    "source": "open-world-bench/README.md (2026-12-01 pilot, replay-verified)"
+  },
+  "runs": [
+    {"method": "none", "milestones": 3, "decisions": 400, "actions": 2857, "wall_s": 9140, "agent_tokens_m": 6.0, "memory_calls": 0, "deaths": 2, "stop": "decisions"},
+    {"method": "dc", "milestones": 3, "decisions": 400, "actions": 3468, "wall_s": 12449, "agent_tokens_m": 7.8, "memory_calls": 17, "deaths": 1, "stop": "decisions"},
+    {"method": "rbank", "milestones": 2, "decisions": 400, "actions": 2291, "wall_s": 11641, "agent_tokens_m": 6.1, "memory_calls": 28, "deaths": 1, "stop": "decisions"},
+    {"method": "amem", "milestones": 2, "decisions": 276, "actions": 1895, "wall_s": 36061, "agent_tokens_m": 15.5, "memory_calls": 825, "deaths": 0, "stop": "wall time"},
+    {"method": "ace", "milestones": 1, "decisions": 400, "actions": 1367, "wall_s": 8770, "agent_tokens_m": 6.2, "memory_calls": 2, "deaths": 0, "stop": "decisions"},
+    {"method": "mem0", "milestones": 1, "decisions": 400, "actions": 812, "wall_s": 14500, "agent_tokens_m": 6.0, "memory_calls": 399, "deaths": 0, "stop": "decisions"}
+  ]
+}

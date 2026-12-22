@@ -14,7 +14,7 @@ def main(argv=None):
     characters = available_environments("character")
     parser.add_argument("--env", nargs="+", choices=characters, default=list(characters))
     parser.add_argument("--seed", type=int, default=7)
-    parser.add_argument("--task", choices=("summit", "cleansing", "desert"),
+    parser.add_argument("--task", choices=("cleansing", "desert"),
                         help="Goal-first Teyvat task; requires --env teyvat")
     parser.add_argument("--steps", type=int, default=100)
     parser.add_argument("--size", type=int, nargs=2, metavar=("WIDTH", "HEIGHT"), default=(160, 120))

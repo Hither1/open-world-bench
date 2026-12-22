@@ -4,7 +4,7 @@ import heapq
 import math
 import numpy as np
 from ...core import blocks as B
-from ...env.wildlands_reference import COMMANDS, Y
+from ...env.wildlands_reference import COMMANDS, DEFERRED_SITES, SYMBOLS, Y
 from ...sim.riding import MOUNTED_OK, GAITS
 from ...entities.npc import CHASE, ATTACK
 
@@ -182,6 +182,9 @@ class WildlandsReferencePolicy:
             saved=(self.path,self.path_key)
             self.path=[]; self.path_key=None
             a=self.navigate(horse.pos)
+            if len(self.path)>18:
+                self.path,self.path_key=saved
+                return action
             self.ride_goal=saved
             self.explanation='Walk to the horse'
             return a
@@ -214,17 +217,21 @@ class WildlandsReferencePolicy:
                 if e._reachable(e.targets[m.targets['release']]['pos']):
                     self.demonstrated.add(m.id)
                 return self.at_target(m.targets['release'])
+            if s['seized'] and not s['bled']: return self.at_target(m.targets['bleed'])
             if not s['braked']: return self.at_target(m.targets['brake'])
-            stance=np.array((x+.5,Y,z+.5))
+            stance=np.array((x+.5,Y,z+2.4))
             if e.held is None:
                 if not e._valid_load(m):
-                    for k,bid in enumerate(s['bodies']):
+                    for k in s['target_indices']:
+                        bid=s['bodies'][k]
                         body=e.bodies.get(bid); target=np.asarray(s['slots'][k])
                         if np.linalg.norm(body.pos-target)>.12:
                             if np.linalg.norm(e.agent.pos[[0,2]]-stance[[0,2]])>.35: return self.navigate(stance)
                             self.carry_stage=0
                             return self.command('grip',m.targets[f'weight{k}'])
                     self.explanation='Wait for dropped weights to settle on their supports'; return neutral()
+                if s['heavy'] and not s['trimmed']: return self.at_target(m.targets['trim'])
+                if not s['pinned']: return self.at_target(m.targets['pin'])
                 if not s['released']: return self.at_target(m.targets['release'])
                 if m.consumes and not s['installed']: return self.at_target(m.targets['install'],'install')
                 self.explanation='Verify supported load and stable mechanism movement'; return neutral()
@@ -241,8 +248,16 @@ class WildlandsReferencePolicy:
             return self.command('drag',vector=np.clip((target-body.pos)/.4,-1,1).astype(np.float32))
         if m.kind=='thermal':
             if m.id in ('A03','B04') and not s['observed']: return self.at_target(m.targets['inspect'],'inspect')
-            if not s['vent']: return self.at_target(m.targets['vent'])
-            if not s['heat']: return self.at_target(m.targets['heat'])
+            if not s['heat']:
+                if m.id in DEFERRED_SITES:
+                    expected_seq=['vent']+(['purge'] if s['soot']=='fouled' else [])+(['damper'] if e._effective_flue_mode(m)=='damp' else [])
+                    if s['seq']!=expected_seq:
+                        return self.at_target(m.targets[expected_seq[len(s['seq'])]])
+                else:
+                    if not s['vent']: return self.at_target(m.targets['vent'])
+                    if s['soot']=='fouled' and not s['purged']: return self.at_target(m.targets['purge'])
+                    if e._effective_flue_mode(m)=='damp' and not s['damper']: return self.at_target(m.targets['damper'])
+                return self.at_target(m.targets['heat'])
             if not s['landed']:
                 if e.agent.on_ground and e.agent.pos[1]<Y+1:
                     launch=np.array((x+.5,Y,z+.5))
@@ -254,17 +269,24 @@ class WildlandsReferencePolicy:
                 return self.steer(landing,glide=True)
             if m.consumes and not s['installed']: return self.at_target(m.targets['install'],'install')
             if m.id=='B23':
+                if not s['master_unlocked']:
+                    exp_master=e._expected_master()
+                    sym=exp_master[len(s['master_buf'])]
+                    return self.at_target(m.targets[f'mkey{SYMBOLS.index(sym)}'])
                 flow=e.by_id['B22']
                 if not flow.state['inlet']: return self.at_target(flow.targets['inlet'])
             self.explanation='Verify service landing and stable station output'; return neutral()
         if m.kind in ('flow','cool','prepare'):
             if m.id in ('B06','B07','B16','B17') and not s['observed']: return self.at_target(m.targets['inspect'],'inspect')
             if m.consumes and not s['installed']: return self.at_target(m.targets['install'],'install')
-            expected=s['expected']
-            if s['outlets']!=[k==expected for k in range(3)]:
+            if s['pressurized'] and not s['relieved'] and not any(s['outlets']):
+                return self.at_target(m.targets['equalize'])
+            expected=s['expected_mask']
+            if s['outlets']!=expected:
                 if s['inlet']: return self.at_target(m.targets['inlet'])
                 for k in range(3):
-                    if s['outlets'][k]!=(k==expected): return self.at_target(m.targets[f'outlet{k}'])
+                    if s['outlets'][k]!=expected[k]: return self.at_target(m.targets[f'outlet{k}'])
+            if not s['equalized']: return self.at_target(m.targets['equalize'])
             if m.kind!='prepare' and not s['inlet']: return self.at_target(m.targets['inlet'])
             self.explanation='Check safe plume temperature' if m.kind=='cool' else 'Verify stable authorized flow for five seconds'
             return neutral()
@@ -273,7 +295,12 @@ class WildlandsReferencePolicy:
             self.explanation='Verify stable wind-station output for five seconds'; return neutral()
         if m.kind=='calibrate':
             if not s['installed']: return self.at_target(m.targets['install'],'install')
+            if s['key_buf']!=s['expected_key']:
+                k=len(s['key_buf']) if s['key_buf']==s['expected_key'][:len(s['key_buf'])] else 0
+                sym=s['expected_key'][k]
+                return self.at_target(m.targets[f'ikey{SYMBOLS.index(sym)}'])
             if s['selected']!=e.calibration: return self.at_target(m.targets[f'mark{e.calibration}'])
+            if s['band']!=e.pressure_band: return self.at_target(m.targets[f'band{e.pressure_band}'])
             if not s.get('engaged'): return self.at_target(m.targets['interact'],'interact')
             self.explanation='Verify calibrated flow and drain the road'; return neutral()
         if m.kind=='cook':
@@ -291,5 +318,6 @@ class WildlandsReferencePolicy:
         if m.kind=='report':
             if 'south' not in e.road_seen: return self.navigate((24.5,Y,50.5))
             if 'north' not in e.road_seen: return self.navigate((24.5,Y,39.5))
-            return self.at_target(m.targets['interact'],'interact')
+            sig=e.district if e.task=='a' else e.refuge
+            return self.at_target(m.targets[f'signal{sig}'],'interact')
         raise RuntimeError(m.kind)

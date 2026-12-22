@@ -41,6 +41,13 @@ MAX_HEIGHT = 100.0
 MOISTURE = dict(cleansing=.7, summit=.38, desert=.12)
 PAD_RADIUS, PAD_EDGE = 28.0, 10.0   # metres; level ground under fixtures
 PROP_CLEARANCE, ROUTE_CLEARANCE = 16.0, 4.0
+# Natural rock mesas/crags that require climbing once per regional campaign:
+# (task, regional_xz, plateau_lift_m, base_collar_m, min_radius_m, full_radius_m, phase)
+CLIFF_MESAS = (
+    ('summit', (0.0, -200.0), 14.0, 0.0, 7.5, 14.0, 0.4),        # Frostfall Spire summit crag
+    ('cleansing', (0.0, -160.0), 10.5, 3.5, 21.0, 21.0, 1.7),    # Northern shrine bluff (shrine_4)
+    ('desert', (0.0, 65.0), 10.5, 3.5, 9.0, 14.0, 2.9),          # Central calibrator sandstone mesa
+)
 
 # Emberwick: a small town on a shelf south-west of the Frostfall camp, on the
 # road that links the three regional camps. It is scenery with solid walls: no
@@ -170,6 +177,34 @@ def _level_pads(terrain, pads):
         h = float(terrain.height_at(cx, cz))
         weight = np.clip((PAD_RADIUS-np.hypot(x-cx, z-cz))/PAD_EDGE, 0, 1)
         terrain.height[:] = terrain.height*(1-weight)+h*weight
+
+
+def _raise_cliff_mesas(terrain, scale):
+    """Sculpt one sheer natural rock mesa per region so each campaign requires climbing.
+
+    Each mesa has a flat walkable top, subtle organic angular rim variation, and a
+    14 m escarpment (>52 deg at full scale) that cannot be walked or jumped up.
+    """
+    axis = np.linspace(-terrain._half, terrain._half, terrain.cfg.resolution)
+    x, z = np.meshgrid(axis, axis, indexing='ij')
+    cell = float(terrain._cell)
+    for task, (rx, rz), top_lift, collar_dip, min_r, full_r, phase in CLIFF_MESAS:
+        ox, oz = REGIONS[task]
+        cx, cz = (ox+rx)*scale, (oz+rz)*scale
+        radius = min(full_r, max(min_r, 7.0*scale)) if full_r != min_r else full_r
+        dx, dz = x-cx, z-cz
+        dist = np.hypot(dx, dz)
+        theta = np.arctan2(dz, dx)
+        rim = radius*(1.0+0.05*np.sin(3*theta+phase)+0.03*np.cos(5*theta+phase*1.3))
+        base = float(terrain.height_at(cx, cz))
+        top_mask = dist <= rim
+        if collar_dip > 0.0:
+            fade = max(14.0, 12.0*scale)
+            dip_w = 1.0-mth.smoothstep(rim+cell, rim+cell+fade, dist)
+            # Blend base terrain down into a shallow rock-cut collar right below the cliff rim.
+            terrain.height[:] = np.where(top_mask, base+top_lift, terrain.height-collar_dip*dip_w)
+        else:
+            terrain.height[:] = np.where(top_mask, base+top_lift, terrain.height)
 
 
 def _segment_distance(points, segments):
@@ -325,6 +360,7 @@ def shared_world(scale: float = 2.0) -> SharedWorld:
     probes = {t: _plan(terrain, t, scale) for t in TASKS}
     for t in TASKS:
         _level_pads(terrain, probes[t][1])
+    _raise_cliff_mesas(terrain, scale)
     town = _town_site(scale, probes)
     if town is not None:
         _level_town(terrain, town)

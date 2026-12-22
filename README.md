@@ -75,12 +75,12 @@ from the MuJoCo recording. Neither native capture is upscaled or rendered in Cyc
 | `skylands` | The Legend of Zelda: Tears of the Kingdom | Vertical, three-layer worlds plus construction: combining parts into contraptions, reusing recipes discovered much earlier, sky/surface/depths cross-referencing. |
 | `mobile_robot` | Real indoor/outdoor mobile robots | Grounded embodied navigation: continuous control, noisy sensing, semantic mapping, revisiting places and objects after long delays. The kitchen track has two RoboCasa PandaOmron tasks, the lemon tart and the guest dessert, both in `owb.make_env` and `core-v1` (see [Kitchen tasks](#kitchen-tasks-the-lemon-tart-and-the-new-guest-dessert)). |
 
-[Teyvat branching tasks](docs/teyvat-long-horizon-tasks.md) provide three
-Genshin-inspired final goals: restore a snowy summit, cleanse five shrines and
-defeat their sealed boss, or upgrade desert clearance and revisit ancient
-archives. Use `owb.make_env("teyvat", task="cleansing", variant="full",
-max_steps=40_000)`; tasks are `summit`, `cleansing`, and `desert`. The suite uses
-persistent prerequisites and local clues, with no policy waypoint oracle.
+[Teyvat branching tasks](docs/teyvat-long-horizon-tasks.md) provide two
+Genshin-inspired final goals: cleanse five shrines and defeat their sealed boss,
+or upgrade desert clearance and revisit ancient archives. Use
+`owb.make_env("teyvat", task="cleansing", variant="full", max_steps=40_000)`;
+tasks are `cleansing` and `desert` (`summit` was removed from the benchmark).
+The suite uses persistent prerequisites and local clues, with no policy waypoint oracle.
 [Native-action validation](docs/teyvat-branching-validation.md) records feasibility
 and independent replay separately from model or memory performance.
 

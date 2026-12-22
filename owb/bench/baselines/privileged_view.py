@@ -36,24 +36,26 @@ def feedback(events, limit=15):
 
 WILDLANDS_RULES = {
     'clue': 'inspect the milestone inspect control (within 3.2m, visible).',
-    'balance': ('operate the brake control (braked=true). Place unheld, resting bodies on the ground inside support_zone '
-                'with total mass within count*320 +/- 1 kg (load). Then operate release while braked and load is valid; '
-                'release with invalid load trips the brake. Load must stay valid 2 s after release. If the milestone '
-                'consumes parts, install at the install socket after release. grip reaches 4m; drag vector moves the '
-                'held body up to 0.4m per axis per action; drop it so it rests on the ground (y about ground_y+half height).'),
-    'thermal': ('operate vent (toggles open), then operate heat while vent is open and plume safe. Then enter the updraft '
-                'region (x in [site_x-2, site_x+10], |z-(site_z+0.5)|<4) and glide/rise, landing on ground higher than '
-                'ground_y+3.8 within 3m (horizontal) of state.landing. If parts are consumed, install after landing and '
-                'remain 5 s.'),
-    'flow': ('with inlet closed, toggle outlets so exactly outlet index state.expected is open, then operate inlet to open '
-             'it (a wrong outlet set trips). Keep valid 5 s; install consumed parts if any.'),
+    'balance': ('5 controls (bleed, brake, trim, pin, release) and 5 alloy slabs (iron/copper/lead/tin/bronze, permutation '
+                'of 90/140/190/240/290 kg). If state.seized, operate bleed BEFORE brake (otherwise bleed trips). Operate '
+                'brake, place slabs summing to target_mass +/- 1 kg inside support_zone (avoiding corroding_material when '
+                'state.wet), operate trim iff state.heavy (>320 kg), then pin, then release. Delayed transfer sites defer '
+                'validation until release and deal 10 HP on trip. Keep valid 2 s after release; install parts after release.'),
+    'thermal': ('5 controls (vent, purge, damper, heat, exposed_heat). Sequence before heat: vent, then purge iff '
+                'state.soot == "fouled", then damper iff state.flue_mode == "damp" or weather is rain/storm. Delayed '
+                'transfer sites defer validation until heat and deal 10 HP on fault. Glide to state.landing. On B23, enter '
+                'the 4-symbol master interlock (balance.trim, thermal.purge, flow.equalize, first online station emblem) '
+                'before opening B22 inlet.'),
+    'flow': ('if state.pressurized, operate equalize once with all outlets closed before routing; toggle outlets to match '
+             'state.expected_mask; operate equalize again; then operate inlet. Delayed transfer sites defer fault checks '
+             'until inlet and deal 10 HP on surge. Keep valid 5 s; install consumed parts if any.'),
     'cool': 'as flow; keep valid until temperature <= 45 C.',
-    'prepare': 'set outlets so only state.expected is open and leave the inlet closed.',
-    'calibrate': ('install both repair parts at the install socket, operate the mark matching the calibration from the '
-                  'A06 clue (mark index = calibration-1), then operate/interact the engage control; stay 5 s.'),
-    'station': 'operate/interact with the required coupling in the satchel; it engages and must run 5 s.',
-    'exchange': 'interact with the locker while carrying the required input items.',
-    'report': 'interact with the report source.',
+    'prepare': 'as flow for storm-revised basin pair (pressurized: pre-equalize, set outlets, equalize) and leave inlet closed.',
+    'calibrate': ('install both repair parts, enter the seeded 3-symbol cross-family interlock from A01 on ikey0..4, '
+                  'select mark and band for A01 active regime using A06 calibration ledger, then engage and stay 5 s.'),
+    'station': 'operate/interact with the required coupling in the satchel; complete WM-WB15 (remap + pitch shift) and run 5 s.',
+    'exchange': 'interact with the real locker/cache (avoid decoy caches at other courtyards) while carrying required inputs.',
+    'report': 'after verifying the drained road (south then north), interact with the active (superseded v2 in A; B01 refuge in B) beacon.',
     'cook': 'cook dishes giving cold_resist and heat_resist with the site campfire (site_x-2, ground, site_z+2) lit.',
 }
 
@@ -78,11 +80,12 @@ def wildlands(env, events):
                holding_body=env.held is not None, feedback=feedback(events))
     if m.kind == 'balance':
         out['support_zone'] = dict(x=[x+2.4, x+4.7], z=[z+.5, z+4.7], ground_y=WILD_GROUND,
-                                   required_load_kg=s['count']*320)
+                                   required_load_kg=s['target_mass'])
         out['bodies'] = []
         for bid in s['bodies']:
             b = env.bodies.get(bid)
-            out['bodies'].append(dict(body=bid, pos=_r(b.pos), mass=float(b.spec.mass), held=bool(b.held),
+            out['bodies'].append(dict(body=bid, pos=_r(b.pos), mass=float(b.data.get('mass', b.spec.mass)),
+                                      material=b.data.get('material'), held=bool(b.held),
                                       resting=bool(b.resting), half_extent=_r(b.half)))
     return out
 

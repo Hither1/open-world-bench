@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #SBATCH --job-name=owb-ckpt-bank
 #SBATCH --partition=serial_requeue
+#SBATCH --constraint=avx512  # replay digests differ on non-AVX-512 CPUs (AMD Milan)
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=48G
 #SBATCH --time=06:00:00

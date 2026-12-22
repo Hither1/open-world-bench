@@ -57,11 +57,10 @@ TASKS = (
              "Build a crossing and activate the beacon", 3000, "diagnostic"),
     *(TaskSpec(f"teyvat/{task}-v1", "teyvat", "teyvat_campaign", task, description,
                40000, "branching task")
-      for task, description in (("summit", "Restore the snowy summit"),
-                                ("cleansing", "Cleanse five shrines and defeat their boss"),
-                                ("desert", "Upgrade clearance and revisit the archives"))),
+      for task, description in (("cleansing", "Cleanse five shrines and defeat their boss (17 milestones)"),
+                                ("desert", "Three-tier desert clearance, cross-temple harmonics, relays, and two-phase Zenith boss (24 milestones)"))),
     *(TaskSpec(f"wildlands/task-{task}-v1", "wildlands", "wildlands_reference", task,
-               f"Authored repair course {task.upper()}, with working-memory probes",
+               f"Authored repair course {task.upper()}: active skill discovery, shuffled transfer, continual adaptation, and working-memory probes",
                14000, "compact course") for task in ("a", "b")),
     *(TaskSpec(f"skylands/task-{task}-v1", "skylands", "skylands_campaign", task,
                f"Full-scale layered task {task.upper()}, with working-memory probes",
@@ -96,15 +95,18 @@ TASKS = (
 ALIASES = {"skylands/campaign-a-v1": "skylands/task-a-v1",
            "skylands/campaign-b-v1": "skylands/task-b-v1"}
 
-# Removed with the legacy Teyvat worlds (2026-11-30): every Teyvat task now runs
-# on one shared island. Kept so old configs fail with a clear message.
-REMOVED = {task_id: "the legacy Teyvat worlds were removed; use teyvat/summit-v1, teyvat/cleansing-v1, "
-                    "or teyvat/desert-v1 on the shared island"
-           for task_id in ("teyvat/exploration-v1", "teyvat/reference-a-v1", "teyvat/reference-b-v1")}
+# Removed tasks: kept so old configs fail with a clear message.
+REMOVED = {
+    **{task_id: "the legacy Teyvat worlds were removed; use teyvat/cleansing-v1 "
+                "or teyvat/desert-v1 on the shared island"
+       for task_id in ("teyvat/exploration-v1", "teyvat/reference-a-v1", "teyvat/reference-b-v1")},
+    "teyvat/summit-v1": "Frostfall Spire (teyvat/summit-v1) was removed from the benchmark; "
+                        "use teyvat/cleansing-v1 or teyvat/desert-v1 on the shared island",
+}
 
 
 # The task make_env builds when no task is named.
-DEFAULT_TASKS = {"teyvat": "summit", "wildlands": "survival", "skylands": "bridge",
+DEFAULT_TASKS = {"teyvat": "cleansing", "wildlands": "survival", "skylands": "bridge",
                  "mobile_manipulation": "lemon-tart"}
 
 

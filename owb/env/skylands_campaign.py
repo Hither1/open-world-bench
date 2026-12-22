@@ -753,7 +753,8 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
             if lo[1]<=82 and hi[1]>=30: protect[max(0,lo[0]):hi[0]+1,max(0,lo[2]):hi[2]+1]=True
         if protect.any():
             keep|=SO.noisy_reach(distance_transform_edt(~protect),6.,26.,identity+('protect',),scale=22.)[0]
-        lakes,made=R.basin_lakes(w,keep,identity,count=2 if self.task=='a' else 3,level=self.levels[1]-2,ylo=30,yhi=82)
+        lakes,made=R.basin_lakes(w,keep,identity,count=6 if self.shared_world else (2 if self.task=='a' else 3),
+                                 level=self.levels[1]-2,ylo=30,yhi=82)
         keep|=binary_dilation(lakes,iterations=2)
         plan=None
         if self.shared_world:
@@ -771,23 +772,34 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
         # Corridors never narrower than 135 m / 70 m, with noise-varied edges;
         # beyond them the ground limit rises gently (no flat-topped terraces).
         glide,limit=SO.soft_glide_cap(islands,sky,identity)
-        T,G,mesa=R.raise_ground(w,keep,identity,ylo=30,yhi=82,cap=80,low_cap=np.ones_like(glide),low_cap_value=limit,
-                                wavelength=self.geography_scale,plan=plan)
-        mouths=R.caves(w,T,G,keep,identity,count=4 if self.task=='a' else 6,ylo=40)
+        T,G,mesa=R.raise_ground(w,keep,identity,ylo=30,yhi=82,cap=82,low_cap=np.ones_like(glide),low_cap_value=limit,
+                                wavelength=self.geography_scale,height=1.22 if self.shared_world else 1.0,plan=plan)
+        mouths=R.caves(w,T,G,keep,identity,count=10 if self.shared_world else (4 if self.task=='a' else 6),ylo=40)
         from ..world import landmarks as Lm
         castle=Lm.place_castle(self,T,G,keep,identity,level=self.levels[1],low_cap=glide,
                                prefer=plan.w['heartland'] if plan else None)
-        camps=Lm.place_camps(self,T,G,keep,self._road_mask,identity,count=6 if self.task=='a' else 9,
+        camps=Lm.place_camps(self,T,G,keep,self._road_mask,identity,count=11 if self.shared_world else (6 if self.task=='a' else 9),
                              level=self.levels[1],avoid=binary_dilation(self._settlement_mask,iterations=4)|lakes)
         for rec in ([castle] if castle else [])+camps:
             self.architecture.append(rec)
             x,_,z=rec['pos']; r=Lm.CASTLE_FOOT+2 if rec['kind']=='castle' else 8
             self._settlement_mask[max(0,x-r):x+r+1,max(0,z-r):z+r+1]=True
+        archipelago_summary={}; depths_summary={}; surface_ruins=0
+        if self.shared_world:
+            from ..world import skylands_archipelago as SA_WORLD
+            ruin_keep=keep|binary_dilation(self._settlement_mask,iterations=4)|lakes
+            ruin_sites=SA_WORLD.author_surface_ruins(w,T,ruin_keep,identity,count=10)
+            surface_ruins=len(ruin_sites)
+            for rx,rz in ruin_sites:
+                self._settlement_mask[max(0,rx-6):rx+7,max(0,rz-6):rz+7]=True
+            archipelago_summary=SA_WORLD.author_sky_archipelago(w,self,identity)
+            depths_summary=SA_WORLD.author_depths_ecosystem(w,self,identity)
         raised=T>G
         self.relief_summary=dict(raised_fraction=float(raised.mean()),max_height=int(T.max()),
             relief_above_trails=int(T.max())-self.levels[1],lakes=[list(map(int,c)) for c in made],caves=mouths,
             castle=castle['pos'] if castle else None,camps=len(camps),
-            mesa_fraction=float((mesa>.5).mean()))
+            mesa_fraction=float((mesa>.5).mean()),surface_ruins=surface_ruins,
+            sky_archipelago=archipelago_summary,depths_ecosystem=depths_summary)
         w.meta['relief']=self.relief_summary
 
     def _dress_surface(self):
@@ -1313,6 +1325,16 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
         if self.organic_world:
             from ..world.settlements import lights as settlement_lights
             lights+=settlement_lights(self.architecture)
+            # Warm Lightroot sanctuary pools beside Depths sites and Surface-aligned Lightroots.
+            seen=set()
+            for _,layer,sx_p,sz_p,elev in self.world_sites():
+                if layer==0 and (sx_p,sz_p) not in seen:
+                    seen.add((sx_p,sz_p))
+                    lx=int(np.clip(sx_p+14,8,self.world.size_x-9))
+                    lz=int(np.clip(sz_p-14,8,self.world.size_z-9))
+                    lights.append(dict(pos=[lx+.5,float(elev)+6.5,lz+.5],color=[.98,.74,.38],power=2600.,radius=2.2))
+            for lx,lz in self.world.meta.get('depths_lightroots',()):
+                lights.append(dict(pos=[float(lx)+.5,float(self.levels[0])+6.8,float(lz)+.5],color=[.98,.74,.38],power=2800.,radius=2.4))
         if self.satchel['lamp']:
-            lights.append(dict(pos=(self.agent.pos+(0,2.4,0)).tolist(),color=[1.,.78,.46],power=1100.,radius=.45))
+            lights.append(dict(pos=(self.agent.pos+(0,2.1,0)).tolist(),color=[1.,.74,.42],power=340.,radius=.95))
         return lights

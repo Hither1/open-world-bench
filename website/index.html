@@ -251,14 +251,14 @@
 
       <div class="worlds">
         <article class="world">
-          <div class="player">
-            <picture><source srcset="media/img/teyvat-cover.webp" type="image/webp"><img src="media/img/teyvat-cover.png" loading="lazy" alt="Teyvat: an island landscape with grassy slopes, flowering trees, and distant mountain landmarks." width="1920" height="1080"></picture>
+          <div class="player" data-src="media/video/teyvat-frostfall-spire.mp4">
+            <a href="media/video/teyvat-frostfall-spire.mp4" aria-label="Watch the Teyvat Frostfall Spire video"><picture><source srcset="media/img/teyvat-cover.webp" type="image/webp"><img src="media/img/teyvat-cover.png" loading="lazy" alt="Teyvat: an island landscape with grassy slopes, flowering trees, and distant mountain landmarks." width="1920" height="1080"></picture><span class="play" aria-hidden="true"></span></a>
           </div>
           <div class="world-body">
             <header><h3>Teyvat</h3><span class="tag">inspired by Genshin Impact</span></header>
             <p>Explore an island world of quests, elemental puzzles, and combat. Remember clues, landmarks, and earlier discoveries to unlock new paths and complete distant objectives.</p>
             <p class="meta">Cover: a Blightroot Valley shrine on the shared island, seed 7. Blender Cycles, OptiX, 1920×1080, 128 spp.</p>
-            <p class="meta">Video: pending. Cycles stills of the shared island are in the demo gallery.</p>
+            <p class="meta">Video: Frostfall Spire complete walkthrough, 9 milestones, 1 min 18 s (10× time-lapse). Verified seed-7 reference trace. Blender Cycles, OptiX, 64 spp, 1280×720.</p>
             <a class="more" href="https://github.com/Hither1/open-world-bench/blob/main/docs/teyvat-long-horizon-tasks.md">Task design →</a>
           </div>
         </article>
@@ -271,20 +271,20 @@
             <header><h3>Skylands</h3><span class="tag">inspired by Tears of the Kingdom</span></header>
             <p>Traverse floating islands, surface landscapes, and underground depths. Build crossings, transport cargo, and reuse earlier discoveries to complete journeys across all three layers.</p>
             <p class="meta">Cover: Aster Reach introductory course, seed 7. Blender Cycles, OptiX, 1920×1080, 128 spp.</p>
-            <p class="meta">Video: Task B milestones B01–B03 and B19–B20 of 24, 2 min 3 s. Privileged reference policy. Blender Cycles, OptiX, 64 spp.</p>
+            <p class="meta">Video: Task B sky-island ascent, B19 sky station, and B20 paraglide descent, 1 min 42 s (shared mainland, updated assets). Privileged reference policy. Blender Cycles, OptiX, 64 spp.</p>
             <a class="more" href="https://github.com/Hither1/open-world-bench/blob/main/docs/skylands-long-horizon-tasks.md">Task design →</a>
           </div>
         </article>
 
         <article class="world">
-          <div class="player" data-src="media/video/wildlands-a-preview-clip.mp4">
-            <a href="media/video/wildlands-a-preview-clip.mp4" aria-label="Watch the Wildlands Task A video"><picture><source srcset="media/img/wildlands-cover.webp" type="image/webp"><img src="media/img/wildlands-cover.png" loading="lazy" alt="Wildlands: forested cliffs, mountain landmarks, and turquoise water viewed from above the valley." width="1920" height="1080"></picture><span class="play" aria-hidden="true"></span></a>
+          <div class="player" data-src="media/video/wildlands-a-walkthrough.mp4">
+            <a href="media/video/wildlands-a-walkthrough.mp4" aria-label="Watch the Wildlands Task A video"><picture><source srcset="media/img/wildlands-cover.webp" type="image/webp"><img src="media/img/wildlands-cover.png" loading="lazy" alt="Wildlands: forested cliffs, mountain landmarks, and turquoise water viewed from above the valley." width="1920" height="1080"></picture><span class="play" aria-hidden="true"></span></a>
           </div>
           <div class="world-body">
             <header><h3>Wildlands</h3><span class="tag">inspired by Breath of the Wild</span></header>
             <p>Explore a changing wilderness, manage supplies, and overcome environmental challenges. Remember landmarks, resources, and past discoveries to plan your next move.</p>
             <p class="meta">Cover: procedural sandbox, seed 7. Blender Cycles, OptiX, 1920×1080, 128 spp.</p>
-            <p class="meta">Video: Task A milestones A01–A05 and A09–A10 of 12, 52 s. Privileged reference controller. Blender Cycles, OptiX, 48 spp.</p>
+            <p class="meta">Video: Task A complete checkpoint walkthrough, 12 milestones, 2 min 34 s (shared mainland, updated assets). Privileged reference controller. Blender Cycles, OptiX, 48 spp.</p>
             <a class="more" href="https://github.com/Hither1/open-world-bench/blob/main/docs/wildlands-long-horizon-tasks.md">Task design →</a>
           </div>
         </article>
@@ -333,8 +333,9 @@
         <table class="tasks">
           <thead><tr><th>World</th><th>Task</th><th class="num">Milestones</th><th>What it asks for</th></tr></thead>
           <tbody>
-            <tr class="group"><td class="wcell" rowspan="2">Teyvat</td><td class="task"><a href="#explore/teyvat/frostfall-spire">Frostfall Spire</a></td><td class="num">9</td><td class="desc">Discover a charged-strike rule, thaw three foothill shards in any order, then reuse it at the summit.</td></tr>
+            <tr class="group"><td class="wcell" rowspan="3">Teyvat</td><td class="task"><a href="#explore/teyvat/frostfall-spire">Frostfall Spire</a></td><td class="num">9</td><td class="desc">Discover a charged-strike rule, thaw three foothill shards in any order, then reuse it at the summit.</td></tr>
             <tr><td class="task"><a href="#explore/teyvat/fivefold-cleansing">Fivefold Cleansing</a></td><td class="num">17</td><td class="desc">Five independent shrines share one puzzle procedure; each local order differs before a two-phase boss.</td></tr>
+            <tr><td class="task"><a href="#explore/teyvat/zenith-archive">Zenith Archive</a></td><td class="num">15</td><td class="desc">Attune three desert temples, upgrade slate clearance, revisit locked archives for star charts, and open the Zenith vault.</td></tr>
             <tr class="group"><td class="wcell" rowspan="2">Wildlands</td><td class="task"><a href="#explore/wildlands/frostbound-pass">The Frostbound Pass</a></td><td class="num">12</td><td class="desc">Experience, then unassisted practice, then retrieval and transfer of a learned skill.</td></tr>
             <tr><td class="task"><a href="#explore/wildlands/valley-before-storm">The Valley Before the Storm</a></td><td class="num">24</td><td class="desc">Build a skill repertoire, leave it unused, then recognize its uses across three regions, where similar-looking mechanisms can differ.</td></tr>
             <tr class="group"><td class="wcell" rowspan="2">Skylands</td><td class="task"><a href="#explore/skylands/fallen-observatory">The Fallen Observatory</a></td><td class="num">15</td><td class="desc">A 57.9-minute reference journey across sky, surface and depths.</td></tr>

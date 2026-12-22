@@ -13,7 +13,6 @@
   "scoring": "Replay-verified task success rate and task progress per task. Failed/incomplete runs are listed separately. No pooled native reward. Checkpoint and oracle runs are excluded from this suite.",
   "resources": "Skylands tasks require approximately 12 GB per environment; run on an appropriately provisioned compute node. The lemon tart needs robosuite and robocasa (the robocasa conda env) and about 4 GB; the guest dessert the same and about 6 GB. Jobs and replay run sequentially.",
   "tasks": [
-    {"task": "teyvat/summit-v1", "max_steps": 40000},
     {"task": "teyvat/cleansing-v1", "max_steps": 40000},
     {"task": "teyvat/desert-v1", "max_steps": 40000},
     {"task": "wildlands/task-a-v1", "max_steps": 14000},

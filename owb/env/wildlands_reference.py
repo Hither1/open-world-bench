@@ -74,8 +74,41 @@ REFUSALS = {
     'dismount first': 'dismount first',
     'locker keypad locked': 'the locker is locked',
     'bays not released': 'the bay is locked; the yard office has not released it',
+    'clue not yet available': 'no dispatch posted here yet',
+    'nothing inscribed here': 'nothing inscribed here; inspect the site plaque',
+    'interlock locked': 'the master interlock must be unlocked first',
 }
 NO_EFFECT = ('not a counterweight control', 'not a shaft control', 'not a flow control')
+TRAINING_SITES = frozenset({'A02', 'A03', 'B02', 'B04', 'B06'})
+DEFERRED_SITES = frozenset({'A09', 'A10', 'B13', 'B14', 'B16', 'B17', 'B18', 'B21', 'B22', 'B23'})
+SYMBOLS = ('sun', 'wave', 'leaf', 'star', 'ring')
+BALANCE_ROLES = ('brake', 'trim', 'pin', 'release', 'bleed')
+THERMAL_ROLES = ('vent', 'purge', 'damper', 'heat', 'exposed_heat')
+FLOW_ROLES = ('inlet', 'equalize', 'outlet0', 'outlet1', 'outlet2')
+SLAB_MATERIALS = ('iron', 'copper', 'lead', 'tin', 'bronze')
+SLAB_MASS_POOL = (90, 140, 190, 240, 290)
+HEAVY_THRESHOLD = 320
+REGIMES = ('glacial', 'silty', 'mineral')
+DISTRICTS = ('North Pass', 'West Ridge', 'East Gate')
+REFUGES = ('Reedbank', 'Alderford', 'Stonehollow')
+CACHE_COURTS = (
+    ((80, 60), 'beside the cook pot at the central kitchen court'),
+    ((52, 60), 'at the western yard court'),
+    ((136, 96), 'by the stone arch at the eastern causeway'),
+)
+RESERVE_DECOY_POS = ((136.5, Y + 1, 62.0), (136.5, Y + 1, 128.5))
+ROLE_LABELS = {
+    ('balance', 'brake'): 'counterweight pawl-lock',
+    ('balance', 'trim'): 'counterweight heavy-trim',
+    ('balance', 'pin'): 'counterweight collar-latch',
+    ('balance', 'release'): 'counterweight release',
+    ('balance', 'bleed'): 'counterweight bleed valve',
+    ('thermal', 'vent'): 'thermal flue-shutter',
+    ('thermal', 'purge'): 'thermal soot-purge',
+    ('thermal', 'damper'): 'thermal baffle',
+    ('thermal', 'heat'): 'thermal sheltered-hearth',
+    ('flow', 'equalize'): 'manifold equalizer',
+}
 # Control posts carry their symbol as a painted colour (policy view only).
 SYMBOL_COLOURS = {'sun': (226, 182, 58), 'wave': (62, 120, 206), 'leaf': (78, 166, 74),
                   'star': (232, 230, 222), 'ring': (190, 104, 58)}
@@ -113,10 +146,12 @@ ROTOR_HUB = (92.6, Y + 6.0, 97.8)
 DECK_PARAPET = ((93, 33, 93), (93, 34, 99))       # two blocks high on the deck's east edge
 WB15_COPY = (91.5, Y + 5, 94.2)
 WM_TEXT = {
-    'WM-WA07': 'Depot dispatch board: the stores locker code is {code}. Key it in on the locker keypad inside the stores room.',
-    'WM-WB11': ('Yard manifest: pump coupling in bay {pump}; engine coupling in bay {engine}. '
+    'WM-WA07': ('Depot dispatch board: the stores locker code is {code}. '
+                'Key the five digits in REVERSE order on the locker keypad inside the stores room.'),
+    'WM-WB11': ('Yard manifest: pump coupling in bay {pump}; engine coupling in bay {engine}; seal kit in bay {seal}. '
                 'The coupling bays stand behind the archive court; the yard office releases them.'),
-    'WM-WB15': ('Weather board: set blade pitch by tag colour - red {red}, yellow {yellow}, blue {blue} degrees. '
+    'WM-WB15': ('Weather board: base blade pitches - red {red}, yellow {yellow}, blue {blue} degrees; '
+                'wind-gust trim: {shift:+d} degrees to each. '
                 "The deck dial sets blades by number (1, then 2, then 3); match each numbered blade's colour tag."),
 }
 WM_NAMES = {'WM-WA07': 'dispatch board', 'WM-WB11': 'yard manifest', 'WM-WB15': 'weather board'}
@@ -537,18 +572,44 @@ class WildlandsWorldEnv(WildlandsEnv):
         flows=self._flow_states()
         for (x,z),kinds in sorted(FACILITIES.items()):
             if 'balance' in kinds:
+                # Timber pulley gantry beam, iron sheave wheels, braided cables & stone weight pad.
+                batch.current_material=2
+                batch.box((x+5.0,Y+5.25,z+1.0),(4.8,.28,.34),(.34,.24,.14))
+                batch.current_material=4
                 for a,b in [((x+3,Y+5,z+2),(x+3,Y+.6,z+2)),((x+3,Y+5,z+2),(x+7,Y+5,z)),((x+7,Y+5,z),(x+7,Y+1,z))]:
-                    batch.tube(a,b,.07,(.37,.29,.14))
-                batch.box((x+3.5,Y+.05,z+2.6),(2,.1,4),(.44,.39,.25))
+                    batch.tube(a,b,.065,(.34,.28,.16))
+                for px,pz in ((x+3,z+2),(x+7,z)):
+                    batch.tube((px,Y+5.0,pz-.12),(px,Y+5.0,pz+.12),.26,(.24,.23,.22),sides=14)
+                    batch.tube((px,Y+5.0,pz-.16),(px,Y+5.0,pz+.16),.09,(.56,.42,.20),sides=10)
+                batch.current_material=1
+                batch.box((x+3.5,Y+.05,z+2.6),(2.1,.12,4.1),(.46,.44,.38))
+                batch.current_material=4
+                batch.box((x+3.5,Y+.10,z+2.6),(1.8,.05,3.8),(.56,.42,.20))
+                batch.current_material=0
             if 'flow' in kinds:
+                # Ancient flanged aqueduct manifold pipes on stone cradles.
                 outlets=flows[(x,z)]['outlets'] if (x,z) in flows else [False]*3
                 for k in range(3):
-                    color=(.12,.65,.78) if outlets[k] else (.30,.34,.36)
-                    batch.tube((x-3,Y+.6,z-3),(x-2+2*k,Y+.6,z-1),.18,color)
-                    batch.tube((x-2+2*k,Y+.6,z-1),(x-2+2*k,Y+.6,z+2),.18,color)
+                    on=outlets[k]
+                    color=(.14,.70,.84) if on else (.30,.33,.36)
+                    bronze=(.52,.39,.20)
+                    p0,p1,p2=(x-3,Y+.6,z-3),(x-2+2*k,Y+.6,z-1),(x-2+2*k,Y+.6,z+2)
+                    batch.current_material=4
+                    batch.tube(p0,p1,.18,color,sides=14)
+                    batch.tube(p1,p2,.18,color,sides=14)
+                    batch.ellipsoid(p1,(.22,.22,.22),bronze,sides=12,rings=6)
+                    for fx,fz in ((x-2+2*k,z-.8),(x-2+2*k,z+.5),(x-2+2*k,z+1.8)):
+                        batch.tube((fx,Y+.6,fz-.06),(fx,Y+.6,fz+.06),.23,bronze,sides=12)
+                        batch.current_material=1
+                        batch.box((fx,Y+.24,fz),(.48,.46,.28),(.46,.44,.40))
+                        batch.current_material=4
+                batch.current_material=0
         for x,y,z in self.stores_lamp_positions():
-            batch.box((x,y+.06,z),(.34,.06,.34),(.2,.19,.17))
-            batch.box((x,y-.02,z),(.24,.1,.24),(1.,.8,.5),emissive=1.6)
+            batch.current_material=4
+            batch.box((x,y+.06,z),(.38,.06,.38),(.20,.19,.18))
+            batch.tube((x,y+.08,z),(x,y+.16,z),.03,(.20,.19,.18),sides=6)
+            batch.current_material=0
+            batch.box((x,y-.03,z),(.26,.12,.26),(1.,.82,.52),emissive=2.0)
         self._wm_meshes(batch)
 
     def lantern_positions(self):
@@ -691,18 +752,36 @@ class WildlandsWorldEnv(WildlandsEnv):
         hx,hy,hz=ROTOR_HUB
         station=self.by_id['B15'].state if 'B15' in self.by_id else {}
         spin=(self.elapsed*2.4) if (q is not None and q.solved and station.get('installed')) else 0.0
+        # Sculpted BotW-style timber-and-canvas windmill rotor on a stone/iron mast.
         batch.current_material=4
-        batch.tube((hx,Y+4,hz),(hx,hy,hz),.09,metal)
-        batch.ellipsoid((hx+.15,hy,hz),(.35,.2,.2),tint(r,(.62,.64,.62)))
+        batch.tube((hx,Y+4,hz),(hx,hy,hz),.11,metal,end_radius=.09,sides=12)
+        batch.tube((hx,Y+4,hz),(hx,Y+4.35,hz),.24,(.44,.42,.38),end_radius=.15,sides=10)
+        batch.ellipsoid((hx+.12,hy,hz),(.38,.24,.24),tint(r,(.46,.36,.20)))
         for j,colour in enumerate(world.get('blade_colours') or (None,)*len(BLADE_COLOURS)):
-            angle=np.pi/2+j*2*np.pi/3+spin; d=np.array((0,np.sin(angle),np.cos(angle)))
-            root=np.array((hx-.05,hy,hz))
-            batch.tube(root+.15*d,root+1.7*d,.07,tint(r,(.86,.86,.82)),end_radius=.03)
-            for s_ in range(j+1):     # blade number: j+1 dark bands at the root
-                c=root+(.28+.07*s_)*d; batch.tube(c-.02*d,c+.02*d,.08,(.12,.12,.13))
+            angle=np.pi/2+j*2*np.pi/3+spin
+            d=np.array((0,np.sin(angle),np.cos(angle)))
+            perp=np.array((0,np.cos(angle),-np.sin(angle)))
+            root=np.array((hx-.06,hy,hz))
+            # Tapered oak windmill spar + taut cream linen sail panel + battens.
+            batch.current_material=2
+            batch.tube(root+.14*d,root+1.82*d,.065,tint(r,(.42,.29,.17)),end_radius=.028,sides=8)
+            for b_frac in (.48,.92,1.34,1.72):
+                bp=root+b_frac*d
+                batch.tube(bp,bp+perp*.40,.020,(.32,.22,.13),sides=6)
+            batch.current_material=5
+            s0=root+.44*d; s1=root+1.74*d
+            sail_col=tint(r,(.88,.84,.72),.05)
+            batch.quad(s0,s1,s1+perp*.38+(0.04,0,0),s0+perp*.34+(0.03,0,0),sail_col)
+            batch.quad(s0,s0+perp*.34+(0.03,0,0),s1+perp*.38+(0.04,0,0),s1,sail_col)
+            batch.current_material=4
+            for s_ in range(j+1):     # blade number: j+1 dark iron bands at the root
+                c=root+(.26+.07*s_)*d; batch.tube(c-.022*d,c+.022*d,.082,(.12,.12,.13),sides=10)
             if colour is not None:
-                t=root+.55*d; batch.current_material=5
-                batch.tube(t-.09*d,t+.09*d,.085,tags[colour]); batch.current_material=4
+                # Crisp colour tag collar & pennant strip (preserves WM-WB15 cue legibility).
+                t=root+.58*d; batch.current_material=5
+                batch.tube(t-.10*d,t+.10*d,.092,tags[colour],sides=10)
+                batch.quad(t-.08*d,t+.08*d,t+.08*d+perp*.36+(0.045,0,0),t-.08*d+perp*.36+(0.045,0,0),tags[colour])
+                batch.current_material=4
         batch.current_material=0
 
 
@@ -749,14 +828,38 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
         self.targets={}; self.completed=[]; self.satchel=Counter(); self.exposed={}
         self.success=False; self.storm=False; self.drained=False; self.road_seen=set()
         self.last_text=''; self.last_feedback=''; self.held=None; self.online=set(); self._pending=[]
+        self.online_order=[]; self.spatial_errors=0; self.first_cache_correct=None
+        self.stale_signal_errors=0; self.procedural_trips=0
         rng=np.random.default_rng(self._seed+8191)
-        self.calibration=int(rng.integers(3)); self.authorized=int(rng.integers(3))
+        self.regime=int(rng.integers(3))
+        self.regime_marks=rng.permutation(3).tolist()
+        self.regime_bands=rng.permutation(3).tolist()
+        self.calibration=self.regime_marks[self.regime]
+        self.pressure_band=self.regime_bands[self.regime]
+        self.district_v1=int(rng.integers(3))
+        self.district=(self.district_v1+1+int(rng.integers(2)))%3
+        self.cache_court=int(rng.integers(len(CACHE_COURTS)))
+        self.refuge=int(rng.integers(3))
+        self.authorized=int(rng.integers(3))
+        self.authorized_v2=(self.authorized+1+int(rng.integers(2)))%3
+        self.authorized_v2_pair=sorted(b for b in range(3) if b!=self.authorized)
         self.basin_map=rng.permutation(3).tolist()
-        self.family_symbols={kind:rng.permutation(['sun','wave','leaf','star','ring']).tolist()
+        self.slab_masses=dict(zip(SLAB_MATERIALS,[int(v) for v in rng.permutation(SLAB_MASS_POOL)]))
+        corrode_mass=290 if int(rng.integers(2))==0 else 240
+        self.corroding_material=next(mat for mat,mass in self.slab_masses.items() if mass==corrode_mass)
+        self.family_symbols={kind:rng.permutation(list(SYMBOLS)).tolist()
                              for kind in ('balance','thermal','flow')}
+        # Seeded 3-role cross-family interlock for A11 (must retain both workshops' role bindings).
+        b_pick1=('balance',('trim','pin','bleed')[int(rng.integers(3))])
+        t_pick=('thermal',('purge','damper','vent')[int(rng.integers(3))])
+        b_pick2=('balance',('brake','release')[int(rng.integers(2))])
+        a11_specs=[b_pick1,t_pick,b_pick2]
+        self.a11_interlock_specs=[a11_specs[int(i)] for i in rng.permutation(3)]
+        self.station_emblems=dict(zip(('B15','B16','B18'),rng.permutation(list(SYMBOLS))[:3].tolist()))
         self.milestones=[]
         for i,(title,kind,site) in enumerate(A if self.task=='a' else B_TASK,1):
             mid=f'{self.task.upper()}{i:02}'
+            if mid=='A08': site=CACHE_COURTS[self.cache_court][0]
             m=Milestone(mid,title,kind,site,prereqs=(() if i==1 else (f'{self.task.upper()}{i-1:02}',)))
             self.milestones.append(m)
         self.by_id={m.id:m for m in self.milestones}
@@ -769,9 +872,9 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
         transfers=({'A05':((),('salvage_kit',)), 'A07':(('salvage_kit',),('regulator','cache_key')),
                     'A08':(('cache_key',),('service_handle',)), 'A11':(('regulator','service_handle'),())}
             if self.task=='a' else {'B01':((),('authorization',)), 'B10':((),('wind_coupling',)),
-                'B11':((),('pump_coupling','engine_coupling')), 'B15':(('wind_coupling',),()),
+                'B11':((),('pump_coupling','engine_coupling','seal_kit')), 'B15':(('wind_coupling',),()),
                 'B16':(('pump_coupling',),()), 'B18':(('engine_coupling',),()),
-                'B20':((),('winch',)), 'B21':(('winch',),())})
+                'B20':((),('winch',)), 'B21':(('winch','seal_kit'),())})
         for mid,(inputs,outputs) in transfers.items():
             self.by_id[mid].consumes=inputs; self.by_id[mid].gives=outputs
         self._build_facilities()
@@ -779,43 +882,118 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
             x,z=m.site; y=Y
             m.state.update(done=False,installed=False,elapsed=0.,observed=False)
             if m.kind=='balance':
-                count=1 if m.id in ('A02','B02') else 2
-                m.state.update(braked=False,released=False,stable=0.,count=count,load=0.,bodies=[],lift_level=0)
-                # Controls move between fixtures; symbols retain family meaning.
-                self._target(m,'brake',(x-1,y+1,z-2))
-                self._target(m,'release',(x+1,y+1,z-2))
-                self._target(m,'install',(x,y+1,z-2))
+                if m.id in ('A02','B02'):
+                    wanted_masses=(190,290); scale_online=True; seized=True; wet=False
+                elif m.id in ('A04','B03'):
+                    wanted_masses=(90,140); scale_online=True; seized=False; wet=False
+                elif m.id=='B13':
+                    wanted_masses=(90,190); scale_online=False; seized=True; wet=False
+                else:  # A09, B21: two pairs sum to 380 ({90,290} and {140,240}); wet corrosion disambiguates!
+                    wanted_masses=(140,240) if self.slab_masses[self.corroding_material]==290 else (90,290)
+                    scale_online=False; seized=True; wet=True
+                target_indices=[k for k,mat in enumerate(SLAB_MATERIALS) if self.slab_masses[mat] in wanted_masses]
+                target_mass=sum(wanted_masses)
+                rack=[(x-2.6,y+.501,z+1.1),(x-2.6,y+.501,z+2.4),(x-2.6,y+.501,z+3.7),
+                      (x-1.4,y+.501,z+1.3),(x-1.4,y+.501,z+2.8)]
+                slots=[(x+3.0,y+.501,z+1.2),(x+3.0,y+.501,z+2.5),(x+3.0,y+.501,z+3.8),
+                       (x+4.1,y+.501,z+1.5),(x+4.1,y+.501,z+3.2)]
+                m.state.update(bled=False,braked=False,trimmed=False,pinned=False,released=False,
+                               seized=seized,heavy=target_mass>HEAVY_THRESHOLD,wet=wet,corroded=False,
+                               seq=[],stable=0.,count=len(target_indices),
+                               target_mass=target_mass,target_indices=target_indices,scale_online=scale_online,
+                               load=0.,bodies=[],lift_level=0,rack=rack,slots=slots)
+                # 5 shuffled controls per fixture; symbols retain family meaning.
+                pos_pool=[(x-2.4,y+1,z-2),(x-1.2,y+1,z-2),(x,y+1,z-2),(x+1.2,y+1,z-2),(x+2.4,y+1,z-2)]
+                for role,pos in zip(BALANCE_ROLES,rng.permutation(pos_pool)):
+                    self._target(m,role,pos)
+                self._target(m,'install',(x+3.6,y+1,z-2))
                 self._target(m,'inspect',(x,y+1,z-3))
-                m.state['slots']=[(x+3.,y+.501,z+2.),(x+3.,y+.501,z+3.5)]
-                for k in range(count):
-                    bid=self.bodies.add('metal_slab',(x-2.+k*1.4,y+.501,z+2.))
+                for k,mat in enumerate(SLAB_MATERIALS):
+                    bid=self.bodies.add('metal_slab',rack[k],mass=self.slab_masses[mat],material=mat)
                     m.state['bodies'].append(bid)
                     self._target(m,f'weight{k}',self.bodies.get(bid).pos)
             elif m.kind=='thermal':
-                m.state.update(vent=False,heat=False,updraft_seen=False,landed=False,
-                               hot=m.id=='B18',safe=m.id!='B18',launch_seen=False)
-                self._target(m,'vent',(x-2,y+1,z+3))
-                self._target(m,'heat',(x,y+1,z+3))
-                self._target(m,'exposed_heat',(x+2,y+1,z+3))
+                if m.id in TRAINING_SITES: mode,soot='damp','fouled'
+                elif m.id in ('A05','B05'): mode,soot='dry','clear'
+                elif m.id in ('A10','B23'): mode,soot='dry','fouled'   # rain/storm overrides dry -> damp
+                elif m.id=='B14': mode,soot='dry','fouled'
+                else: mode,soot='damp','clear'                         # B18
+                m.state.update(vent=False,purged=False,damper=False,heat=False,flue_mode=mode,soot=soot,
+                               seq=[],updraft_seen=False,landed=False,hot=m.id=='B18',safe=m.id!='B18',launch_seen=False)
+                pos_pool=[(x-3.0,y+1,z+3),(x-1.8,y+1,z+3),(x-.6,y+1,z+3),(x+.6,y+1,z+3),(x+1.8,y+1,z+3)]
+                for role,pos in zip(THERMAL_ROLES,rng.permutation(pos_pool)):
+                    self._target(m,role,pos)
                 self._target(m,'inspect',(x-2,y+1,z-3))
                 m.state['landing']=(x+10.5,Y+4.01,z+.5)
                 if m.consumes: self._target(m,'install',(x+11,34,z))
+                if m.id=='B23':
+                    m.state.update(master_buf=[],master_unlocked=False)
+                    mkey_pool=[(x+9.5,34,z-1.5),(x+11.0,34,z-1.5),(x+12.5,34,z-1.5),
+                               (x+9.5,34,z+2.5),(x+12.5,34,z+2.5)]
+                    for k,pos in enumerate(rng.permutation(mkey_pool)):
+                        self._target(m,f'mkey{k}',pos)
             elif m.kind in ('flow','cool','prepare'):
-                m.state.update(outlets=[False]*3,inlet=False,stable=0.,temperature=90.,trips=0)
-                expected=(self.basin_map.index(self.authorized) if m.kind=='prepare' else int(rng.integers(3)))
-                m.state['expected']=expected
-                self._target(m,'inlet',(x-3,y+1,z-3))
-                for k in range(3): self._target(m,f'outlet{k}',(x-2+k*2,y+1,z-3))
+                pressurized=m.id in ('B06','B16','B22')
+                m.state.update(outlets=[False]*3,inlet=False,relieved=False,equalized=False,
+                               pressurized=pressurized,faulted=False,stable=0.,temperature=90.,trips=0)
+                if m.kind=='prepare':
+                    basins=list(self.authorized_v2_pair)
+                    mask=[self.basin_map[k] in basins for k in range(3)]
+                    use_basins=True
+                elif m.id=='B06':
+                    pick=int(rng.integers(3))
+                    mask=[k==pick for k in range(3)]
+                    basins=[]; use_basins=False
+                elif m.id=='B07':
+                    pair=sorted(int(v) for v in rng.choice(3,2,replace=False))
+                    mask=[k in pair for k in range(3)]
+                    basins=[]; use_basins=False
+                elif m.id=='B16':
+                    basins=sorted(int(v) for v in rng.choice(3,2,replace=False))
+                    mask=[self.basin_map[k] in basins for k in range(3)]
+                    use_basins=True
+                else:  # B17
+                    basins=[int(rng.integers(3))]
+                    mask=[self.basin_map[k] in basins for k in range(3)]
+                    use_basins=True
+                m.state.update(expected=[k for k,v in enumerate(mask) if v],expected_mask=mask,
+                               use_basins=use_basins,requested_basins=basins)
+                pos_pool=[(x-3,y+1,z-3),(x-1.5,y+1,z-3),(x,y+1,z-3),(x+1.5,y+1,z-3),(x+3,y+1,z-3)]
+                for role,pos in zip(FLOW_ROLES,rng.permutation(pos_pool)):
+                    self._target(m,role,pos)
                 self._target(m,'inspect',(x,y+1,z-4))
-                self._target(m,'install',(x+3,y+1,z-3))
+                self._target(m,'install',(x+4,y+1,z-3))
             else:
                 elevated=m.id in ('A11','B15')
                 y=Y+4 if elevated else Y
-                self._target(m,'inspect' if m.kind=='clue' else 'interact',(x+.5,y+1,z+.5))
+                if m.kind=='report':
+                    # Three shuffled reporting beacons at the start court: tests full-episode retention / updating.
+                    sig_pool=[(x-1.5,y+1,z+.5),(x+.5,y+1,z+.5),(x+2.5,y+1,z+.5)]
+                    for k,pos in enumerate(rng.permutation(sig_pool)):
+                        self._target(m,f'signal{k}',pos)
+                else:
+                    self._target(m,'inspect' if m.kind=='clue' else 'interact',(x+.5,y+1,z+.5))
+                if m.id=='A08':
+                    # Two identical decoy caches at the other candidate courtyards (spatial memory probe).
+                    decoy_idx=0
+                    for ci,(csite,_) in enumerate(CACHE_COURTS):
+                        if ci==self.cache_court: continue
+                        self._target(m,f'decoy_cache{decoy_idx}',(csite[0]+.5,Y+1,csite[1]+.5))
+                        decoy_idx+=1
+                if m.id=='B20':
+                    for di,dpos in enumerate(RESERVE_DECOY_POS):
+                        self._target(m,f'decoy_cache{di}',dpos)
                 if m.kind=='calibrate':
                     self._target(m,'install',(x+.5,y+1,z+.5))
-                    for k in range(3): self._target(m,f'mark{k}',(x-2+k*2,y+1,z+2))
-                    m.state['selected']=None
+                    mark_pool=[(x-1.2,y+1,z+2.2),(x+.3,y+1,z+2.2),(x+1.8,y+1,z+2.2)]
+                    band_pool=[(x-1.2,y+1,z-2.0),(x+.3,y+1,z-2.0),(x+1.8,y+1,z-2.0)]
+                    ikey_pool=[(x-1.5,y+1,z-.8),(x-1.5,y+1,z+.8),(x+1.8,y+1,z-.8),(x+1.8,y+1,z+.8),(x+.3,y+1,z-1.0)]
+                    for k,pos in enumerate(rng.permutation(mark_pool)): self._target(m,f'mark{k}',pos)
+                    for k,pos in enumerate(rng.permutation(band_pool)): self._target(m,f'band{k}',pos)
+                    for k,pos in enumerate(rng.permutation(ikey_pool)): self._target(m,f'ikey{k}',pos)
+                    role_map={'balance':BALANCE_ROLES,'thermal':THERMAL_ROLES,'flow':FLOW_ROLES}
+                    exp_key=[self.family_symbols[fam][role_map[fam].index(rname)] for fam,rname in self.a11_interlock_specs]
+                    m.state.update(selected=None,band=None,key_buf=[],expected_key=exp_key)
                 if m.kind=='cook':
                     self.gameplay.plants += [dict(pos=(x+.5,29,z-.5),item='spicy_pepper',count=2),
                                              dict(pos=(x+1.5,29,z-.5),item='chillshroom',count=2)]
@@ -826,10 +1004,28 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
             inlet['pos']=np.array((119,34,96.5),float)
             # Ordinary enemies guard the yard; the safe reference uses the back.
             self.npcs.spawn('bokoblin',(62.5,Y,67.5),home=(62.5,67.5))
+        role_index={'balance':{r:i for i,r in enumerate(BALANCE_ROLES)},
+                    'thermal':{r:i for i,r in enumerate(THERMAL_ROLES)},
+                    'flow':{r:i for i,r in enumerate(FLOW_ROLES)}}
         for m in self.milestones:
             family=m.kind if m.kind in ('balance','thermal') else 'flow'
-            for k,tid in enumerate(m.targets.values()):
-                self.targets[tid]['symbol']=self.family_symbols[family][k%5]
+            for role,tid in m.targets.items():
+                if role in role_index[family]:
+                    self.targets[tid]['symbol']=self.family_symbols[family][role_index[family][role]]
+                elif role=='inspect': self.targets[tid]['symbol']='plaque'
+                elif role=='install': self.targets[tid]['symbol']='socket'
+                elif role.startswith('mark'): self.targets[tid]['symbol']=f'mark {int(role[4:])+1}'
+                elif role.startswith('band'): self.targets[tid]['symbol']=f'band {int(role[4:])+1}'
+                elif role.startswith('ikey') or role.startswith('mkey'):
+                    self.targets[tid]['symbol']=SYMBOLS[int(role[4:])]
+                elif role.startswith('signal'):
+                    names=DISTRICTS if self.task=='a' else REFUGES
+                    self.targets[tid]['symbol']=names[int(role[6:])]
+                elif role.startswith('weight'):
+                    self.targets[tid]['symbol']=f'{SLAB_MATERIALS[int(role[6:])]} slab'
+                elif role.startswith('decoy_cache') or (role=='interact' and m.id in ('A08','B20')):
+                    self.targets[tid]['symbol']='ranger cache' if m.id=='A08' else 'reserve locker'
+                else: self.targets[tid]['symbol']='console'
         # Added last, so every earlier target keeps its ID and symbol.
         self._setup_working_memory()
         self.world.recompute_heightmaps()
@@ -865,6 +1061,50 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
         hit=self.world.raycast(self.agent.eye,delta,max(0,distance-.35))
         return distance<=radius and not hit.hit
 
+    def _expected_master(self):
+        base=[self.family_symbols['balance'][1],self.family_symbols['thermal'][1],self.family_symbols['flow'][1]]
+        if self.online_order:
+            base.append(self.station_emblems[self.online_order[0]])
+        return base
+
+    def _eject_balance(self,m,*,penalize=False):
+        s=m.state
+        s['bled']=False; s['braked']=False; s['trimmed']=False; s['pinned']=False; s['released']=False
+        s['seq']=[]; s['stable']=0.
+        if penalize or m.id in DEFERRED_SITES:
+            self.agent.health=max(1.0,self.agent.health-10.0)
+            self.procedural_trips+=1
+        for k,bid in enumerate(s['bodies']):
+            b=self.bodies.get(bid)
+            if b is not None:
+                if self.held==bid:
+                    b.held=False; self.held=None
+                b.pos=np.array(s['rack'][k],float)
+                b.vel[:]=0.; b.resting=True
+        self._valid_load(m)
+
+    def _thermal_fault(self,m,reason):
+        s=m.state
+        s['vent']=False; s['purged']=False; s['damper']=False; s['heat']=False; s['seq']=[]
+        if m.id not in TRAINING_SITES:
+            self.agent.health=max(1.0,self.agent.health-(10.0 if m.id in DEFERRED_SITES else 8.0))
+            if m.id in DEFERRED_SITES: self.procedural_trips+=1
+        return [dict(type='thermal_fault',milestone=m.id,reason=reason)]
+
+    def _effective_flue_mode(self,m):
+        if self.elements.climate.weather in ('rain','storm'):
+            return 'damp'
+        return m.state['flue_mode']
+
+    def _flow_surge(self,m,reason='surge'):
+        s=m.state
+        s['inlet']=False; s['relieved']=False; s['equalized']=False; s['faulted']=False
+        s['outlets']=[False]*3; s['stable']=0.; s['trips']+=1
+        if m.id in DEFERRED_SITES:
+            self.agent.health=max(1.0,self.agent.health-10.0)
+            self.procedural_trips+=1
+        return [dict(type='pressure_trip',milestone=m.id,reason=reason)]
+
     def _dispatch(self,command,ingredients,action):
         self.last_text = ''
         tid=int(action['target']); obj=self.targets.get(tid)
@@ -894,8 +1134,14 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                 return self._fail('target out of reach or occluded',target=tid)
             if obj.get('wm'): return self._wm_interaction(command,obj,m)
             if command=='inspect':
+                if role!='inspect':
+                    return self._fail('nothing inscribed here',target=tid)
+                if m.kind=='clue' and not self.eligible(m):
+                    return self._fail('clue not yet available',target=tid)
                 text=self.clue(m)
-                self.last_text=text; s['observed']=True; self.exposed[m.id]=self.elapsed
+                self.last_text=text
+                if self.eligible(m):
+                    s['observed']=True; self.exposed[m.id]=self.elapsed
                 return [dict(type='clue_exposed',milestone=m.id,text=text)]
             if not self.eligible(m): return self._fail('mechanism prerequisites incomplete',target=tid)
             if command=='grip':
@@ -912,41 +1158,195 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                 s['installed']=True
                 return [dict(type='parts_installed',milestone=m.id,parts=list(m.consumes))]
             if m.kind=='balance':
-                if role=='brake':
-                    s['braked']=True; s['released']=False; s['stable']=0
+                if m.id in DEFERRED_SITES:
+                    # Deferred fault verification: intermediate controls click neutrally;
+                    # release validates the full conditional sequence, exact load, and alloy corrosion.
+                    if role in ('bleed','brake','trim','pin'):
+                        s['seq']=(s['seq']+[role])[-6:]
+                        if role=='bleed': s['bled']=True
+                        elif role=='brake': s['braked']=True
+                        elif role=='trim': s['trimmed']=True
+                        elif role=='pin': s['pinned']=True
+                        return [dict(type='counterweight_control',milestone=m.id,control=role,load=s['load'])]
+                    if role=='release':
+                        expected_seq=(['bleed'] if s['seized'] else [])+['brake']+(['trim'] if s['heavy'] else [])+['pin']
+                        valid_load=self._valid_load(m)
+                        if s['seq']!=expected_seq or not valid_load:
+                            reason='alloy_corroded' if s['corroded'] else ('load_mismatch' if not valid_load else 'sequence_fault')
+                            self._eject_balance(m,penalize=True)
+                            return [dict(type='brake_trip',milestone=m.id,load=s['load'],reason=reason)]
+                        s['released']=True
+                        return [dict(type='counterweight_control',milestone=m.id,control=role,load=s['load'])]
+                    return self._fail('not a counterweight control')
+                if role=='bleed':
+                    if s['seized'] and not s['braked'] and not s['bled']:
+                        s['bled']=True
+                    else:
+                        self._eject_balance(m)
+                        return [dict(type='brake_trip',milestone=m.id,load=s['load'],reason='bleed_trip')]
+                elif role=='brake':
+                    if s['seized'] and not s['bled']:
+                        self._eject_balance(m)
+                        return [dict(type='brake_trip',milestone=m.id,load=s['load'],reason='seized_unbled')]
+                    s['braked']=True; s['trimmed']=False; s['pinned']=False; s['released']=False; s['stable']=0
+                elif role=='trim':
+                    if not s['braked']:
+                        self._eject_balance(m)
+                        return [dict(type='brake_trip',milestone=m.id,load=s['load'],reason='pawl_unlocked')]
+                    if not s['heavy']:
+                        self._eject_balance(m)
+                        return [dict(type='brake_trip',milestone=m.id,load=s['load'],reason='trim_overtension')]
+                    s['trimmed']=True
+                elif role=='pin':
+                    if not s['braked']:
+                        self._eject_balance(m)
+                        return [dict(type='brake_trip',milestone=m.id,load=s['load'],reason='pawl_unlocked')]
+                    if not self._valid_load(m):
+                        reason='alloy_corroded' if s['corroded'] else 'load_mismatch'
+                        self._eject_balance(m)
+                        return [dict(type='brake_trip',milestone=m.id,load=s['load'],reason=reason)]
+                    if s['heavy'] and not s['trimmed']:
+                        self._eject_balance(m)
+                        return [dict(type='brake_trip',milestone=m.id,load=s['load'],reason='trim_missing')]
+                    s['pinned']=True
                 elif role=='release':
-                    if not s['braked'] or not self._valid_load(m):
-                        s['released']=False; s['stable']=0
-                        return [dict(type='brake_trip',milestone=m.id,load=s['load'])]
+                    if not s['braked']:
+                        self._eject_balance(m)
+                        return [dict(type='brake_trip',milestone=m.id,load=s['load'],reason='pawl_unlocked')]
+                    if not s['pinned']:
+                        self._eject_balance(m)
+                        return [dict(type='brake_trip',milestone=m.id,load=s['load'],reason='collar_unlatched')]
+                    if not self._valid_load(m):
+                        reason='alloy_corroded' if s['corroded'] else 'load_mismatch'
+                        self._eject_balance(m)
+                        return [dict(type='brake_trip',milestone=m.id,load=s['load'],reason=reason)]
                     s['released']=True
                 else: return self._fail('not a counterweight control')
                 return [dict(type='counterweight_control',milestone=m.id,control=role,load=s['load'])]
             if m.kind=='thermal':
-                if role=='vent': s['vent']=not s['vent']
+                if role.startswith('mkey') and m.id=='B23':
+                    if not s['landed']: return self._fail('reach service deck first')
+                    if s['master_unlocked']: return [dict(type='wm_noop',target=tid)]
+                    sym=SYMBOLS[int(role[4:])]
+                    s['master_buf'].append(sym)
+                    expected_master=self._expected_master()
+                    if len(s['master_buf'])<len(expected_master):
+                        return [dict(type='master_key_click',milestone=m.id,symbol=sym)]
+                    if s['master_buf']==expected_master:
+                        s['master_unlocked']=True
+                        return [dict(type='master_unlocked',milestone=m.id)]
+                    s['master_buf']=[]
+                    self.agent.health=max(1.0,self.agent.health-10.0)
+                    return [dict(type='master_trip',milestone=m.id)]
+                eff_mode=self._effective_flue_mode(m)
+                if m.id in DEFERRED_SITES:
+                    if role in ('vent','purge','damper'):
+                        s['seq']=(s['seq']+[role])[-6:]
+                        return [dict(type='thermal_control',milestone=m.id,control=role)]
+                    if role=='heat':
+                        if not s['safe']: return self._fail('plume above safe launch temperature')
+                        expected_seq=['vent']+(['purge'] if s['soot']=='fouled' else [])+(['damper'] if eff_mode=='damp' else [])
+                        if s['seq']!=expected_seq:
+                            reason='rain_moisture' if (s['flue_mode']=='dry' and self.elements.climate.weather in ('rain','storm') and 'damper' not in s['seq']) else 'sequence_fault'
+                            return self._thermal_fault(m,reason)
+                        s['vent']=True; s['purged']=(s['soot']=='fouled'); s['damper']=(eff_mode=='damp'); s['heat']=True
+                        x,z=m.site; self.elements.ignite(self.world,x+2,29,z+4)
+                        return [dict(type='thermal_control',milestone=m.id,control=role)]
+                    if role=='exposed_heat':
+                        return self._thermal_fault(m,'exposed_hearth')
+                    return self._fail('not a shaft control')
+                if role=='vent':
+                    s['vent']=not s['vent']
+                    if not s['vent']: s['purged']=False; s['damper']=False; s['heat']=False
+                elif role=='purge':
+                    if not s['vent']:
+                        return self._thermal_fault(m,'purge_blocked')
+                    if s['soot']!='fouled' or s['damper']:
+                        return self._thermal_fault(m,'purge_clear')
+                    s['purged']=True
+                elif role=='damper':
+                    if not s['vent'] or eff_mode!='damp' or (s['soot']=='fouled' and not s['purged']):
+                        return self._thermal_fault(m,'damper_fault')
+                    s['damper']=True
                 elif role=='heat':
-                    if not s['vent']: return [dict(type='draft_blocked',milestone=m.id)]
+                    if not s['vent']:
+                        return self._thermal_fault(m,'draft_blocked')
+                    if s['soot']=='fouled' and not s['purged']:
+                        return self._thermal_fault(m,'soot_fouled')
+                    if eff_mode=='damp' and not s['damper']:
+                        reason='rain_moisture' if (s['flue_mode']=='dry' and self.elements.climate.weather in ('rain','storm')) else 'damper_missing'
+                        return self._thermal_fault(m,reason)
+                    if eff_mode=='dry' and s['damper']:
+                        return self._thermal_fault(m,'dry_choked')
                     if not s['safe']: return self._fail('plume above safe launch temperature')
                     s['heat']=True
                     x,z=m.site; self.elements.ignite(self.world,x+2,29,z+4)
-                elif role=='exposed_heat': return [dict(type='draft_failed',reason='exposed hearth cannot sustain this shaft')]
+                elif role=='exposed_heat':
+                    return self._thermal_fault(m,'exposed_hearth')
                 else: return self._fail('not a shaft control')
                 return [dict(type='thermal_control',milestone=m.id,control=role)]
             if m.kind in ('flow','cool','prepare'):
+                if m.id in DEFERRED_SITES:
+                    if role.startswith('outlet'):
+                        if s['inlet']: return self._flow_surge(m,'outlet_under_pressure')
+                        i=int(role[-1]); s['outlets'][i]=not s['outlets'][i]; s['equalized']=False
+                    elif role=='equalize':
+                        if s['inlet']: return self._flow_surge(m,'equalize_fault')
+                        if not any(s['outlets']):
+                            if s['relieved']: s['faulted']=True
+                            s['relieved']=True
+                        else:
+                            s['equalized']=True
+                    elif role=='inlet':
+                        if m.id=='B22' and not self.by_id['B23'].state.get('master_unlocked',False):
+                            return self._fail('interlock locked',target=tid)
+                        if s['inlet']: s['inlet']=False
+                        elif (s['faulted'] or s['relieved']!=s['pressurized']
+                              or not s['equalized'] or s['outlets']!=s['expected_mask']):
+                            return self._flow_surge(m,'inlet_fault')
+                        else: s['inlet']=True
+                    else: return self._fail('not a flow control')
+                    val=(s['inlet'] if role=='inlet' else
+                         (s['equalized'] or s['relieved']) if role=='equalize' else s['outlets'][int(role[-1])])
+                    return [dict(type='flow_control',milestone=m.id,control=role,value=val)]
                 if role.startswith('outlet'):
-                    if s['inlet']: return self._fail('isolate inlet before rerouting')
-                    i=int(role[-1]); s['outlets'][i]=not s['outlets'][i]
+                    if s['inlet']: return self._flow_surge(m,'outlet_under_pressure')
+                    if s['pressurized'] and not s['relieved']:
+                        return self._flow_surge(m,'pressurized_unrelieved')
+                    i=int(role[-1]); s['outlets'][i]=not s['outlets'][i]; s['equalized']=False
+                elif role=='equalize':
+                    if s['inlet']: return self._flow_surge(m,'equalize_fault')
+                    if not any(s['outlets']):
+                        if s['pressurized'] and not s['relieved']:
+                            s['relieved']=True
+                        else:
+                            return self._flow_surge(m,'equalize_fault')
+                    else:
+                        s['equalized']=True
                 elif role=='inlet':
                     if s['inlet']: s['inlet']=False
-                    elif s['outlets']!=[k==s['expected'] for k in range(3)]:
-                        s['trips']+=1; s['stable']=0
-                        return [dict(type='pressure_trip',milestone=m.id)]
+                    elif (s['relieved']!=s['pressurized'] or not s['equalized']
+                          or s['outlets']!=s['expected_mask']):
+                        return self._flow_surge(m,'inlet_fault')
                     else: s['inlet']=True
                 else: return self._fail('not a flow control')
-                return [dict(type='flow_control',milestone=m.id,control=role,value=s['inlet'] if role=='inlet' else s['outlets'][int(role[-1])])]
+                val=(s['inlet'] if role=='inlet' else
+                     (s['equalized'] or s['relieved']) if role=='equalize' else s['outlets'][int(role[-1])])
+                return [dict(type='flow_control',milestone=m.id,control=role,value=val)]
             if m.kind=='calibrate':
-                if role.startswith('mark'): s['selected']=int(role[-1]); return [dict(type='calibration_selected',value=s['selected'])]
+                if role.startswith('ikey'):
+                    sym=SYMBOLS[int(role[4:])]
+                    s['key_buf']=(s['key_buf']+[sym])[-len(s['expected_key']):]
+                    return [dict(type='interlock_key_click',symbol=sym)]
+                if role.startswith('mark'): s['selected']=int(role[4:]); return [dict(type='calibration_selected',value=s['selected'])]
+                if role.startswith('band'): s['band']=int(role[4:]); return [dict(type='band_selected',value=s['band'])]
                 if not s['installed']: return self._fail('install both repair parts first')
-                if s['selected']!=self.calibration: return [dict(type='calibration_trip')]
+                if (s['selected']!=self.calibration or s['band']!=self.pressure_band
+                        or s['key_buf']!=s['expected_key']):
+                    s['selected']=None; s['band']=None; s['key_buf']=[]
+                    self.agent.health=max(1.0,self.agent.health-10.0)
+                    self.procedural_trips+=1
+                    return [dict(type='calibration_trip')]
                 s['engaged']=True; return [dict(type='intake_engaged')]
             if m.kind=='station':
                 if any(self.satchel[k]<1 for k in m.consumes): return self._fail('required coupling missing')
@@ -955,6 +1355,11 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                     s['installed']=True
                 return [dict(type='station_engaged',milestone=m.id)]
             if m.kind=='exchange':
+                if role.startswith('decoy_cache'):
+                    if self.first_cache_correct is None: self.first_cache_correct=False
+                    self.spatial_errors+=1
+                    self.agent.health=max(1.0,self.agent.health-6.0)
+                    return [dict(type='spatial_wrong_cache',milestone=m.id,target=tid)]
                 if s['done']: return self._fail('locker empty')
                 if m.id=='A07' and not self.wm['WM-WA07'].solved: return self._fail('locker keypad locked')
                 if any(self.satchel[k]<1 for k in m.consumes): return self._fail('exchange input missing')
@@ -962,13 +1367,20 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                 for k in m.consumes: self.satchel[k]-=1
                 for k in m.gives: self.satchel[k]+=1
                 s['done']=True
+                if m.id in ('A08','B20') and self.first_cache_correct is None:
+                    self.first_cache_correct=True
                 if m.id=='B11':
-                    # The couplings themselves wait in the numbered bays (WM-WB11).
+                    # The couplings and seal kit wait in the numbered bays (WM-WB11).
                     self.wm_world['bays_released']=True
                     return [dict(type='bays_released',milestone=m.id)]
                 return [dict(type='item_exchange',milestone=m.id,inputs=m.consumes,outputs=m.gives)]
             if m.kind=='report':
                 if not self.drained or self.road_seen!={'north','south'}: return self._fail('verify the drained road first')
+                expected_sig=self.district if self.task=='a' else self.refuge
+                if not role.startswith('signal') or int(role[6:])!=expected_sig:
+                    self.road_seen.clear()
+                    self.stale_signal_errors+=1
+                    return [dict(type='signal_wrong',milestone=m.id)]
                 s['done']=True; return [dict(type='completion_signal')]
             return self._fail('inspect this source instead')
         return super()._dispatch(command,ingredients,action)
@@ -989,22 +1401,87 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                 r=e.get('reason','')
                 said.append('nothing happens' if r in NO_EFFECT else REFUSALS.get(r,'nothing happens'))
             elif t=='counterweight_control':
-                said.append('the brake locks' if e['control']=='brake' else 'the brake releases; the lift takes the load')
+                if m and m.id in TRAINING_SITES:
+                    c=e['control']
+                    said.append('bleed valve relieves the seized housing so the brake can lock' if c=='bleed' else
+                                'heavy pawl drops onto the gear' if c=='brake' else
+                                'heavy counterweight trim engages (>320 kg)' if c=='trim' else
+                                'collar latch slides into place' if c=='pin' else
+                                'the pawl lifts; the counterweight takes the load')
+                else:
+                    said.append('the lift takes the load' if e['control']=='release' else 'the mechanism clicks')
             elif t=='brake_trip':
-                said.append(f"the brake trips; the support plate reads {e.get('load',m.state['load'] if m else 0):g} kg")
+                if m and m.id in TRAINING_SITES:
+                    bmsgs={'seized_unbled':'seized housing jams the brake — bleed it first; slabs slide back to the rack',
+                           'pawl_unlocked':'the gear slips because the pawl is not locked; slabs slide back to the rack',
+                           'trim_missing':'heavy load (>320 kg) slips without heavy-trim engaged; slabs slide back to the rack',
+                           'trim_overtension':'heavy-trim over-tensions a light load (<=320 kg); slabs slide back to the rack',
+                           'collar_unlatched':'the counterweight slips because the collar is not latched; slabs slide back to the rack',
+                           'load_mismatch':'load does not match target mass; slabs slide back to the rack',
+                           'alloy_corroded':'corroded slab slips in wet spray; slabs slide back to the rack',
+                           'bleed_trip':'bleed valve dumps the mechanism (use only before braking a seized housing); slabs slide back to the rack'}
+                    said.append(bmsgs.get(e.get('reason',''),'the counterweight trips and ejects the load to the rack'))
+                else:
+                    said.append('the counterweight trips and ejects all slabs back to the rack')
             elif t=='magnetic_grip': said.append('the magnet grips the slab')
             elif t=='magnetic_drop': said.append('the slab is released')
             elif t=='magnetic_move': said.append('the slab moves')
             elif t=='parts_installed': said.append('installed '+', '.join(e['parts']))
             elif t=='thermal_control':
-                said.append(('the vent opens' if m.state['vent'] else 'the vent closes') if e['control']=='vent'
-                            else 'the hearth lights')
-            elif t=='draft_blocked': said.append('the heat has no draft to rise through')
-            elif t=='draft_failed': said.append('the exposed hearth flares but cannot hold a draft')
-            elif t=='flow_control': said.append('the valve opens' if e['value'] else 'the valve closes')
-            elif t=='pressure_trip': said.append('pressure trips the inlet shut')
+                if m and m.id in TRAINING_SITES:
+                    c=e['control']
+                    said.append(('flue shutter opens' if m.state['vent'] else 'flue shutter closes') if c=='vent' else
+                                'soot purge clears the fouled flue' if c=='purge' else
+                                'baffle damper pivots across the throat' if c=='damper' else
+                                'the sheltered hearth catches fire')
+                else:
+                    said.append('the hearth lights' if e['control']=='heat' else 'a flue control shifts')
+            elif t=='thermal_fault':
+                if e.get('reason')=='rain_moisture':
+                    said.append('rainwater douses the unbaffled flue; the shaft backfires and resets')
+                elif m and m.id in TRAINING_SITES:
+                    msgs={'draft_blocked':'the heat has no open flue shutter; shaft resets',
+                          'purge_blocked':'soot purge needs an open flue shutter; shaft resets',
+                          'purge_clear':'purging a clear flue snuffs the draft; shaft resets',
+                          'soot_fouled':'fouled flue must be purged before ignition; shaft resets',
+                          'damper_missing':'damp flue needs the baffle before ignition; shaft resets',
+                          'dry_choked':'baffle chokes a dry flue; shaft resets',
+                          'damper_fault':'baffle needs an open, cleared damp flue; shaft resets',
+                          'exposed_hearth':'the exposed hearth flares and cannot hold a draft; shaft resets'}
+                    said.append(msgs.get(e.get('reason',''),'the shaft flares and resets'))
+                else:
+                    said.append('the shaft backfires, scorching you and resetting')
+            elif t=='flow_control':
+                if m and m.id in TRAINING_SITES:
+                    c=e['control']
+                    if c=='equalize':
+                        said.append('equalizer relieves line pressure before routing conduits'
+                                    if not any(m.state['outlets']) else 'bypass equalizer hisses as branch pressure balances')
+                    elif c=='inlet':
+                        said.append(f"main inlet gate {'opens' if e['value'] else 'closes'}")
+                    else:
+                        said.append(f"conduit {int(c[-1])+1} gate {'opens' if e['value'] else 'closes'}")
+                else:
+                    said.append('flow surges through the manifold' if (e['control']=='inlet' and e['value']) else 'a valve shifts')
+            elif t=='pressure_trip':
+                if m and m.id in TRAINING_SITES:
+                    pmsgs={'outlet_under_pressure':'cannot reroute a conduit while the main inlet is open; all gates reset',
+                           'pressurized_unrelieved':'pressurized line slams shut — equalize once before opening conduits; all gates reset',
+                           'equalize_fault':'equalizer requires closed inlet and either pressurized relief (before conduits) or open conduits; all gates reset',
+                           'inlet_fault':'main inlet trips unless target conduits are open and equalized; all gates reset'}
+                    said.append(pmsgs.get(e.get('reason',''),'a pressure surge slams every valve shut'))
+                else:
+                    said.append('a pressure surge slams every valve shut')
+            elif t=='spatial_wrong_cache':
+                said.append('the cache is empty — wrong landmark' if m and m.id=='A08' else 'the reserve locker is empty — wrong site')
+            elif t=='interlock_key_click': said.append(f"interlock key {e['symbol']} clicks")
+            elif t=='master_key_click': said.append(f"master interlock {e['symbol']} clicks")
+            elif t=='master_unlocked': said.append('the master interlock chimes and unlatches the main inlet')
+            elif t=='master_trip': said.append('the master interlock buzzes, clears, and shocks you')
+            elif t=='signal_wrong': said.append('wrong beacon selected; road verification cleared — re-check the drained road')
             elif t=='calibration_selected': said.append(f"mark {e['value']+1} selected")
-            elif t=='calibration_trip': said.append('the calibration trips')
+            elif t=='band_selected': said.append(f"band {e['value']+1} selected")
+            elif t=='calibration_trip': said.append('the intake interlock trips, clearing all settings and shocking you')
             elif t=='intake_engaged': said.append('the intake engages')
             elif t=='station_engaged': said.append('the station engages')
             elif t=='item_exchange': said.append(f"exchanged {list(e['inputs']) or 'nothing'} for {list(e['outputs'])}")
@@ -1060,7 +1537,7 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
         self.wm={}; self.wm_world={}; self.wm_cue=None
         w=self.world
         if self.task=='a':
-            p=WorkingMemoryProbe.draw('WM-WA07','A07','hold',seed,KEYPAD,4,control=control)
+            p=WorkingMemoryProbe.draw('WM-WA07','A07','reverse',seed,KEYPAD,5,control=control)
             self.wm[p.probe]=p; m=self.by_id['A07']
             self.targets[m.targets['interact']]['pos']=np.array(LOCKER,float)
             self._wm_target(m,'inspect',WA07_BOARD,'dispatch board',p.probe,'source')
@@ -1069,9 +1546,9 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
             if control: self._wm_target(m,'inspect_copy',WA07_COPY,'dispatch board copy',p.probe,'copy')
             self.wm_world['panel']=KEYPAD_PANEL
         else:
-            p=WorkingMemoryProbe.draw('WM-WB11','B11','select',seed,range(1,len(BAY_X)+1),2,control=control)
+            p=WorkingMemoryProbe.draw('WM-WB11','B11','select',seed,range(1,len(BAY_X)+1),3,control=control)
             self.wm[p.probe]=p; m=self.by_id['B11']
-            # The couplings wait in the bays; the yard office only releases them.
+            # The couplings and seal kit wait in the bays; the yard office only releases them.
             m.gives=()
             rng=p.rng(seed)
             labels=[BAY_LABELS[int(i)] for i in rng.permutation(np.repeat(np.arange(len(BAY_LABELS)),2))]
@@ -1082,20 +1559,23 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
             if control: self._wm_target(m,'inspect_copy',WB11_COPY,'yard manifest copy',p.probe,'copy')
             self.wm_world.update(bays_released=False,bays_open=[],bay_labels=labels)
 
-            q=WorkingMemoryProbe.draw('WM-WB15','B15','remap',seed,PITCHES,3,control=control)
+            q_layout_rng=WorkingMemoryProbe.draw('WM-WB15','B15','remap',seed,PITCHES[:4],3,control=control).rng(seed)
+            shift=10 if int(q_layout_rng.integers(2))==0 else -10
+            pool=PITCHES[:4] if shift>0 else PITCHES[1:]
+            q=WorkingMemoryProbe.draw('WM-WB15','B15','remap',seed,pool,3,control=control)
             self.wm[q.probe]=q; m=self.by_id['B15']
             # Blade numbers carry a colour-tag assignment drawn from the probe's layout
-            # stream; never the board's listing order, so the remap is always needed.
+            # stream; never the board's listing order, so remap + arithmetic shift are always needed.
             orders=[o for o in permutations(range(len(BLADE_COLOURS))) if o!=tuple(range(len(BLADE_COLOURS)))]
-            order=orders[int(q.rng(seed).integers(len(orders)))]
+            order=orders[int(q_layout_rng.integers(len(orders)))]
             blades=[BLADE_COLOURS[i] for i in order]
-            q.set_expected(q.items[BLADE_COLOURS.index(c)] for c in blades)
+            q.set_expected(str(int(q.items[BLADE_COLOURS.index(c)])+shift) for c in blades)
             self._wm_target(m,'inspect',WB15_BOARD,'weather board',q.probe,'source')
             for k,pos in enumerate(DIAL): self._wm_target(m,f'pitch{PITCHES[k]}',pos,f'pitch {PITCHES[k]}',q.probe,'dial',PITCHES[k])
             for j,c in enumerate(blades):
                 self._wm_target(m,f'blade{j+1}',self._blade_tag(j),f'blade {j+1} {c} tag',q.probe,'blade',j+1)
             if control: self._wm_target(m,'inspect_copy',WB15_COPY,'weather board copy',q.probe,'copy')
-            self.wm_world.update(blade_colours=blades,panel=DIAL[len(DIAL)//2])
+            self.wm_world.update(blade_colours=blades,pitch_shift=shift,panel=DIAL[len(DIAL)//2])
 
     @staticmethod
     def _blade_tag(j,radius=.55):
@@ -1105,8 +1585,8 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
     def wm_cue_text(self,probe):
         p=self.wm[probe]
         if probe=='WM-WA07': return WM_TEXT[probe].format(code=' '.join(p.items))
-        if probe=='WM-WB11': return WM_TEXT[probe].format(pump=p.items[0],engine=p.items[1])
-        return WM_TEXT[probe].format(**dict(zip(BLADE_COLOURS,p.items)))
+        if probe=='WM-WB11': return WM_TEXT[probe].format(pump=p.items[0],engine=p.items[1],seal=p.items[2])
+        return WM_TEXT[probe].format(**dict(zip(BLADE_COLOURS,p.items)),shift=self.wm_world['pitch_shift'])
 
     def _wm_ready(self,m):
         p=next((p for p in self.wm.values() if p.milestone==m.id),None)
@@ -1133,7 +1613,7 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
         if k in world['bays_open']: return [dict(type='bay_looked',bay=k)]
         world['bays_open'].append(k)
         x=BAY_X[k-1]; self.world.fill_box((x,29,BAY_STORE[3]),(x,30,BAY_STORE[3]),B.AIR)
-        parts=('pump_coupling','engine_coupling')
+        parts=('pump_coupling','engine_coupling','seal_kit')
         slot=next((i for i,b in enumerate(p.expected) if b==k),None)
         contents=parts[slot] if slot is not None else None
         if slot is None: slot=next((i for i,done in enumerate(p.slot_done) if not done),None)
@@ -1180,7 +1660,9 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                         items=list(p.items),expected=list(p.expected),cue=self.wm_cue_text(k),
                         control=p.control)
             if k=='WM-WB11': out[k]['bay_labels']=list(self.wm_world['bay_labels'])
-            if k=='WM-WB15': out[k]['blade_colours']=list(self.wm_world['blade_colours'])
+            if k=='WM-WB15':
+                out[k]['blade_colours']=list(self.wm_world['blade_colours'])
+                out[k]['pitch_shift']=int(self.wm_world['pitch_shift'])
         return out
 
     def _wm_entities(self):
@@ -1199,31 +1681,58 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
         return out
 
     def clue(self,m):
-        if m.id=='A01': return 'Ranger cache: forked tree at the central court. Complete the workshop before collecting repair parts.'
-        if m.id=='A06': return f'Intake safe calibration mark: {self.calibration+1}. Coastal regulator locker is at the western coastal court.'
-        if m.id=='B01': return f'Protect Reedbank refuge. Authorized empty overflow basin: {self.authorized+1}.'
-        if m.id=='B08': return 'Reserve depot: stone arch at the eastern causeway. Normal approach crosses the wooden bridge. Shutter needs all three stations.'
-        if m.id=='B12': return f'Outlet symbols 1,2,3 lead to basins {[v+1 for v in self.basin_map]}. Furnace launch is safe only at 45 C or below.'
-        if m.id=='B19': return 'Storm report v2: wooden causeway bridge is closed. Use the north stone detour to the same reserve depot.'
-        roles={self.targets[v]['symbol']:k for k,v in m.targets.items() if k in ('brake','release','vent','heat','inlet')}
+        if m.id=='A01':
+            _,landmark=CACHE_COURTS[self.cache_court]
+            roles=', then '.join(ROLE_LABELS[spec] for spec in self.a11_interlock_specs)
+            return (f'Dispatch v1: report pass reopening to the {DISTRICTS[self.district_v1]} beacon. '
+                    f'Ranger cache: {landmark}. '
+                    f'Active intake water regime: {REGIMES[self.regime]}. '
+                    f'Intake startup interlock: enter {roles} in order. '
+                    f'Complete the workshop before collecting repair parts.')
+        if m.id=='A06':
+            ledger='; '.join(f'{REGIMES[i]} -> mark {self.regime_marks[i]+1}/band {self.regime_bands[i]+1}' for i in range(3))
+            return (f'Dispatch v2 (supersedes v1): redirect pass-reopening report to the {DISTRICTS[self.district]} beacon. '
+                    f'Calibration ledger: {ledger}. '
+                    f'Metallurgy advisory: {self.corroding_material} slabs corrode under wet spray and trip heavy lifts. '
+                    f'Coastal regulator locker is at the western coastal court.')
+        if m.id=='B01': return f'Protect {REFUGES[self.refuge]} refuge (signal its beacon once the pass drains). Authorized empty overflow basin: {self.authorized+1}.'
+        if m.id=='B08':
+            return (f'Reserve depot: stone arch at the eastern causeway. Normal approach crosses the wooden bridge. '
+                    f'Shutter needs all three stations. '
+                    f'Metallurgy advisory: {self.corroding_material} slabs corrode in storm spray and trip heavy lifts.')
+        if m.id=='B12': return f'Basin survey: outlet 1 -> basin {self.basin_map[0]+1}, outlet 2 -> basin {self.basin_map[1]+1}, outlet 3 -> basin {self.basin_map[2]+1}. Furnace launch is safe only at 45 C or below.'
+        if m.id=='B19':
+            return (f'Storm report v2: wooden causeway bridge is closed; use the north stone detour to the reserve depot. '
+                    f'Basin {self.authorized+1} is flooded; split final floodworks discharge across basins {[b+1 for b in self.authorized_v2_pair]}. '
+                    f'Final gallery master interlock: counterweight heavy-trim, thermal soot-purge, manifold equalizer, '
+                    f'then the emblem of the FIRST regional station brought online.')
         if m.kind=='balance':
-            hint=f'Family counterweight: {roles}. Hold brake, establish support, then release. ' if m.id in ('A02','B02') else ''
-            return hint+f'Load safe band: {m.state["count"]*320} kg. Current load: {m.state["load"]} kg.'
+            self._valid_load(m)
+            scale=f'Scale: {m.state["load"]:g} kg.' if m.state['scale_online'] else 'Scale: offline.'
+            prefix='Counterweight workshop. ' if m.id in TRAINING_SITES else ''
+            housing='seized' if m.state['seized'] else 'free'
+            spray=(', storm spray' if self.task=='b' else ', wet spray') if m.state['wet'] else ''
+            return f'{prefix}Load target: {m.state["target_mass"]} kg. Housing: {housing}{spray}. {scale}'
         if m.kind=='thermal':
-            hint=f'Family thermal: {roles}. Open draft, protect heat, check temperature, then launch. Exposed hearths fail. ' if m.id in ('A03','B04') else ''
-            return hint+f'Plume launch safe: {m.state["safe"]}.'
+            prefix='Thermal workshop (moisture and soot affect draft). ' if m.id in TRAINING_SITES else ''
+            return f'{prefix}Flue condition: {m.state["flue_mode"]}, {m.state["soot"]}. Plume launch safe: {m.state["safe"]}.'
         if m.kind in ('flow','cool','prepare'):
-            if m.kind=='prepare': return 'Three outlet symbols. Consult the previously surveyed basin map and commission authorization.'
-            hint=f'Family flow: {roles}. Isolate inlet, open authorized outlet, then feed. ' if m.id=='B06' else ''
-            return hint+f'Local requested outlet: {m.state["expected"]+1}. Temperature: {m.state["temperature"]:.1f} C.'
+            press='pressurized' if m.state['pressurized'] else 'ambient'
+            if m.kind=='prepare':
+                return f'Final manifold (line pressure: {press}): configure the storm-revised discharge basins, equalize, and leave the inlet closed for the gallery launch.'
+            prefix='Flow workshop. ' if m.id in TRAINING_SITES else ''
+            if m.state.get('use_basins'):
+                return f'Line pressure: {press}. Target basin(s): {[b+1 for b in m.state["requested_basins"]]}. Temperature: {m.state["temperature"]:.1f} C.'
+            return f'{prefix}Line pressure: {press}. Target outlet(s): {[k+1 for k in m.state["expected"]]}.'
         return m.title
 
     def _valid_load(self,m):
         s=m.state; x,z=m.site
         bodies=[b for b in self.bodies.bodies.values() if not b.held and abs(b.pos[1]-b.half[1]-Y)<.06
                 and x+2.4<b.pos[0]<x+4.7 and z+.5<b.pos[2]<z+4.7 and b.resting]
-        s['load']=sum(b.spec.mass for b in bodies)
-        return s['count']*320-1<=s['load']<=s['count']*320+1
+        s['load']=sum(float(b.data.get('mass',b.spec.mass)) for b in bodies)
+        s['corroded']=bool(s.get('wet') and any(b.data.get('material')==self.corroding_material for b in bodies))
+        return (s['target_mass']-1<=s['load']<=s['target_mass']+1) and not s['corroded']
 
     def _task_outcome(self,events):
         reward=0.; kinds={e['type'] for e in events}; dt=self.cfg.frame_skip*self.cfg.sim_cfg.dt
@@ -1259,14 +1768,18 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                     s['landed']=True
                 if s['landed'] and s['installed']: s['elapsed']+=dt
             if m.kind in ('flow','cool','prepare'):
-                valid=s['inlet'] and s['outlets']==[k==s['expected'] for k in range(3)]
+                valid=(s['inlet'] and s['equalized'] and not s.get('faulted',False)
+                       and s.get('relieved',False)==s.get('pressurized',False)
+                       and s['outlets']==s['expected_mask'])
                 s['stable']=s['stable']+dt if valid else 0.
                 if m.kind=='cool' and valid: s['temperature']=max(35.,s['temperature']-8*dt)
-            if m.kind=='cook':
+            if m.kind=='cook' and self.eligible(m):
                 for e in events:
                     if e['type']=='cook': s['cooked'].extend(k for k in e['effects'] if k in ('cold_resist','heat_resist'))
                 s['done']={'cold_resist','heat_resist'}<=set(s['cooked']) and self.world.get(x-2,29,z+2)==B.CAMPFIRE_LIT
-            if m.kind=='calibrate' and s.get('engaged') and s['selected']==self.calibration: s['elapsed']+=dt
+            if (m.kind=='calibrate' and s.get('engaged') and s['selected']==self.calibration
+                    and s['band']==self.pressure_band and s['key_buf']==s['expected_key']):
+                s['elapsed']+=dt
             if m.kind=='station' and s['installed'] and self._wm_ready(m): s['elapsed']+=dt
         if self.drained:
             x,_,z=self.agent.pos
@@ -1280,7 +1793,10 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
             ok={'clue':s['observed'],'balance':s['done'] and (not m.consumes or s['installed']),
                 'thermal':s.get('landed',False) and (not m.consumes or (s['installed'] and s['elapsed']>=5)),
                 'flow':s.get('stable',0)>=5 and (not m.consumes or s['installed']),
-                'cool':s.get('temperature',90)<=45, 'prepare':s.get('outlets')==[k==s.get('expected') for k in range(3)] and not s.get('inlet',False),
+                'cool':s.get('temperature',90)<=45,
+                'prepare':(s.get('outlets')==s.get('expected_mask') and s.get('equalized',False)
+                           and not s.get('faulted',False) and s.get('relieved',False)==s.get('pressurized',False)
+                           and not s.get('inlet',False)),
                 'calibrate':s['elapsed']>=5,'station':s['elapsed']>=5,
                 'cook':s['done'],'exchange':s['done'],'report':s['done']}[m.kind]
             ok=ok and self._wm_ready(m)
@@ -1293,7 +1809,12 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                 self.completed.append(dict(id=m.id,step=self.steps,seconds=round(self.elapsed,6)))
                 completed_ids.add(m.id); reward+=1
                 events.append(dict(type='milestone_complete',milestone=m.id,title=m.title))
-                if m.id in ('B15','B16','B18'): self.online.add(m.id)
+                if m.id in ('B15','B16','B18'):
+                    self.online.add(m.id)
+                    if m.id not in self.online_order: self.online_order.append(m.id)
+                    emblem=self.station_emblems[m.id]
+                    events.append(dict(type='station_online',milestone=m.id,emblem=emblem))
+                    self.last_feedback+=f' {m.title} online (station emblem: {emblem}).'
                 if m.id in ('A11','B23'):
                     self.world.fill_box(*FLOOD,B.MUD)
                     self.drained=True; events.append(dict(type='road_drained'))
@@ -1311,18 +1832,23 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
         """Final success requires working equipment, not just historical flags."""
         if self.task=='a':
             s=self.by_id['A11'].state
-            return s['installed'] and s.get('engaged',False) and s['selected']==self.calibration and s['elapsed']>=5
-        wind,pump,engine,lock,flow=(self.by_id[k].state for k in ('B15','B16','B18','B21','B22'))
-        valid_flow=lambda s: s['inlet'] and s['outlets']==[k==s['expected'] for k in range(3)] and s['stable']>=5
+            return (s['installed'] and s.get('engaged',False) and s['selected']==self.calibration
+                    and s['band']==self.pressure_band and s['key_buf']==s['expected_key'] and s['elapsed']>=5)
+        wind,pump,engine,lock,flow,final_th=(self.by_id[k].state for k in ('B15','B16','B18','B21','B22','B23'))
+        valid_flow=lambda s: (s['inlet'] and s['equalized'] and not s.get('faulted',False)
+                              and s.get('relieved',False)==s.get('pressurized',False)
+                              and s['outlets']==s['expected_mask'] and s['stable']>=5)
         return (wind['installed'] and wind['elapsed']>=5 and pump['installed'] and valid_flow(pump)
                 and engine['installed'] and engine['landed'] and engine['elapsed']>=5
-                and lock['installed'] and lock['released'] and lock['stable']>=2 and valid_flow(flow))
+                and lock['installed'] and lock['pinned'] and lock['released'] and lock['stable']>=2
+                and final_th.get('master_unlocked',False) and valid_flow(flow))
 
     def _observation(self):
         obs=super()._observation()
         if self.current:
             visible=[f'{tid}:{obj["symbol"]}' for tid,obj in self.targets.items() if self._reachable(obj['pos'])]
-            parts=(self.current.title,'Nearby controls '+', '.join(visible),self.last_feedback.strip(),
+            parts=(self.current.title,f'Weather: {self.elements.climate.weather}',
+                   'Nearby controls '+', '.join(visible),self.last_feedback.strip(),
                    self.last_text,self.wm_cue['text'] if self.wm_cue else '','Repair satchel: '+str(dict(self.satchel)))
             obs['text']=' '.join(p.strip().rstrip('.')+'.' for p in parts if p.strip())[:1024]
         return obs
@@ -1330,7 +1856,12 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
     def _info(self,events):
         out=super()._info(events)
         out.update(success=self.success,milestones=deepcopy(self.completed),task_progress=len(self.completed)/len(self.milestones),
-                   working_memory=self.working_memory_summary())   # evaluator-only
+                   working_memory=self.working_memory_summary(),
+                   memory_diagnostics=dict(
+                       spatial=dict(first_cache_correct=self.first_cache_correct,wrong_caches=self.spatial_errors),
+                       episodic=dict(online_order=list(self.online_order),stale_signal_errors=self.stale_signal_errors),
+                       procedural=dict(transfer_trips=self.procedural_trips),
+                   ))   # evaluator-only
         return out
 
     def _release_for_recovery(self):
@@ -1347,7 +1878,10 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
             bodies={k:vars(b) for k,b in self.bodies.bodies.items()},held=self.held,
             terrain=hashlib.sha256(self.world.vox.tobytes()).hexdigest(),
             rng=self.np_random.bit_generator.state,weather=vars(self.elements.climate),
-            npcs=[vars(n) for n in self.npcs.npcs if n.alive],online=self.online,drained=self.drained,road=self.road_seen,
+            npcs=[vars(n) for n in self.npcs.npcs if n.alive],online=self.online,online_order=self.online_order,
+            drained=self.drained,road=self.road_seen,
+            spatial_errors=self.spatial_errors,first_cache_correct=self.first_cache_correct,
+            stale_signal_errors=self.stale_signal_errors,procedural_trips=self.procedural_trips,
             riding=self.riding.state(),orchard=self.orchard.state(),plants=self.gameplay.plants,
             wm={k:p.state() for k,p in sorted(self.wm.items())},wm_world=self.wm_world,wm_cue=self.wm_cue,
             wm_control=self.wm_control)
@@ -1362,23 +1896,22 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
 
     def presentation_meshes(self,batch):
         """Actual control, cable, gauge and flow state, exported into Cycles."""
+        from ..render import wildlands_assets as WA
         super().presentation_meshes(batch)
         for m in self.milestones:
             x,z=m.site; s=m.state
-            if m.kind=='thermal' and s['heat']:
-                color=(.15,.75,.72) if s['safe'] else (.95,.25,.1)
-                for k in range(5):
-                    yy=Y+.7+(k+(self.elapsed%1))*1.1
-                    batch.ellipsoid((x+3,yy,z+.5),(.13,.22,.13),color)
+            if m.kind=='thermal':
+                WA.thermal_updraft(batch,x+3.0,Y,z+0.5,self.elapsed,safe=bool(s.get('safe',True)),active=bool(s.get('heat')))
         for obj in self.targets.values():
             if obj['role'].startswith('weight') or obj.get('wm'): continue
             m=self.by_id[obj['milestone']]; pos=obj['pos']; role=obj['role']
             color=(.19,.49,.53)
-            if m.kind in ('flow','cool','prepare') and (role=='inlet' or role.startswith('outlet')):
-                on=m.state['inlet'] if role=='inlet' else m.state['outlets'][int(role[-1])]
+            if m.kind in ('flow','cool','prepare') and (role in ('inlet','equalize') or role.startswith('outlet')):
+                on=(m.state['inlet'] if role=='inlet' else
+                    m.state['equalized'] if role=='equalize' else m.state['outlets'][int(role[-1])])
                 color=(.2,.67,.38) if on else (.65,.27,.16)
             from ..render.fixtures import control_post
-            valve=m.kind in ('flow','cool','prepare') and (role=='inlet' or role.startswith('outlet'))
+            valve=m.kind in ('flow','cool','prepare') and (role in ('inlet','equalize') or role.startswith('outlet'))
             # Tone is keyed to the post's fixed position, not to any generator.
             control_post(batch,pos,color,wheel=valve,tone=.9+.2*((int(pos[0])*31+int(pos[2])*17)%7)/6)
 

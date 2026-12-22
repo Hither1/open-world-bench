@@ -103,21 +103,44 @@ def _rock(batch, rng, center, radii, color, *, detail=1):
 
 def _tree(batch, rng, kind, detail):
     species = int(rng.integers(4))
-    height = rng.uniform(5.6,7.8) if kind!="pine" else rng.uniform(7.8,10)
+    height = rng.uniform(5.6,7.8) if kind!="pine" else rng.uniform(8.2,11.2)
     lean = rng.uniform(-.42,.42,2)
-    trunk = (.53,.50,.43) if species==1 and kind=="broadleaf" else (.30,.23,.16)
-    leaf = ((.30,.42,.16),(.39,.48,.20),(.23,.37,.18),(.36,.43,.17))[species]
-    if kind=="sakura": leaf=(.83,.64,.67)
-    if kind=="pine": leaf=(.19,.32,.24)
-    leaf=_color(leaf,rng)
+    trunk = (.56,.50,.40) if species==1 and kind=="broadleaf" else (.36,.24,.15)
+    # Lush Genshin-inspired foliage palettes (emerald oak, sunlit chartreuse, jade, golden-autumn maple).
+    leaf = ((.24,.56,.20),(.38,.66,.24),(.18,.48,.24),(.68,.54,.20))[species]
+    if kind=="sakura": leaf=(.94,.62,.74)
+    if kind=="pine": leaf=(.14,.42,.28)
+    leaf=_color(leaf,rng,.10)
     _tag(batch,BARK)
     joints=[np.array((lean[0]*t*t,height*t,lean[1]*t*t)) for t in (0,.22,.46,.72,1)]
     for i in range(4):
-        batch.tube(joints[i],joints[i+1],(.30-i*.058),_color(trunk,rng),end_radius=.23-i*.055,sides=8)
+        batch.tube(joints[i],joints[i+1],(.32-i*.06),_color(trunk,rng),end_radius=.24-i*.056,sides=8)
     for angle in rng.uniform(0,2*np.pi,5):
-        root=np.array((np.cos(angle)*.65,.025,np.sin(angle)*.65))
-        batch.tube(root,joints[1]*.35,.055,trunk,end_radius=.18,sides=6)
+        root=np.array((np.cos(angle)*.72,.025,np.sin(angle)*.72))
+        batch.tube(root,joints[1]*.35,.065,trunk,end_radius=.19,sides=6)
     if kind=="pine":
+        if detail:
+            # Lush layered alpine conifer: overlapping drooping boughs + sculpted crown spire.
+            levels=8
+            sun_leaf = np.clip(np.asarray(leaf) * np.array((1.18, 1.24, 1.06)), .03, .95)
+            for level in range(levels):
+                frac = level / max(levels - 1, 1)
+                y = height * (.16 + .72 * frac)
+                reach = (height - y) * .42 + .45
+                arms = 6 if level < 5 else 5
+                tier_leaf = np.asarray(leaf) * (1.0 - frac * .5) + sun_leaf * (frac * .5)
+                for arm in range(arms):
+                    a = arm * 2 * np.pi / arms + level * .78 + rng.uniform(-.25, .25)
+                    start = np.array((lean[0] * (y / height) ** 2, y, lean[1] * (y / height) ** 2))
+                    droop = -.38 * (1.0 - frac) + .12 * frac
+                    tip = start + (np.cos(a) * reach, droop + rng.uniform(-.15, .15), np.sin(a) * reach)
+                    _tag(batch, BARK)
+                    batch.tube(start, tip, .072 * (1.0 - .4 * frac), trunk, end_radius=.016, sides=6)
+                    for t in (.32, .65, .92):
+                        c_pos = start * (1 - t) + tip * t + (0, .14, 0)
+                        _leaves(batch, rng, c_pos, (reach * .44, .42, reach * .44), tier_leaf, 42, narrow=True)
+            _leaves(batch, rng, joints[-1] + (0, .15, 0), (.55, .95, .55), sun_leaf, 68, narrow=True)
+            return
         levels=6
         for level in range(levels):
             y=height*(.21+.64*level/max(levels-1,1))
@@ -130,30 +153,32 @@ def _tree(batch, rng, kind, detail):
                 batch.tube(start,tip,.075,trunk,end_radius=.014,sides=6)
                 for t in (.45,.86):
                     _leaves(batch,rng,start*(1-t)+tip*t,(reach*.47,.30,reach*.40),
-                            leaf,52 if detail else 18,narrow=True)
-        _leaves(batch,rng,joints[-1],(.33,.65,.33),leaf,40 if detail else 18,narrow=True)
+                            leaf,18,narrow=True)
+        _leaves(batch,rng,joints[-1],(.33,.65,.33),leaf,18,narrow=True)
         return
     count=9
-    width=(2.1,1.6,2.7,2.2)[species]
+    width=(2.25,1.75,2.75,2.35)[species]
     branch_seeds=rng.integers(0,2**32,size=count)
     for k in range(count):
         rng=np.random.default_rng(int(branch_seeds[k]))
         a=k*2.39996+rng.uniform(-.3,.3)
-        radial=width*rng.uniform(.5,1.1)
-        y=height*rng.uniform(.60,.98)
+        radial=width*rng.uniform(.5,1.12)
+        y=height*rng.uniform(.58,.98)
         end=np.array((np.cos(a)*radial+lean[0],y,np.sin(a)*radial+lean[1]))
-        fork=joints[2]+(0,rng.uniform(-.6,.5),0)
-        mid=fork*.42+end*.58+(0,.2,0)
+        fork=joints[2]+(0,rng.uniform(-.5,.5),0)
+        mid=fork*.42+end*.58+(0,.22,0)
         _tag(batch,BARK)
-        batch.tube(fork,mid,.11,trunk,end_radius=.065,sides=7)
-        batch.tube(mid,end,.065,trunk,end_radius=.014,sides=6)
-        extent=np.array((1.1,.82,.95))*rng.uniform(.8,1.15)
-        if species==2: extent[1]*=1.5
-        _leaves(batch,rng,end,extent,leaf,185 if detail else 45,narrow=species==2)
+        batch.tube(fork,mid,.115,trunk,end_radius=.068,sides=7)
+        batch.tube(mid,end,.068,trunk,end_radius=.016,sides=6)
+        extent=np.array((1.28,.95,1.12))*rng.uniform(.85,1.18)
+        if species==2: extent[1]*=1.45
+        top_bias = np.clip((y / height - .55) / .45, 0.0, 1.0)
+        sun_tone = np.clip(np.asarray(leaf) * (1.0 + .22 * top_bias), .03, .97)
+        _leaves(batch,rng,end,extent,sun_tone,195 if detail else 45,narrow=species==2)
         if detail:
-            twig=end+rng.uniform(-.5,.5,3)+(0,.45,0)
-            _tag(batch,BARK);batch.tube(mid,twig,.027,trunk,end_radius=.008,sides=5)
-            _leaves(batch,rng,twig,(.55,.5,.55),leaf,45,narrow=species==2)
+            twig=end+rng.uniform(-.55,.55,3)+(0,.48,0)
+            _tag(batch,BARK);batch.tube(mid,twig,.028,trunk,end_radius=.009,sides=5)
+            _leaves(batch,rng,twig,(.68,.58,.68),np.clip(sun_tone*1.08,.03,.98),56,narrow=species==2)
 
 
 def _grass(batch,rng,detail):
@@ -412,15 +437,85 @@ def add_detailed_entity(batch,kind,pos,yaw,used,obj_id,bob=0,*,identity=None,vis
         for x in (-.38,.38):
             for y in (.18,.60):
                 batch.ellipsoid(local(x,y,-.415),(.026,.026,.018),(.54,.49,.34),yaw,obj_id,sides=5,rings=3)
+    elif kind=="boss" and getattr(batch,"presentation_detail",False):
+        # Imposing Genshin-style Ancient Corrupted Blightroot Sentinel construct.
+        stone = np.array((.24,.23,.29))
+        bronze = np.array((.66,.48,.22))
+        core_glow = np.array((.96,.24,.48))
+        violet_glow = np.array((.68,.28,.96))
+        # Ground arcane sigil ring.
+        _tag(batch,METAL)
+        ring(batch,local(0,.12,0),1.75,core_glow,tube=.055,segments=20,obj_id=obj_id)
+        batch.emissive[-1][:]=1.2
+        # Floating corrupted stone pedestal/legs.
+        _tag(batch,STONE)
+        for side in (-1,1):
+            batch.tube(local(side*.52,.22,0),local(side*.46,1.18,0),.24,stone,obj_id,end_radius=.19,sides=8)
+            batch.box(local(side*.52,.22,-.08),(.42,.24,.56),stone*.85,yaw,obj_id)
+        # Armored stone torso plates enclosing a pulsing Blightroot Heart core.
+        hover = 1.85 + .10 * np.sin(bob * 1.4)
+        batch.box(local(0,hover,0),(.96,1.08,.76),stone*1.04,yaw,obj_id)
+        batch.box(local(0,hover+.18,0),(1.18,.48,.84),stone*.92,yaw,obj_id)
+        _tag(batch,METAL)
+        batch.ellipsoid(local(0,hover+.05,-.32),(.28,.34,.22),core_glow,yaw,obj_id,sides=12,rings=6)
+        batch.emissive[-1][:]=2.2
+        batch.ellipsoid(local(0,hover+.05,.32),(.28,.34,.22),core_glow,yaw,obj_id,sides=12,rings=6)
+        batch.emissive[-1][:]=2.2
+        for a in np.arange(4)*np.pi/2+np.pi/4:
+            p0 = local(np.cos(a)*.66, hover-.56, np.sin(a)*.66)
+            p1 = local(np.cos(a)*.78, hover, np.sin(a)*.78)
+            p2 = local(np.cos(a)*.62, hover+.56, np.sin(a)*.62)
+            batch.tube(p0,p1,.065,bronze,obj_id,sides=6)
+            batch.tube(p1,p2,.065,bronze,obj_id,sides=6)
+        ring(batch,local(0,hover,0),.86,bronze,tube=.055,segments=16,obj_id=obj_id)
+        # Horned ancient stone guardian head with glowing crimson visor.
+        _tag(batch,STONE)
+        batch.box(local(0,hover+.92,0),(.68,.62,.62),stone*1.08,yaw,obj_id)
+        for side in (-1,1):
+            batch.tube(local(side*.28,hover+1.16,0),local(side*.64,hover+1.78,.10),.11,stone*.9,obj_id,end_radius=.025,sides=6)
+            batch.box(local(side*1.05,hover+.42,0),(.54,.44,.64),stone,yaw,obj_id)
+            # Floating armored guardian fists.
+            sway = .14*np.sin(bob*1.8+side)
+            batch.box(local(side*1.32,hover-.32+sway,-.22),(.44,.52,.44),stone*.95,yaw,obj_id)
+            _tag(batch,METAL)
+            batch.box(local(side*1.32,hover-.32+sway,-.46),(.26,.14,.06),violet_glow,yaw,obj_id,emissive=1.6)
+            _tag(batch,STONE)
+        _tag(batch,METAL)
+        batch.box(local(0,hover+.94,-.33),(.50,.11,.08),core_glow,yaw,obj_id,emissive=2.4)
+        # Four hovering runic monolith shield slabs orbiting behind/beside the construct.
+        for k in range(4):
+            a = np.pi/4 + k*np.pi/2 + bob*.35
+            rad = 1.55
+            center = local(np.cos(a)*rad, hover+.15+.12*np.sin(bob+k), np.sin(a)*rad)
+            _tag(batch,STONE)
+            batch.box(center,(.46,1.18,.16),stone*1.12,yaw-a,obj_id)
+            _tag(batch,METAL)
+            batch.box(center+(0,0,0),(.14,.86,.20),violet_glow if k%2 else core_glow,yaw-a,obj_id,emissive=1.4)
     elif kind in ("enemy","boss"):
         size=(1.0 if kind=="enemy" else 1.7)*rng.uniform(.96,1.04)
         cloth=np.asarray(ENTITY_ALBEDO[kind])*rng.uniform(.79,1.07)
-        _humanoid(batch,p,yaw,obj_id,tunic=cloth,hair=(.18,.14,.12),phase=bob*1.3,
-                  scale=size,hair_style=int(rng.integers(4)))
-        _tag(batch,METAL)
-        for side in (-1,1):
-            batch.ellipsoid(local(side*.25*size,1.37*size,0),(.15*size,.11*size,.18*size),
-                            (.40,.39,.33),yaw,obj_id,sides=7,rings=3)
+        if getattr(batch,"presentation_detail",False) and kind=="enemy":
+            # Sleek masked Abyss / Shadow Knight warrior instead of plain bowling-ball shoulders.
+            _humanoid(batch,p,yaw,obj_id,tunic=(.24,.17,.34),hair=(.14,.12,.18),phase=bob*1.3,
+                      scale=size,hair_style=int(rng.integers(4)))
+            _tag(batch,METAL)
+            for side in (-1,1):
+                batch.box(local(side*.27*size,1.38*size,0),(.20*size,.14*size,.24*size),
+                          (.30,.28,.38),yaw+side*.25,obj_id)
+                batch.box(local(side*.28*size,1.44*size,0),(.22*size,.04*size,.26*size),
+                          (.78,.62,.28),yaw+side*.25,obj_id)
+            # Glowing violet mask visor & dark abyss sword in right hand.
+            batch.box(local(0,1.64*size,-.14*size),(.16*size,.05*size,.05*size),
+                      (.78,.32,1.0),yaw,obj_id,emissive=1.8)
+            batch.tube(local(.32*size,.92*size,-.10*size),local(.26*size,.58*size,-.72*size),
+                       .032*size,(.26,.22,.34),obj_id,end_radius=.01*size,sides=4)
+        else:
+            _humanoid(batch,p,yaw,obj_id,tunic=cloth,hair=(.18,.14,.12),phase=bob*1.3,
+                      scale=size,hair_style=int(rng.integers(4)))
+            _tag(batch,METAL)
+            for side in (-1,1):
+                batch.ellipsoid(local(side*.25*size,1.37*size,0),(.15*size,.11*size,.18*size),
+                                (.40,.39,.33),yaw,obj_id,sides=7,rings=3)
     elif kind=="altar":
         _tag(batch,STONE)
         for tier in range(3):

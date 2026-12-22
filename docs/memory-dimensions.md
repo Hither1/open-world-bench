@@ -142,8 +142,9 @@ The spatial agent walks with the privileged reference path planner, to a positio
 it remembered.
 
 Result: [`assets/evaluation/memory-probes/calibration-v1/`](../assets/evaluation/memory-probes/calibration-v1/)
-(420 guided episodes, 2,100 agent tests, 150 s on 16 CPUs; `calibration.json`
-records the source hashes). Scores are means over 12 instances. Delay is the mean
+(420 guided episodes, 2,100 agent tests, a 3 min 48 s job on 16 CPUs; `calibration.json`
+records the source hashes). Re-run on 2026-12-02 after the Wildlands roads became
+winding: delays shifted by up to 3 keyframes, and a few window scores with them. Scores are means over 12 instances. Delay is the mean
 measured keyframes between the queried exposure and the start of the turn. Valid is
 the fraction of episodes inside the family's dimension.
 
@@ -151,51 +152,51 @@ the fraction of episodes inside the family's dimension.
 
 | knob | level | delay | valid | chance | perfect | none | window:6 | window:24 | span:3 |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| load | 2 | 3.8 | 1.00 | 0.01 | 1.00 | 0.00 | 1.00 | 1.00 | 1.00 |
-| load | 3 | 3.8 | 1.00 | 0.001 | 1.00 | 0.00 | 1.00 | 1.00 | 1.00 |
-| load | 4 | 3.8 | 1.00 | 1e-4 | 1.00 | 0.00 | 1.00 | 1.00 | 0.08 |
-| load | 5 | 3.8 | 1.00 | 1e-5 | 1.00 | 0.00 | 1.00 | 1.00 | 0.00 |
-| load | 7 | 3.8 | 1.00 | 1e-7 | 1.00 | 0.00 | 1.00 | 1.00 | 0.00 |
-| transform | reverse | 3.8 | 1.00 | 1e-4 | 1.00 | 0.00 | 1.00 | 1.00 | 0.00 |
+| load | 2 | 3.2 | 1.00 | 0.01 | 1.00 | 0.00 | 1.00 | 1.00 | 1.00 |
+| load | 3 | 3.2 | 1.00 | 0.001 | 1.00 | 0.00 | 1.00 | 1.00 | 1.00 |
+| load | 4 | 3.2 | 1.00 | 1e-4 | 1.00 | 0.00 | 1.00 | 1.00 | 0.08 |
+| load | 5 | 3.2 | 1.00 | 1e-5 | 1.00 | 0.00 | 1.00 | 1.00 | 0.00 |
+| load | 7 | 3.2 | 1.00 | 1e-7 | 1.00 | 0.00 | 1.00 | 1.00 | 0.00 |
+| transform | reverse | 3.2 | 1.00 | 1e-4 | 1.00 | 0.00 | 1.00 | 1.00 | 0.00 |
 
 **Episodic** (`correct`)
 
 | knob | level | delay | valid | chance | perfect | none | window:6 | window:24 | span:3 |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| delay | 0 | 13.0 | 0.83 | 0.25 | 1.00 | 0.17 | 0.33 | 1.00 | 0.58 |
-| delay | 8 | 23.6 | 1.00 | 0.25 | 1.00 | 0.17 | 0.17 | 0.33 | 0.58 |
-| delay | 24 | 42.2 | 1.00 | 0.25 | 1.00 | 0.17 | 0.17 | 0.08 | 0.58 |
-| delay | 48 | 72.5 | 1.00 | 0.25 | 1.00 | 0.17 | 0.17 | 0.08 | 0.58 |
-| events | 3 | 21.3 | 1.00 | 0.33 | 1.00 | 0.17 | 0.50 | 0.83 | 1.00 |
-| events | 8 | 38.2 | 1.00 | 0.17 | 1.00 | 0.25 | 0.08 | 0.17 | 0.25 |
-| query | order | 23.6 | 1.00 | 0.25 | 1.00 | 0.17 | 0.17 | 0.08 | 0.42 |
+| delay | 0 | 15.1 | 0.83 | 0.25 | 1.00 | 0.17 | 0.33 | 1.00 | 0.58 |
+| delay | 8 | 25.9 | 1.00 | 0.25 | 1.00 | 0.17 | 0.17 | 0.25 | 0.58 |
+| delay | 24 | 45.2 | 1.00 | 0.25 | 1.00 | 0.17 | 0.17 | 0.08 | 0.58 |
+| delay | 48 | 73.9 | 1.00 | 0.25 | 1.00 | 0.17 | 0.17 | 0.08 | 0.58 |
+| events | 3 | 23.4 | 1.00 | 0.33 | 1.00 | 0.17 | 0.50 | 0.75 | 1.00 |
+| events | 8 | 41.0 | 1.00 | 0.17 | 1.00 | 0.25 | 0.08 | 0.17 | 0.25 |
+| query | order | 25.9 | 1.00 | 0.25 | 1.00 | 0.17 | 0.17 | 0.08 | 0.42 |
 
 **Spatial** (`first_cache_correct`; 19 identical caches)
 
 | knob | level | delay | perfect | none | window:6 | window:24 | span:3 |
 |---|---|---:|---:|---:|---:|---:|---:|
-| route | 1 | 4.1 | 1.00 | 0.00 | 1.00 | 1.00 | 1.00 |
-| route | 2 | 7.5 | 1.00 | 0.00 | 0.00 | 1.00 | 1.00 |
-| route | 5 | 20.2 | 1.00 | 0.00 | 0.00 | 1.00 | 1.00 |
+| route | 1 | 4.7 | 1.00 | 0.00 | 1.00 | 1.00 | 1.00 |
+| route | 2 | 8.8 | 1.00 | 0.00 | 0.00 | 1.00 | 1.00 |
+| route | 5 | 23.1 | 1.00 | 0.00 | 0.00 | 0.75 | 1.00 |
 
 **Semantic** (`query_accuracy`)
 
 | knob | level | delay | chance | perfect | none | window:6 | window:24 | span:3 |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | exposures | 0 | — | 0.33 | 0.25 | 0.38 | 0.46 | 0.29 | 0.42 |
-| exposures | 2 | 14.5 | 0.33 | 1.00 | 0.38 | 0.46 | 1.00 | 1.00 |
-| roles | 5 | 15.2 | 0.20 | 1.00 | 0.25 | 0.25 | 1.00 | 0.71 |
-| conflict | 1 | 17.1 | 0.33 | 1.00 | 0.38 | 0.46 | 0.83 | 1.00 |
+| exposures | 2 | 15.3 | 0.33 | 1.00 | 0.38 | 0.46 | 1.00 | 1.00 |
+| roles | 5 | 16.0 | 0.20 | 1.00 | 0.25 | 0.25 | 1.00 | 0.71 |
+| conflict | 1 | 18.1 | 0.33 | 1.00 | 0.38 | 0.46 | 0.83 | 1.00 |
 
 **Procedural** (`first_attempt_correct`)
 
 | knob | level | delay | perfect | none | window:6 | window:24 | span:3 |
 |---|---|---:|---:|---:|---:|---:|---:|
-| steps | 2 | 14.0 | 1.00 | 0.58 | 0.33 | 1.00 | 1.00 |
-| steps | 3 | 14.0 | 1.00 | 0.08 | 0.08 | 1.00 | 1.00 |
-| steps | 4 | 14.0 | 1.00 | 0.00 | 0.00 | 1.00 | 0.00 |
-| branch | 1 | 13.8 | 1.00 | 0.08 | 0.00 | 0.58 | 0.17 |
-| interference | 1 | 20.6 | 1.00 | 0.08 | 0.08 | 0.50 | 1.00 |
+| steps | 2 | 13.8 | 1.00 | 0.58 | 0.33 | 1.00 | 1.00 |
+| steps | 3 | 13.8 | 1.00 | 0.08 | 0.08 | 1.00 | 1.00 |
+| steps | 4 | 13.8 | 1.00 | 0.00 | 0.00 | 1.00 | 0.00 |
+| branch | 1 | 13.8 | 1.00 | 0.08 | 0.00 | 0.50 | 0.17 |
+| interference | 1 | 20.2 | 1.00 | 0.08 | 0.08 | 0.58 | 1.00 |
 
 The full tables are in `calibration.md`. What they establish:
 
@@ -206,9 +207,9 @@ The full tables are in `calibration.md`. What they establish:
   Procedural: near one over the number of orderings (0.58 against 0.50 at 2 steps,
   0.08 against 0.17 at 3, 0 at 4). Working and spatial: 0.
 - **The knobs work as intended.** A 6-observation window fails every episodic probe and
-  fails spatial exactly when `route` pushes the delay past 6 (route 1: delay 4.1,
-  solved; route 2: 7.5, failed). A 24-observation window decays with episodic `delay`
-  (1.00 → 0.33 → 0.08) and fails the branch and interference conditions once they
+  fails spatial exactly when `route` pushes the delay past 6 (route 1: delay 4.7,
+  solved; route 2: 8.8, failed). A 24-observation window decays with episodic `delay`
+  (1.00 → 0.25 → 0.08), starts to fail spatial at route 5 (delay 23.1, 0.75), and fails the branch and interference conditions once they
   push the first demonstration out of the window. A 3-item span fails working memory
   at load 4 and above, procedures at 4 steps and above, the branching procedure (7
   demonstrated steps), and loses events in proportion to `events`.
@@ -228,21 +229,63 @@ The full tables are in `calibration.md`. What they establish:
 sbatch tools/slurm/probe_calibration.slurm
 python -B -m owb.bench.probe_calibration --families episodic --instances 4 --output /tmp/cal
 
-# A model on one family and knob level, several instances; --control for the matched control
-python -B -m owb.bench.probe_runner --family episodic --knob delay=24 query=order --instances 0 1 2 \
-  --transport claude --account-home ~/.claude-eval --model claude-fable-5-2 --output runs/probes
-# Persistent-memory protocol: semantic rule supplied only by a previous episode's memory
-python -B -m owb.bench.probe_runner --family semantic --knob exposures=0 --instances 0 1 2 --carry-memory ...
+# No-memory baseline (default); --control for the matched control
+python -B -m owb.bench.probe_runner --family spatial --knob route=5 --instances 0 1 2 \
+  --memory-method none --transport codex --account-home ~/.codex-eval --output runs/probes-none
+
+# Published memory baseline from owb.bench.baselines.memory (dc, ace, rbank, amem, mem0, sash, mirix)
+python -B -m owb.bench.probe_runner --family episodic --knob delay=8 --instances 0 1 2 \
+  --memory-method rbank --carry-memory \
+  --transport codex --account-home ~/.codex-eval --output runs/probes-rbank-carry
+
+# Pluggable external memory adapter (custom ProbeMemory)
+python -B -m owb.bench.probe_runner --family spatial --knob route=5 --instances 0 1 2 \
+  --memory-method examples.probe_memory:SpatialPlaceMemory --memory-config '{"max_entries": 64}' \
+  --transport codex --account-home ~/.codex-eval --output runs/probes-spatial-mem
+
+# Compare replay-verified Tier-2 probe runs across memory methods
+python -B -m owb.bench.probe_runner --report runs/probes-none runs/probes-rbank-carry runs/probes-spatial-mem
 
 # Generic agent interface, default knobs (60 jobs: 5 families x 12 instances)
 owb evaluate --suite memory-v1 --agent examples.random_agent:Agent --output runs/memory-v1
 ```
 
-`probe_runner` writes `config.json` (knobs, control, source hashes), `actions.jsonl`
-(one row per environment step, with its phase and state digest), the model's
-requests, responses and observation frames, and `summary.json` (probe summary, model
-decisions, tokens, final memory note). It then replays the actions and checks every
-digest (`verification.json`). A probe episode costs one model decision per keyframe:
+### Pluggable memory methods (`owb/bench/probe_memory.py`)
+
+`probe_runner` supports four ways to evaluate memory architectures under the same
+acting model, observation allowlist, action validation, and replay check:
+
+- `--memory-method none` (default): memory-free `WildlandsPolicy` with only the
+  current frame, allowlisted sensors, and recent history (`--history-steps`, default 6).
+- `--memory-method <baseline>`: runs any hook-based published baseline from
+  [`owb/bench/baselines/memory/`](../owb/bench/baselines/memory/) (`dc`, `ace`, `rbank`,
+  `amem`, `mem0`, `sash`, `mirix`) via [`MethodProbePolicy`](../owb/bench/baselines/memory/probe.py),
+  preserving each method's own `thought` contract, prompt placement (`system`/`prefix`/`payload`/`images`),
+  update schedule, and local OpenAI-compatible shim. With `--carry-memory`, the same store and
+  shim persist across `--instances` while the recent-history window resets per episode. Full-harness
+  baselines (`prolong`, `vista`) are not wrapped by `MethodProbePolicy`.
+- `--memory-method module:Factory`: instantiates a `ProbeMemory` adapter
+  ([`owb/bench/probe_memory.py`](../owb/bench/probe_memory.py); reference example in
+  [`examples/probe_memory.py`](../examples/probe_memory.py)) implementing
+  `retrieve(observation, ...)` and `update(observation, ..., next_observation=...)`
+  (plus optional `reset`, `on_episode_start`, `on_episode_end`, `guide_note`,
+  `stats`, `snapshot`). OWB's free-form `memory` output field is removed from the
+  action schema so the plugged-in method is the sole long-term memory. Hooks
+  receive only allowlisted sensor dicts (and detached RGB frames), never
+  evaluator `info`, `probe`, answers, or an environment handle.
+- `--policy module:Factory`: replaces the entire decision loop (either a
+  `decide(obs, mission) -> (action, repeat)` policy or a Gymnasium-style
+  `reset(seed)` / `__call__(obs)` agent; use `--transport none` for self-contained
+  policies).
+
+`probe_runner` writes `config.json` (knobs, control, `memory_method`,
+`memory_config`, `memory_source`, source hashes), `actions.jsonl` (one row per
+environment step, with its phase and state digest), the model's requests,
+responses and observation frames, `memory_trace.jsonl` (for external memory
+methods: per-decision retrieve/update latency, retrieved size and adapter stats),
+and `summary.json` (probe summary, model decisions, tokens, `memory_stats`, final
+memory snapshot). It then replays the actions and checks every digest
+(`verification.json`). A probe episode costs one model decision per keyframe:
 about 8 (working) to 35 (episodic, delay 8) during the tour, plus the turn.
 
 ## Limitations

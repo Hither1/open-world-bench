@@ -96,44 +96,102 @@ def quadruped(batch, e, time, *, saddled=False):
     # Legs: two segments, diagonal pairs in phase, hooves.
     for i, (lx, side, off) in enumerate(((0.72, -1, 0.0), (0.72, 1, np.pi), (-0.72, -1, np.pi), (-0.72, 1, 0.0))):
         a = np.sin(phase + off) * swing
-        hip = fr.p(lx * bx, back - by * 0.55, side * bz * 0.62)
-        knee = fr.p(lx * bx + a * leg * 0.45, leg * 0.52, side * bz * 0.6)
-        lift = max(0.0, np.sin(phase + off + 1.2)) * swing * 0.18
-        hoof = fr.p(lx * bx + a * leg * 0.9, 0.05 + lift, side * bz * 0.6)
-        thick = 0.075 if kind in ("horse", "boar") else 0.05
-        _limb(batch, hip, knee, thick * 1.5 * size, thick * size, coat if lx > 0 or kind != "horse" else coat * 0.95, sid, CLOTH)
-        _limb(batch, knee, hoof, thick * size, thick * 0.75 * size, legc, sid, CLOTH)
-        _blob(batch, fr, lx * bx + a * leg * 0.9, 0.04 + lift, side * bz * 0.6, (0.07, 0.05, 0.06), (0.12, 0.1, 0.08), sid, STONE)
+        if kind == "horse":
+            # Articulated equine legs: muscular upper shoulder/thigh -> knee/hock -> slender cannon -> fetlock -> hoof.
+            is_hind = lx < 0
+            hip = fr.p(lx * bx * 0.94, back - by * (0.36 if is_hind else 0.44), side * bz * 0.60)
+            knee_x = lx * bx + a * leg * 0.44 + (-0.09 if is_hind else 0.02)
+            knee = fr.p(knee_x, leg * 0.50, side * bz * 0.56)
+            lift = max(0.0, np.sin(phase + off + 1.2)) * swing * 0.20
+            fet_x = lx * bx + a * leg * 0.86 + (-0.03 if is_hind else 0.01)
+            fetlock = fr.p(fet_x, 0.14 + lift, side * bz * 0.54)
+            hoof = fr.p(fet_x + 0.055, 0.045 + lift, side * bz * 0.54)
+            upper_c = coat if not is_hind else coat * 0.95
+            _limb(batch, hip, knee, (0.145 if is_hind else 0.125) * size, 0.068 * size, upper_c, sid, CLOTH)
+            _blob(batch, fr, knee_x, leg * 0.50, side * bz * 0.56, (0.064, 0.068, 0.058), upper_c * 0.96, sid, CLOTH)
+            _limb(batch, knee, fetlock, 0.062 * size, 0.046 * size, legc, sid, CLOTH)
+            # Fetlock tuft & angled pastern down into dark hoof
+            _blob(batch, fr, fet_x - 0.015, 0.13 + lift, side * bz * 0.54, (0.056, 0.052, 0.052), legc * 0.85, sid, CLOTH)
+            _limb(batch, fetlock, hoof, 0.046 * size, 0.056 * size, legc * 0.88, sid, CLOTH)
+            _limb(batch, hoof + np.array((0, 0.035 * size, 0)), hoof - np.array((0, 0.042 * size, 0)),
+                  0.058 * size, 0.068 * size, (0.12, 0.10, 0.09), sid, STONE)
+        else:
+            hip = fr.p(lx * bx, back - by * 0.55, side * bz * 0.62)
+            knee = fr.p(lx * bx + a * leg * 0.45, leg * 0.52, side * bz * 0.6)
+            lift = max(0.0, np.sin(phase + off + 1.2)) * swing * 0.18
+            hoof = fr.p(lx * bx + a * leg * 0.9, 0.05 + lift, side * bz * 0.6)
+            thick = 0.075 if kind == "boar" else 0.05
+            _limb(batch, hip, knee, thick * 1.5 * size, thick * size, coat, sid, CLOTH)
+            _limb(batch, knee, hoof, thick * size, thick * 0.75 * size, legc, sid, CLOTH)
+            _blob(batch, fr, lx * bx + a * leg * 0.9, 0.04 + lift, side * bz * 0.6, (0.07, 0.05, 0.06), (0.12, 0.1, 0.08), sid, STONE)
     # Neck and head.
     nl, na = sp["neck"]
     if graze:
         na = -0.9
     base = np.array((bx * 0.9, back + by * 0.1))
     tip = base + nl * np.array((np.cos(na) * 0.6 + 0.4, np.sin(na)))
-    _limb(batch, fr.p(base[0], base[1]), fr.p(tip[0], tip[1]), by * 0.55 * size, by * 0.38 * size, coat, sid, CLOTH)
     hl, hr = sp["head"]
     hp = -0.6 if not graze else -1.25
-    hx, hy = tip[0] + hl * 0.42 * np.cos(hp + 0.6), tip[1] + hl * 0.42 * np.sin(hp + 0.6)
-    _blob(batch, fr, tip[0] + 0.05, tip[1], 0, (hr * 1.1, hr * 1.05, hr * 0.95), coat, sid, CLOTH)
-    _blob(batch, fr, hx, hy, 0, (hl * 0.5, hr * 0.8, hr * 0.75), coat, sid, CLOTH, pitch=hp)
-    muzzle = (hx + hl * 0.32 * np.cos(hp), hy + hl * 0.32 * np.sin(hp))
-    _blob(batch, fr, muzzle[0], muzzle[1], 0, (hr * 0.55, hr * 0.6, hr * 0.62), np.clip(coat * 0.6, 0, 1), sid, SKIN)
-    for side in (-1, 1):
-        _blob(batch, fr, tip[0] + 0.12, tip[1] + hr * 0.25, side * hr * 0.85, (0.025, 0.03, 0.02), (0.03, 0.025, 0.02), sid, SKIN)
-        ear = fr.p(tip[0] - 0.02, tip[1] + hr * 0.9, side * hr * 0.6)
-        _limb(batch, ear, ear + np.array((0, 0.13 * size, 0)) + fr.r * side * 0.04, 0.035 * size, 0.005, coat, sid, CLOTH)
+    if kind == "horse":
+        # Sculpted withers, arched muscular equine neck, and tapered skull/muzzle (no balloon snout).
+        _blob(batch, fr, bx * 0.52, back + by * 0.44, 0, (bx * 0.34, by * 0.52, bz * 0.72), coat, sid, CLOTH)
+        n0 = np.array((bx * 0.76, back + by * 0.08))
+        n1 = n0 * 0.48 + tip * 0.52 + np.array((-0.05, 0.12))
+        _limb(batch, fr.p(n0[0], n0[1]), fr.p(n1[0], n1[1]), by * 0.76 * size, by * 0.54 * size, coat, sid, CLOTH)
+        _limb(batch, fr.p(n1[0], n1[1]), fr.p(tip[0], tip[1]), by * 0.54 * size, by * 0.38 * size, coat, sid, CLOTH)
+        # Tapered equine skull: cranium, sloping nasal bridge tube, sculpted cheeks, soft dark muzzle.
+        hp = -0.82
+        muzzle = (tip[0] + hl * 0.92 * np.cos(hp), tip[1] + hl * 0.92 * np.sin(hp))
+        _blob(batch, fr, tip[0] + 0.02, tip[1] + 0.02, 0, (hr * 1.12, hr * 1.02, hr * 0.88), coat, sid, CLOTH)
+        # Cheek/jaw musculature below cranium
+        _blob(batch, fr, tip[0] + 0.07, tip[1] - hr * 0.42, 0, (hr * 0.86, hr * 0.78, hr * 0.78), coat * 0.96, sid, CLOTH)
+        # Tapered bridge of nose from brow to soft nostrils
+        _limb(batch, fr.p(tip[0] + 0.04, tip[1] + 0.02), fr.p(muzzle[0], muzzle[1]),
+              hr * 0.92 * size, hr * 0.52 * size, coat, sid, CLOTH)
+        # Subtle white forehead blaze
+        blaze_mid = (tip[0] + hl * 0.42 * np.cos(hp) + 0.04, tip[1] + hl * 0.42 * np.sin(hp) + 0.06)
+        _limb(batch, fr.p(tip[0] + 0.10, tip[1] + 0.06), fr.p(blaze_mid[0], blaze_mid[1]),
+              0.032 * size, 0.020 * size, (0.92, 0.90, 0.86), sid, CLOTH)
+        # Soft velvet muzzle & chin
+        _blob(batch, fr, muzzle[0], muzzle[1], 0, (hr * 0.52, hr * 0.50, hr * 0.50), np.clip(coat * 0.58, 0, 1), sid, SKIN)
+        for side in (-1, 1):
+            _blob(batch, fr, tip[0] + 0.13, tip[1] + hr * 0.12, side * hr * 0.78, (0.028, 0.032, 0.022), (0.04, 0.03, 0.025), sid, SKIN)
+            ear = fr.p(tip[0] - 0.02, tip[1] + hr * 0.86, side * hr * 0.54)
+            _limb(batch, ear, ear + np.array((0, 0.17 * size, 0)) + fr.f * 0.04 + fr.r * side * 0.03,
+                  0.042 * size, 0.006, coat, sid, CLOTH)
+    else:
+        _limb(batch, fr.p(base[0], base[1]), fr.p(tip[0], tip[1]), by * 0.55 * size, by * 0.38 * size, coat, sid, CLOTH)
+        hx, hy = tip[0] + hl * 0.42 * np.cos(hp + 0.6), tip[1] + hl * 0.42 * np.sin(hp + 0.6)
+        _blob(batch, fr, tip[0] + 0.05, tip[1], 0, (hr * 1.1, hr * 1.05, hr * 0.95), coat, sid, CLOTH)
+        _blob(batch, fr, hx, hy, 0, (hl * 0.5, hr * 0.8, hr * 0.75), coat, sid, CLOTH, pitch=hp)
+        muzzle = (hx + hl * 0.32 * np.cos(hp), hy + hl * 0.32 * np.sin(hp))
+        _blob(batch, fr, muzzle[0], muzzle[1], 0, (hr * 0.55, hr * 0.6, hr * 0.62), np.clip(coat * 0.6, 0, 1), sid, SKIN)
+        for side in (-1, 1):
+            _blob(batch, fr, tip[0] + 0.12, tip[1] + hr * 0.25, side * hr * 0.85, (0.025, 0.03, 0.02), (0.03, 0.025, 0.02), sid, SKIN)
+            ear = fr.p(tip[0] - 0.02, tip[1] + hr * 0.9, side * hr * 0.6)
+            _limb(batch, ear, ear + np.array((0, 0.13 * size, 0)) + fr.r * side * 0.04, 0.035 * size, 0.005, coat, sid, CLOTH)
     # Tail.
     rump = fr.p(-bx * 1.0, back)
     if kind == "horse":
-        for k in range(5):
-            _limb(batch, rump, fr.p(-bx * 1.15 - 0.05 * k, back - 0.75 + 0.04 * k, (k - 2) * 0.03), 0.05 * size, 0.02,
-                  legc, sid, CLOTH)
-        # Mane along the neck.
-        for k in range(7):
-            t = k / 6
-            q = base + (tip - base) * t
-            _limb(batch, fr.p(q[0], q[1] + by * 0.35), fr.p(q[0] - 0.12, q[1] + by * 0.35 - 0.18, 0.04), 0.035 * size, 0.01,
-                  legc, sid, CLOTH)
+        # Arched dock + full sweeping multi-strand horse tail.
+        dock = fr.p(-bx * 1.12, back - 0.10)
+        _limb(batch, rump, dock, 0.068 * size, 0.052 * size, legc, sid, CLOTH)
+        for k in range(9):
+            spread = (k - 4) * 0.028
+            mid_t = fr.p(-bx * 1.24 - 0.02 * abs(k - 4), back - 0.45, spread * 0.8)
+            end_t = fr.p(-bx * 1.32 - 0.03 * (k % 3), back - 0.88 + 0.04 * abs(k - 4), spread * 1.3)
+            _limb(batch, dock, mid_t, 0.048 * size, 0.034 * size, legc, sid, CLOTH)
+            _limb(batch, mid_t, end_t, 0.034 * size, 0.012 * size, legc * 0.92, sid, CLOTH)
+        # Flowing layered mane along the arched neck crest + forelock tuft between ears.
+        for k in range(11):
+            t = k / 10
+            q = (1 - t) * (1 - t) * n0 + 2 * (1 - t) * t * n1 + t * t * tip
+            crest_y = by * (0.58 - 0.24 * t)
+            _limb(batch, fr.p(q[0] - 0.06, q[1] + crest_y),
+                  fr.p(q[0] - 0.20, q[1] + crest_y - 0.22, 0.09 + 0.02 * (k % 2)),
+                  0.042 * size, 0.012 * size, legc, sid, CLOTH)
+        _limb(batch, fr.p(tip[0] + 0.02, tip[1] + hr * 0.92),
+              fr.p(tip[0] + 0.18, tip[1] + hr * 0.42, 0.02), 0.038 * size, 0.010 * size, legc, sid, CLOTH)
     elif kind == "deer":
         _blob(batch, fr, -bx * 1.02, back - 0.02, 0, (0.07, 0.1, 0.07), (0.92, 0.9, 0.85), sid, CLOTH)
     else:
@@ -166,11 +224,29 @@ def quadruped(batch, e, time, *, saddled=False):
             q = fr.p(bx * (0.6 - 0.18 * k), back + by * 0.85)
             _limb(batch, q, q + np.array((0, 0.09, 0)), 0.025, 0.004, (0.12, 0.1, 0.09), sid, CLOTH)
     if kind == "horse" and saddled:
-        _blob(batch, fr, 0.05, back + by * 0.72, 0, (0.34, 0.07, bz * 1.05), (0.36, 0.22, 0.12), sid, CLOTH)
-        _blob(batch, fr, 0.05, back + by * 0.55, 0, (0.38, 0.1, bz * 1.12), (0.55, 0.16, 0.12), sid, CLOTH)
+        # Hyrule-style teal-and-gold saddle blanket, sculpted leather saddle,
+        # bronze stirrups, breastplate collar, and bridle with reins.
+        _blob(batch, fr, 0.04, back + by * 0.54, 0, (0.46, 0.12, bz * 1.14), (0.16, 0.42, 0.48), sid, CLOTH)
+        _blob(batch, fr, 0.04, back + by * 0.62, 0, (0.40, 0.09, bz * 1.10), (0.74, 0.58, 0.24), sid, CLOTH)
+        _blob(batch, fr, 0.05, back + by * 0.76, 0, (0.33, 0.08, bz * 1.02), (0.34, 0.20, 0.11), sid, CLOTH)
+        # Pommel & cantle ridge
+        _blob(batch, fr, 0.28, back + by * 0.86, 0, (0.09, 0.07, bz * 0.78), (0.30, 0.17, 0.09), sid, CLOTH)
+        _blob(batch, fr, -0.20, back + by * 0.86, 0, (0.09, 0.07, bz * 0.82), (0.30, 0.17, 0.09), sid, CLOTH)
+        # Bridle noseband, cheek straps & reins running back to the saddle pommel.
+        m_pt = fr.p(muzzle[0], muzzle[1], 0.0)
         for side in (-1, 1):
-            s0 = fr.p(0.05, back + by * 0.6, side * bz * 1.05)
-            _limb(batch, s0, s0 - np.array((0, 0.55 * size, 0)), 0.01, 0.01, (0.2, 0.14, 0.08), sid, CLOTH)
+            s0 = fr.p(0.05, back + by * 0.62, side * bz * 1.06)
+            s1 = s0 - np.array((0, 0.54 * size, 0))
+            _limb(batch, s0, s1, 0.014, 0.012, (0.24, 0.15, 0.09), sid, CLOTH)
+            _blob(batch, fr, 0.05, back + by * 0.62 - 0.56, side * bz * 1.06, (0.045, 0.035, 0.022), (0.62, 0.48, 0.22), sid, METAL)
+            cheek0 = fr.p(tip[0] + 0.04, tip[1] + hr * 0.65, side * hr * 0.82)
+            bit = m_pt + fr.r * (side * hr * 0.58)
+            _limb(batch, cheek0, bit, 0.012, 0.010, (0.24, 0.15, 0.09), sid, CLOTH)
+            _limb(batch, bit, fr.p(0.24, back + by * 0.90, side * bz * 0.60), 0.010, 0.010, (0.26, 0.16, 0.10), sid, CLOTH)
+            # Breastplate strap from chest to saddle.
+            _limb(batch, fr.p(bx * 0.96, back - by * 0.18, 0.0), fr.p(0.26, back + by * 0.66, side * bz * 0.96),
+                  0.018, 0.015, (0.28, 0.17, 0.10), sid, CLOTH)
+        _blob(batch, fr, bx * 0.98, back - by * 0.18, 0.0, (0.05, 0.06, 0.06), (0.74, 0.58, 0.24), sid, METAL)
     batch.current_material = 0
     return dict(seat=fr.p(0.05, back + by * 0.85), frame=fr)
 

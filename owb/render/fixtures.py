@@ -89,7 +89,33 @@ def box_entity(batch, e, loose=False):
         batch.tube(base + (0, collar, 0), top - (0, cap, 0), radius, col, sid, end_radius=radius * 0.86, sides=14)
         batch.ellipsoid(top - (0, cap, 0), (radius * 1.08, cap * 1.6, radius * 1.08), light, 0.0, sid)
     elif loose:
-        rounded_box(batch, p, (width, height, width), col, yaw, sid, glow)
+        # Carved ancient iron/stone counterweight block inside the exact same
+        # footprint & height (stacked crates still meet flush, tests stay exact).
+        prev_mat = getattr(batch, "current_material", 0)
+        batch.current_material = 4
+        inner_col = np.clip(col * 0.78 + np.array((0.04, 0.04, 0.05)), 0, 1)
+        frame_col = np.clip(col * 0.45 + np.array((0.06, 0.05, 0.04)), 0, 1)
+        rune_col = (0.24, 0.76, 0.84) if float(col.mean()) > 0.55 else (0.76, 0.56, 0.24)
+        # Recessed beveled core inside the exact outer frame bounds.
+        rounded_box(batch, p, (width * 0.90, height * 0.90, width * 0.90), inner_col, yaw, sid, glow, radius=min(width, height) * 0.08)
+        # Top/bottom forged iron collar rims reaching exact full bounds.
+        rim_h = min(height * 0.14, 0.14)
+        rounded_box(batch, base + (0, rim_h / 2, 0), (width, rim_h, width), frame_col, yaw, sid, radius=rim_h * 0.25)
+        rounded_box(batch, top - (0, rim_h / 2, 0), (width, rim_h, width), frame_col, yaw, sid, radius=rim_h * 0.25)
+        # Four vertical corner brackets flush with the outer bounds.
+        bw = min(width * 0.16, 0.14)
+        off = width / 2 - bw / 2
+        c_y, s_y = np.cos(yaw), np.sin(yaw)
+        rot = np.array([[c_y, 0.0, s_y], [0.0, 1.0, 0.0], [-s_y, 0.0, c_y]])
+        for sx in (-off, off):
+            for sz in (-off, off):
+                cp = p + np.array((sx, 0.0, sz)) @ rot.T
+                rounded_box(batch, cp, (bw, height, bw), frame_col, yaw, sid, radius=bw * 0.2)
+        # Central Magnesis-inspired inlaid glyph band across the recessed body.
+        batch.current_material = 0
+        rounded_box(batch, p, (width * 0.93, min(height * 0.12, 0.10), width * 0.93), rune_col, yaw, sid,
+                    emissive=0.45, radius=0.02)
+        batch.current_material = prev_mat
     else:
         plinth, cap = min(0.1 * height, 0.12), min(0.08 * height, 0.09)
         body = height - plinth - cap

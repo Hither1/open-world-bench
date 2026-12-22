@@ -5,6 +5,7 @@ It does not write character state, terrain, inventory, mechanism state or facts.
 """
 from __future__ import annotations
 import numpy as np
+from .character import MoveState
 from .elements import Element
 
 
@@ -70,8 +71,31 @@ class CampaignReferencePolicy:
         action['move'][:] = (direction[0]*cy+direction[1]*sy,direction[0]*sy-direction[1]*cy)
         action['move'] *= magnitude
         np.clip(action['move'],-1,1,out=action['move'])
-        action['buttons'][4] = 1
-        self.explanation = 'Travel using native movement'
+        wish = np.array((direction[0], 0.0, direction[1]), np.float32)
+        climbing = env.char.state == MoveState.CLIMBING
+        wall = env.controller._wall_contact(env.char, wish, active=climbing)
+        if climbing:
+            # Push straight into the cliff face so the climber ascends cleanly to the top-out rim.
+            inward = -np.array((env.char.climb_normal[0], env.char.climb_normal[2]), np.float32)
+            inorm = float(np.linalg.norm(inward))
+            if inorm > 1e-4:
+                inward /= inorm
+                action['move'][:] = (inward[0]*cy+inward[1]*sy, inward[0]*sy-inward[1]*cy)
+                np.clip(action['move'], -1, 1, out=action['move'])
+            action['buttons'][4] = 1
+            self.explanation = 'Climb the cliff face'
+        elif wall is not None and delta[1] > 0.5:
+            if env.char.stamina < 90.0:
+                action['move'][:] = 0.0
+                self.explanation = 'Recover stamina before climbing the cliff'
+            else:
+                action['buttons'][4] = 1
+                self.explanation = 'Climb the cliff face'
+        elif env.char.state in (MoveState.AIRBORNE, MoveState.GLIDING) and env.char.vel[1] < -2.0:
+            action['buttons'][0] = 1
+            self.explanation = 'Glide down from the cliff plateau'
+        else:
+            self.explanation = 'Travel using native movement'
         return False
 
     def interact(self, action, eid):
@@ -118,7 +142,7 @@ class CampaignReferencePolicy:
         env,c = self.env,self.env.campaign
         if c.task=='cleansing' and site.kind!='boss' and site.id+'_ward' not in c.facts:
             self.interact(action,site.entities['ward']); return
-        if c.task=='desert' and not site.installed and c.slate_energy<2:
+        if c.task=='desert' and not site.installed and c.slate_energy < (3 if site.kind=='desert_boss' else 2):
             self.recharge(action); return
         if not site.installed:
             self.interact(action,site.entities['altar']); return
@@ -143,7 +167,10 @@ class CampaignReferencePolicy:
 
     def recharge(self, action):
         env = self.env
-        choices = [e for e in env.world.entities.values() if env.campaign.roles[e.id][1]=='recharge']
+        c = env.campaign
+        choices = [e for e in env.world.entities.values()
+                   if c.roles[e.id][1]=='recharge'
+                   and not (c.roles[e.id][0]=='oasis' and 'rank_two' in c.facts)]
         target = min(choices,key=lambda e:np.linalg.norm(e.pos-env.char.pos))
         self.interact(action,target.id)
 
@@ -193,7 +220,7 @@ class CampaignReferencePolicy:
             return action
         if 'slate' not in c.facts:
             self.interact(action,'slate:tool'); return action
-        pending = [f'temple_{i}' for i in self.order(3) if f'temple_{i}' not in c.facts]
+        pending = [f'temple_{i}' for i in self.order(5) if f'temple_{i}' not in c.facts]
         if pending:
             site = c.sites[pending[0]]
             if site.id not in self.seen_archives:
@@ -203,13 +230,32 @@ class CampaignReferencePolicy:
             return action
         if 'rank_two' not in c.facts:
             self.interact(action,'calibration:console'); return action
-        pending = [f'temple_{i}' for i in self.order(3) if f'temple_{i}_record' not in c.facts]
+        pending = [f'temple_{i}' for i in self.order(5) if f'temple_{i}_record' not in c.facts]
         if pending:
-            if c.slate_energy<2: self.recharge(action)
-            else: self.interact(action,c.sites[pending[0]].entities['archive'])
+            site = c.sites[pending[0]]
+            if c.slate_energy<2:
+                self.recharge(action)
+            elif not site.archive_primed:
+                target = env.world.get(site.entities['archive'])
+                if self.walk(action,target.pos) and abs(float(target.pos[1]-env.char.pos[1]))<2.4:
+                    self.cast(action,Element(site.archive_element))
+            else:
+                self.interact(action,site.entities['archive'])
             return action
         if 'atlas_key' not in c.facts:
             self.interact(action,'cipher:console'); return action
+        pending = [f'relay_{k}' for k in self.order(3) if f'relay_{k}' not in c.facts]
+        if pending:
+            site = c.sites[pending[0]]
+            if c.slate_energy<1:
+                self.recharge(action)
+            elif not site.solved:
+                target = env.world.get(site.entities['conduit'])
+                if self.walk(action,target.pos) and abs(float(target.pos[1]-env.char.pos[1]))<2.4:
+                    self.cast(action,Element(site.relay_element))
+            else:
+                self.interact(action,site.entities['altar'])
+            return action
         if 'zenith' not in c.facts:
             self.ritual(action,c.sites['zenith']); return action
         self.interact(action,'final:atlas')
