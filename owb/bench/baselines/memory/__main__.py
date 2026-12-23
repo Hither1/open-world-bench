@@ -1,12 +1,14 @@
 """Unified CLI for running any published memory baseline on any OWB environment.
 
-    python -m owb.bench.baselines.memory --method rbank --world wildlands --task a --seed 7 \\
-        --account-home ~/.codex-profile --output runs/rbank-wildlands-a
+    python -m owb.bench.baselines.memory --method rbank --world redpine --task a --seed 7 \\
+        --account-home ~/.codex-profile --output runs/rbank-redpine-a
 
 Supports all published methods (``none``, ``dc``, ``ace``, ``rbank``, ``amem``, ``mem0``,
-``sash``, ``mirix``, ``prolong``, ``vista``) across Wildlands, Skylands, Teyvat,
-RoboCasa Lemon Tart (``middle``/``skills``/``low_level``), and RoboCasa Guest Dessert
-(``middle``/``skills``/``low_level``) with one uniform core method per baseline.
+``sash``, ``mirix``, ``prolong``, ``vista``) across Redpine Patrol (``redpine``),
+Rivetcliff Freight (``rivetcliff``), Sparshoal Survey (``sparshoal``), RoboCasa Lemon Tart
+(``middle``/``skills``/``low_level``), and RoboCasa Guest Dessert
+(``middle``/``skills``/``low_level``) with one uniform core method per baseline. Legacy
+backend world keys (``wildlands``, ``skylands``, ``teyvat``) remain accepted aliases.
 """
 from __future__ import annotations
 
@@ -18,6 +20,7 @@ from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
+from owb.bench.tasks import SURVEY_TASKS, WORLD_KEYS, backend_key
 from . import HARNESSES, METHODS, get
 from .policy import native_policy
 from .shim import CodexChat, MultiImageClient, RetryingClient, Shim
@@ -31,6 +34,7 @@ WORLD_TASKS = {
     "lemon_tart": ("lemon_tart",),
     "guest_dessert": ("guest_dessert",),
 }
+WORLD_CHOICES = tuple(WORLD_KEYS) + tuple(WORLD_TASKS)
 
 
 def _commit(path: Path) -> str | None:
@@ -62,10 +66,10 @@ def _kitchen_base_policy(world: str, interface: str) -> type:
 def main(argv: list[str] | None = None) -> dict:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--method", choices=tuple(METHODS), required=True)
-    p.add_argument("--world", choices=tuple(WORLD_TASKS), default="wildlands")
+    p.add_argument("--world", choices=WORLD_CHOICES, default="redpine")
     p.add_argument("--task", default=None,
-                   help="a | b (Wildlands, Skylands); cleansing | desert (Teyvat); "
-                        "lemon_tart | guest_dessert (RoboCasa; defaults to world name)")
+                   help="a | b (Redpine Patrol, Rivetcliff Freight); gale | meridian (Sparshoal Survey; "
+                        "aliases cleansing | desert); lemon_tart | guest_dessert (RoboCasa; defaults to world name)")
     p.add_argument("--interface", choices=("middle", "skills", "low_level"), default="middle",
                    help="RoboCasa action interface (lemon_tart, guest_dessert only; default middle)")
     p.add_argument("--seed", type=int, default=7)
@@ -93,10 +97,14 @@ def main(argv: list[str] | None = None) -> dict:
                    help="prolong: entries per PRO-LONG plan (default 20)")
     a = p.parse_args(argv)
 
+    public_world = a.world
+    a.world = backend_key(a.world)
+    if a.world == "teyvat" and a.task in SURVEY_TASKS:
+        a.task = SURVEY_TASKS[a.task]
     if a.task is None:
         a.task = WORLD_TASKS[a.world][0]
     if a.task not in WORLD_TASKS[a.world]:
-        p.error(f"invalid --task {a.task!r} for --world {a.world!r}; expected {WORLD_TASKS[a.world]}")
+        p.error(f"invalid --task {a.task!r} for --world {public_world!r}; expected {WORLD_TASKS[a.world]}")
 
     from owb.bench import campaign_runner as cr
     from owb.bench.baselines.codex_policy import CodexClient
@@ -104,9 +112,9 @@ def main(argv: list[str] | None = None) -> dict:
     is_teyvat = a.world == "teyvat"
     is_kitchen = a.world in ("lemon_tart", "guest_dessert")
     if (is_teyvat or is_kitchen) and a.start_milestone:
-        p.error("checkpoint starts are not available on Teyvat or RoboCasa runners yet")
+        p.error("checkpoint starts are not available on Sparshoal Survey or RoboCasa runners yet")
     if is_teyvat and a.stop_after_milestones:
-        p.error("--stop-after-milestones is not available on Teyvat")
+        p.error("--stop-after-milestones is not available on Sparshoal Survey")
     if a.stop_after_milestones is None and not a.start_milestone:
         a.stop_after_milestones = SCORED_MILESTONES.get((a.world, a.task))
     a.stop_after_milestones = a.stop_after_milestones or None

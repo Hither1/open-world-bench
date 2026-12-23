@@ -123,11 +123,11 @@ ALIASES = {"skylands/campaign-a-v1": "skylands/task-a-v1",
 
 # Removed tasks: kept so old configs fail with a clear message.
 REMOVED = {
-    **{task_id: "the legacy Teyvat worlds were removed; use teyvat/cleansing-v1 "
-                "or teyvat/desert-v1 on the shared island"
+    **{task_id: "the legacy survey worlds were removed; use sparshoal/gale-v1 "
+                "or sparshoal/meridian-v1 on the shared island"
        for task_id in ("teyvat/exploration-v1", "teyvat/reference-a-v1", "teyvat/reference-b-v1")},
     "teyvat/summit-v1": "Frostfall Spire (teyvat/summit-v1) was removed from the benchmark; "
-                        "use teyvat/cleansing-v1 or teyvat/desert-v1 on the shared island",
+                        "use sparshoal/gale-v1 or sparshoal/meridian-v1 on the shared island",
 }
 
 

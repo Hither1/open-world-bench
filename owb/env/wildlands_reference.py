@@ -1,4 +1,4 @@
-"""Executable Wildlands reference courses, using native movement and physics.
+"""Executable Redpine Patrol reference courses, using native movement and physics.
 
 This is a compact authored implementation of the 12/24 milestone designs.
 The privileged controller is separate. No action can set progress or teleport.
@@ -213,7 +213,7 @@ class Milestone:
     prereqs: tuple = ()
 
 
-# One Wildlands world for every task and every run. Terrain, relief, river,
+# One Redpine Patrol world for every task and every run. Terrain, relief, river,
 # roads and structures are keyed to WORLD_SEED, never to the run seed or the
 # task; the run seed only places creatures, times the orchard and draws task
 # content (clue values, probe codes).
@@ -389,7 +389,7 @@ WORLD_CFG = dict(size_x=160, size_y=64, size_z=160, sea_level=12, relief=12, mou
 
 
 class WildlandsWorldEnv(WildlandsEnv):
-    """The one Wildlands world, shared by every Wildlands task and run.
+    """The one Redpine Patrol world, shared by every Redpine Patrol task and run.
 
     Terrain, river, roads, courtyards and every facility come from WORLD_SEED
     and the FACILITIES map; the run seed only places creatures and drives the
@@ -404,12 +404,12 @@ class WildlandsWorldEnv(WildlandsEnv):
     def __init__(self, cfg: EnvConfig | None = None, render_mode='rgb_array', **overrides):
         cfg = deepcopy(cfg) if cfg is not None else EnvConfig()
         if cfg.world_cfg not in (WorldConfig(), WorldConfig(**WORLD_CFG)):
-            raise ValueError('the Wildlands world is fixed; world_cfg cannot be changed')
+            raise ValueError('the Redpine Patrol world is fixed; world_cfg cannot be changed')
         cfg.world_cfg = WorldConfig(**WORLD_CFG)   # one world: never configurable
         cfg.starter_camp = False                   # the start court is the camp
         super().__init__(cfg, render_mode, **overrides)
         if self.cfg.world_cfg != WorldConfig(**WORLD_CFG) or self.cfg.starter_camp:
-            raise ValueError('the Wildlands world and its start court are fixed')
+            raise ValueError('the Redpine Patrol world and its start court are fixed')
 
     def _reset_mechanics(self):
         self._build_facilities()
@@ -468,7 +468,7 @@ class WildlandsWorldEnv(WildlandsEnv):
 
     def _build_static_world(self):
         cfg = deepcopy(self.cfg.world_cfg); cfg.seed = WORLD_SEED
-        # The mainland plan shared with the Skylands surface: its coast, low
+        # The mainland plan shared with the Rivetcliff Freight surface: its coast, low
         # heartland and regions (owb/world/mainland.py).
         from ..world import mainland
         result = generate(cfg, shape_fields=lambda c, f: mainland.shape_fields(c, f, level=28))
@@ -823,12 +823,12 @@ class WildlandsWorldEnv(WildlandsEnv):
 
 
 def make_world(**kwargs):
-    """The Wildlands world (gym id OpenWorldBench/Wildlands-v0)."""
+    """The Redpine Patrol world (public id redpine; gym id OpenWorldBench/Wildlands-v0)."""
     return WildlandsWorldEnv(**kwargs)
 
 
 def make_world_small(**kwargs):
-    """The same world with small images for CPU rollouts (Wildlands-Small-v0)."""
+    """The same Redpine Patrol world with small images for CPU rollouts (Wildlands-Small-v0)."""
     cfg = kwargs.pop('cfg', None)
     if cfg is None:
         cfg = EnvConfig(render_cfg=RenderConfig(width=96, height=72, max_dist=72))

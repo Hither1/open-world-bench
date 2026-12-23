@@ -2,8 +2,8 @@
 
 Every published hook-based memory baseline (``none``, ``dc``, ``ace``, ``rbank``, ``amem``,
 ``mem0``, ``sash``, ``mirix``) subclasses :class:`Method` and runs through
-:func:`native_policy` on any OWB environment policy (Wildlands, Skylands, Teyvat,
-Lemon Tart, Guest Dessert) with the exact same loop:
+:func:`native_policy` on any OWB environment policy (Redpine Patrol, Rivetcliff Freight,
+Sparshoal Survey, Lemon Tart, Guest Dessert) with the exact same loop:
 
 - Adds a ``thought`` reasoning field before the environment's action fields (no self-edited
   memory note).

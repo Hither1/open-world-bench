@@ -3,7 +3,7 @@
     scripts/run-arm-native.sh --arm amem_diamond_s0 --memory native-amem \\
         --task mine_diamond_from_scratch --green-port 9053 --purple-port 9063 --model gpt-6.1-sol
 
-On Wildlands, Skylands and Teyvat each method runs on OWB's plain per-decision agent
+On Redpine Patrol, Rivetcliff Freight and Sparshoal Survey each method runs on OWB's plain per-decision agent
 (`mdb.native.policy`). Minecraft has no such agent: its tasks run on MFM's chassis
 (`mcu_worldmodel`), whose no-memory arm is `direct`. The chassis's other arms are the other
 methods already: `logbook` is PRO-LONG, `vista` is VISTA, `mfm` is MFM, `mfm-meta` is ours.
@@ -22,7 +22,7 @@ So here each method runs on the `direct` arm, unchanged, the way it runs on OWB'
     ledger shows the agent (from the public milestone list and the game's statistics,
     `mcu_worldmodel.milestones`; nothing comes from the scorer), or the method's released
     per-task step limit, counted in turns. The instruction never changes, so this is
-    Teyvat's boundary (a milestone completed), with an agent-side counter;
+    Sparshoal Survey's boundary (a milestone completed), with an agent-side counter;
   - the method's own LLM calls reach the actor's model, login and effort through
     `mdb.native.shim`, started in this process before the purple agent serves. The shim
     sets OPENAI_BASE_URL for the method's libraries; the actor's Codex CLI must not see

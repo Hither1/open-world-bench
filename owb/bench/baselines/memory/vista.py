@@ -5,7 +5,7 @@ retains retrievable visual evidence (``inspect``, ``read_pixels``), action ``his
 model-authored ``GUIDE.md`` / ``WORKING.md`` notes.
 
 This wrapper bridges VISTA's agent-driven ``play`` tool to any environment-driven OWB runner
-(Wildlands, Skylands, Teyvat, Lemon Tart, Guest Dessert) through a blocking :class:`Channel`,
+(Redpine Patrol, Rivetcliff Freight, Sparshoal Survey, Lemon Tart, Guest Dessert) through a blocking :class:`Channel`,
 using each environment's memory-free :class:`ModelPolicy` (``base.interface``, ``base.schema()``,
 ``base.decode()``) with the exact same core VISTA method on every environment.
 """

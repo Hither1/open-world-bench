@@ -1,4 +1,4 @@
-"""Execute, independently replay, and GPU-Cycles-render Skylands reference courses."""
+"""Execute, independently replay, and GPU-Cycles-render Rivetcliff Freight reference courses."""
 from __future__ import annotations
 import argparse
 from collections import Counter
@@ -229,7 +229,7 @@ def render(directory,cache,*,samples=48,device='CUDA',first=1,last=None):
             rgb=renderer.render(env); assert env.state_digest()==digest,'Renderer changed simulation'
             image=Image.new('RGB',(1280,720),(15,32,40)); draw=ImageDraw.Draw(image)
             draw.text((20,14),row['milestone']+'  '+row['title'],font=fonts[26],fill=(242,234,208))
-            draw.text((20,55),'SKYLANDS | Executed compact reference course | Privileged controller | Blender Cycles / '+device,font=fonts[15],fill=(154,204,191))
+            draw.text((20,55),'RIVETCLIFF FREIGHT | Executed compact reference course | Privileged controller | Blender Cycles / '+device,font=fonts[15],fill=(154,204,191))
             image.paste(Image.fromarray(rgb),(16,91))
             m=env.by_id[row['milestone']]
             lines=[f'{len(env.completed)} / {len(env.milestones)} milestones',f'Action {env.steps}',f'Simulation {env.elapsed:.1f} s',

@@ -6,7 +6,7 @@ observations, and batched plans of up to ``action_cap`` entries per agent call. 
 is that log plus workspace files the agent keeps.
 
 This wrapper drives OWB's PRO-LONG port (:mod:`owb.bench.baselines.prolong`) through any
-environment runner (Wildlands, Skylands, Teyvat, Lemon Tart, Guest Dessert) under the same
+environment runner (Redpine Patrol, Rivetcliff Freight, Sparshoal Survey, Lemon Tart, Guest Dessert) under the same
 decision/action/wall budgets and replay verification as every other baseline:
 
 - One executed plan entry counts as one decision; agent calls are logged separately in

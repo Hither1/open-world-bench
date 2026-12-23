@@ -425,11 +425,12 @@ skill, applicability test, final composition, and bridge update after those
 mechanisms are reliable. Full session and paired-snapshot studies follow complete
 state restoration; uninterrupted rollouts can establish the initial behavior.
 
-## Hardened v8 executable course notes (`owb/env/wildlands_reference.py`)
+## Hardened v8 executable course notes (`redpine/task-a-v1`, `owb/env/wildlands_reference.py`)
 
-Both compact reference courses harden all **five memory dimensions** (procedural,
-semantic, episodic, spatial, and working memory) without altering world geometry
-or supplying recipes/symbol tables on plaques:
+Both compact Redpine Patrol reference courses (*The Frostbound Pass* / Task A and
+*The Valley Before the Storm* / Task B) harden all **five memory dimensions**
+(procedural, semantic, episodic, spatial, and working memory) without altering
+world geometry or supplying recipes/symbol tables on plaques:
 
 - **Global target-ID shuffling & anti-oracle gating:** All numeric target IDs are
   globally permuted per episode after construction, Task A station plaques are gated

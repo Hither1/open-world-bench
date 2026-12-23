@@ -1,4 +1,4 @@
-"""Collect, replay-verify, and render Wildlands reference walkthroughs in Cycles."""
+"""Collect, replay-verify, and render Redpine Patrol reference walkthroughs in Cycles."""
 from __future__ import annotations
 import argparse
 from collections import Counter
@@ -25,7 +25,7 @@ SOURCES=('owb/env/wildlands_reference.py','owb/bench/baselines/wildlands_referen
          'owb/world/organic.py','owb/world/fauna.py','owb/entities/npc.py','owb/entities/agent.py',
          'owb/sim/riding.py','owb/sim/orchard.py','owb/render/creatures.py','owb/sim/survival.py','owb/world/relief.py')
 LIMITATIONS=[
- 'Compact authored course within procedural Wildlands terrain; shortened travel, not the full long-duration benchmark.',
+ 'Compact authored course within procedural Redpine Patrol terrain; shortened travel, not the full long-duration benchmark.',
  'Privileged reference controller; no claim that an agent learned skills or retained memories.',
  'Counterweights use native magnetic bodies and supported-mass sensors; fixed gate/lift actuators are authored mechanisms.',
  'Thermal flights use native jump/glide physics with authored shaft updraft fields and measured service-deck landings.',
@@ -326,7 +326,7 @@ class Overlay:
         from PIL import Image,ImageDraw
         image=Image.new('RGB',(1280,720),(18,39,46)); d=ImageDraw.Draw(image)
         d.text((22,14),panel['heading'],font=self.title,fill=(247,237,211))
-        d.text((23,54),'WILDLANDS  |  Executed reference course  |  Privileged controller  |  Blender Cycles',font=self.fonts[16],fill=(161,201,194))
+        d.text((23,54),'REDPINE PATROL  |  Executed reference course  |  Privileged controller  |  Blender Cycles',font=self.fonts[16],fill=(161,201,194))
         image.paste(Image.fromarray(rgb),(16,93))
         spacing=21 if self.route else 27
         for i,line in enumerate(panel['lines']): d.text((993,104+i*spacing),line,font=self.fonts[16],fill=(222,231,223))

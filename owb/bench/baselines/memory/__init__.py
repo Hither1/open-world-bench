@@ -1,12 +1,13 @@
 """Published memory baselines on Open-World Bench (env-agnostic, zero cross-baseline coupling).
 
-    python -m owb.bench.baselines.memory --method rbank --world wildlands --task a --seed 7 \\
+    python -m owb.bench.baselines.memory --method rbank --world redpine --task a --seed 7 \\
         --account-home ~/.codex-profile --output <dir>
 
 Each published method runs as released on the shared memory-free per-decision actor
 (:class:`owb.bench.baselines.model_policy.ModelPolicy`) or, for harness methods
 (``prolong`` and ``vista``), replaces the per-decision actor with the same env-agnostic
-interface across Wildlands, Skylands, Teyvat, Lemon Tart, Guest Dessert, and Minecraft.
+interface across Redpine Patrol, Rivetcliff Freight, Sparshoal Survey, Lemon Tart,
+Guest Dessert, and Minecraft.
 """
 from __future__ import annotations
 
