@@ -110,19 +110,19 @@
       <div id="environment-overview">
         <p class="eyebrow">Explore the benchmark</p>
         <h2 id="explorer-heading" tabindex="-1">Five worlds. Long-horizon tasks.</h2>
-        <p class="section-lede">Choose an environment to explore its tasks. Follow the branches, inspect the milestones, and see where earlier experience matters later.</p>
+        <p class="section-lede">Choose a world and follow its task branches. Landscape covers for the three OWB simulators are archived Cycles views from before the redesign.</p>
         <div class="env-grid">
         <a class="env-card" href="https://github.com/Hither1/open-world-bench/blob/main/docs/teyvat-long-horizon-tasks.md" data-environment="teyvat">
           <picture><source srcset="media/img/teyvat-cover.webp" type="image/webp"><img src="media/img/teyvat-cover.png" alt="Island landscape with grassy slopes, flowering trees and distant mountains." width="1920" height="1080"></picture>
-          <div class="env-card-body"><span class="env-count">2 task designs</span><h3>Teyvat</h3><p>Elemental puzzles, quests and branching expeditions.</p><span class="env-open">Explore tasks</span></div>
+          <div class="env-card-body"><span class="env-count">2 task designs</span><h3>Sparshoal Survey</h3><p>Read coastal instruments and warn the fleet.</p><span class="env-open">Explore tasks</span></div>
         </a>
         <a class="env-card" href="https://github.com/Hither1/open-world-bench/blob/main/docs/wildlands-long-horizon-tasks.md" data-environment="wildlands">
           <picture><source srcset="media/img/wildlands-cover.webp" type="image/webp"><img src="media/img/wildlands-cover.png" alt="Forested cliffs, mountain landmarks and turquoise water." width="1920" height="1080"></picture>
-          <div class="env-card-body"><span class="env-count">2 task designs</span><h3>Wildlands</h3><p>Learn survival skills, then adapt when the world changes.</p><span class="env-open">Explore tasks</span></div>
+          <div class="env-card-body"><span class="env-count">2 task designs</span><h3>Redpine Patrol</h3><p>Restore floodworks and reopen evacuation roads.</p><span class="env-open">Explore tasks</span></div>
         </a>
         <a class="env-card" href="https://github.com/Hither1/open-world-bench/blob/main/docs/skylands-long-horizon-tasks.md" data-environment="skylands">
           <picture><source srcset="media/img/skylands-cover.webp" type="image/webp"><img src="media/img/skylands-cover.png" alt="Golden trees and a ruined arch around a floating-island construction gap." width="1920" height="1080"></picture>
-          <div class="env-card-body"><span class="env-count">2 task designs</span><h3>Skylands</h3><p>Carry cargo and knowledge across sky, surface and depths.</p><span class="env-open">Explore tasks</span></div>
+          <div class="env-card-body"><span class="env-count">2 task designs</span><h3>Rivetcliff Freight</h3><p>Build barges and operate a vertical freight line.</p><span class="env-open">Explore tasks</span></div>
         </a>
         <a class="env-card" href="https://github.com/Hither1/open-world-bench/blob/main/docs/minecraft-long-horizon-tasks.md" data-environment="minecraft">
           <picture><source srcset="media/img/minecraft-cover.webp" type="image/webp"><img src="media/img/minecraft-cover.png" alt="Native first-person view of a Minecraft forest and survival inventory." width="640" height="360"></picture>
@@ -133,7 +133,7 @@
           <div class="env-card-body"><span class="env-count">2 task designs</span><h3>Mobile manipulation</h3><p>Recipes, object locations and a kitchen to restore.</p><span class="env-open">Explore tasks</span></div>
         </a>
         </div>
-        <details class="cover-provenance"><summary>About the environment images</summary><p>Teyvat, Wildlands and Skylands: seed 7, Blender Cycles, OptiX GPU, native 1920 × 1080, 128 samples. The Teyvat cover shows a 1,024 m procedural island; Skylands shows the introductory Aster Reach course. Minecraft: native 640 × 360 game capture. Mobile manipulation: a 1152 × 648 crop from the MuJoCo run. These two environments have no Cycles exporter. Covers introduce the environments; they are not task-specific replay frames.</p></details>
+        <details class="cover-provenance"><summary>About the environment images</summary><p>Sparshoal Survey, Redpine Patrol and Rivetcliff Freight: seed 7, Blender Cycles, OptiX GPU, native 1920 × 1080, 128 samples. These three landscapes come from earlier builds. The freight cover shows the introductory Aster Reach course. Minecraft: native 640 × 360 game capture. Mobile manipulation: a 1152 × 648 crop from the MuJoCo run. These two environments have no Cycles exporter. Covers introduce the environments; they are not task-specific replay frames.</p></details>
         <noscript><p class="note">The interactive diagrams need JavaScript. Read the <a href="#tasks">task catalogue</a> and the linked design documents below.</p></noscript>
       </div>
       <div id="task-explorer-panel" hidden>
@@ -179,7 +179,7 @@
   <section class="stats" aria-label="Scale at a glance">
     <div class="wrap stats-grid">
       <div><b>5</b><span>open worlds, from voxel crafting to a robot kitchen</span></div>
-      <div><b>124.4<small> min</small></b><span>longest reference journey (Skylands Task B)</span></div>
+      <div><b>124.4<small> min</small></b><span>longest archived journey (Rivetcliff Freight Task B)</span></div>
       <div><b>37,321</b><span>actions in that independently replayed solution</span></div>
       <div><b>24</b><span>milestones in the longest task chains</span></div>
     </div>
@@ -230,9 +230,9 @@
           <thead id="lb-table-head"><tr><th scope="col">World</th><th scope="col">Claude Opus 5.5</th><th scope="col">GPT-6-Astra</th><th scope="col">Gemini 4 Argon</th></tr></thead>
           <tbody id="lb-table-body">
             <tr><th scope="row">Minecraft</th><td>—</td><td>—</td><td>—</td></tr>
-            <tr><th scope="row">Teyvat</th><td>—</td><td>—</td><td>—</td></tr>
-            <tr><th scope="row">Wildlands</th><td>—</td><td>—</td><td>—</td></tr>
-            <tr><th scope="row">Skylands</th><td>—</td><td>—</td><td>—</td></tr>
+            <tr><th scope="row">Sparshoal Survey</th><td>—</td><td>—</td><td>—</td></tr>
+            <tr><th scope="row">Redpine Patrol</th><td>—</td><td>—</td><td>—</td></tr>
+            <tr><th scope="row">Rivetcliff Freight</th><td>—</td><td>—</td><td>—</td></tr>
             <tr><th scope="row">Mobile manipulation</th><td>—</td><td>—</td><td>—</td></tr>
           </tbody>
           <tfoot id="lb-table-foot"><tr><th scope="row">Overall</th><td>—</td><td>—</td><td>—</td></tr></tfoot>
@@ -247,44 +247,41 @@
   <section id="demos" class="section alt">
     <div class="wrap">
       <h2>Inside the environments</h2>
-      <p class="section-lede">The worlds span voxel crafting, large 3D exploration, physics-driven traversal and construction, and robot manipulation. Teyvat, Wildlands and Skylands are clean-room simulators inspired by the games named below; no game assets or code are redistributed. Every clip below is a reference controller or a single model life, not a benchmark score. Click a preview to play the full video, or <a href="#worlds">explore the task diagrams</a>.</p>
+      <p class="section-lede">The three OWB simulators test different kinds of memory. Their earlier recordings document previous versions. <a href="#worlds">Explore the current tasks</a> for each environment.</p>
 
       <div class="worlds">
         <article class="world">
-          <div class="player" data-src="media/video/teyvat-frostfall-spire.mp4">
-            <a href="media/video/teyvat-frostfall-spire.mp4" aria-label="Watch the Teyvat Frostfall Spire video"><picture><source srcset="media/img/teyvat-cover.webp" type="image/webp"><img src="media/img/teyvat-cover.png" loading="lazy" alt="Teyvat: an island landscape with grassy slopes, flowering trees, and distant mountain landmarks." width="1920" height="1080"></picture><span class="play" aria-hidden="true"></span></a>
+          <div class="player archive-landscape">
+            <picture><source srcset="media/img/teyvat-cover.webp" type="image/webp"><img src="media/img/teyvat-cover.png" loading="lazy" alt="Archived landscape for Sparshoal Survey" width="1920" height="1080"></picture>
           </div>
           <div class="world-body">
-            <header><h3>Teyvat</h3><span class="tag">inspired by Genshin Impact</span></header>
-            <p>Explore an island world of quests, elemental puzzles, and combat. Remember clues, landmarks, and earlier discoveries to unlock new paths and complete distant objectives.</p>
-            <p class="meta">Cover: a Blightroot Valley shrine on the shared island, seed 7. Blender Cycles, OptiX, 1920×1080, 128 spp.</p>
-            <p class="meta">Video: Frostfall Spire complete walkthrough, 9 milestones, 1 min 18 s (10× time-lapse). Verified seed-7 reference trace. Blender Cycles, OptiX, 64 spp, 1280×720.</p>
+            <header><h3>Sparshoal Survey</h3><span class="tag">Coastal signals</span></header>
+            <p>A gale is closing in on the fleet. Read the tide gauges at the inlet and jetty, tune two wind stations and combine their readings at the forecast desk. Carry the warning back to the coast radio.</p>
+            <p class="meta">Earlier landscape · Blender Cycles · OptiX · 1920×1080 · 128 samples. <a href="https://github.com/Hither1/open-world-bench/tree/main/videos/teyvat">Archived recordings</a></p>
             <a class="more" href="https://github.com/Hither1/open-world-bench/blob/main/docs/teyvat-long-horizon-tasks.md">Task design →</a>
           </div>
         </article>
 
         <article class="world">
-          <div class="player" data-src="media/video/skylands-b-preview-clip.mp4">
-            <a href="media/video/skylands-b-preview-clip.mp4" aria-label="Watch the Skylands Task B video"><picture><source srcset="media/img/skylands-cover.webp" type="image/webp"><img src="media/img/skylands-cover.png" loading="lazy" alt="Skylands: a traveler faces a construction gap between floating islands, framed by golden trees and a ruined arch." width="1920" height="1080"></picture><span class="play" aria-hidden="true"></span></a>
+          <div class="player archive-landscape">
+            <picture><source srcset="media/img/skylands-cover.webp" type="image/webp"><img src="media/img/skylands-cover.png" loading="lazy" alt="Archived landscape for Rivetcliff Freight" width="1920" height="1080"></picture>
           </div>
           <div class="world-body">
-            <header><h3>Skylands</h3><span class="tag">inspired by Tears of the Kingdom</span></header>
-            <p>Traverse floating islands, surface landscapes, and underground depths. Build crossings, transport cargo, and reuse earlier discoveries to complete journeys across all three layers.</p>
-            <p class="meta">Cover: Aster Reach introductory course, seed 7. Blender Cycles, OptiX, 1920×1080, 128 spp.</p>
-            <p class="meta">Video: Task B sky-island ascent, B19 sky station, and B20 paraglide descent, 1 min 42 s (shared mainland, updated assets). Privileged reference policy. Blender Cycles, OptiX, 64 spp.</p>
+            <header><h3>Rivetcliff Freight</h3><span class="tag">Industrial logistics</span></header>
+            <p>The freight network has failed. Rig a barge, send a cable car across a broken span and get the right cargo to a refuge three levels away.</p>
+            <p class="meta">Earlier landscape · Blender Cycles · OptiX · 1920×1080 · 128 samples. <a href="https://github.com/Hither1/open-world-bench/tree/main/videos/skylands">Archived recordings</a></p>
             <a class="more" href="https://github.com/Hither1/open-world-bench/blob/main/docs/skylands-long-horizon-tasks.md">Task design →</a>
           </div>
         </article>
 
         <article class="world">
-          <div class="player" data-src="media/video/wildlands-a-walkthrough.mp4">
-            <a href="media/video/wildlands-a-walkthrough.mp4" aria-label="Watch the Wildlands Task A video"><picture><source srcset="media/img/wildlands-cover.webp" type="image/webp"><img src="media/img/wildlands-cover.png" loading="lazy" alt="Wildlands: forested cliffs, mountain landmarks, and turquoise water viewed from above the valley." width="1920" height="1080"></picture><span class="play" aria-hidden="true"></span></a>
+          <div class="player archive-landscape">
+            <picture><source srcset="media/img/wildlands-cover.webp" type="image/webp"><img src="media/img/wildlands-cover.png" loading="lazy" alt="Archived landscape for Redpine Patrol" width="1920" height="1080"></picture>
           </div>
           <div class="world-body">
-            <header><h3>Wildlands</h3><span class="tag">inspired by Breath of the Wild</span></header>
-            <p>Explore a changing wilderness, manage supplies, and overcome environmental challenges. Remember landmarks, resources, and past discoveries to plan your next move.</p>
-            <p class="meta">Cover: procedural sandbox, seed 7. Blender Cycles, OptiX, 1920×1080, 128 spp.</p>
-            <p class="meta">Video: Task A complete checkpoint walkthrough, 12 milestones, 2 min 34 s (shared mainland, updated assets). Privileged reference controller. Blender Cycles, OptiX, 48 spp.</p>
+            <header><h3>Redpine Patrol</h3><span class="tag">Mountain rescue</span></header>
+            <p>A landslide has cut the road to Reedbank. Ride to the mountain intake, learn how to run its machinery and reopen the evacuation route before the valley floods.</p>
+            <p class="meta">Earlier landscape · Blender Cycles · OptiX · 1920×1080 · 128 samples. <a href="https://github.com/Hither1/open-world-bench/tree/main/videos/wildlands">Archived recordings</a></p>
             <a class="more" href="https://github.com/Hither1/open-world-bench/blob/main/docs/wildlands-long-horizon-tasks.md">Task design →</a>
           </div>
         </article>
@@ -316,10 +313,10 @@
         </article>
       </div>
 
-      <h3 class="kicker" id="renders">Rendered with Blender Cycles</h3>
+      <h3 class="kicker" id="renders">Archived Blender Cycles view</h3>
       <p class="section-lede">Presentation renders use the live simulator state and are kept separate from the agent's observations, which use their own configured sensor renderer.</p>
       <div class="gallery">
-        <figure><img src="media/img/wildlands-blender.png" loading="lazy" alt="Wildlands terrain rendered in Blender"><figcaption>Wildlands, seed 7: indirect light, cast shadows, reflective water. Blender Cycles, 960×540.</figcaption></figure>
+        <figure><img src="media/img/wildlands-blender.png" loading="lazy" alt="Archived mountain terrain rendered in Blender"><figcaption>Archived mountain pass, seed 7. Indirect light, cast shadows and reflective water. Blender Cycles, 960×540.</figcaption></figure>
       </div>
     </div>
   </section>
@@ -333,13 +330,12 @@
         <table class="tasks">
           <thead><tr><th>World</th><th>Task</th><th class="num">Milestones</th><th>What it asks for</th></tr></thead>
           <tbody>
-            <tr class="group"><td class="wcell" rowspan="3">Teyvat</td><td class="task"><a href="#explore/teyvat/frostfall-spire">Frostfall Spire</a></td><td class="num">9</td><td class="desc">Discover a charged-strike rule, thaw three foothill shards in any order, then reuse it at the summit.</td></tr>
-            <tr><td class="task"><a href="#explore/teyvat/fivefold-cleansing">Fivefold Cleansing</a></td><td class="num">17</td><td class="desc">Five independent shrines share one puzzle procedure; each local order differs before a two-phase boss.</td></tr>
-            <tr><td class="task"><a href="#explore/teyvat/zenith-archive">Zenith Archive</a></td><td class="num">15</td><td class="desc">Attune three desert temples, upgrade slate clearance, revisit locked archives for star charts, and open the Zenith vault.</td></tr>
-            <tr class="group"><td class="wcell" rowspan="2">Wildlands</td><td class="task"><a href="#explore/wildlands/frostbound-pass">The Frostbound Pass</a></td><td class="num">12</td><td class="desc">Experience, then unassisted practice, then retrieval and transfer of a learned skill.</td></tr>
+            <tr class="group"><td class="wcell" rowspan="2">Sparshoal Survey</td><td class="task"><a href="#explore/teyvat/sound-the-gale">Sound the Gale</a></td><td class="num">17</td><td class="desc">Combine instrument readings from separate coast stations to warn the fleet.</td></tr>
+            <tr><td class="task"><a href="#explore/teyvat/meridian">Meridian Chart House</a></td><td class="num">24</td><td class="desc">Cross-reference five navigation charts and tune three relay stations.</td></tr>
+            <tr class="group"><td class="wcell" rowspan="2">Redpine Patrol</td><td class="task"><a href="#explore/wildlands/frostbound-pass">The Frostbound Pass</a></td><td class="num">12</td><td class="desc">Experience, then unassisted practice, then retrieval and transfer of a learned skill.</td></tr>
             <tr><td class="task"><a href="#explore/wildlands/valley-before-storm">The Valley Before the Storm</a></td><td class="num">24</td><td class="desc">Build a skill repertoire, leave it unused, then recognize its uses across three regions, where similar-looking mechanisms can differ.</td></tr>
-            <tr class="group"><td class="wcell" rowspan="2">Skylands</td><td class="task"><a href="#explore/skylands/fallen-observatory">The Fallen Observatory</a></td><td class="num">15</td><td class="desc">A 57.9-minute reference journey across sky, surface and depths.</td></tr>
-            <tr><td class="task"><a href="#explore/skylands/three-layer-lifeline">The Three-Layer Lifeline</a></td><td class="num">24</td><td class="desc">A 124.4-minute reference journey; recipes found early are reused much later.</td></tr>
+            <tr class="group"><td class="wcell" rowspan="2">Rivetcliff Freight</td><td class="task"><a href="#explore/skylands/fallen-observatory">The Fallen Observatory</a></td><td class="num">15</td><td class="desc">Ferry a navigation core from the depths and raise it to the observatory.</td></tr>
+            <tr><td class="task"><a href="#explore/skylands/three-layer-lifeline">The Three-Layer Lifeline</a></td><td class="num">24</td><td class="desc">Repair three freight stations and use the reopened lock to deliver relief cargo.</td></tr>
             <tr class="group"><td class="wcell" rowspan="2">Minecraft</td><td class="task"><a href="#explore/minecraft/mine-diamond">Mine Diamond from Scratch</a></td><td class="num">10</td><td class="desc">The tech tree from nothing, all crafting done by hand. 12,000 steps per life.</td></tr>
             <tr><td class="task"><a href="#explore/minecraft/ender-dragon">Ender Dragon</a></td><td class="num">24</td><td class="desc">The whole game, through the Nether and a stronghold to The End. 36,000 steps per life.</td></tr>
             <tr class="group"><td class="wcell" rowspan="2">Mobile manip.</td><td class="task"><a href="#explore/mobile-manipulation/lemon-tart">Lemon tart</a></td><td class="num">21</td><td class="desc">One kitchen procedure, with spatial and procedural recall.</td></tr>
@@ -389,19 +385,19 @@ pip install -e ".[gl,video,dev]"</code></pre>
         <button class="copy" type="button" data-copy="usage">Copy</button>
 <pre id="usage"><code>import owb
 
-env = owb.make_env("teyvat", task="cleansing", variant="full", max_steps=40_000)
+env = owb.make_env("sparshoal", task="gale", variant="full", max_steps=40_000)
 obs, info = env.reset(seed=7)</code></pre>
       </div>
       <p>To run a model agent with video, action logs, memory notes and token usage:</p>
       <div class="code">
         <button class="copy" type="button" data-copy="agent">Copy</button>
 <pre id="agent"><code>pip install -e ".[agent,video]"
-python -B -m owb.scripts.benchmark --env skylands teyvat wildlands \
+python -B -m owb.scripts.benchmark --env rivetcliff sparshoal redpine \
   --seed 7 --steps 12 --size 320 240 \
   --policy claude --claude-account-home ~/.claude --model claude-opus-5-5 \
   --video gif --output runs/trial</code></pre>
       </div>
-      <p class="note">APIs will change without notice until a tagged release. See the <a href="https://github.com/Hither1/open-world-bench/blob/main/docs/framework.md">shared framework guide</a> and the <a href="https://github.com/Hither1/open-world-bench/blob/main/docs/embodied-agent.md">embodied agent guide</a>.</p>
+      <p class="note">The API also accepts <code>redpine</code> and <code>rivetcliff</code>. Run logs retain the original backend keys. APIs will change without notice until a tagged release. See the <a href="https://github.com/Hither1/open-world-bench/blob/main/docs/framework.md">shared framework guide</a> and the <a href="https://github.com/Hither1/open-world-bench/blob/main/docs/embodied-agent.md">embodied agent guide</a>.</p>
     </div>
   </section>
 
@@ -424,7 +420,7 @@ python -B -m owb.scripts.benchmark --env skylands teyvat wildlands \
 
 <footer class="footer">
   <div class="wrap">
-    <p>MIT licensed. Teyvat, Wildlands and Skylands are original implementations. Genshin Impact, The Legend of Zelda and Minecraft are named only to describe the setting each environment evokes, and are trademarks of their respective owners.</p>
+    <p>Open-World Bench is an independent research project without affiliation with or endorsement by HoYoverse or Nintendo. The MIT license for OWB code grants no rights to third-party game content or trademarks.</p>
   </div>
 </footer>
 

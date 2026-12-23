@@ -1,10 +1,12 @@
-# Wildlands reference demonstrations
+# Redpine Patrol reference demonstrations
 
-**Shared-mainland update (2026-12-03):** the Wildlands world now follows the
-[mainland plan](mainland.md) it shares with the Skylands surface: the plan's
+> **Archive.** The island, mountain and freight recordings and results here describe earlier builds. See the [current world guide](world-identities.md) before replaying or comparing runs.
+
+**Shared-mainland update (2026-12-03):** the Redpine Patrol world now follows the
+[mainland plan](mainland.md) it shares with the Rivetcliff Freight surface: the plan's
 coast, central heartland and regions. Sites, roads, the river and every
 mechanism keep their exact cells. Both traces, the working-memory copies, every
-Wildlands checkpoint bank and the probe calibration were re-collected and
+Redpine Patrol checkpoint bank and the probe calibration were re-collected and
 replay-verified in this world. The walkthrough videos and previews were
 re-rendered in Cycles in this world on 2026-12-04, with the traveler
 [drawn doing each action](rendering.md#traveler-poses).
@@ -13,11 +15,11 @@ re-rendered in Cycles in this world on 2026-12-04, with the traveler
 that links the site rows diagonally (`LINKS` in
 [`owb/env/wildlands_reference.py`](../owb/env/wildlands_reference.py)); sites, the
 flooded return road and the storm bridge keep their exact cells. Both traces,
-the working-memory copies and every Wildlands checkpoint bank were re-collected
+the working-memory copies and every Redpine Patrol checkpoint bank were re-collected
 and replay-verified in the new world. The walkthrough videos have since
 been re-rendered (see the shared-mainland note above).
 
-**Shared-world update (2026-11-30):** tasks A and B now run in one Wildlands
+**Shared-world update (2026-11-30):** tasks A and B now run in one Redpine Patrol
 world, the same for every task and seed ([details](#world-creatures-and-skills)).
 The traces, checkpoint bank, walkthrough videos and previews on this page were
 re-collected, replay-verified and re-rendered in Cycles in that world. The traces
@@ -72,7 +74,7 @@ image hashes and decodes every MP4 frame before publishing the video.
 
 ## Working-memory probes
 
-The compact courses implement the three Wildlands probes of the
+The compact courses implement the three Redpine Patrol probes of the
 [working-memory contract](working-memory-probes.md) as extra physical
 requirements of A07, B11 and B15 ([task notes](wildlands-long-horizon-tasks.md#working-memory-probes)).
 Positions are world coordinates (x east, y up, z south); y = 30 is chest height
@@ -158,7 +160,7 @@ and `working_memory_layout` (positions, drawn content and cue text, evaluator-on
 The course is collision geometry, not presentation:
 
 - **One world for every task and run.** Tasks A and B, the survival sandbox and
-  both gym ids run in the same Wildlands world: terrain, relief, river, roads,
+  both gym ids run in the same Redpine Patrol world: terrain, relief, river, roads,
   courtyards and every structure are built from one facility map (`FACILITIES`
   in [`owb/env/wildlands_reference.py`](../owb/env/wildlands_reference.py)) and
   a fixed `WORLD_SEED`, never the run seed or the task. The run seed places

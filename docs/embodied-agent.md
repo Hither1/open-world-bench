@@ -1,12 +1,12 @@
 # Embodied vision agents
 
-The `openai` policy connects the shared Teyvat, Wildlands, and Skylands interface
+The `openai` policy connects the shared Sparshoal Survey, Redpine Patrol, and Rivetcliff Freight interface
 to the OpenAI Responses API. At each decision it sends the current RGB image,
 named sensors, supported controls, recent observation/action pairs, and a compact
 memory note. The model returns one validated action and a replacement memory note.
 The simulator advances, and the policy observes the result before choosing again.
 
-For the separate 12/24-milestone Wildlands courses, see the
+For the separate 12/24-milestone Redpine Patrol courses, see the
 [GPT-6.1 Sol pilot runner and observation protocol](wildlands-model-pilots.md).
 
 ## Use your Google account with Gemini 4 Argon
@@ -18,7 +18,7 @@ the CLI/browser. A cached Google login is required for headless runs.
 
 ```bash
 python -B -m owb.scripts.benchmark \
-  --env skylands teyvat wildlands --seed 7 --steps 12 --size 320 240 \
+  --env rivetcliff sparshoal redpine --seed 7 --steps 12 --size 320 240 \
   --policy gemini --gemini-account-home ~/.gemini \
   --gemini-account-email you@gmail.com --model gemini-4-argon \
   --reasoning-effort low --max-model-calls 12 --api-timeout 90 --video gif \
@@ -77,7 +77,7 @@ processes; the user's normal account configuration is unchanged.
 
 ```bash
 python -B -m owb.scripts.benchmark \
-  --env skylands teyvat wildlands --seed 7 --steps 12 --size 320 240 \
+  --env rivetcliff sparshoal redpine --seed 7 --steps 12 --size 320 240 \
   --policy claude --claude-account-home ~/.claude --model claude-opus-5-5 \
   --reasoning-effort low --max-model-calls 12 --api-timeout 90 --video gif \
   --output runs/opus55-trial
@@ -116,7 +116,7 @@ login in Codex CLI. For the locally configured `roboharness04` account:
 
 ```bash
 python -B -m owb.scripts.benchmark \
-  --env skylands teyvat wildlands --seed 7 --steps 12 --size 320 240 \
+  --env rivetcliff sparshoal redpine --seed 7 --steps 12 --size 320 240 \
   --policy codex --codex-account-home ~/.codex-roboharness04 \
   --model gpt-6-astra --max-model-calls 12 --api-timeout 90 --video gif \
   --output runs/astra-codex-trial
@@ -156,7 +156,7 @@ and [non-interactive structured outputs](https://learn.chatgpt.com/docs/non-inte
 pip install -e ".[agent,video]"
 # Set OPENAI_API_KEY securely in your shell before running.
 python -B -m owb.scripts.benchmark \
-  --env skylands teyvat wildlands --seed 7 --steps 12 --size 320 240 \
+  --env rivetcliff sparshoal redpine --seed 7 --steps 12 --size 320 240 \
   --policy openai --model gpt-6-astra --reasoning-effort low \
   --max-model-calls 12 --max-output-tokens 2048 --video gif \
   --output runs/astra-trial
@@ -185,7 +185,7 @@ Simulation pauses during each API request. By default each action advances only
 much longer. A short rollout checks the integration, not task-solving ability.
 For a longer attempt, set both `--steps 60` and `--max-model-calls 60`. You can
 increase `--decision-seconds` to a multiple of the native physics timestep, but
-this changes control resolution; Skylands construction still moves only one grid
+this changes control resolution; Rivetcliff Freight construction still moves only one grid
 cell per decision. GIF playback uses simulated time, excluding API latency.
 
 ## Recordings
@@ -210,8 +210,8 @@ and at most 1,600 characters of notes by default; older images are not retained.
 Memory is reset between episodes, so this is an episode-local baseline, not a
 cross-session memory system. A fixed seed reproduces the world, not API outputs.
 
-Skylands has an explicit bridge-and-beacon success predicate. Teyvat measures
-quest completion. Wildlands is a survival sandbox with no success predicate, so
+Rivetcliff Freight has an explicit bridge-and-beacon success predicate. Sparshoal Survey measures
+quest completion. Redpine Patrol is a survival sandbox with no success predicate, so
 its success field is `null`. Time-limit truncation is not success.
 
 ## Python interface
@@ -222,7 +222,7 @@ from owb.bench import run_episode
 from owb.bench.baselines import OpenAIPolicy, OpenAIPolicyConfig
 
 policy = OpenAIPolicy(OpenAIPolicyConfig(model="gpt-6-astra", max_calls=30))
-with make_env("skylands", max_steps=30, image_size=(320, 240)) as env:
+with make_env("rivetcliff", max_steps=30, image_size=(320, 240)) as env:
     summary = run_episode(env, policy, seed=7,
                           output_dir="runs/astra-python/skylands-7", video="gif")
 ```

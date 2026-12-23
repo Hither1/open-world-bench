@@ -106,7 +106,7 @@ def _tree(batch, rng, kind, detail):
     height = rng.uniform(5.6,7.8) if kind!="pine" else rng.uniform(8.2,11.2)
     lean = rng.uniform(-.42,.42,2)
     trunk = (.56,.50,.40) if species==1 and kind=="broadleaf" else (.36,.24,.15)
-    # Lush Genshin-inspired foliage palettes (emerald oak, sunlit chartreuse, jade, golden-autumn maple).
+    # Lush coastal foliage palettes (emerald oak, sunlit chartreuse, jade, golden-autumn maple).
     leaf = ((.24,.56,.20),(.38,.66,.24),(.18,.48,.24),(.68,.54,.20))[species]
     if kind=="sakura": leaf=(.94,.62,.74)
     if kind=="pine": leaf=(.14,.42,.28)
@@ -438,7 +438,7 @@ def add_detailed_entity(batch,kind,pos,yaw,used,obj_id,bob=0,*,identity=None,vis
             for y in (.18,.60):
                 batch.ellipsoid(local(x,y,-.415),(.026,.026,.018),(.54,.49,.34),yaw,obj_id,sides=5,rings=3)
     elif kind=="boss" and getattr(batch,"presentation_detail",False):
-        # Imposing Genshin-style Ancient Corrupted Blightroot Sentinel construct.
+        # Imposing Tideglass-style Ancient Corrupted Blightroot Sentinel construct.
         stone = np.array((.24,.23,.29))
         bronze = np.array((.66,.48,.22))
         core_glow = np.array((.96,.24,.48))

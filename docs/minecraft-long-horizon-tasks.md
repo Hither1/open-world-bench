@@ -11,7 +11,7 @@ milestone specification and the scorer are in [`owb/tasks/minecraft.py`](../owb/
 | B: Ender Dragon | 24 | 36,000 steps | The whole game: Task A's chain, then obsidian, the Nether, blazes and endermen, eyes of ender, a stronghold and The End. |
 
 The milestone counts differ from the 12 and 24 of the
-[Wildlands](wildlands-long-horizon-tasks.md) and [Teyvat](teyvat-long-horizon-tasks.md)
+[Redpine Patrol](wildlands-long-horizon-tasks.md) and [Sparshoal Survey](teyvat-long-horizon-tasks.md)
 designs. They are kept as
 published so that scores stay directly comparable with MCU-AgentBeats and the MFM paper.
 Do not renumber them, merge them or add to them.
@@ -20,9 +20,7 @@ Do not renumber them, merge them or add to them.
 
 The tasks run on the real game through MineStudio (the MineRL engine) under
 MCU-AgentBeats, a fork of CraftJarvis MCU. Minecraft and the engine are installed by
-the user; OWB distributes only the task specification. This is unlike the other OWB
-environments, which are clean-room simulators, and the README's environment paragraph
-will need a note before this row ships.
+the user; OWB distributes only the task specification.
 
 | | Contract |
 | --- | --- |

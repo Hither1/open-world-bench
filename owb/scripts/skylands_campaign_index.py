@@ -9,7 +9,7 @@ PROCEDURES={
  'raft':'Gather compatible hulls, fan and cell. Mount the parts, secure the physical payload, board fully, steer through the waterway, and unload at the receiving apron.',
  'stage':'Choose a return dock. Assemble and load its raft, perform an outward-and-return trial, then moor the charged craft there.',
  'return':'Recover the same staged raft, exchange its ballast for the original navigation core, and follow the surface waterway to the hoist berth.',
- 'ascend':'Reach the supported launch point beneath the service ceiling, use Ascend, and operate the upper-gallery control.',
+ 'ascend':'Board the fixed service lift, ride to its landing and operate the upper-gallery control.',
  'dock':'Use the service authorization and issued lamp at the depths staging dock.',
  'extract':'Open the vault through its service gallery, release the unique core, and tow it on its transport cradle.',
  'freight':'Bring the original core to the loading deck, board the freight lift, secure the core, and ride to the surface receiving bay.',
@@ -20,7 +20,7 @@ PROCEDURES={
  'outpost':'Return to the chosen depths cache for the lamp kit, light the freight outpost, and release its unique power module.',
  'station':'Tow the original regional module into the station, install it, and verify five seconds of stable output.',
  'ascend_station':'Ascend to the sky station control room, install the recovered spindle, and verify five seconds of stable output.',
- 'reverse':'Observe a fresh inbound platform trip, board, reverse its bounded motion history toward the far landing, cancel at the endpoint, and reach the service control.',
+ 'reverse':'Board the cable car, dispatch it along its rail, brake at the far stop and reach the service control.',
  'update':'Inspect the physical bridge closure and use the new route evidence for the lock approach.',
  'retrieve':'Return to the surface cache chosen earlier. Recover the reserved coupling and install it in the lock drive housing.',
  'compose':'Ascend into the control loft and engage the repaired drive. Return to the adjacent workshop, assemble the barge, load relief cargo, and complete its trial.',
@@ -65,9 +65,9 @@ def main():
     save(root/'playback-verification.json',playback);save(root/'chapter-guide.json',tasks)
     data=json.dumps(tasks).replace('<','\\u003c')
     html='''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Skylands — full campaign demonstrations</title><style>
+<title>Rivetcliff Freight — full campaign demonstrations</title><style>
 :root{font-family:system-ui,sans-serif;color-scheme:dark;background:#10232d;color:#f4edda}body{max-width:1500px;margin:auto;padding:26px}p{line-height:1.6;color:#c0d4cd}a{color:#a3dfca}button{font:inherit;color:inherit;border:1px solid #568078;background:#23453f;padding:12px;border-radius:7px;text-align:left;cursor:pointer}button:hover,button:focus-visible{background:#326759}button[aria-pressed=true]{border-color:#edcb75}nav{display:flex;gap:12px;margin:24px 0}main{display:grid;grid-template-columns:minmax(0,3fr) minmax(280px,1fr);gap:24px}video{width:100%;background:black}#chapters{display:flex;flex-direction:column;gap:8px;max-height:720px;overflow:auto}small{display:block;color:#bad5ca;margin-top:5px}li{margin:8px 0}@media(max-width:900px){main{grid-template-columns:1fr}#chapters{max-height:350px}body{padding:14px}}
-</style><h1>Skylands: two full campaign demonstrations</h1>
+</style><h1>Rivetcliff Freight: two full campaign demonstrations</h1>
 <p>Complete regional journeys through the surface, depths and sky. The 15- and 24-milestone reference solutions execute 17,372 and 37,321 actions. Both independently replay successfully with all milestones and intact deliveries. These are original simulator environments driven by an action-only oracle.</p>
 <nav><button id="a">A · Fallen Observatory · 15 milestones</button><button id="b">B · Three-Layer Lifeline · 24 milestones</button></nav>
 <main><section><video id="video" controls preload="metadata"></video><p id="status"></p><article><h2 id="chapter-title"></h2><p id="instruction"></p><p id="clues"></p></article><p><a id="actions">Complete action trace</a> · <a id="verify">Replay verification</a> · <a id="meta">Renderer settings</a></p><details><summary>Simulator scope</summary><ul id="limits"></ul></details></section><aside id="chapters" aria-label="Milestone chapters"></aside></main>

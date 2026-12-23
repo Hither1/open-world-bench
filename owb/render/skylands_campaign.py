@@ -268,21 +268,21 @@ def static_scene(env):
                     SA.depths_giant_mushroom(batch,(mx+.5,float(y),mz+.5),mh,(mx,int(y),mz))
         else:
             models.prop(batch,blk,(x+.5,y,z+.5),0)
-    # Presentation-only TotK layer set pieces: Depths Lightroot trees & Sky underside crags.
+    # Presentation-only Strata layer set pieces: Depths Lampwood trees & Sky underside crags.
     if organic:
         seen_sites=set()
         for sid,layer,sx_p,sz_p,elev in env.world_sites():
             if (layer,sx_p,sz_p) in seen_sites: continue
             seen_sites.add((layer,sx_p,sz_p))
             if layer==0:
-                # Place a dramatic Lightroot sanctuary tree off to one side of each Depths site.
+                # Place a dramatic Lampwood sanctuary tree off to one side of each Depths site.
                 lx,lz=int(np.clip(sx_p+14,8,w.size_x-9)),int(np.clip(sz_p-14,8,w.size_z-9))
                 if not env._layer_roads[0][max(0,lx-3):lx+4,max(0,lz-3):lz+4].any():
-                    SA.depths_lightroot_tree(batch,(lx+.5,float(elev),lz+.5),9.5,(sid,lx,lz))
+                    SA.depths_lampwood_tree(batch,(lx+.5,float(elev),lz+.5),9.5,(sid,lx,lz))
             elif layer==2:
                 SA.sky_island_underside_dressing(batch,(sx_p+.5,sz_p+.5),float(elev-1),48.0,42.0,27.0,(sid,sx_p,sz_p))
-        for lx,lz in w.meta.get('depths_lightroots',()):
-            SA.depths_lightroot_tree(batch,(lx+.5,float(env.levels[0]),lz+.5),11.5,('lr-map',lx,lz))
+        for lx,lz in w.meta.get('depths_lampwoods',()):
+            SA.depths_lampwood_tree(batch,(lx+.5,float(env.levels[0]),lz+.5),11.5,('lr-map',lx,lz))
         for cx,cz,top_y,rx,rz,depth in w.meta.get('sky_archipelago',()):
             SA.sky_island_underside_dressing(batch,(cx,cz),float(top_y),float(rx),float(rz),float(depth),('arch',cx,cz))
         from . import creatures
@@ -305,7 +305,7 @@ def static_scene(env):
         scene.metadata['geometry_contract']['architecture'] = env.architecture
     # Match high-tier native ground-cover density, but keep the entire world.
     # Instance geometry in Blender instead of replicating millions of blades.
-    # Biome-aware 24-variant instancing: lush Hyrule meadows & wildflowers on Surface,
+    # Biome-aware 24-variant instancing: lush Foothill meadows & wildflowers on Surface,
     # golden meadows & Sundelions on Sky, bioluminescent fungi/ferns in Depths.
     found=[]
     for start in range(0,w.size_x,32):
@@ -369,7 +369,7 @@ def dynamic_scene(env,first_person=False):
     camera=first_person_camera(env) if first_person else None
     scene=SceneSnapshot(metadata(env,camera=camera)); batch=_presentation_batch()
     env.presentation_meshes(batch)
-    # Lifts and platforms draw crafted Zonai hover-decks in presentation_meshes;
+    # Lifts and platforms draw crafted Depot hover-decks in presentation_meshes;
     # keep the legacy plank deck only for non-organic runs.
     if not getattr(env,'organic_world',False):
         for obj in env.movers.values():
@@ -406,7 +406,7 @@ def dynamic_scene(env,first_person=False):
     night=bool(env.elements.climate.is_night)
     seat=creatures.emit(character,living,float(env.elapsed),night=night)
     if env.riding is not None and env.riding.mounted and seat is not None:
-        creatures.rider(character,seat[0],seat[1],np.array((59,128,147))/255,env.agent.distance_travelled,fine=True)
+        creatures.rider(character,seat[0],seat[1],np.array(models.FREIGHT_COAT)/255,env.agent.distance_travelled,fine=True)
     else:
         models.traveler(character,env.agent.pos,env.agent.yaw,phase=env.agent.distance_travelled*2.5,gliding=env.agent.gliding,pose=pose.of(env))
     if env.orchard is not None:

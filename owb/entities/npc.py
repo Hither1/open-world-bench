@@ -53,26 +53,26 @@ def _reg(k: NpcKind) -> NpcKind:
 
 
 # ----------------------------- monsters -----------------------------------
-_reg(NpcKind("bokoblin", 12.0, 3.0, 3.1, 16.0, 1.9, color=(176, 84, 64),
+_reg(NpcKind("thorn_runner", 12.0, 3.0, 3.1, 16.0, 1.9, color=(176, 84, 64),
              drops=(("monster_horn", 1, 0.8), ("monster_fang", 1, 0.4),
-                    ("club_boko", 1, 0.35), ("meat_raw", 1, 0.2)), xp=1.0))
-_reg(NpcKind("moblin", 28.0, 6.0, 2.8, 18.0, 2.4, color=(140, 96, 58),
+                    ("club_ironwood", 1, 0.35), ("meat_raw", 1, 0.2)), xp=1.0))
+_reg(NpcKind("crag_beetle", 28.0, 6.0, 2.8, 18.0, 2.4, color=(140, 96, 58),
              radius=0.6, height=2.4,
              drops=(("monster_horn", 2, 0.9), ("monster_guts", 1, 0.5),
                     ("spear_wood", 1, 0.3)), xp=2.5))
 _reg(NpcKind("stalker", 16.0, 4.5, 4.2, 20.0, 2.0, color=(216, 212, 198),
              nocturnal=True, flammable=False,
              drops=(("monster_fang", 2, 0.8), ("flint", 1, 0.3)), xp=1.8))
-_reg(NpcKind("chuchu", 8.0, 2.0, 1.5, 11.0, 1.6, color=(126, 196, 150),
+_reg(NpcKind("spore_crab", 8.0, 2.0, 1.5, 11.0, 1.6, color=(126, 196, 150),
              radius=0.5, height=1.1,
              drops=(("monster_guts", 1, 0.9),), xp=0.6))
-_reg(NpcKind("fire_chuchu", 10.0, 3.5, 1.5, 12.0, 1.6, color=(224, 118, 62),
+_reg(NpcKind("fire_spore_crab", 10.0, 3.5, 1.5, 12.0, 1.6, color=(224, 118, 62),
              radius=0.5, height=1.1, element="fire", flammable=False,
              drops=(("fire_gland", 1, 0.85), ("monster_guts", 1, 0.4)), xp=1.2))
-_reg(NpcKind("ice_chuchu", 10.0, 3.0, 1.4, 12.0, 1.6, color=(140, 204, 232),
+_reg(NpcKind("ice_spore_crab", 10.0, 3.0, 1.4, 12.0, 1.6, color=(140, 204, 232),
              radius=0.5, height=1.1, element="ice",
              drops=(("ice_gland", 1, 0.85), ("monster_guts", 1, 0.4)), xp=1.2))
-_reg(NpcKind("electro_chuchu", 10.0, 3.5, 1.5, 12.0, 1.6, color=(226, 206, 92),
+_reg(NpcKind("electro_spore_crab", 10.0, 3.5, 1.5, 12.0, 1.6, color=(226, 206, 92),
              radius=0.5, height=1.1, element="electric", conductive=True,
              drops=(("electro_gland", 1, 0.85), ("monster_guts", 1, 0.4)),
              xp=1.2))

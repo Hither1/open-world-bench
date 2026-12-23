@@ -1,6 +1,6 @@
 # Memory ladder: remembering vs. using memory to explore
 
-Status: implemented 2026-11-24 in the shared Wildlands/Skylands model runner
+Status: implemented 2026-11-24 in the shared Redpine Patrol and Rivetcliff Freight model runner
 (`owb.scripts.wildlands_model`, `owb.scripts.skylands_model`). No model results yet.
 
 The kitchen tasks (lemon tart, guest dessert) are not on the ladder: their runners
@@ -35,7 +35,7 @@ note, the six-step history, and the visited-cell map.
 | 0 | `observation_only` | Native RGB, sensors, text, visited-cell map |
 | 1 | `perception_oracle` | `perceived`: perfect detector on the current frame ([checkpoint-starts.md](checkpoint-starts.md)) |
 | 2 | `perfect_recall` | `recalled`: every fixture any frame shown to the model has contained, with the position where it was last seen and the decisions it was first and last seen, plus every text read, verbatim and in order |
-| 3 | `goal_location` | `objective_location`: the current objective's site position (Skylands: also its layer) |
+| 3 | `goal_location` | `objective_location`: the current objective's site position (Rivetcliff Freight: also its layer) |
 
 What each gap measures, all from the same checkpoints:
 
@@ -71,8 +71,8 @@ What each gap measures, all from the same checkpoints:
 
 ### What `objective_location` contains
 
-A position only. In Wildlands it is the milestone site `[x, ground, z]`. In
-Skylands it is the site position and layer. It does not say which nearby fixture
+A position only. In Redpine Patrol it is the milestone site `[x, ground, z]`. In
+Rivetcliff Freight it is the site position and layer. It does not say which nearby fixture
 belongs to the objective, what to do there, or what any clue means. Some
 milestones involve more than one place, such as hauling cargo between docks or
 driving a craft to a destination. For those, only the site where the milestone
@@ -84,7 +84,7 @@ is operated is given.
 is copied into `summary.json["search"]`. The model never sees it. Each milestone
 segment the model plays is split at **arrival**: the first primitive action at
 which any of the objective's own interaction targets is within interaction reach
-(3.2 m in Wildlands, 4.5 m in Skylands, with line of sight). An objective with no
+(3.2 m in Redpine Patrol, 4.5 m in Rivetcliff Freight, with line of sight). An objective with no
 targets uses 6 m from its site instead.
 
 | Field | Meaning |
@@ -131,12 +131,12 @@ Interpretation notes:
   usually very little, so the rung-2 gain is small there by construction.
 - Classify milestones before reading the gap. The question is decided on
   `seen_by_earlier_operator`/`known` segments and on clue-guided ones (for
-  example, the Wildlands A01 landmark clue that leads to the cache, or Skylands
+  example, the Redpine Patrol A01 landmark clue that leads to the cache, or Rivetcliff Freight
   B08 evidence that leads to B12). On `unseen` segments with no clue, rung 2
   cannot help, and rung 3 removes plain exploration.
 - Single-seed, single-route checkpoint results describe segments, not full
   episodes. The checkpoint-start caveats apply.
-- The seed-7 Wildlands and Skylands banks were re-collected on 2026-11-30 in the
+- The seed-7 Redpine Patrol and Rivetcliff Freight banks were re-collected on 2026-11-30 in the
   shared worlds and restore on current code. Re-collect a bank whenever
   environment code changes its initial digest (`owb.scripts.checkpoint_bank
-  collect`; Skylands in Slurm). Without a matching bank, `reference_path_m` is omitted.
+  collect`; Rivetcliff Freight in Slurm). Without a matching bank, `reference_path_m` is omitted.

@@ -1,8 +1,6 @@
 """Kinematic third-person character controller.
 
-Movement set is deliberately Genshin-like, because that is what makes the
-long-horizon traversal interesting: run, sprint, jump, climb any steep face,
-glide from height, and swim -- all drawing from one stamina pool.
+Running, sprinting, jumping, climbing, gliding and swimming share stamina.
 
 The controller is kinematic (no rigid-body solver): it integrates velocity,
 then resolves the terrain surface and prop cylinders analytically. That keeps

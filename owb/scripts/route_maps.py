@@ -1,4 +1,4 @@
-"""Route-map stills for the Wildlands and Skylands seed-7 reference traces.
+"""Route-map stills for the Redpine Patrol and Rivetcliff Freight seed-7 reference traces.
 
 Each map is painted from the reset world (owb.render.route_map) and the
 recorded positions of a trace whose action log matches its manifest and its
@@ -22,8 +22,8 @@ TRACES = {
     "skylands-a": ("skylands", ROOT / "assets/demos/skylands-campaign/task-a-seed-7"),
     "skylands-b": ("skylands", ROOT / "assets/demos/skylands-campaign/task-b-seed-7"),
 }
-TITLES = {("wildlands", "a"): "Wildlands · Task A", ("wildlands", "b"): "Wildlands · Task B",
-          ("skylands", "a"): "Skylands · Task A", ("skylands", "b"): "Skylands · Task B"}
+TITLES = {("wildlands", "a"): "Redpine Patrol · Task A", ("wildlands", "b"): "Redpine Patrol · Task B",
+          ("skylands", "a"): "Rivetcliff Freight · Task A", ("skylands", "b"): "Rivetcliff Freight · Task B"}
 SOURCES = ("owb/render/route_map.py", "owb/scripts/route_maps.py", "owb/sim/world_map.py")
 
 

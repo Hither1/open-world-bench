@@ -47,19 +47,12 @@ renderer metadata, the leaderboard and task catalogue remain available below.
 
 ## Task recordings
 
-Each task has a **Reference video**, **Procedure video** or **Model attempt video**
-panel above its diagram. Opening it loads the selected recording; closing it or
-switching tasks stops playback. Where the original chapter timestamps are
-available, the chapter selector and **Watch this milestone** button seek to the
-matching part of the video. Video playback is separate from task completion.
+The three OWB worlds currently show a recording status until matching
+walkthroughs are available. Older recordings remain in the repository.
+The task player can still show Minecraft and robot footage. Where a recording
+has chapters, the selector seeks to a milestone. Switching tasks stops playback.
 
-The catalogue includes both current Wildlands checkpoint walkthroughs, both
-current full Skylands tasks, both Teyvat task walkthroughs (`videos/teyvat/`), short
-excerpts, the incomplete lemon-tart procedure, and the Minecraft model attempt. Captions distinguish earlier task versions, checkpoint videos,
-incomplete attempts and missing recordings. Never substitute a different task's
-video for an unrecorded task.
-
-Skylands' full recordings exceed GitHub's single-file limit. The files in
+The archived full freight recordings exceed GitHub's single-file limit. The files in
 `videos/skylands/reference/` contain every original encoded frame, remuxed
 at keyframes into consecutive MP4 parts. The player continues to the next part
 and maps chapter times across part boundaries. No video re-encoding, resolution
@@ -69,8 +62,8 @@ rectangular-world parts stay in `videos/skylands/reference-legacy/` and are not
 shown on the site; the short excerpts from the earlier worlds are labeled as such.
 
 `prepare_reference_videos.py` is an optional one-time preparation tool, not a
-build dependency. It needs the original local Skylands recordings, archived
-Wildlands recordings and FFmpeg, then verifies packet or file hashes before
+build dependency. It needs the original local Rivetcliff Freight recordings, archived
+Redpine Patrol recordings and FFmpeg, then verifies packet or file hashes before
 writing the published receipts. The regular Pages build needs only tracked
 files and Python's standard library.
 
@@ -79,7 +72,7 @@ To feature a different clip, update the `data-src`, link and `<img>` in
 settings in the caption (see AGENTS.md).
 
 All five worlds use the covers in [`assets/covers`](../assets/covers/README.md),
-with WebP sources and PNG fallbacks. Teyvat, Wildlands, and Skylands use Cycles;
+with WebP sources and PNG fallbacks. Sparshoal Survey, Redpine Patrol, and Rivetcliff Freight use Cycles;
 Minecraft and mobile manipulation retain their native game/MuJoCo captures.
 Their concise descriptions and alt text are collected in
 [`copy.json`](../assets/covers/copy.json). Keep the cover caption separate from
@@ -90,11 +83,11 @@ the video caption: the cover and clip can show different courses.
 Selecting a milestone shows its still under the description, with the scope and
 renderer in the caption:
 
-- **Teyvat (26/26):** Blender Cycles renders of the current shared island. The
+- **Sparshoal Survey (26/26):** Blender Cycles renders of the current shared island. The
   verified seed-7 full-scale reference traces are replayed exactly. Each still
   shows the action that completes the milestone, or the action just before it
   for pickups whose item disappears. Only the presentation camera moves.
-- **Wildlands (36/36) and Skylands (39/39):** single frames from the existing
+- **Redpine Patrol (36/36) and Rivetcliff Freight (39/39):** single frames from the existing
   Cycles reference recordings at the end of each milestone's chapter. These show
   the earlier task versions, and the captions say so.
 - **Lemon tart (20/21):** frames from the continuous MuJoCo run at the logged

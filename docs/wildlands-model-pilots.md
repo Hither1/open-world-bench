@@ -1,4 +1,6 @@
-# Wildlands model pilots
+# Redpine Patrol model pilots
+
+> Recorded pilots predate the [current world revisions](world-identities.md). Their scores and action logs belong to those earlier builds.
 
 The compact 12/24-milestone courses have a separate observation-only model runner.
 This evaluates model actions, not the scripted reference controller.
@@ -60,8 +62,8 @@ not advance during inference.
 after N milestones; the scope recorded in `config.json` says so. Runs from
 2026-11-21 onward retry up to three consecutive transient Codex failures (each
 counts against the decision budget, with no state or memory reset), matching the
-Teyvat pilots. The same runner drives the Skylands full-scale tasks; see
-[Skylands model pilots](skylands-model-pilots.md).
+Sparshoal Survey pilots. The same runner drives the Rivetcliff Freight full-scale tasks; see
+[Rivetcliff Freight model pilots](skylands-model-pilots.md).
 
 From `runs/sol-wildlands-20261121-first3-r2` onward, the observation also reports
 `holding_body`, the character's own magnetic-grip state. Earlier runs gave no
@@ -79,7 +81,7 @@ Earlier observation-only runs had neither:
   it. Evaluator reason codes are paraphrased; hidden constants are not revealed.
   The plate reading is the same figure the lift plaque shows.
 
-  Earlier runs got no outcome at all. In `-first3-r2` Wildlands A, the brake
+  Earlier runs got no outcome at all. In `-first3-r2` Redpine Patrol A, the brake
   worked 19 times, release tripped 12 times on a 0 kg load, and `operate` on the
   install socket or the plaque did nothing 17 times. To the model all of these looked identical, so it
   concluded it was out of range.
@@ -97,9 +99,9 @@ from now on also hash the policy-view renderer sources.
 
 `--privileged` runs a labelled privileged-state upper bound (true roles,
 positions, mechanism state, rules and step feedback; no actions). See
-[Skylands model pilots](skylands-model-pilots.md#privileged-state-condition-upper-bound).
+[Rivetcliff Freight model pilots](skylands-model-pilots.md#privileged-state-condition-upper-bound).
 
-`--recovery zelda` (the default since 2026-11-22) enables void-out and three
+`--recovery checkpoint` (the default since 2026-11-22) enables void-out and three
 continues ([rules](wildlands.md)). It adds the rule to the control guide and
 `observation.recovery` (deaths, void-outs, continues left), and reports the same
 counts in `status.json` and `summary.json`. `--recovery permadeath` keeps the

@@ -1,7 +1,7 @@
 """Compact, executable Skylands reference courses (not the full benchmark).
 
 Native character movement/ascent plus discrete collision decks for authored
-cargo craft, freight lifts, and reversible platforms. The oracle only acts
+cargo craft, freight lifts, and cable cars. The oracle only acts
 through step(); it cannot assign progress or teleport between sites.
 """
 from __future__ import annotations
@@ -23,7 +23,7 @@ from ..world.skylands import generate, _island, _tree
 from ..world.worldgen import Landmark
 
 COMMANDS = BASE_COMMANDS + ('inspect', 'pick', 'mount', 'turn_part', 'load', 'unload',
-    'drive', 'use', 'take', 'cache', 'retrieve', 'reverse', 'cancel', 'haul', 'release')
+    'drive', 'use', 'take', 'cache', 'retrieve', 'dispatch', 'cancel', 'haul', 'release')
 LEVELS = (4, 38, 103)
 
 # Player-facing interaction feedback (see wildlands_reference.REFUSALS). Many
@@ -230,6 +230,7 @@ class SkylandsReferenceEnv(SkylandsEnv):
         self._setup_working_memory()
 
     def _reset_course(self):
+        self.world.meta["theme"] = "skylands"
         super()._reset_mechanics()
         self.agent.inventory.add('warm_doublet',1)
         self.agent.inventory.equip(self.agent.inventory.find('warm_doublet'))
@@ -476,9 +477,14 @@ class SkylandsReferenceEnv(SkylandsEnv):
         self.cargo[cid]=dict(pos=np.array(pos,float),mass=mass,parent=None,anchored=anchored,intact=True)
         self.cargo[cid]['target']=self._target(cid,'cargo',np.array(pos,float)+(0,1,0))
 
+    def _service_stops(self):
+        for site in self.milestones:
+            if 'launch' in site.state:
+                yield site.state['launch'], site.state['upper']
+
     def _add_mover(self,name,pos,kind,top=None):
         mover=dict(pos=np.array(pos,float),kind=kind,top=top,moving=False,goal=None,
-                   under={},history=deque(maxlen=100),reverse=False,reversed_distance=0.,cargo=None)
+                   under={},dispatched=False,rail_distance=0.,cargo=None)
         self.movers[name]=mover; self._write_deck(mover)
 
     def _add_raft(self,m,rid):
@@ -502,8 +508,7 @@ class SkylandsReferenceEnv(SkylandsEnv):
         self.world.fill_box((x+span+1,y-1,z-2),(x+span+5,y-1,z+2),B.BRICK)
         name=m.id+'_platform'
         self._add_mover(name,(x+2,y,z),'shuttle',top=None)
-        mv=self.movers[name]; mv['start']=x+2; mv['end']=x+span; mv['direction']=-1
-        mv['phase']='waiting'; mv['wait']=0
+        mv=self.movers[name]; mv['start']=x+2; mv['end']=x+span; mv['direction']=1
         m.state['mover']=name
         m.state['platform_target']=self._target(m.id,'platform',mv['pos']+(0,1,0),mover=name)
         self.targets[m.state['control']]['pos']=np.array((x+span+3,y+1,z),float)
@@ -600,7 +605,7 @@ class SkylandsReferenceEnv(SkylandsEnv):
             return self._advance(events)
         if command in BASE_COMMANDS: return self._advance(super()._dispatch(command,ingredients,action))
         obj=self.targets.get(tid)
-        if not obj or not self._reachable(obj['pos'],6 if command in ('pick','mount','load','unload','drive','reverse','cancel') else 4.5):
+        if not obj or not self._reachable(obj['pos'],6 if command in ('pick','mount','load','unload','drive','dispatch','cancel') else 4.5):
             return self._advance(self._fail('target not visible and within reach'))
         if 'wm' in obj: return self._advance(self._wm_interact(command,tid,obj,option))
         owner=obj['owner']; m=self.by_id.get(owner); s=m.state if m else {}; role=obj['role']
@@ -665,11 +670,18 @@ class SkylandsReferenceEnv(SkylandsEnv):
             mv=self.movers['transit']
             if not self.on_deck(mv): events+=self._fail('board maintenance lift first')
             else: mv['goal']=self.levels[min(option,2)]; mv['moving']=True
-        elif command in ('reverse','cancel') and role=='platform':
+        elif command in ('dispatch','cancel') and role=='platform':
             mv=self.movers[obj['mover']]
-            if command=='cancel': mv['reverse']=False; mv['paused']=True; events.append(dict(type='reversal_cancelled',platform=obj['mover']))
-            elif not self.on_deck(mv) or len(mv['history'])<2: events+=self._fail('board platform with recorded history')
-            else: mv['reverse']=True; events.append(dict(type='reversal_started',platform=obj['mover'],history=len(mv['history'])))
+            if not self.on_deck(mv):
+                events+=self._fail('board the cable car first')
+            elif command=='cancel':
+                mv['dispatched']=False
+                mv['paused']=True
+                events.append(dict(type='brake_applied',platform=obj['mover']))
+            else:
+                mv['dispatched']=True
+                mv['paused']=False
+                events.append(dict(type='car_dispatched',platform=obj['mover']))
         elif command=='haul':
             candidates=[(np.linalg.norm(c['pos']-self.agent.pos),cid) for cid,c in self.cargo.items()
                         if not c['anchored'] and not c['parent']]
@@ -753,7 +765,7 @@ class SkylandsReferenceEnv(SkylandsEnv):
             return [dict(type='outpost_opened',site=mid)]
         if m.kind=='reverse':
             mv=self.movers[s['mover']]
-            if mv['reversed_distance']<6: return self._fail('service landing requires reversed platform route')
+            if mv['rail_distance']<6 or mv['pos'][0]<mv['end'] or not mv.get('paused'): return self._fail('ride the cable car to the terminal and apply the brake')
             if mid=='B18' and not self.satchel['sky_cell']: return self._fail('sky shuttle requires service cell')
             if mid=='B22' and len(self.online)<3: return self._fail('three station outputs required')
             s['done']=True
@@ -806,29 +818,21 @@ class SkylandsReferenceEnv(SkylandsEnv):
                 if name=='B18_platform' and not self.satchel['sky_cell']: continue
                 if name=='B22_platform' and len(self.online)<3: continue
                 if mv.get('paused'): continue
-                if mv['reverse']:
-                    if mv['history']:
-                        q=np.array(mv['history'].pop()); dist=float(np.linalg.norm(q-mv['pos']))
-                        if self._move_deck(mv,q) is None:
-                            mv['history'].append(q.tolist()); mv['reverse']=False; mv['paused']=True
-                            events.append(dict(type='motion_blocked',object=name)); continue
-                        mv['reversed_distance']+=dist
-                        if dist: events.append(dict(type='platform_reversed',platform=name,position=q.tolist()))
-                    else: mv['reverse']=False; mv['wait']=0
+                # A motor drives the car along its fixed rail. The brake holds
+                # the deck in place until the operator dispatches it again.
+                if not mv['dispatched'] or mv['pos'][0] >= mv['end']:
+                    continue
+                q=mv['pos'].copy()
+                q[0]=min(mv['end'], q[0]+1)
+                distance=float(q[0]-mv['pos'][0])
+                rider=self._move_deck(mv,q)
+                if rider is None:
+                    mv['dispatched']=False
+                    events.append(dict(type='motion_blocked',object=name))
                 else:
-                    # Fresh local motion, not old episode history: travel from
-                    # far landing toward agent, then dwell for safe boarding.
-                    mv['history'].append(mv['pos'].tolist())
-                    if mv['phase']=='waiting':
-                        mv['wait']+=1
-                        if mv['wait']>=12:
-                            mv['phase']='outbound'; mv['wait']=0
-                    elif mv['phase']=='outbound':
-                        q=mv['pos'].copy(); q[0]=min(mv['end'],q[0]+1); self._move_deck(mv,q)
-                        if q[0]==mv['end']: mv['phase']='inbound'
-                    else:
-                        q=mv['pos'].copy(); q[0]=max(mv['start'],q[0]-1); self._move_deck(mv,q)
-                        if q[0]==mv['start']: mv['phase']='waiting'
+                    if rider:
+                        mv['rail_distance']+=distance
+                    events.append(dict(type='car_advanced',platform=name,position=q.tolist()))
             elif mv['moving']:
                 q=mv['pos'].copy(); q[1]+=np.sign(mv['goal']-q[1]); rider=self._move_deck(mv,q)
                 if rider is None:
@@ -911,7 +915,7 @@ class SkylandsReferenceEnv(SkylandsEnv):
         if m.id=='B08': return 'Depths outpost: north crystal arch. Sky spindle: eastern shuttle. Normal lock approach: west maintenance bridge.'
         if m.kind=='update': return 'Maintenance bridge closed, report v2. Use the moving platform east of the approach and ascend into the loft.'
         if m.kind in ('raft','stage'): return 'Inspect buoyancy and payload. Join two hulls, forward fan and cell; secure cargo; test the loaded craft before departure.'
-        if m.kind=='reverse': return 'Inspect a fresh path; board after the inbound trip; reverse toward the far landing and dismount safely.'
+        if m.kind=='reverse': return 'Board the cable car. Dispatch it to the far terminus and apply the brake before dismounting.'
         return m.title
 
     def _observation(self):
@@ -1028,7 +1032,7 @@ class SkylandsReferenceEnv(SkylandsEnv):
             box(q+((0,.25,-.7) if slot is not None else (0,.3,0)),.3,.6,(31,166,148))
 
     def presentation_meshes(self,batch):
-        # Lashed log rafts (owb/render/craft.py) & carved Zonai mechanisms (skylands_assets.py).
+        # Lashed log rafts (owb/render/craft.py) & carved Depot mechanisms (skylands_assets.py).
         from ..render import craft, skylands_assets as SA
         for rid,r in self.rafts.items():
             parts={k:self.parts[pid]['kind'] for k,pid in enumerate(r['parts']) if pid is not None}
@@ -1040,36 +1044,36 @@ class SkylandsReferenceEnv(SkylandsEnv):
         for cid,c in self.cargo.items():
             q=c['pos']
             if cid=='core':
-                SA.zonai_navigation_core(batch,q)
+                SA.depot_navigation_core(batch,q)
             else:
-                SA.zonai_cargo_crate(batch,q)
+                SA.depot_cargo_crate(batch,q)
         for name,mv in self.movers.items():
             q=mv['pos']
-            SA.zonai_hover_platform(batch,q,kind=mv['kind'],reverse=bool(mv.get('reverse')),
+            SA.depot_hover_platform(batch,q,kind=mv['kind'],reverse=bool(mv.get('dispatched')),
                                     top_y=float(mv['top']) if mv.get('top') is not None else 108.0)
         for m in self.milestones:
             q=self.targets[m.state['control']]['pos']
-            SA.zonai_control_terminal(batch,q,done=bool(m.state['done']),identity=m.id)
+            SA.depot_control_terminal(batch,q,done=bool(m.state['done']),identity=m.id)
             if m.layer==0:
-                SA.depths_lightroot_lantern(batch,m.pos+(-3,0,-3),identity=m.id)
+                SA.depths_lampwood_lantern(batch,m.pos+(-3,0,-3),identity=m.id)
         if self.task=='b':
             for k in range(2):
                 q=self.refuge_position(k)
                 batch.current_material=1
-                batch.box(q+(0,-.05,0),(2.5,.12,2.5),SA.ZONAI_STONE)
-                batch.box(q+(0,.02,0),(2.0,.06,2.0),SA.ZONAI_JADE_DARK)
+                batch.box(q+(0,-.05,0),(2.5,.12,2.5),SA.DEPOT_STONE)
+                batch.box(q+(0,.02,0),(2.0,.06,2.0),SA.DEPOT_JADE_DARK)
                 batch.current_material=4
-                batch.tube(q+(1.05,0,0),q+(1.05,2.2,0),.09,SA.ZONAI_BRONZE,end_radius=.06,sides=10)
-                batch.cone(q+(1.05,2.2,0),.14,.26,SA.ZONAI_GOLD,sides=6)
+                batch.tube(q+(1.05,0,0),q+(1.05,2.2,0),.09,SA.DEPOT_BRONZE,end_radius=.06,sides=10)
+                batch.cone(q+(1.05,2.2,0),.14,.26,SA.DEPOT_GOLD,sides=6)
                 for j in range(k+1):
-                    batch.box(q+(1.05,1.8-j*.36,0),(.14,.20,.76),SA.ZONAI_JADE,emissive=.9)
+                    batch.box(q+(1.05,1.8-j*.36,0),(.14,.20,.76),SA.DEPOT_JADE,emissive=.9)
                 batch.current_material=0
         for k,items in self.cache_contents.items():
             q=self.cache_position(k)
-            SA.zonai_cargo_crate(batch,q)
+            SA.depot_cargo_crate(batch,q)
             if items:
                 batch.current_material=4
-                batch.cone(q+(0,1.38,0),.20,.30,SA.ZONAI_JADE,sides=6,emissive=1.3)
+                batch.cone(q+(0,1.38,0),.20,.30,SA.DEPOT_JADE,sides=6,emissive=1.3)
                 batch.current_material=0
         if getattr(self,'wm_sites',None): self._wm_fixture_meshes(batch)
 

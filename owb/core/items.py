@@ -191,7 +191,7 @@ _reg(Item("sword_starlight", "starlight blade", KIND_WEAPON, stack=1,
           value=100, desc="Forged from skyfall iron and a luminous crystal."))
 _reg(Item("spear_wood", "wooden spear", KIND_WEAPON, stack=1, attack=5.0,
           durability=35, tags=frozenset({"wood", "reach"})))
-_reg(Item("club_boko", "monster club", KIND_WEAPON, stack=1, attack=5.0,
+_reg(Item("club_ironwood", "ironwood club", KIND_WEAPON, stack=1, attack=5.0,
           durability=25, tags=frozenset({"wood"})))
 _reg(Item("bow_crude", "crude bow", KIND_BOW, stack=1, attack=3.0,
           durability=30, tags=frozenset({"wood"})))

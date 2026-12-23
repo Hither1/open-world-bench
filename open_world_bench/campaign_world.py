@@ -1,7 +1,7 @@
-"""One fixed Teyvat island shared by every branching task.
+"""One fixed Tideglass island shared by every branching task.
 
-Blightroot Valley (``cleansing``, west), the Frostfall massif (``summit``,
-centre) and the Zenith desert (``desert``, east) are three regions of the same
+Sounding Bay (``cleansing``, west), the North Cap (``summit``,
+centre) and the Meridian flats (``desert``, east) are three regions of the same
 island. Terrain, vegetation, buildings and gate frames are built once per
 geography scale from fixed design data: neither the task nor the episode seed
 moves them. A task only decides which fixtures are live and at which regional
@@ -27,11 +27,11 @@ from .architecture import Architecture, Building, RADII
 from .scatter import PropField, scatter_props, PINE, ROCK, BOULDER, CRYSTAL
 from .terrain import Terrain, TerrainConfig
 
-WORLD_VERSION = 'teyvat-shared-world-v2'   # v2: Emberwick town and the camp road
+WORLD_VERSION = 'tideglass-island-v3'
 WORLD_SEED = 7                      # identity of the island's visual detail
 TASKS = ('cleansing', 'summit', 'desert')   # west to east
 REGIONS = dict(cleansing=(-420.0, 0.0), summit=(0.0, 0.0), desert=(420.0, 0.0))
-REGION_NAMES = dict(cleansing='Blightroot Valley', summit='Frostfall massif', desert='Zenith desert')
+REGION_NAMES = dict(cleansing='Sounding Bay', summit='North Cap', desert='Meridian flats')
 SIZE = 1600.0                       # map square side, design units (sea beyond the shore)
 RESOLUTION = 641                    # 2.5 design units per heightmap cell, as before
 SUMMIT_LIFT = 30.0                  # massif height above its original design
@@ -44,8 +44,8 @@ PROP_CLEARANCE, ROUTE_CLEARANCE = 16.0, 4.0
 # Natural rock mesas/crags that require climbing once per regional campaign:
 # (task, regional_xz, plateau_lift_m, base_collar_m, min_radius_m, full_radius_m, phase)
 CLIFF_MESAS = (
-    ('summit', (0.0, -200.0), 14.0, 0.0, 7.5, 14.0, 0.4),        # Frostfall Spire summit crag
-    ('cleansing', (0.0, -160.0), 10.5, 3.5, 21.0, 21.0, 1.7),    # Northern shrine bluff (shrine_4)
+    ('summit', (0.0, -200.0), 14.0, 0.0, 7.5, 14.0, 0.4),        # North Cap summit crag
+    ('cleansing', (0.0, -160.0), 10.5, 3.5, 21.0, 21.0, 1.7),    # Forecast station bluff
     ('desert', (0.0, 65.0), 10.5, 3.5, 9.0, 14.0, 2.9),          # Central calibrator sandstone mesa
 )
 
@@ -232,7 +232,7 @@ def _buildings(terrain, task, plan, segments, index, buildings):
     for i, (sid, center) in enumerate(plan.sites):
         seed = WORLD_SEED*100+10*index+i
         if task == 'cleansing':
-            # Open shrine pavilions frame the actual ritual sockets.
+            # Open shelters frame each instrument platform.
             buildings.append(Building('shelter:'+sid, 'pavilion', ground(center), 0, seed))
             continue
         kind = ('timber_house', 'windmill', 'watchtower')[i % 3] if task == 'summit' else 'watchtower'

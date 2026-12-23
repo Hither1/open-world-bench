@@ -225,7 +225,7 @@ def _template(kind, appearance, foundation_depth=0.0):
 
 
 def _presentation_window(batch, x, y, z, yaw=0.0, width=.95, height=1.22, glow=0.85, flowers=True, rng=None, snowy=False):
-    """Multi-pane Mondstadt window with warm glowing glass, shutters, and flower box."""
+    """Multi-pane Harbour window with warm glowing glass, shutters, and flower box."""
     c, s = np.cos(yaw), np.sin(yaw)
     def at(lx, ly, lz):
         return (x + lx * c + lz * s, y + ly, z - lx * s + lz * c)
@@ -271,8 +271,8 @@ def _hanging_lantern(batch, pos, chain_len=.55, color=(1.0, .78, .36)):
     batch.cone((px, y - .46, pz), .11, .08, (.20, .18, .17), sides=6, taper=1.4)
 
 
-def _hip_roof_genshin(batch, rng, width, eave, rise, color, snowy=False):
-    """Gracefully sweeping double-curved Genshin pavilion roof with upturned eaves & gold finial."""
+def _hip_roof_tideglass(batch, rng, width, eave, rise, color, snowy=False):
+    """Gracefully sweeping double-curved Tideglass pavilion roof with upturned eaves & gold finial."""
     def point(side, t, u):
         edge = np.array((width * t, width * t * u))
         angle = side * np.pi / 2
@@ -303,7 +303,7 @@ def _hip_roof_genshin(batch, rng, width, eave, rise, color, snowy=False):
 
 @lru_cache(maxsize=256)
 def _presentation_template(kind, appearance, foundation_depth=0.0, snowy=False):
-    """High-fidelity Genshin-inspired presentation architecture inside the same collision bounds."""
+    """High-fidelity coastal presentation architecture inside the same collision bounds."""
     rng = np.random.default_rng(appearance + (777 if snowy else 0))
     batch = MeshBatch()
     plaster_pal = ((.94, .89, .78), (.90, .91, .84), (.96, .87, .76))
@@ -326,7 +326,7 @@ def _presentation_template(kind, appearance, foundation_depth=0.0, snowy=False):
                     d = .42 if row % 2 == 0 else .65
                     _box(batch, (sx * (3.02 - w / 2), .48 + row * .36, sz * (2.52 - d / 2)),
                          (w, .32, d), np.clip(stone * rng.uniform(.90, 1.08), 0, 1))
-        # Rich Mondstadt half-timber frame: posts, crossbars, diagonal braces.
+        # Rich Harbour half-timber frame: posts, crossbars, diagonal braces.
         for x in (-2.96, 0, 2.96):
             for z in (-2.52, 2.52):
                 _box(batch, (x, 2.15, z), (.20, 3.85, .20), wood, BARK)
@@ -348,7 +348,7 @@ def _presentation_template(kind, appearance, foundation_depth=0.0, snowy=False):
                 _beam(batch, (0, 6.25, z), (side * 3.05, 4.0, z), .13, wood)
                 _beam(batch, (side * 1.45, 4.0, z), (side * 1.45, 5.15, z), .09, wood)
             _beam(batch, (-1.65, 5.05, z), (1.65, 5.05, z), .09, wood)
-        # Side wall X-braces so side elevations read like Mondstadt cottages.
+        # Side wall X-braces so side elevations read like Harbour cottages.
         for x in (-3.06, 3.06):
             for side in (-1, 1):
                 _beam(batch, (x, 2.62, side * .12), (x, 3.88, side * 2.40), .085, wood)
@@ -364,7 +364,7 @@ def _presentation_template(kind, appearance, foundation_depth=0.0, snowy=False):
         for side in (-1, 1):
             _beam(batch, (side * .92, 1.85, -2.56), (side * .92, 2.42, -3.12), .075, wood)
         _hanging_lantern(batch, (.92, 2.40, -3.08), chain_len=.32)
-        # Warm glowing Mondstadt windows on front, both sides, back, and front attic gable!
+        # Warm glowing Harbour windows on front, both sides, back, and front attic gable!
         for x in (-1.88, 1.88):
             _presentation_window(batch, x, 1.68, -2.58, 0.0, .92, 1.15, glow=.95, flowers=True, rng=rng, snowy=snowy)
         _presentation_window(batch, 0.0, 4.78, -2.58, 0.0, .74, .82, glow=.85, flowers=False, rng=rng, snowy=snowy)
@@ -382,7 +382,7 @@ def _presentation_template(kind, appearance, foundation_depth=0.0, snowy=False):
                 batch.current_material = STONE
                 batch.cone((1.82 + dx, 6.92, 1.18), .14, .38, (.64, .34, .22), sides=8, taper=.78)
     elif kind == "windmill":
-        # Iconic Mondstadt cylindrical/octagonal stone windmill with wooden gallery & conical turret roof.
+        # Iconic Harbour cylindrical/octagonal stone windmill with wooden gallery & conical turret roof.
         base_h = 4.2
         batch.current_material = STONE
         if foundation_depth > 0:
@@ -408,7 +408,7 @@ def _presentation_template(kind, appearance, foundation_depth=0.0, snowy=False):
             _beam(batch, (np.cos(a) * 2.42, base_h - .68, np.sin(a) * 2.42), pa, .07, wood)
             na = a + np.pi / 6
             _beam(batch, pb, (np.cos(na) * 2.92, base_h + .95, np.sin(na) * 2.92), .055, wood)
-        # Steep conical Mondstadt shingled roof + gilded spire finial.
+        # Steep conical Harbour shingled roof + gilded spire finial.
         roof_col = snow if snowy else roof
         for tier in range(5):
             t0, t1 = tier / 5, (tier + 1) / 5
@@ -425,7 +425,7 @@ def _presentation_template(kind, appearance, foundation_depth=0.0, snowy=False):
         _presentation_window(batch, 0, 5.75, 2.42, np.pi, .82, 1.05, glow=.95, flowers=False, rng=rng, snowy=snowy)
         _presentation_window(batch, 2.42, 5.75, 0, np.pi / 2, .82, 1.05, glow=.90, flowers=False, rng=rng, snowy=snowy)
         _presentation_window(batch, -2.42, 5.75, 0, -np.pi / 2, .82, 1.05, glow=.90, flowers=False, rng=rng, snowy=snowy)
-        # Iconic Genshin 4-sail windmill rotor with gilded hub and gold-trimmed canvas sails.
+        # Iconic Tideglass 4-sail windmill rotor with gilded hub and gold-trimmed canvas sails.
         hub = np.array((0, 6.25, -2.98))
         _beam(batch, (0, 6.25, -2.15), hub, .20, wood)
         batch.current_material = METAL
@@ -472,14 +472,14 @@ def _presentation_template(kind, appearance, foundation_depth=0.0, snowy=False):
             _box(batch, (s, 3.62, 0), (.28, .28, 5.5), lacquer, BARK)
             _box(batch, (0, 3.30, s), (4.6, .14, .12), GOLD, METAL)
             _box(batch, (s, 3.30, 0), (.12, .14, 4.6), GOLD, METAL)
-        # Lower eave skirt + sweeping upper Genshin pagoda hip roof.
-        _hip_roof_genshin(batch, rng, 3.95, 3.88, 2.35, jade_roof, snowy=snowy)
+        # Lower eave skirt + sweeping upper Tideglass pagoda hip roof.
+        _hip_roof_tideglass(batch, rng, 3.95, 3.88, 2.35, jade_roof, snowy=snowy)
         # Four warm glowing red-and-gold shrine lanterns hanging under the eaves.
         for x in (-2.05, 2.05):
             for z in (-2.38, 2.38):
                 _hanging_lantern(batch, (x, 3.55, z), chain_len=.48, color=(1.0, .64, .22))
     elif kind == "market_stall":
-        # Vibrant Mondstadt festival stall with scalloped striped awning, produce crates,
+        # Vibrant Harbour festival stall with scalloped striped awning, produce crates,
         # sunsettia/apple fruit piles, ceramic amphorae, bunting, and warm lantern.
         for center, size, mat in solid_parts(kind, foundation_depth):
             _box(batch, center, size, wood * 1.05 if mat == "wood" else stone, BARK if mat == "wood" else STONE)
@@ -513,7 +513,7 @@ def _presentation_template(kind, appearance, foundation_depth=0.0, snowy=False):
                 batch.cone((x + .16, 1.25, 1.04), .14, .32, (.24, .52, .56), sides=10, taper=.70)
         _hanging_lantern(batch, (0.0, 2.92, -.75), chain_len=.35)
     elif kind == "ruin_gate":
-        # Monumental ancient Genshin ruin archway with fluted piers, deep 3D stone voussoir arch,
+        # Monumental ancient Tideglass ruin archway with fluted piers, deep 3D stone voussoir arch,
         # weathered pediment cornice, and glowing ancient cyan/gold runic accents.
         rune_col = (.28, .86, .98) if snowy else (.24, .76, .74)
         for center, size, _ in solid_parts(kind, foundation_depth):
@@ -547,7 +547,7 @@ def _presentation_template(kind, appearance, foundation_depth=0.0, snowy=False):
             _box(batch, (0, 5.00, 0), (8.05, .18, 2.05), snow)
     elif kind == "watchtower":
         # In Frostfall snow: ancient Sal Vindagnyr ruin tower with glowing runic bands & snowdrifts.
-        # Elsewhere: Mondstadt Knights stone spire with buttresses, warm windows, and crimson banner.
+        # Elsewhere: Harbour Knights stone spire with buttresses, warm windows, and crimson banner.
         for center, size, _ in solid_parts(kind, foundation_depth):
             _box(batch, center, size, stone)
         _masonry(batch, rng, 2.28, 5.45, 2.28)
@@ -572,7 +572,7 @@ def _presentation_template(kind, appearance, foundation_depth=0.0, snowy=False):
             batch.current_material = METAL
             batch.cone((0, 5.65, 0), .42, 1.45, (.36, .84, .98), sides=6, taper=.12, emissive=.95)
         else:
-            # Mondstadt steep conical slate turret cap + waving crimson-gold pennant banner.
+            # Harbour steep conical slate turret cap + waving crimson-gold pennant banner.
             batch.current_material = STONE
             batch.cone((0, 5.55, 0), 2.55, 2.65, (.22, .36, .48), sides=8, taper=.08)
             batch.current_material = METAL

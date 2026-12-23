@@ -5,7 +5,7 @@
 long-horizon tasks. The runner appends every observation, action and outcome to a
 log and never summarises it. A coding-agent CLI searches the log with its file,
 grep and shell tools. This page describes the port of the ARC-AGI-3 research
-harness to the Wildlands and Skylands milestone courses. The port lives in
+harness to the Redpine Patrol and Rivetcliff Freight milestone courses. The port lives in
 [`owb/bench/baselines/prolong.py`](../owb/bench/baselines/prolong.py) and
 [`owb/scripts/prolong_model.py`](../owb/scripts/prolong_model.py).
 

@@ -127,8 +127,8 @@ Choices made while building it, beyond the panel's settled defaults:
   because `vessel_geometry` finds no mesh in the authored tin. In the middle interface the
   grains go in, using the tin's authored frame, and travel with the pan.
 - `in_view` is a listing only, and it is line of sight within 3.2 m from the three camera
-  positions with no field-of-view check, so it can list things behind the robot. Skylands'
-  second tier (6 m) can still be acted on, and neither Skylands nor Wildlands limits the
+  positions with no field-of-view check, so it can list things behind the robot. Rivetcliff Freight'
+  second tier (6 m) can still be acted on, and neither Rivetcliff Freight nor Redpine Patrol limits the
   bearing.
 - `first_home_approached` is measured on the restore trip, from `tart_out`. The base has to
   come within reach distance of the door, and the door must then be reachable by the full

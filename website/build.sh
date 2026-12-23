@@ -29,7 +29,7 @@ cp "$ROOT/website/"{index.html,style.css,main.js,leaderboard-data.js,leaderboard
 touch "$OUT/.nojekyll"
 
 # Animated previews (8 s, 480 px) cut from the MP4s below.
-cp "$ROOT"/assets/demos/readme/{teyvat,skylands,wildlands,minecraft-ender-dragon,lemon-tart}.gif "$OUT/media/gif/"
+cp "$ROOT"/assets/demos/readme/{minecraft-ender-dragon,lemon-tart}.gif "$OUT/media/gif/"
 
 # Blender Cycles stills (seed 7).
 cp "$ROOT"/assets/screenshots/wildlands-blender.png "$OUT/media/img/"
@@ -38,9 +38,7 @@ cp "$ROOT"/assets/screenshots/wildlands-blender.png "$OUT/media/img/"
 cp "$ROOT"/assets/covers/*-cover.{png,webp} "$OUT/media/img/"
 
 # Full clips. All are H.264 with fast-start metadata, so they stream in browsers.
-cp "$ROOT/videos/clips/skylands-b-preview-clip.mp4" \
-   "$ROOT/videos/clips/wildlands-a-preview-clip.mp4" \
-   "$ROOT/videos/minecraft/ender-dragon-end-clip.mp4" \
+cp "$ROOT/videos/minecraft/ender-dragon-end-clip.mp4" \
    "$ROOT/videos/lemon-tart/lemon-tart-full.mp4" \
    "$OUT/media/video/"
 

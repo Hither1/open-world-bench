@@ -1,10 +1,12 @@
-# Skylands campaign videos
+# Rivetcliff Freight campaign videos
 
-- [Task A — The Fallen Observatory, 15 milestones: website player](https://hither1.github.io/open-world-bench/#explore/skylands/fallen-observatory)
-- [Task B — The Three-Layer Lifeline, 24 milestones: website player](https://hither1.github.io/open-world-bench/#explore/skylands/three-layer-lifeline)
+> **Archive note** — The survey, patrol and freight recordings show earlier builds. Their chapter titles and paths identify the recorded tasks. See the [current world guide](../../docs/world-identities.md).
 
-Open **Reference video** in the task explorer. Both complete Cycles recordings
-of the current tasks (shared-mainland world, working-memory probes, traveler
+- [Task A — The Fallen Observatory, 15 milestones: task diagram](https://hither1.github.io/open-world-bench/#explore/skylands/fallen-observatory)
+- [Task B — The Three-Layer Lifeline, 24 milestones: task diagram](https://hither1.github.io/open-world-bench/#explore/skylands/three-layer-lifeline)
+
+Both archived Cycles recordings
+of the earlier courses (shared-mainland world, working-memory probes, traveler
 action poses; rendered 2026-12-04) are in [reference/](reference/) as lossless
 consecutive MP4 parts, with their milestone chapters. The player continues
 between parts. Task A runs 11:56.6 in 4 parts, Task B 26:30.9 in 9 parts.

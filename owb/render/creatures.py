@@ -1,11 +1,4 @@
-"""Presentation-only creature, rider, den and fruit models for Cycles exports.
-
-Policy observations keep using ``models.entity``; these meshes are added only
-to offline presentation scenes. Appearance variation (coat, antlers, size) is
-keyed to the creature's stable id, and gait phase to simulated time and
-speed, so a creature looks the same from every camera position. Designs are
-original: generic goblins, a heavy brute, gel slimes and a skeletal stalker.
-"""
+"""Stable animal and crew models. Shell fauna also appear in native views."""
 from __future__ import annotations
 
 import hashlib
@@ -224,7 +217,7 @@ def quadruped(batch, e, time, *, saddled=False):
             q = fr.p(bx * (0.6 - 0.18 * k), back + by * 0.85)
             _limb(batch, q, q + np.array((0, 0.09, 0)), 0.025, 0.004, (0.12, 0.1, 0.09), sid, CLOTH)
     if kind == "horse" and saddled:
-        # Hyrule-style teal-and-gold saddle blanket, sculpted leather saddle,
+        # Foothill-style teal-and-gold saddle blanket, sculpted leather saddle,
         # bronze stirrups, breastplate collar, and bridle with reins.
         _blob(batch, fr, 0.04, back + by * 0.54, 0, (0.46, 0.12, bz * 1.14), (0.16, 0.42, 0.48), sid, CLOTH)
         _blob(batch, fr, 0.04, back + by * 0.62, 0, (0.40, 0.09, bz * 1.10), (0.74, 0.58, 0.24), sid, CLOTH)
@@ -260,19 +253,20 @@ def rider(batch, seat, yaw, color, phase=0.0, fine=False):
     sid = B.SEM_SELF
     boot, skin, leather, cloth = (0.25, 0.23, 0.19), (0.82, 0.66, 0.46), (0.37, 0.27, 0.17), np.asarray(color)
     bob = 0.03 * np.sin(phase * 2)
+    from .models import field_kit
+    def P(x, y, z=0.0):
+        return fr.p(z, y - .74 + bob, x)
     if fine or getattr(batch, "presentation_detail", False):
         from open_world_bench.render import figure
         # Body-local (right, up, forward) with the standing figure's heights:
         # the hips (0.80) rest just above the saddle.
-        P = lambda x, y, z=0.0: fr.p(z, y - 0.74 + bob, x)
         legs = [(P(s * .10, .80), P(s * .33, .64, .25), P(s * .37, .24, .13)) for s in (-1, 1)]
         arms = [(P(s * .20, 1.30), P(s * .25, 1.07, .19), P(s * .11, 1.01, .42)) for s in (-1, 1)]
         figure.draw(batch, P, sid, legs=legs, arms=arms, hip_y=0.80, shoulder_y=1.30, neck_y=1.37, skirt=False,
                     materials=dict(cloth=CLOTH, skin=SKIN),
-                    palette=dict(tunic=cloth, trousers=(0.63, 0.61, 0.46), boots=boot, skin=skin, hair=(0.61, 0.46, 0.23),
+                    palette=dict(tunic=cloth, trousers=(0.63, 0.61, 0.46), boots=boot, skin=skin, hair=(0.15, 0.11, 0.10),
                                  trim=(0.70, 0.53, 0.27), belt=leather, bracer=leather, eye=(0.15, 0.30, 0.32)))
-        batch.current_material = CLOTH     # the ochre scarf, trailing behind
-        batch.quad(P(-.17, 1.34, -.12), P(.17, 1.34, -.12), P(.13, 1.08, -.52), P(-.14, 1.12, -.48), (0.70, 0.53, 0.27), sid)
+        field_kit(batch, P, sid, 1., freight=cloth[1] > .46)
         batch.current_material = 0
         return
     for side in (-1, 1):
@@ -291,13 +285,10 @@ def rider(batch, seat, yaw, color, phase=0.0, fine=False):
     _blob(batch, fr, 0.0, 0.38 + bob, 0, (0.2, 0.3, 0.24), cloth, sid, CLOTH)
     _blob(batch, fr, -0.02, 0.12 + bob, 0, (0.22, 0.12, 0.25), cloth * 0.9, sid, CLOTH)
     _blob(batch, fr, 0.03, 0.82 + bob, 0, (0.15, 0.19, 0.15), skin, sid, SKIN)
-    _blob(batch, fr, 0.0, 0.95 + bob, 0, (0.17, 0.13, 0.17), (0.61, 0.46, 0.23), sid, CLOTH)
+    _blob(batch, fr, 0.0, 0.95 + bob, 0, (0.17, 0.13, 0.17), (0.15, 0.11, 0.10), sid, CLOTH)
     for side in (-1, 1):
         _blob(batch, fr, 0.15, 0.84 + bob, side * 0.065, (0.012, 0.027, 0.023), (0.15, 0.26, 0.27), sid, SKIN)
-    # Ochre scarf trailing behind.
-    batch.current_material = CLOTH
-    batch.quad(fr.p(-0.12, 0.66 + bob, -0.18), fr.p(-0.12, 0.66 + bob, 0.18), fr.p(-0.55, 0.45 + bob, 0.12),
-               fr.p(-0.5, 0.48 + bob, -0.15), (0.70, 0.53, 0.27), sid)
+    field_kit(batch, P, sid, 1., freight=cloth[1] > .46)
     batch.current_material = 0
 
 
@@ -361,132 +352,50 @@ def frog(batch, e, time):
 # Monsters
 # ---------------------------------------------------------------------------
 
-def goblin(batch, e, time, night):
-    """Lanky, hunched forest goblin: long ears, tusked jaw, hide wrap, club."""
-    nid = int(e.get("npc", 0))
-    height = float(e.get("height", 1.6))
+def carapace(batch, e, time, night):
+    """Jointed shell fauna. Scouts have long running legs, haulers a horn,
+    and the low marsh species carry coloured spore pods."""
+    kind = e["kind"]
+    heavy = kind == "crag_beetle"
+    marsh = kind.endswith("spore_crab")
+    height = float(e["height"])
+    ident = int(e.get("npc", 0))
     feet = np.asarray(e["pos"], float) - (0, height / 2, 0)
-    fr = _Frame(feet, float(e.get("yaw", 0.0)), height / 1.6 * (0.92 + 0.14 * _u("gob", nid)))
+    fr = _Frame(feet, float(e.get("yaw", 0)), height)
     sid = B.SEM_MONSTER
-    skin = np.array(((0.55, 0.32, 0.22), (0.45, 0.36, 0.24), (0.36, 0.4, 0.28))[int(_u("gob-skin", nid) * 3)])
-    hide, bone = (0.38, 0.29, 0.2), (0.86, 0.82, 0.7)
-    speed = float(e.get("speed", 0.0))
-    phase = 2 * np.pi * time * speed / 1.1 + nid
-    swing = min(1.0, speed / 3) * 0.5
-    attack = e.get("state") in ("attack", "chase")
+    shell = np.asarray(e.get("color", (168, 88, 44)), float) / 255
+    shell *= .88 + .12 * _u("lacquer", ident)
+    joint, ivory = (.19, .16, .14), (.92, .80, .53)
+    y = .36 if marsh else (.48 if heavy else .61)
+    span = .48 if marsh else .30
+    nlegs = 4 if marsh else 3
+    speed = min(1., float(e.get("speed", 0)) / 3)
     for side in (-1, 1):
-        a = np.sin(phase + (0 if side < 0 else np.pi)) * swing
-        hip = fr.p(-0.05, 0.72, side * 0.13)
-        knee = fr.p(0.12 + a * 0.2, 0.4, side * 0.16)
-        foot = fr.p(a * 0.35, 0.04, side * 0.15)
-        _limb(batch, hip, knee, 0.08, 0.06, skin, sid, SKIN)
-        _limb(batch, knee, foot, 0.06, 0.045, skin, sid, SKIN)
-        _blob(batch, fr, a * 0.35 + 0.08, 0.04, side * 0.15, (0.12, 0.04, 0.06), skin * 0.8, sid, SKIN)
-    _blob(batch, fr, -0.02, 0.8, 0, (0.18, 0.16, 0.2), hide, sid, CLOTH)
-    _blob(batch, fr, 0.06, 1.05, 0, (0.2, 0.24, 0.21), skin, sid, SKIN, pitch=0.5)
-    _blob(batch, fr, 0.04, 1.02, 0, (0.18, 0.08, 0.23), hide, sid, CLOTH)
-    head = (0.3, 1.32)
-    _blob(batch, fr, head[0], head[1], 0, (0.15, 0.14, 0.14), skin, sid, SKIN)
-    _blob(batch, fr, head[0] + 0.1, head[1] - 0.07, 0, (0.09, 0.07, 0.11), skin * 0.95, sid, SKIN)
-    eye = (1.0, 0.75, 0.2) if night else (0.95, 0.8, 0.3)
-    batch.current_material = SKIN
-    for side in (-1, 1):
-        batch.ellipsoid(fr.p(head[0] + 0.12, head[1] + 0.03, side * 0.06), (0.025, 0.02, 0.02), eye, fr.yaw, sid, 10, 5)
-        ear0 = fr.p(head[0] - 0.02, head[1] + 0.05, side * 0.12)
-        _limb(batch, ear0, fr.p(head[0] - 0.12, head[1] + 0.16, side * 0.36), 0.05, 0.006, skin, sid, SKIN)
-        tusk = fr.p(head[0] + 0.17, head[1] - 0.1, side * 0.05)
-        _limb(batch, tusk, tusk + np.array((0, 0.07, 0)) + fr.f * 0.02, 0.014, 0.003, bone, sid, STONE)
-    if night:
-        for side in (-1, 1):
-            batch.current_material = SKIN
-            batch.ellipsoid(fr.p(head[0] + 0.125, head[1] + 0.03, side * 0.06), (0.018, 0.014, 0.014), (1.0, 0.7, 0.2), fr.yaw, sid, 8, 4)
-            batch.emissive[-1][:] = 1.4
-    # Arms: long, one carrying a knotted club raised when chasing.
-    for side in (-1, 1):
-        sh = fr.p(0.12, 1.15, side * 0.22)
-        el = fr.p(0.2, 0.85, side * 0.3)
-        hand = fr.p(0.3, 0.6, side * 0.28)
-        if side > 0 and attack:
-            el, hand = fr.p(0.15, 1.35, side * 0.3), fr.p(0.1, 1.6, side * 0.25)
-        _limb(batch, sh, el, 0.06, 0.05, skin, sid, SKIN)
-        _limb(batch, el, hand, 0.05, 0.04, skin, sid, SKIN)
-        if side > 0:
-            top = hand + (hand - el) / max(np.linalg.norm(hand - el), 1e-6) * 0.65
-            _limb(batch, hand, top, 0.035, 0.07, (0.4, 0.28, 0.16), sid, BARK)
-            for k in range(3):
-                q = hand + (top - hand) * (0.6 + 0.15 * k)
-                _limb(batch, q, q + fr.r * 0.07 + fr.f * 0.03 * (k - 1), 0.012, 0.002, bone, sid, STONE)
-    # Bone necklace.
-    for k in range(5):
-        ang = (k - 2) * 0.35
-        q = fr.p(0.2 + 0.06 * np.cos(ang), 1.15, 0.16 * np.sin(ang))
-        _blob(batch, fr, 0.2 + 0.06 * np.cos(ang), 1.12, 0.16 * np.sin(ang), (0.025, 0.04, 0.02), bone, sid, STONE)
-    batch.current_material = 0
-
-
-def brute(batch, e, time, night):
-    """Heavy-shouldered brute with a bone-crested helm and a long spear."""
-    nid = int(e.get("npc", 0))
-    height = float(e.get("height", 2.4))
-    feet = np.asarray(e["pos"], float) - (0, height / 2, 0)
-    fr = _Frame(feet, float(e.get("yaw", 0.0)), height / 2.4)
-    sid = B.SEM_MONSTER
-    skin = np.array(((0.42, 0.38, 0.33), (0.34, 0.3, 0.36))[int(_u("brute", nid) * 2)])
-    fur, bone, iron = (0.26, 0.2, 0.15), (0.84, 0.8, 0.68), (0.42, 0.42, 0.44)
-    speed = float(e.get("speed", 0.0))
-    phase = 2 * np.pi * time * speed / 1.6 + nid
-    swing = min(1.0, speed / 3) * 0.4
-    for side in (-1, 1):
-        a = np.sin(phase + (0 if side < 0 else np.pi)) * swing
-        hip = fr.p(0, 1.0, side * 0.22)
-        knee = fr.p(0.1 + a * 0.25, 0.55, side * 0.26)
-        foot = fr.p(a * 0.45, 0.05, side * 0.26)
-        _limb(batch, hip, knee, 0.15, 0.12, skin, sid, SKIN)
-        _limb(batch, knee, foot, 0.12, 0.1, skin, sid, SKIN)
-        _blob(batch, fr, a * 0.45 + 0.1, 0.06, side * 0.26, (0.18, 0.07, 0.1), skin * 0.8, sid, SKIN)
-    _blob(batch, fr, 0, 1.1, 0, (0.3, 0.22, 0.32), fur, sid, CLOTH)
-    _blob(batch, fr, 0.05, 1.55, 0, (0.34, 0.38, 0.42), skin, sid, SKIN)
-    _blob(batch, fr, 0.02, 1.85, 0, (0.3, 0.16, 0.5), fur, sid, CLOTH)
-    _blob(batch, fr, 0.2, 2.05, 0, (0.17, 0.16, 0.16), skin, sid, SKIN)
-    _blob(batch, fr, 0.18, 2.14, 0, (0.19, 0.1, 0.18), iron, sid, METAL)
-    for side in (-1, 1):
-        crest = fr.p(0.14, 2.18, side * 0.14)
-        _limb(batch, crest, crest + np.array((0, 0.25, 0)) - fr.f * 0.12 + fr.r * side * 0.12, 0.04, 0.004, bone, sid, STONE)
-        batch.current_material = SKIN
-        batch.ellipsoid(fr.p(0.35, 2.06, side * 0.07), (0.022, 0.018, 0.018), (1, 0.55, 0.2) if night else (0.9, 0.8, 0.4), fr.yaw, sid, 8, 4)
-        if night:
-            batch.emissive[-1][:] = 1.4
-        sh = fr.p(0.05, 1.8, side * 0.44)
-        el = fr.p(0.2, 1.35, side * 0.5)
-        hand = fr.p(0.42, 1.15, side * 0.4)
-        _limb(batch, sh, el, 0.12, 0.1, skin, sid, SKIN)
-        _limb(batch, el, hand, 0.1, 0.08, skin, sid, SKIN)
-        _blob(batch, fr, 0.05, 1.82, side * 0.44, (0.16, 0.12, 0.16), iron, sid, METAL)
-    base, tip = fr.p(-0.6, 0.6, 0.4), fr.p(1.2, 2.2, 0.4)
-    _limb(batch, base, tip, 0.035, 0.03, (0.42, 0.3, 0.17), sid, BARK)
-    batch.current_material = METAL
-    axis = (tip - base) / np.linalg.norm(tip - base)
-    batch.tube(tip, tip + axis * 0.32, 0.06, iron, sid, 0.005, 8)
-    batch.current_material = 0
-
-
-def slime(batch, e, time, night):
-    """Gel slime: a wobbling translucent-looking dome with a darker core."""
-    nid = int(e.get("npc", 0))
-    feet = np.asarray(e["pos"], float) - (0, e.get("height", 1.1) / 2, 0)
-    col = np.asarray(e.get("color", (126, 196, 150)), float) / 255
-    fr = _Frame(feet, float(e.get("yaw", 0.0)), 1.0)
-    sid = B.SEM_MONSTER
-    squash = 1 + 0.12 * np.sin(time * 5 + nid)
-    _blob(batch, fr, 0, 0.38 / squash, 0, (0.5 * squash ** .5, 0.38 / squash, 0.5 * squash ** .5), col, sid, SKIN)
-    _blob(batch, fr, 0, 0.62 / squash, 0, (0.3, 0.2 / squash, 0.3), np.clip(col * 1.2, 0, 1), sid, SKIN)
-    _blob(batch, fr, 0.05, 0.32, 0, (0.18, 0.14, 0.18), col * 0.55, sid, SKIN)
-    for side in (-1, 1):
-        batch.current_material = SKIN
-        batch.ellipsoid(fr.p(0.42, 0.5 / squash, side * 0.13), (0.03, 0.06, 0.05), (0.06, 0.06, 0.07), fr.yaw, sid, 10, 5)
-        batch.ellipsoid(fr.p(0.445, 0.53 / squash, side * 0.12), (0.012, 0.02, 0.015), (1, 1, 1), fr.yaw, sid, 6, 3)
-        if night:
-            batch.emissive[-1][:] = 1.0
+        for i in range(nlegs):
+            phase = 9*time + ident + np.pi*(i + (side > 0))
+            x = .15*(i-(nlegs-1)/2)
+            foot = fr.p(x*1.6 + .11*speed*np.sin(phase),
+                        .015+.1*speed*max(0., np.cos(phase)), side*span)
+            knee = fr.p(x*1.3, y+.06, side*span*.88)
+            _limb(batch, fr.p(x, y-.07, side*.10), knee, .044*height, .03*height, joint, sid, SKIN)
+            _limb(batch, knee, foot, .036*height, .009*height, shell, sid, SKIN)
+        _blob(batch, fr, .32, y+.04, side*.09, (.048,.04,.04), ivory, sid, SKIN)
+        _limb(batch, fr.p(.24,y+.08,side*.08), fr.p(.48,y+.26,side*.15),
+              .013*height, .005*height, joint, sid, SKIN)
+    _blob(batch, fr, .23, y, 0, (.13,.14,.15), joint, sid, SKIN)
+    for i in range(5):
+        _blob(batch, fr, .13-.10*i, y+.03, 0, (.12,.18+.02*heavy,.22-.01*i),
+              shell*(1-.07*i), sid, SKIN)
+    if heavy:
+        _limb(batch, fr.p(.28,y+.03), fr.p(.46,.90), .084*height,.006*height,ivory,sid,SKIN)
+    elif marsh:
+        for i in range(5):
+            angle = i*2.4
+            _blob(batch, fr, .16*np.cos(angle), .59+.04*i, .13*np.sin(angle),
+                  (.08,.115,.08), shell, sid, SKIN)
+    else:
+        for x in (-.18, -.06, .06):
+            _limb(batch, fr.p(x,.74), fr.p(x-.16,.97), .05*height,.003*height,ivory,sid,SKIN)
     batch.current_material = 0
 
 
@@ -577,8 +486,8 @@ def apple(batch, pos):
 
 
 DRAW = {"horse": quadruped, "deer": quadruped, "boar": quadruped, "goat": quadruped}
-MONSTERS = {"bokoblin": goblin, "moblin": brute, "stalker": stalker,
-            "chuchu": slime, "fire_chuchu": slime, "ice_chuchu": slime, "electro_chuchu": slime}
+MONSTERS = {"thorn_runner": carapace, "crag_beetle": carapace, "stalker": stalker,
+            "spore_crab": carapace, "fire_spore_crab": carapace, "ice_spore_crab": carapace, "electro_spore_crab": carapace}
 
 
 def emit(batch, entities, time, *, night=False, rider_info=None):

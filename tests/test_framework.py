@@ -74,11 +74,11 @@ def flatten(env):
         native.elements.fires.clear()
 
 
-def test_teyvat_rejects_native_config_and_defaults_to_summit():
+def test_teyvat_rejects_native_config_and_defaults_to_gale():
     with pytest.raises(ValueError, match="native_config"):
         make_env("teyvat", native_config=object())
     with build("teyvat", max_steps=2) as env:
-        assert env.native.task == "summit"
+        assert env.native.task == "cleansing"
 
 
 def test_registration_lists_only_runnable_backends():
@@ -128,7 +128,7 @@ def test_tasks_resolve_by_name_or_id_with_their_own_budget():
         assert task.observation_space == by_id.observation_space == teyvat.observation_space
         assert task.config.task == by_id.config.task == "task-a"
         assert task.config.max_steps == owb.bench.tasks.get_task("wildlands/task-a-v1").max_steps
-        assert teyvat.config.task == "summit" and teyvat.config.max_steps == 40000
+        assert teyvat.config.task == "cleansing" and teyvat.config.max_steps == 40000
     with build("wildlands", max_steps=3) as survival:
         assert survival.config.task == "survival" and survival.config.max_steps == 3
     with pytest.raises(ValueError, match="unknown wildlands task"):

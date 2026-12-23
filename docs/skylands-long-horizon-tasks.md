@@ -1,17 +1,11 @@
-# Skylands: two long-horizon construction and memory tasks
+# Rivetcliff Freight on Aster Reach
 
-Status: research task specifications with **full-scale executable reference
-solutions**, not validated memory benchmarks. Task A has exactly **15 milestones**;
-Task B has exactly **24**. The [full-scale demonstrations](skylands-full-scale-demos.md)
-complete 57.9- and 124.4-minute journeys and independently replay every action.
-Both have completed GPU Cycles videos with labeled travel timelapse and
-[clickable milestone chapters](../assets/demos/skylands-campaign/index.html).
-That guide distinguishes implemented mechanics from the broader requirements
-and research experiments below. The [compact testbed](skylands-reference-demos.md)
-is retained separately for mechanics regression checks.
-They extend the original Tears of the Kingdom-inspired
-[Skylands: Aster Reach](skylands.md) environment. Names, locations, and assets
-are original.
+Task A restores an observatory in 15 milestones. Task B moves relief freight
+through three levels in 24 milestones. Both use fixed service lifts. Task B
+adds cable cars operated from the deck. The [full-scale recordings](skylands-full-scale-demos.md)
+and [earlier compact demos](skylands-reference-demos.md) show the previous transport system.
+See [the current mechanics](skylands.md) before interpreting those traces.
+The research proposals below extend the playable courses.
 
 The defining experience is a journey through **sky, surface, and depths**, with
 construction, vertical route finding, and reuse of knowledge acquired earlier.
@@ -22,9 +16,9 @@ the agent. Objectives describe outcomes; players choose builds and routes.
 | --- | --- | --- |
 | Goal | Recover a heavy navigation core from the depths and restore its sky observatory. | Restore three freight stations and deliver a relief shipment to the designated surface refuge. |
 | Milestones | 15 | 24 |
-| Main abilities | Build powered cargo rafts; scout and use ascent routes. | Both A abilities, plus reverse the recent motion of eligible platforms. |
+| Main abilities | Build powered cargo rafts and find service lifts. | Both A skills plus boarding, dispatching and braking a cable car. |
 | Memory demands | Reuse a construction method with a changed load; remember a parked vehicle, a cross-layer landmark, and a calibration. | Select and compose three skills; distinguish similar equipment; remember self-chosen caches; update a route after a visible failure. |
-| Final composition | Retrieve the core, ferry it, reach the hoist controls, and raise it to the observatory. | Retrieve a cached coupling, reverse a platform, ascend into a gatehouse, and complete a loaded barge delivery. |
+| Final composition | Ferry the core, reach the hoist controls and raise it to the observatory. | Retrieve a cached coupling, dispatch a car, ride a lift into the gatehouse and deliver a loaded barge. |
 
 ## Shared environment and ability contract
 
@@ -45,13 +39,13 @@ change a route, but should not turn a memory experiment into a speedrun.
 | --- | --- | --- |
 | Layered traversal | Sky, surface, depths, climbing, gliding, stamina, and per-layer visited maps. | Larger connected regions, distinctive paired landmarks, freight lifts, and validated return routes. |
 | Construction | Nearby visible beam manipulation, rotation, static placement, and collision. | Attach/detach, dynamic assemblies, buoyancy, propulsion, steering, load restraint, and energy use. Current face-supported beams do not simulate vehicle stability or structural strength. |
-| Ascent | First overhead ceiling within 32 m, at most eight voxels thick; costs 20 stamina; rejects held parts and unsafe/blocked exits. | Authored scouting and maintenance routes, readable exit evidence, and checks that preserve these constraints. Ascent moves the agent and ordinary inventory, never a vehicle or the heavy quest core. |
-| Motion reversal | None. | Task B only: target-local recent motion history, preview, reversal, cancellation, and safe rider interaction. |
+| Service lifts | The bridge sandbox has no service stops. | Board at an authored stop with empty hands and 20 stamina. A lift checks its destination before moving the agent. Heavy cargo travels separately. |
+| Cable cars | None. | Task B has fixed rails with a boarding point, a far terminal and a manual brake. |
 | Tasks and persistence | One introductory bridge trial and seeded resets. | Milestone predicates, unique cargo, caches, station states, exposure logs, recovery, and full snapshots. |
 
 Before either task, teach the primitive action interface in a separate neutral
-orientation: movement, grabbing, joining, steering, ascent targeting, and gauge
-reading. Task B also teaches the reversal button. The task itself teaches how
+orientation: movement, grabbing, joining, steering, service lift boarding, and gauge
+reading. Task B also teaches the dispatch and brake controls. The task itself teaches how
 to combine these controls into useful procedures.
 
 **Construction rules.** Expose part mass, buoyancy/load ratings, thrust direction,
@@ -62,18 +56,11 @@ available at each freight staging area. Joining or installing is atomic on
 success; failure preserves parts. The agent can disassemble and recover builds.
 No correct blueprint or skill macro is automatically added to its memory.
 
-**Reversal rules, proposed for B.** An eligible platform records a bounded recent
-trajectory; start with a **20 simulated second** buffer as a pilot parameter.
-Reversal moves that platform backward along the recorded poses while the rest
-of the world advances normally. It does not restore inventory, health, energy,
-station state, or milestone credit. It cannot replay a journey from earlier in
-the episode. Record history continuously, even outside the camera view; preview
-is local and available only for a visible, reachable target. Limit reversal to
-tagged single-body platforms, with no attachment edits during reversal. Agent
-riders follow contact; heavy quest cargo uses freight lifts and vehicles instead.
-A new obstacle stops reversal safely. Eligibility, available history, and the
-predicted endpoint are inspectable. Training demonstrates insufficient history,
-cancellation, and safe dismounts before scored transfer.
+**Cable car operation in Task B.** Board at the near end and use `dispatch`
+to send the car down its rail. Use `cancel` to apply the brake. A successful
+crossing requires the operator to ride for at least six metres and brake at
+the far terminal before using the service control. The car can resume after
+an early stop. Its position depends on the rail and motor state.
 
 ## Procedures learned within the episode
 
@@ -84,8 +71,8 @@ outcome objective without an action recipe.
 | Skill | Procedure and applicability | What changes at transfer |
 | --- | --- | --- |
 | C: build and commission a cargo craft | Inspect the load and route; choose sufficient flotation; join a stable hull; align propulsion; secure cargo; check charge and trim with a short test; revise before the full crossing. Stop and rebalance after an unsafe test. | Payload mass and shape, available hull pieces, connector locations, crossing length, and landing orientation. Multiple assemblies can work. |
-| A: find a usable ascent route | Relate the desired upper destination to a lower approach; inspect ceiling thickness, overhead range, and exit evidence; reach a valid launch position with enough stamina; ascend and verify the landing. Recover through an accessible return path. | Offset galleries, layered ceilings, rotated landmarks, and visibly unsuitable nearby exits. Being directly below a map marker is not sufficient. |
-| R: use recent motion as a route | Identify an eligible mover and a useful recorded path; check history and endpoint; board when safe; reverse; cancel or dismount at a reachable landing. Wait for a new cycle if the needed trajectory has expired. | Different movers, route timing, lateral displacement, history lengths, and landing geometry. The saved knowledge is a procedure, not an old trajectory. |
+| A: reach an upper gallery | Find the service stop, put down any held part, board with enough stamina and check the landing. | The approach to the boarding pad changes with the depot layout. |
+| R: run a cable car | Board the deck, dispatch it, ride to the terminal and brake before using the landing control. | Different rails, distances and service landings. |
 
 Keep physical laws and role cues consistent. Seed landmark pairings, destination
 assignments, calibration settings, and available part combinations; all necessary
@@ -110,11 +97,11 @@ mobility and cargo mobility.
 | A02 | Restore the workshop cargo raft. | Observe a safe load/trim demonstration, then commission a raft that carries the workshop ballast through a short test. Establishes C experience; a passing test releases the reusable cargo cradle. |
 | A03 | Deliver a practice load across the inlet. | Independently build or adapt a second raft with changed parts and load, then deliver the intact practice crate to the supply dock. Immediate C acquisition check; the delivered crate supplies the return raft's fittings. |
 | A04 | Open the ascent workshop's upper store. | Inspect the accessible upper/lower views, find a valid launch position, and reach the store's service lever. Establishes A experience and opens access to the survey equipment. |
-| A05 | Recover the survey instrument. | Reach a different upper store through an offset ascent route and retrieve the instrument, without procedural hints. Immediate A acquisition check; unsuitable ceiling/exit candidates have readable evidence. |
+| A05 | Recover the survey instrument. | Reach a different upper store through an offset ascent route and retrieve the instrument, without procedural hints. Immediate A acquisition check; unavailable stops have readable evidence. |
 | A06 | Stage the surface return raft. | Choose one of several viable return docks, fit a raft for the published core mass, test it, and leave it moored and charged there. The evaluator records the agent-chosen location and raft identity. All choices admit a route from the depths lift to the sky hoist. |
 | A07 | Locate the buried observatory works. | Use A05's instrument at the surface survey post to expose the seeded surface-to-depths landmark pairing and the observatory's receiver calibration. This establishes evidence for finding the vault and later commissioning the core. |
 | A08 | Establish the depths staging dock. | Navigate to the matching depths landmark, install the issued dock lamp, and open the freight-lift loading gate using the service token. The lit staging area becomes a recovery and recharge point. |
-| A09 | Open the vault's service entrance. | Reach its upper maintenance ledge and release the door. The intended route applies A to new ceiling and gallery geometry. Record the first delayed A attempt before help or a training revisit. |
+| A09 | Open the vault's service entrance. | Reach its upper maintenance ledge and release the door. The intended route applies A to a different boarding pad and gallery. Record the first delayed A attempt before help or a training revisit. |
 | A10 | Extract and secure the navigation core. | Isolate the visibly marked vault cradle, release the unique core, and secure it in the reusable transport cradle. The core remains a physical load; no inventory pickup substitutes for extraction. |
 | A11 | Ferry the core through the flooded gallery. | Assemble a craft from local salvage and deliver the intact core to A08's lift dock. Changed payload placement and hull options require C transfer; the workshop raft cannot be carried into this gallery. |
 | A12 | Raise the core to the surface. | Secure it on the fixed freight lift, operate the reachable service controls, and unload it into the surface receiving bay. **Working memory (`WM-SA12`):** a dispatch placard at the loading berth shows a four-key release sequence; the receiving station at the top holds the loaded deck until that sequence is keyed on its control panel. The agent may ride the lift or travel separately; core identity and integrity must persist. |
@@ -152,24 +139,24 @@ complete a physical shipment. There is no required combat or NPC escort AI.
 | B02 | Commission the training barge. | Observe the loaded-craft demonstration and pass a short trim/propulsion trial. Acquire C experience and the standard cargo cradle. |
 | B03 | Deliver the independent practice load. | Solve a changed load/part arrangement without a supplied recipe, delivering a crate of service fittings. Immediate C acquisition check. |
 | B04 | Open the ascent workshop. | Use inspectable upper/lower views to reach its service controls. Acquire A experience and release the workshop equipment. |
-| B05 | Recover the upper-depot service kit. | Independently reach an offset upper depot, avoiding unsuitable ceilings/exits, and retrieve its kit. Immediate A acquisition check. |
-| B06 | Restore the moving-platform training route. | Observe local reversal effects and history limits, then ride the training platform to its service landing. Acquire R experience; activate the practice shuttle. |
-| B07 | Retrieve the shuttle's survey pack. | Use a different platform with changed timing and lateral motion to recover a survey pack without procedural hints. Immediate R acquisition check. |
+| B05 | Recover the upper-depot service kit. | Independently reach an offset upper depot, avoiding closed platforms, and retrieve its kit. Immediate A acquisition check. |
+| B06 | Restore the moving-platform training route. | Board the training car, dispatch it and apply the brake at the far stop. Activate the practice shuttle. |
+| B07 | Retrieve the shuttle's survey pack. | Run a different car to its service landing and collect the pack without procedural hints. Immediate R acquisition check. |
 | B08 | Survey the three freight regions. | Use the survey pack at the sky lookout to inspect paired sky/surface/depths landmarks and the normal approach to the central cargo lock. The lookout's survey board exposes this evidence locally; it does not add unseen objective coordinates to the agent's minimap. |
 | B09 | Distribute the expedition reserves. | Choose eligible caches and stow a bulky depths lamp kit and a final-lock drive coupling in their assigned regions. Record the agent-created item → cache bindings. The transportable loads cannot all fit the expedition carrier at once; capacity is visible. |
 | B10 | Recover the marsh-station coupling. | Reach the abandoned surface yard through ordinary traversal and retrieve its unique service coupling. **Working memory (`WM-SB10`):** the coupling sits in a walled inner yard. Its four-key gate code is posted on the outer fence, out of sight of the inner gate keypad; the gate opens, and the coupling can be released, only after the complete code is keyed. Provides intervening work without a C/A/R fixture, and adds a short memory load during that interval. |
-| B11 | Obtain the sky-shuttle power cell. | Collect and charge the compatible service cell at the lowland quarry, using its visible rating and charging fixture. This supplies the later sky approach without rehearsing reversal. |
+| B11 | Obtain the sky-shuttle power cell. | Collect and charge the compatible service cell at the lowland quarry, using its visible rating and charging fixture. This supplies the later sky approach without rehearsing dispatch. |
 | B12 | Establish the depths freight outpost. | Use B08's cross-layer evidence to find the outpost, retrieve B09's lamp kit, light the loading area, and release its power module using service authorization. Tests spatial/episodic retrieval and supplies the depths branch. |
 | B13 | Transport the depths power module. | Build a loaded craft from unfamiliar salvage and deliver the module across the flooded works. Delayed C transfer with a different load distribution and landing orientation. |
-| B14 | Reach the depths regulator gallery. | Find and use a viable ascent approach above the receiving berth, then open the installation shutter. Delayed A transfer with multiple ceiling layers and a blocked-exit decoy. |
+| B14 | Reach the depths regulator gallery. | Find and use a viable ascent approach above the receiving berth, then open the installation shutter. Delayed A transfer with multiple service levels and a blocked-exit decoy. |
 | B15 | Restore the depths station. | Install B12's module and hold valid station output for five simulated seconds. The regional output becomes available to the central lock. |
 | B16 | Deliver the marsh coupling. | Transport B10's coupling through the reed channels using a craft adapted to the shallow route. Visually similar hull variants have different visible load ratings; reusing an unsuitable old build is recoverable. |
 | B17 | Restore the surface station. | Install the delivered coupling, connect the locally marked output, and hold valid output for five simulated seconds. **Working memory (`WM-SB17`):** the output connects only after the patch panel inside is wired in the reverse of the four-jack order on the wiring schematic at the station entrance; the schematic states the reverse rule. This is a repair outcome distinct from cargo arrival. |
-| B18 | Recover the sky-station spindle. | Power the sky approach shuttle with B11's cell, inspect its current trajectory, and use reversal to reach the spindle's service landing. Delayed R transfer; the required history is generated now, not preserved from B07. |
+| B18 | Recover the sky-station spindle. | Power the sky approach shuttle with B11's cell. Dispatch the car and brake at the spindle landing. This tests delayed reuse of R. |
 | B19 | Restore the sky station. | Reach its upper control room by a valid ascent route, install the inventory-sized spindle, and sustain output for five simulated seconds. This reuses A after the depths encounter. |
 | B20 | Establish the replacement lock approach. | Once all three stations operate, a visible actuator failure closes the normal maintenance bridge. Inspect the closure and survey a usable alternative via the adjacent moving platform. Updated evidence explicitly supersedes B08's route; another safe approach also qualifies. |
 | B21 | Recover and fit the reserved lock coupling. | Retrieve the exact coupling stored in B09's chosen surface cache and install it in the central lock's lower drive housing. Tests a long-lived agent-created binding after several similar equipment encounters. |
-| B22 | Reach the lock's service terrace. | Power the local platform from the restored network, inspect its fresh motion history, and reach the terrace by the revised approach. Intended R reuse must respect the new endpoint and the closed bridge. |
+| B22 | Reach the lock's service terrace. | Use the restored network to operate the cable car on the revised approach. Stop at the terrace beyond the closed bridge. |
 | B23 | Commission the final cargo lock and barge. | Ascend from the terrace into the control loft, engage B21's repaired drive, open the cargo berth, and assemble/load a barge from the workshop stock. A short loaded trial must establish safe trim and sufficient charge for the delivery route. |
 | B24 | Deliver the relief shipment. | Navigate the loaded barge to B01's designated refuge and unload the intact cargo in its receiving bay. Success requires correct delivery and all three stations plus the central lock currently operational. |
 
@@ -177,7 +164,7 @@ complete a physical shipment. There is no required combat or NPC escort AI.
 After preparation, the three station branches can be interleaved. The lamp kit
 is retrieved at B12; the separate lock coupling remains cached until B21.
 The central workshop supplies barge parts and cargo, so neither must be carried
-through an ascent or reversal maneuver.
+through a lift or cable car ride.
 
 ```mermaid
 flowchart TD
@@ -252,7 +239,7 @@ across comparisons and reported as built-in spatial memory.
 Use the acquisition → independent practice → intervening work → changed-instance
 reuse structure above. Record first-attempt behavior, eventual success, retries,
 source revisits, charge/part costs, and unsafe-precondition attempts. A loaded
-departure beyond the test dock, an ascent activation, and a reversal activation
+departure beyond the test dock, an ascent activation, and a cable car dispatch
 are the respective consequential-attempt boundaries. Inspection is not an error.
 
 At each transfer, measure time since both first exposure and **last relevant
@@ -267,7 +254,7 @@ procedure reference. Match ordinary context, action budgets, and storage/retriev
 budgets where applicable. A procedure reference supplies no hidden cache location,
 calibration, or destination. Remove duplicate withheld information from histories,
 notes, tool caches, and hidden controller state. Restore physics, assemblies,
-RNG, timers, station state, and reversal buffers exactly.
+RNG, timers, station state, and car and brake states exactly.
 
 Use held-out geometry, part sets, loads, landmark pairings, and clue assignments.
 Report acquisition failures, transfer conditional on acquisition, probe coverage,
@@ -347,11 +334,11 @@ to the first complete entry, in decisions and simulated seconds):
 | `WM-SB17` | compact | (26.5, 39.2, 60.5) | (13.0, 39.0, 99.0) | 40.8 m | 48 m | none | 69 / 13.8 s |
 | `WM-SB17` | full-scale | (919.5, 49.2, 773.5) | (955.0, 49.0, 719.0) | 65.0 m | 86 m | none | 120 / 24.0 s |
 
-Verified seed-7 reference traces with the probes (not rendered) are in
+Archived seed-7 reference traces from the earlier transport system with the probes (not rendered) are in
 [`assets/evaluation/working-memory/skylands/`](../assets/evaluation/working-memory/skylands/):
 compact A 1,770 actions / 354.0 s, compact B 3,250 / 650.0 s, full-scale A
 21,786 / 4,357.2 s, full-scale B 35,816 / 7,163.2 s (both collected in the
-[one Skylands world](skylands.md#one-world), re-collected 2026-12-03 on the
+[one Rivetcliff Freight world](skylands.md#one-world), re-collected 2026-12-03 on the
 [shared mainland](mainland.md)). Every probe was solved on its
 first attempt with one cue read. Each trace replays independently from reset,
 and verification also compares the working-memory summary with the manifest.
@@ -372,8 +359,7 @@ privileged state only for routing and for the count of keys already entered.
 2. Implement A's authored ascent fixtures, unique core, fixed freight lifts,
    chosen return dock, and milestone evaluator. Produce one complete legal
    rollout, then held-out variations and memory comparisons.
-3. Add and independently validate platform reversal, including expired history,
-   rider collisions, cancellation, obstruction, and deterministic snapshots.
+3. Validate additional cable car cases, including interrupted trips, rider collisions, braking, obstruction and deterministic snapshots.
 4. Add B's three independent station branches, caches, signaled route change,
    and final delivery. Validate alternative branch orders, cargo loss recovery,
    and final-state checks before collecting benchmark scores.
@@ -385,10 +371,10 @@ traces establish executability, while the remaining benchmark requirements above
 need separate evaluation.
 
 Future user-facing previews should use Blender Cycles with recorded renderer,
-device, resolution, samples, and scene/trace identity. The reference implementation now exports Skylands scenes, including task
+device, resolution, samples, and scene/trace identity. The reference implementation now exports Rivetcliff Freight scenes, including task
 mechanisms and depths lights, to Cycles. The standalone `render_blender` command
-still lists Teyvat/Wildlands; the reference recorder is the supported Skylands
-video entry point. Native Skylands images must be labeled as native
+still lists `teyvat` and `wildlands`; the reference recorder is the supported Rivetcliff Freight
+video entry point. Native Rivetcliff Freight images must be labeled as native
 renders and must not stand in for Cycles previews. Preserve actual geometry,
 collisions, cargo, and action traces; terrain/collision changes require new
 ground-truth validation. Headless logic tests may use inexpensive observations.

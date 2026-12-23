@@ -2,7 +2,7 @@
 
 A model runner for the 21-milestone lemon tart ([task](mobile-manipulation-tasks.md)).
 It evaluates model actions, not the scripted controllers in `owb/scripts/lemon_tart_*.py`.
-The protocol follows the [Wildlands model pilots](wildlands-model-pilots.md). There are three
+The protocol follows the [Redpine Patrol model pilots](wildlands-model-pilots.md). There are three
 action interfaces, and their results are reported separately.
 
 | `--interface` | Condition | What the model controls |
@@ -20,7 +20,7 @@ MUJOCO_GL=egl python -u -B -m owb.scripts.lemon_tart_model \
 The middle and skills interfaces' call, decision and control-step budgets default to twice
 their verified oracle (`lemon_tart_interact.BUDGET`, `lemon_tart_skills.BUDGET`); the low-level
 interface keeps `--max-calls 200 --max-actions 5000`. Those are full-task budgets. The first-N
-pilots that compare with the other worlds use the Wildlands/Skylands protocol instead
+pilots that compare with the other worlds use the Redpine Patrol and Rivetcliff Freight protocol instead
 ([First-N pilots](#first-n-pilots)).
 
 `--transport codex --account-home ~/.codex-roboharness04` and `--transport openai` use the
@@ -126,8 +126,8 @@ budget. A failure before any action sets `score_available=false`.
 
 ## First-N pilots
 
-The model pilots of the other worlds ([Wildlands](wildlands-model-pilots.md),
-[Skylands](skylands-model-pilots.md)) are first-N pilots: seed 7, 200 model calls, 6,000
+The model pilots of the other worlds ([Redpine Patrol](wildlands-model-pilots.md),
+[Rivetcliff Freight](skylands-model-pilots.md)) are first-N pilots: seed 7, 200 model calls, 6,000
 primitive actions, one wall-clock hour, a 90 s timeout, 6,000 memory characters and
 `--stop-after-milestones 3`, which ends the episode with `milestone_target_reached` after
 three milestones (the scope in `config.json` says so). The lemon tart runner takes the same
@@ -148,7 +148,7 @@ MUJOCO_GL=egl python -u -B -m owb.scripts.lemon_tart_model --interface middle --
   low level: 0.2 s primitives (4 control steps each, so at most 24,000 control steps); skills:
   control steps / 4. The middle interface's control-step budget stays the full task's (17,698).
 - Repeats: middle `none` up to 30 times, stopping when a milestone latches, the episode ends
-  or a budget runs out (Wildlands parity); low level also stops when the feedback line
+  or a budget runs out (Redpine Patrol parity); low level also stops when the feedback line
   changes; a skill runs once. Every run is replayed from reset (`verification.json`).
 - What the first three milestones cost the verified oracles at seed 7: middle, 246 calls, 417
   decisions, 2,276 control steps (`recipe_stowed` at call 12, `tools_out` at call 185,

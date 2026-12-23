@@ -1,16 +1,16 @@
 # Blender rendering and Godot asset handoff
 
-OWB can now export a live **Teyvat or Wildlands** scene and render it in Blender.
+OWB can now export a live **Sparshoal Survey or Redpine Patrol** scene and render it in Blender.
 The Python simulator continues to own actions, physics, rewards, and observations.
-Blender Cycles is the default for Teyvat and Wildlands presentation output,
+Blender Cycles is the default for Sparshoal Survey and Redpine Patrol presentation output,
 including screenshots and recordings. Godot is not yet a live environment
 backend. CPU presentation requires an explicit option; missing or failing
 Blender never causes an automatic quality downgrade.
 
 The export includes terrain, visible procedural props, characters and their
-current poses, entities, water, the camera, and directional lighting. Wildlands
+current poses, entities, water, the camera, and directional lighting. Redpine Patrol
 terrain is meshed from the landscape renderer's density field, preserving caves
-and overhangs. Architecture retains its voxel geometry. Teyvat uses more detailed
+and overhangs. Architecture retains its voxel geometry. Sparshoal Survey uses more detailed
 tessellation and full prop models at the positions selected by its renderer.
 
 Blender adds path-traced sunlight, indirect lighting, contact shadows, reflections,
@@ -19,7 +19,7 @@ rendering of the existing original assets. Detailed anime characters, authored
 textures, animations, and larger environmental art sets remain separate art work;
 changing the renderer alone cannot supply them.
 
-Teyvat's procedural asset set adds seeded shape
+Sparshoal Survey's procedural asset set adds seeded shape
 variation, individual foliage, distinct task fixtures, and material groups for
 stone, bark, foliage, metal, cloth, skin, and terrain. These groups survive scene
 export; Blender assigns their different surface responses during rendering.
@@ -34,12 +34,12 @@ geometry collides or appears in policy RGB observations.
 
 | Layer | What it adds | Where |
 | --- | --- | --- |
-| Horizon ridges | Two rings of ridged terrain beyond the walkable world. The near ring has gaps and a beach line; the far ring is taller with snow. | Teyvat island, Wildlands, Skylands |
+| Horizon ridges | Two rings of ridged terrain beyond the walkable world. The near ring has gaps and a beach line; the far ring is taller with snow. | island, Redpine Patrol, Rivetcliff Freight |
 | Distance haze | Camera-distance blend toward the horizon colour, so far ridges read as layered silhouettes. Subjects within about 45–90 m are unaffected. | All Cycles scenes |
-| Set pieces | Locations rather than a scatter. Each task site gets a role-specific vignette (ruined walls framing a relay court, a standing-stone cairn at a survey point, a stair-and-terrace ruin by a lift, a broken colonnade by a sentinel). Ambient clusters group trees, bushes, and grass around rock outcrops, with regional tree species. | Wildlands course, Skylands full-scale surface |
+| Set pieces | Locations rather than a scatter. Each task site gets a role-specific vignette (ruined walls framing a relay court, a standing-stone cairn at a survey point, a stair-and-terrace ruin by a lift, a broken colonnade by a sentinel). Ambient clusters group trees, bushes, and grass around rock outcrops, with regional tree species. | Redpine Patrol course, Rivetcliff Freight full-scale surface |
 | Ground detail | A world-space texture (path wear, soil, paving, exposed rock) applied to upward-facing terrain, with noise-broken edges. Relay courts get irregular flagstones; the route between sites is a worn path. | Same as set pieces |
-| Gate trim | Bases, banded shafts, capitals, and a cornice wrapped around the Wildlands courtyard gate voxels; the voxels remain the collision geometry. | Wildlands course |
-| Occluder fading | Tall objects between the presentation camera and the character are faded for camera rays only; their shadows and bounce light are unchanged. | Teyvat presentation view, Wildlands |
+| Gate trim | Bases, banded shafts, capitals, and a cornice wrapped around the Redpine Patrol courtyard gate voxels; the voxels remain the collision geometry. | Redpine Patrol course |
+| Occluder fading | Tall objects between the presentation camera and the character are faded for camera rays only; their shadows and bounce light are unchanged. | Sparshoal Survey presentation view, Redpine Patrol |
 
 Set pieces stay outside protected corridors: every straight route between task
 entities (the same corridors architecture placement keeps clear), entity
@@ -57,7 +57,7 @@ mapping.
 
 The haze is an emission shader mixed into every material, so materials whose
 only emission is haze use `emission_sampling = "NONE"`. Otherwise Cycles treats
-every hazed triangle as a light: in the Skylands full-scale tasks that made the
+every hazed triangle as a light: in the Rivetcliff Freight full-scale tasks that made the
 ~70 million baked grass triangles light-tree emitters, and some frames exceeded
 128 GB of host memory. Rays still gather the haze, so the image is unchanged
 (re-rendered frames differ by at most one 8-bit level); genuinely glowing
@@ -65,7 +65,7 @@ materials keep light sampling.
 
 Shared look settings in [`blender_scene.py`](../owb/render/blender_scene.py):
 AgX with Medium High Contrast at exposure 0 (previously +0.5, which washed out
-the ground), sun strength × 4.0, sky strength 0.62. Teyvat terrain is graded to
+the ground), sun strength × 4.0, sky strength 0.62. Sparshoal Survey terrain is graded to
 a deeper, less saturated meadow with restrained dry patches. This removes most
 of the strong green bounce in cast shadows. Blender also accepts
 `--device METAL` (Apple GPUs) alongside `CPU`, `CUDA`, and `OPTIX`; an
@@ -86,9 +86,9 @@ the persistent full-scale renderer apply it through `blender_scene.apply_weather
 
 Matched before/after Cycles renders of the committed traces, with their
 settings, are in [`assets/design/landscape-refresh`](../assets/design/landscape-refresh/):
-[Wildlands A04](../assets/design/landscape-refresh/wildlands-a04-compare.png), and
-[Skylands](../assets/design/landscape-refresh/skylands-a-step1500-compare.png).
-The Skylands full-scale camera looks steeply down at the traveler, so most of its
+[Redpine Patrol A04](../assets/design/landscape-refresh/wildlands-a04-compare.png), and
+[Rivetcliff Freight](../assets/design/landscape-refresh/skylands-a-step1500-compare.png).
+The Rivetcliff Freight full-scale camera looks steeply down at the traveler, so most of its
 change (ridges and set pieces) is visible only in wider views.
 
 Not changed: the compact courses remain compact prototypes on the same
@@ -141,9 +141,9 @@ video extra. Each environment exported by `render_blender` gets:
 | `scene.glb` | Portable meshes, vertex colors, materials, camera, and directional light. |
 
 The default `--view agent` preserves the camera and state after reset.
-`--view showcase` selects fixed presentation viewpoints, including Wildlands'
+`--view showcase` selects fixed presentation viewpoints, including Redpine Patrol'
 survey tower and daytime lighting. `--variant small --size 320 180 --samples 16`
-reduces the cost of a quick preview. Full Wildlands exports can occupy hundreds
+reduces the cost of a quick preview. Full Redpine Patrol exports can occupy hundreds
 of megabytes because the mesh preserves the complete terrain and its caves.
 Allow several minutes and a few GB of memory for a full scene. Use a local
 scratch directory for these generated scene files. If a job's time limit cuts
@@ -157,7 +157,7 @@ from owb import make_env
 from owb.bench import neutral_action
 from owb.render.scene_export import export_scene
 
-with make_env("teyvat", seed=7) as env:  # also accepts "wildlands"
+with make_env("sparshoal", seed=7) as env:  # also accepts "redpine"
     obs, info = env.reset(seed=7)
     obs, reward, terminated, truncated, info = env.step(neutral_action())
     export_scene(env, "/tmp/teyvat-step-1.npz", width=960, height=540)
@@ -165,7 +165,7 @@ with make_env("teyvat", seed=7) as env:  # also accepts "wildlands"
 
 Exporting reads the current state without advancing simulation or consuming its
 random generator. Captured arrays are detached from the live world. Native
-Teyvat and Wildlands environments and Gymnasium wrappers are also accepted.
+Sparshoal Survey and Redpine Patrol environments and Gymnasium wrappers are also accepted.
 
 On a machine without Blender, use `--export-only` to write the NPZ files. Then
 render a snapshot on another machine with the standalone script from this repo:
@@ -183,15 +183,15 @@ selection still uses the native renderer's visibility and population limits.
 The mesh includes more terrain than an agent can see, so it should not be supplied
 to a policy that is being evaluated on RGB-only observations. Presentation frames
 are separate from policy RGB observations and never advance the simulation.
-Skylands export is explicitly rejected until its construction objects and layered
+Rivetcliff Freight export is explicitly rejected until its construction objects and layered
 lighting have a dedicated adapter.
 
 ## Record Cycles video
 
-The shared episode recorder defaults to Cycles for Teyvat and Wildlands:
+The shared episode recorder defaults to Cycles for Sparshoal Survey and Redpine Patrol:
 
 ```bash
-python -B -m owb.scripts.benchmark --env teyvat --variant full \
+python -B -m owb.scripts.benchmark --env sparshoal --variant full \
   --seed 7 --steps 20 --video mp4 --output /tmp/teyvat-cycles-recording
 ```
 
@@ -211,11 +211,11 @@ The selected device is recorded in presentation metadata. An unavailable GPU
 raises an error instead of switching devices. The standalone Blender script
 accepts the equivalent `--device CPU|CUDA|OPTIX|METAL` option.
 
-The screenshot script and native Teyvat `render_hd()` also default to Cycles.
+The screenshot script and native Sparshoal Survey `render_hd()` also default to Cycles.
 
 For an explicitly requested CPU diagnostic, use `--video-renderer cpu` on the
 benchmark runner, `--renderer cpu` on the screenshot script, or
-`render_hd(renderer="cpu")`. The Wildlands terminal script defaults to Cycles;
+`render_hd(renderer="cpu")`. The Redpine Patrol terminal script defaults to Cycles;
 its existing `--renderer landscape` and `--renderer voxel` select CPU output.
 Other environments retain their native recording path because their scenes do
 not yet have a Cycles exporter.
@@ -242,7 +242,7 @@ different determinism and benchmark implications.
 
 ## Traveler poses
 
-In Wildlands and Skylands presentation renders the traveler is drawn doing what
+In Redpine Patrol and Rivetcliff Freight presentation renders the traveler is drawn doing what
 the trace says. A replay names each command it applies
 ([owb/render/pose.py](../owb/render/pose.py)), and the model shows it on that
 frame: one arm out to inspect or use, both hands on a control or a part, a
@@ -252,15 +252,17 @@ jumping and sprinting have their own poses, from the agent's physical state.
 Every command other than steering gets its own video frame, held for about half
 a second, so the gesture can be read at walkthrough speed.
 
-The Teyvat character has four action poses, from the buttons pressed on that
+The Sparshoal Survey character has four action poses, from the buttons pressed on that
 step ([open_world_bench/render/meshes.py](../open_world_bench/render/meshes.py)):
 interact reaches out, attack swings a short blade, skill thrusts a hand forward
 with an orb in the character's element colour, and burst raises both hands
-under a larger glow. The Teyvat walkthroughs give each such step its own frame,
+under a larger glow. The Sparshoal Survey walkthroughs give each such step its own frame,
 held for 0.4 s.
 
 Poses are presentation only. Policy observations draw the same walk cycle as
 before, and the pose is never stored in simulation state.
+
+For current full-scale island walkthroughs, set `OWB_SURVEY_TRACES` to the campaign output directory containing the verified seed-7 runs and use a fresh frame cache. Earlier recordings require matching simulator sources.
 
 ## Finer figures
 
@@ -268,11 +270,9 @@ Presentation renders of all three worlds build the human figures from
 [open_world_bench/render/figure.py](../open_world_bench/render/figure.py): smooth
 slender limbs, a torso with a waist and sloped shoulders, a skirted tunic with a
 belt, collar and cuffs, tall boots, hands with a thumb, a face (eyes, brows,
-nose, mouth, ears) and hair in tapering locks. The Teyvat adventurer also wears
-one hanging cloak in place of two flat panels. The skeleton, poses, colours and
-accessories of each world's figure are unchanged, so role cues carry over.
+nose, mouth, ears) and hair in tapering locks. The survey crew carries a chart pack and telescope. The mountain patrol wears red field coats. Ochre coats and hard hats identify freight operators.
 
-Policy observations keep the coarse figure exactly as it was: the finer body is
+The policy uses a coarse figure. The finer body is
 built only for presentation batches (the Cycles exports), about 5,300 triangles
-against 700. The mounted rider in Wildlands and Skylands is the same body seated astride
+against 700. The mounted rider in Redpine Patrol and Rivetcliff Freight is the same body seated astride
 (`creatures.rider(..., fine=True)`), without the tunic's skirt.

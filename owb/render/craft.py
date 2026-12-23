@@ -80,7 +80,7 @@ def floats(batch, centre, ident, side):
 
 
 def fan(batch, centre, ident, phase):
-    """Zonai shrouded stone-and-bronze turbine fan at the stern/port deck corner."""
+    """Depot shrouded stone-and-bronze turbine fan at the stern/port deck corner."""
     cx, top, cz = (float(v) for v in centre)
     base = np.array((cx - 1.1, top, cz))
     hub = base + (0, 0.88, 0)
@@ -90,7 +90,7 @@ def fan(batch, centre, ident, phase):
     batch.box(base + (0, .14, 0), (.56, .28, .92), stone * .82)
     for sz in (-.38, .38):
         batch.tube(base + (0, .20, sz), hub + (0, -.32, sz * 1.1), .055, BRASS, sides=8)
-    # Cylindrical Zonai stone-and-bronze cowling ring (16 segments around X axis).
+    # Cylindrical Depot stone-and-bronze cowling ring (16 segments around X axis).
     r_ring = .56
     seg = 16
     for i in range(seg):
@@ -99,7 +99,7 @@ def fan(batch, centre, ident, phase):
         p1 = hub + (0, np.cos(a1) * r_ring, np.sin(a1) * r_ring)
         batch.tube(p0, p1, .11, stone, sides=8)
         batch.tube(p0 + (.10, 0, 0), p1 + (.10, 0, 0), .05, BRASS, sides=6)
-    # Glowing emerald Zonai intake core & 6 pitched bronze turbine blades.
+    # Glowing emerald Depot intake core & 6 pitched bronze turbine blades.
     batch.tube(hub - (.18, 0, 0), hub + (.12, 0, 0), .13, TAR, sides=12)
     batch.ellipsoid(hub + (.14, 0, 0), (.07, .12, .12), jade, sides=10, rings=6)
     batch.ellipsoid(hub - (.20, 0, 0), (.05, .10, .10), jade, sides=10, rings=6)
@@ -113,7 +113,7 @@ def fan(batch, centre, ident, phase):
 
 
 def engine(batch, centre, ident, *, lit):
-    """Zonai Energy Cell battery pack: stone base, bronze cage & glowing emerald vial."""
+    """Depot Energy Cell battery pack: stone base, bronze cage & glowing emerald vial."""
     cx, top, cz = (float(v) for v in centre)
     p = np.array((cx, top, cz - .72))
     stone = np.asarray(_tone(np.array((.52, .51, .45)), 'cell-stone', ident))

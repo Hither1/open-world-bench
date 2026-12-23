@@ -1,4 +1,6 @@
-# Skylands compact mechanics testbed
+# Rivetcliff Freight compact mechanics testbed
+
+> **Archive.** The island, mountain and freight recordings and results here describe earlier builds. See the [current world guide](world-identities.md) before replaying or comparing runs.
 
 These are executable **compact reference courses** corresponding to the
 [15- and 24-milestone designs](skylands-long-horizon-tasks.md), driven by a

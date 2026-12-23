@@ -12,7 +12,7 @@ benchmark tools and also gets:
 OWB uses VISTA unmodified, vendored at commit `30542e9`, and adds only a task adapter:
 
 - [`owb/bench/baselines/vista_course.py`](../owb/bench/baselines/vista_course.py): a VISTA
-  `TaskSession` over any model `Course` (Wildlands and Skylands, observation-only or the
+  `TaskSession` over any model `Course` (Redpine Patrol and Rivetcliff Freight, observation-only or the
   labelled privileged condition).
 - [`owb/scripts/vista_model.py`](../owb/scripts/vista_model.py): the runner.
 - [`tests/test_vista_course.py`](../tests/test_vista_course.py): drives the real VISTA
@@ -20,14 +20,14 @@ OWB uses VISTA unmodified, vendored at commit `30542e9`, and adds only a task ad
 
 ## Protocol
 
-The protocol is the same as [Wildlands model pilots](wildlands-model-pilots.md) except
+The protocol is the same as [Redpine Patrol model pilots](wildlands-model-pilots.md) except
 where stated.
 
 - **Shared with the pilots**
   - Mission text and the action interface. The guide's interface paragraphs are kept
     verbatim, and the run fails if that text drifts.
   - The allowlisted sensors (`describe`), the 320 × 180 native policy renderer, and the
-    repeat rule: 1..30, only for `none`/`drag` (Skylands: `none`).
+    repeat rule: 1..30, only for `none`/`drag` (Rivetcliff Freight: `none`).
   - The budgets: 200 decisions, 6000 primitive actions and one hour of wall time.
   - Milestone interruption, and the host-side `actions.jsonl` log. `verify_run` replays
     the log independently.
@@ -93,7 +93,7 @@ This needs `CLAUDE_CODE_OAUTH_TOKEN`, created interactively with
 
 Other options:
 
-- `--world skylands` runs the Skylands full-scale tasks.
+- `--world skylands` runs the Rivetcliff Freight full-scale tasks.
 - `--privileged` runs the labelled upper-bound condition.
 - `--tool-calls` bounds every tool, including `inspect` and `history`.
 
@@ -131,4 +131,4 @@ Open items:
 - Matching the `gpt-6.1-sol` pilots means either moving VISTA's Codex pin, which needs
   a protocol check against app-server changes, or comparing at `gpt-5.6-sol`.
 - The Claude backend is untested until a setup token is available.
-- Teyvat is not wired up, because it does not use the `Course` abstraction.
+- Sparshoal Survey is not wired up, because it does not use the `Course` abstraction.

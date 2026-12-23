@@ -140,8 +140,6 @@ class CampaignReferencePolicy:
 
     def ritual(self, action, site):
         env,c = self.env,self.env.campaign
-        if c.task=='cleansing' and site.kind!='boss' and site.id+'_ward' not in c.facts:
-            self.interact(action,site.entities['ward']); return
         if c.task=='desert' and not site.installed and c.slate_energy < (3 if site.kind=='desert_boss' else 2):
             self.recharge(action); return
         if not site.installed:
@@ -183,40 +181,44 @@ class CampaignReferencePolicy:
                 fires = [env.world.get(eid) for eid,(_,role) in c.roles.items() if role=='fire']
                 target = min(fires,key=lambda e:np.linalg.norm(e.pos-env.char.pos))
                 self.interact(action,target.id); return action
-            targets = [f'lower_{i}' for i in self.order(3)]
-            if all(key in c.facts for key in targets):
-                if 'ascent' not in c.facts:
-                    self.interact(action,'ascent:gate'); return action
-                targets = [f'upper_{i}' for i in self.order(3)]
-            pending = [key for key in targets if key not in c.facts]
-            if not pending:
-                self.interact(action,'final:spire'); return action
-            site = c.sites[pending[0]]
-            if 'guard' in site.entities and env.world.get(site.entities['guard']).alive:
-                enemy = env.world.get(site.entities['guard'])
-                self.attack(action,enemy)
+            if 'meter' not in c.facts:
+                self.interact(action, 'meter:tool')
                 return action
-            if 'ember' in site.entities and not site.solved:
-                key = (site.id,site.phase)
-                if key not in self.seen_murals:
-                    if self.interact(action,site.entities['mural']): self.seen_murals.add(key)
-                else:
+            for role in ('base', 'mast'):
+                for i in self.order(3):
+                    site = c.sites[f'{role}_{i}']
+                    if site.finished:
+                        continue
+                    if role == 'base':
+                        self.interact(action, site.entities['sample'])
+                    else:
+                        target = env.world.get(site.entities['aerial'])
+                        if self.walk(action, target.pos):
+                            self.cast(action, Element(site.relay_element))
+                    return action
+            self.interact(action, 'link:switch' if 'link' not in c.facts else 'final:radio')
+            return action
+        if c.task == 'cleansing':
+            if 'meter' not in c.facts:
+                self.interact(action, 'meter:tool')
+                return action
+            stations = list(c.sites.values())
+            if self.reverse:
+                stations.reverse()
+            for site in stations:
+                if site.finished or not c.available(site):
+                    continue
+                if not site.installed:
+                    self.interact(action, site.entities['mural'])
+                elif not site.solved:
                     element = Element(c.sequence(site)[site.progress])
                     target = env.world.get(site.entities[element.name.lower()])
-                    if self.walk(action,target.pos) and abs(float(target.pos[1]-env.char.pos[1]))<2.4:
-                        self.cast(action,element)
+                    if self.walk(action, target.pos) and abs(float(target.pos[1]-env.char.pos[1])) < 2.4:
+                        self.cast(action, element)
+                else:
+                    self.interact(action, site.entities['altar'])
                 return action
-            if c.charge_until<=env.world.elapsed:
-                self.interact(action,site.entities['quartz'])
-            else:
-                target = env.world.get(site.entities['ice'])
-                self.attack(action,target)
-            return action
-        if c.task=='cleansing':
-            if 'lens' not in c.facts:
-                self.interact(action,'lens:tool'); return action
-            pending = [f'shrine_{i}' for i in self.order(5) if f'shrine_{i}' not in c.facts]
-            self.ritual(action,c.sites[pending[0] if pending else 'heart'])
+            self.interact(action, 'final:broadcast')
             return action
         if 'slate' not in c.facts:
             self.interact(action,'slate:tool'); return action

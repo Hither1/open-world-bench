@@ -108,7 +108,7 @@ class SimConfig:
     durability_enabled: bool = True
     hunger_enabled: bool = False   # off by default; survival tasks turn it on
 
-    # Zelda-style recovery (opt-in; reference traces use permadeath).
+    # Checkpoint recovery (opt-in; reference traces use permadeath).
     respawn_on_death: bool = False  # at 0 health, continue at the last milestone checkpoint
     max_continues: int = 3          # deaths that continue; the next death ends the episode
     void_out: bool = False          # out of stamina while swimming: back to last safe ground

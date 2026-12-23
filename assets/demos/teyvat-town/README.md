@@ -1,6 +1,6 @@
 # Emberwick
 
-Three stills of the town on the Teyvat island (`teyvat-shared-world-v2`), about
+Three stills of the town on the Sparshoal Survey island (`teyvat-shared-world-v2`), about
 150 m south-west of the Frostfall camp on the road that links the three camps.
 
 - [approach.png](approach.png): the road from the west

@@ -111,7 +111,7 @@ def entity_boxes(entities):
 
 
 #: Creatures too small to hide the traveler from a chase view.
-_SMALL_CREATURES = frozenset(("bird", "fish", "frog", "chuchu", "fire_chuchu", "ice_chuchu", "electro_chuchu"))
+_SMALL_CREATURES = frozenset(("bird", "fish", "frog", "spore_crab", "fire_spore_crab", "ice_spore_crab", "electro_spore_crab"))
 
 
 def creature_boxes(entities, near, radius: float = 14.0):

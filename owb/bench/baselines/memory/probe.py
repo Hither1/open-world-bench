@@ -388,7 +388,7 @@ class MethodProbePolicy(WildlandsPolicy):
         self.method = session.method
         self.out = session.out_dir
         base_guide = (
-            "You control an embodied character in a Wildlands course. Accomplish the current\n"
+            "You control an embodied character in a Redpine Patrol course. Accomplish the current\n"
             "objective using only the supplied current image and sensors.\n"
             "You cannot access the simulator, reference controller, files, or external tools.\n"
             "Return one primitive action and its repeat count.\n"

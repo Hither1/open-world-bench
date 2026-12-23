@@ -383,10 +383,10 @@ def _ground_detail(nodes, links, base, bump_normal, shader, image):
     shade = nodes.new("ShaderNodeSeparateColor"); links.new(cells.outputs["Color"], shade.inputs["Color"])
     mode = STYLE.get("mode") if STYLE is not None else None
     stone_tone = nodes.new("ShaderNodeValToRGB")
-    if mode == "genshin":
+    if mode == "tideglass":
         stone_tone.color_ramp.elements[0].color = (*linear(np.array((.58, .55, .49))), 1)
         stone_tone.color_ramp.elements[1].color = (*linear(np.array((.76, .73, .65))), 1)
-    elif mode == "botw":
+    elif mode == "redpine":
         stone_tone.color_ramp.elements[0].color = (*linear(np.array((.49, .47, .41))), 1)
         stone_tone.color_ramp.elements[1].color = (*linear(np.array((.67, .64, .56))), 1)
     else:
@@ -394,14 +394,14 @@ def _ground_detail(nodes, links, base, bump_normal, shader, image):
         stone_tone.color_ramp.elements[1].color = (*linear(np.array((.50, .47, .41))), 1)
     links.new(shade.outputs[0], stone_tone.inputs["Fac"])
     grime = nodes.new("ShaderNodeMixRGB"); grime.blend_type = "MULTIPLY"
-    grime.inputs[0].default_value = .30 if mode == "genshin" else (.36 if mode == "botw" else .55)
+    grime.inputs[0].default_value = .30 if mode == "tideglass" else (.36 if mode == "redpine" else .55)
     links.new(stone_tone.outputs["Color"], grime.inputs[1]); links.new(tone((.68, .68, .64), (1, 1, 1)), grime.inputs[2])
     seam = nodes.new("ShaderNodeMapRange")
     seam.inputs["From Min"].default_value = .010; seam.inputs["From Max"].default_value = .032
     links.new(joints.outputs["Distance"], seam.inputs["Value"])
     flag = nodes.new("ShaderNodeMixRGB")
     links.new(seam.outputs[0], flag.inputs[0])
-    seam_col = (.38, .40, .34) if mode == "genshin" else ((.28, .38, .18) if mode == "botw" else (.20, .24, .13))
+    seam_col = (.38, .40, .34) if mode == "tideglass" else ((.28, .38, .18) if mode == "redpine" else (.20, .24, .13))
     flag.inputs[1].default_value = (*linear(np.array(seam_col)), 1)
     links.new(grime.outputs[0], flag.inputs[2])
     # The grass carpet uses this same world-space noise for its clumps; the
@@ -411,18 +411,18 @@ def _ground_detail(nodes, links, base, bump_normal, shader, image):
     links.new(coordinates.outputs["Object"], clumps.inputs["Vector"])
     under = nodes.new("ShaderNodeMapRange")
     under.inputs["From Min"].default_value = .45; under.inputs["From Max"].default_value = .7
-    under.inputs["To Max"].default_value = .28 if mode in ("genshin", "botw") else .55
+    under.inputs["To Max"].default_value = .28 if mode in ("tideglass", "redpine") else .55
     links.new(clumps.outputs["Fac"], under.inputs["Value"])
     shaded = nodes.new("ShaderNodeMixRGB"); shaded.blend_type = "MULTIPLY"
     links.new(under.outputs[0], shaded.inputs[0]); links.new(base, shaded.inputs[1])
-    shaded.inputs[2].default_value = (*linear(np.array((.74, .82, .62) if mode in ("genshin", "botw") else (.62, .70, .50))), 1)
+    shaded.inputs[2].default_value = (*linear(np.array((.74, .82, .62) if mode in ("tideglass", "redpine") else (.62, .70, .50))), 1)
     color = shaded.outputs[0]
-    if mode == "genshin":
+    if mode == "tideglass":
         layers = ((rock, tone((.46, .47, .50), (.66, .66, .64))),
                   (soil, tone((.42, .34, .24), (.58, .48, .35))),
                   (path, tone((.62, .52, .36), (.78, .68, .50))),
                   (paving, flag.outputs[0]))
-    elif mode == "botw":
+    elif mode == "redpine":
         layers = ((rock, tone((.44, .43, .40), (.62, .60, .55))),
                   (soil, tone((.38, .31, .21), (.52, .43, .30))),
                   (path, tone((.52, .45, .31), (.68, .59, .42))),
@@ -466,11 +466,11 @@ ANIME = dict(
     sand=(0.90, 0.84, 0.64),
     water=(0.06, 0.55, 0.70), clouds=0.5)
 
-# Vibrant painterly Genshin-inspired Cycles look: preserves biome vertex colors
+# Vibrant painterly coastal Cycles look: preserves biome vertex colors
 # (meadow, alpine snow, golden desert) and painted ground detail while bringing
 # sunlit azure skies, billowing cumulus clouds, warm sunlight, and soft toon fill.
-GENSHIN = dict(
-    mode="genshin",
+TIDEGLASS = dict(
+    mode="tideglass",
     view="AgX", look="AgX - Medium High Contrast", exposure=0.08,
     sun_scale=1.05, sun_color=(1.0, 0.95, 0.84), sky_strength=0.96,
     zenith=(0.13, 0.42, 0.88), mid_sky=(0.38, 0.69, 0.96), horizon=(0.76, 0.90, 0.98),
@@ -480,11 +480,11 @@ GENSHIN = dict(
     value=dict(terrain=1.12, foliage=1.16, cloth=1.10, stone=1.16, bark=1.20, metal=1.12, skin=1.06, surface=1.10),
     water=(0.09, 0.58, 0.74), clouds=0.52)
 
-# Painterly Breath of the Wild realism for Wildlands: preserves dynamic time-of-day
+# Painterly Redpine Patrol realism for Wildlands: preserves dynamic time-of-day
 # and weather (daylight azure, golden sunset, moonlit storm) while adding billowing
 # cumulus clouds, crisp cliff strata, sunlit meadows, and gentle painterly fill.
-BOTW = dict(
-    mode="botw",
+REDPINE = dict(
+    mode="redpine",
     view="AgX", look="AgX - Medium High Contrast", exposure=0.10,
     sun_scale=1.12, sky_strength=0.88,
     toon=0.22, toon_size=0.66, toon_smooth=0.32,
@@ -502,10 +502,10 @@ def style_settings(metadata):
     name = spec.get("name")
     if name == "anime":
         return dict(ANIME, **{k: v for k, v in spec.items() if k != "name"})
-    if name == "genshin":
-        return dict(GENSHIN, **{k: v for k, v in spec.items() if k != "name"})
-    if name == "botw":
-        return dict(BOTW, **{k: v for k, v in spec.items() if k != "name"})
+    if name == "tideglass":
+        return dict(TIDEGLASS, **{k: v for k, v in spec.items() if k != "name"})
+    if name == "redpine":
+        return dict(REDPINE, **{k: v for k, v in spec.items() if k != "name"})
     raise ValueError(f"unknown presentation style: {name}")
 
 
@@ -624,7 +624,7 @@ def _stylize(mat, kind, style, *, water=False, emission=False, terrain_color=Non
         for node in nodes:                       # foliage also feeds a translucent lobe
             if node.type == "BSDF_TRANSLUCENT":
                 links.new(source, node.inputs["Color"])
-    if STYLE is not None and STYLE.get("mode") in ("genshin", "botw"):
+    if STYLE is not None and STYLE.get("mode") in ("tideglass", "redpine"):
         shader.inputs["Specular IOR Level"].default_value = .32 if kind == "metal" else .16
     else:
         shader.inputs["Specular IOR Level"].default_value = .12 if kind == "metal" else .02
@@ -642,8 +642,8 @@ def _stylize(mat, kind, style, *, water=False, emission=False, terrain_color=Non
     _route_output(mat, insert)
 
 
-def _genshin_sky(nodes, links, background, style, sun_direction):
-    """Vibrant Genshin-inspired azure sky with sunlit cumulus clouds and warm solar glow."""
+def _tideglass_sky(nodes, links, background, style, sun_direction):
+    """Vibrant coastal azure sky with sunlit cumulus clouds and warm solar glow."""
     tex = nodes.new("ShaderNodeTexCoord")
     separate = nodes.new("ShaderNodeSeparateXYZ"); links.new(tex.outputs["Generated"], separate.inputs["Vector"])
     up = nodes.new("ShaderNodeMath"); up.operation = "ABSOLUTE"; links.new(separate.outputs["Z"], up.inputs[0])
@@ -723,8 +723,8 @@ def _anime_sky(nodes, links, background, style, sun_direction):
     links.new(sky, background.inputs["Color"])
 
 
-def _botw_sky(nodes, links, background, lighting, style, sun_direction, weather_kind="clear"):
-    """Time-of-day and weather-aware BotW sky with billowing cumulus clouds."""
+def _redpine_sky(nodes, links, background, lighting, style, sun_direction, weather_kind="clear"):
+    """Time-of-day and weather-aware Redpine sky with billowing cumulus clouds."""
     zenith = np.asarray(lighting["sky"], float)
     horizon = np.asarray(lighting["horizon"], float)
     sun_col = np.asarray(lighting["color"], float)
@@ -867,14 +867,14 @@ def material(name, *, emission=False, water=False, kind="surface", ground=None, 
             links.new(translucent.outputs[0],mix.inputs[2])
             links.new(mix.outputs[0],nodes.get("Material Output").inputs["Surface"])
         if kind=="terrain":
-            if STYLE is not None and STYLE.get("mode") in ("genshin", "botw"):
+            if STYLE is not None and STYLE.get("mode") in ("tideglass", "redpine"):
                 # Keep alpine snow pure white and meadows luminous: gentle tonal
                 # modulation instead of muddy brown earth patches across snowfields.
                 terrain_base = multiply.outputs[0]
                 links.new(terrain_base, shader.inputs["Base Color"])
                 if ground is not None:
                     _ground_detail(nodes, links, terrain_base, bump.outputs["Normal"], shader, ground)
-                if STYLE.get("mode") == "botw":
+                if STYLE.get("mode") == "redpine":
                     geom = nodes.new("ShaderNodeNewGeometry")
                     n_sep = nodes.new("ShaderNodeSeparateXYZ"); links.new(geom.outputs["Normal"], n_sep.inputs["Vector"])
                     steep = _range(nodes, links, n_sep.outputs["Z"], .78, .52)
@@ -1296,7 +1296,7 @@ def setup_scene(metadata, samples, threads, device="CPU"):
     sun = bpy.data.lights.new("Sun", "SUN")
     sun.energy = (max(0, lighting["strength"]) * SUN_SCALE * (STYLE["sun_scale"] if STYLE else 1.0)
                   * grade.get("moon", 1.0))
-    if STYLE is not None and STYLE.get("mode") == "botw":
+    if STYLE is not None and STYLE.get("mode") == "redpine":
         sun.color = lighting["color"]
     else:
         sun.color = STYLE["sun_color"] if STYLE else lighting["color"]
@@ -1328,14 +1328,14 @@ def setup_scene(metadata, samples, threads, device="CPU"):
     links.new(separate.outputs["Z"], elevation.inputs[0])
     links.new(elevation.outputs[0], ramp.inputs["Fac"])
     links.new(ramp.outputs["Color"], background.inputs["Color"])
-    if STYLE is not None and STYLE.get("mode") == "botw":
+    if STYLE is not None and STYLE.get("mode") == "redpine":
         weather_kind = (metadata.get("weather") or {}).get("kind", "clear")
         background.inputs["Strength"].default_value = STYLE["sky_strength"] * grade.get("sky", 1.0)
-        _botw_sky(nodes, links, background, lighting, STYLE, -z_up(np.asarray(lighting["direction"], float)),
+        _redpine_sky(nodes, links, background, lighting, STYLE, -z_up(np.asarray(lighting["direction"], float)),
                   weather_kind=weather_kind)
     elif STYLE is not None and not grade:
         background.inputs["Strength"].default_value = STYLE["sky_strength"]
-        sky_fn = _genshin_sky if STYLE.get("mode") == "genshin" else _anime_sky
+        sky_fn = _tideglass_sky if STYLE.get("mode") == "tideglass" else _anime_sky
         sky_fn(nodes, links, background, STYLE, -z_up(np.asarray(lighting["direction"], float)))
     if metadata.get("night_sky"):
         _star_field(nodes, links, background, metadata["night_sky"])
@@ -1353,8 +1353,8 @@ def setup_scene(metadata, samples, threads, device="CPU"):
             light.spot_blend = spec.get("blend", 0.5)
             lamp_obj.rotation_euler = Vector(z_up(spec["direction"])).to_track_quat("-Z", "Y").to_euler()
     if STYLE is not None:
-        haze_col = lighting["horizon"] if STYLE.get("mode") == "botw" else STYLE["haze_color"]
-        haze_str = STYLE["sky_strength"] * grade.get("sky", 1.0) if STYLE.get("mode") == "botw" else STYLE["sky_strength"]
+        haze_col = lighting["horizon"] if STYLE.get("mode") == "redpine" else STYLE["haze_color"]
+        haze_str = STYLE["sky_strength"] * grade.get("sky", 1.0) if STYLE.get("mode") == "redpine" else STYLE["sky_strength"]
         haze_group(dict(metadata.get("haze") or {}, **STYLE["haze"]), haze_col, haze_str)
     else:
         haze_group(metadata.get("haze"), lighting["horizon"], SKY_STRENGTH)

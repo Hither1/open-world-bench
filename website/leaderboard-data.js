@@ -3,9 +3,9 @@
 window.OWB_LEADERBOARD = {
   worlds: [
     { id: "minecraft", name: "Minecraft", short: "MC" },
-    { id: "teyvat", name: "Teyvat", short: "TY" },
-    { id: "wildlands", name: "Wildlands", short: "WL" },
-    { id: "skylands", name: "Skylands", short: "SK" },
+    { id: "teyvat", name: "Sparshoal Survey", short: "SS" },
+    { id: "wildlands", name: "Redpine Patrol", short: "RP" },
+    { id: "skylands", name: "Rivetcliff Freight", short: "RF" },
     { id: "mobile", name: "Mobile manipulation", short: "MM" },
   ],
   conditions: [

@@ -4,7 +4,7 @@
   const tasks = window.OWB_TASKS;
   if (!Array.isArray(tasks) || !tasks.length) return;
   const worlds = [
-    ["teyvat", "Teyvat"], ["wildlands", "Wildlands"], ["skylands", "Skylands"],
+    ["teyvat", "Sparshoal Survey"], ["wildlands", "Redpine Patrol"], ["skylands", "Rivetcliff Freight"],
     ["minecraft", "Minecraft"], ["mobile-manipulation", "Mobile manipulation"]
   ];
   const $ = (id) => document.getElementById(id);

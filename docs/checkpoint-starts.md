@@ -1,11 +1,11 @@
 # Checkpoint starts and the perception-oracle condition
 
 Observation-only model pilots score at the floor. Through 2026-11-23, GPT-6.1 Sol
-completed 0 of 12 or 24 milestones on the since-removed Teyvat reference courses,
-1–3 Wildlands milestones and one
-Skylands milestone. The model fails before most of the task has been reached, so
+completed 0 of 12 or 24 milestones on the since-removed Sparshoal Survey reference courses,
+1–3 Redpine Patrol milestones and one
+Rivetcliff Freight milestone. The model fails before most of the task has been reached, so
 these scores say almost nothing about the later milestones, which are the ones
-that depend on memory. Two tools in the shared Wildlands/Skylands runner fix this
+that depend on memory. Two tools in the shared Redpine Patrol and Rivetcliff Freight runner fix this
 without changing any task, terrain or mechanic:
 
 1. **Checkpoint starts** begin an episode after K milestones, from a verified
@@ -40,11 +40,11 @@ with clear voxel line of sight. It returns at most 24 entities, nearest first.
 Each entry has the interaction ID (if any), a **visual** category, world
 position, distance, and bearing from the character's heading (positive = right):
 
-- **Wildlands:** `post` or `plaque` with its painted colour, `movable block` with its size,
+- **Redpine Patrol:** `post` or `plaque` with its painted colour, `movable block` with its size,
   `orange-staked ground plate` with its corners, and `creature` with its species.
   These are exactly the props the policy renderer draws
   (`WildlandsReferenceEnv._extra_entities`).
-- **Skylands:** each target's coarse category (`control`, `part`, `raft`, `cargo`, `cache`…),
+- **Rivetcliff Freight:** each target's coarse category (`control`, `part`, `raft`, `cargo`, `cache`…),
   the same vocabulary as `local_targets`, plus creatures. Part kinds,
   ratings and charge are still only available through `inspect`.
 
@@ -55,9 +55,9 @@ agent still has to remember where things are.
 
 A perfect detector at 48 m exceeds what the 320 × 180 frame resolves: distant
 posts are only a pixel or two wide. That is intended. The condition is an
-oracle, not a model of a real detector. The Skylands policy frame has drawn
-impostors for parts, rafts, cargo and controls since 2026-12-01 (Wildlands since
-2026-11-22); Skylands runs before then saw none of these objects in the native
+oracle, not a model of a real detector. The Rivetcliff Freight policy frame has drawn
+impostors for parts, rafts, cargo and controls since 2026-12-01 (Redpine Patrol since
+2026-11-22); Rivetcliff Freight runs before then saw none of these objects in the native
 image, so for them this condition also added objects the frame did not show.
 
 ## Checkpoint banks
@@ -68,7 +68,7 @@ each milestone:
 
 ```bash
 python -B -m owb.scripts.checkpoint_bank collect --world wildlands --task a --seed 7
-sbatch --export=ALL,TASK=a owb/scripts/checkpoint_bank.slurm   # Skylands full-scale task, ~10 GB
+sbatch --export=ALL,TASK=a owb/scripts/checkpoint_bank.slurm   # Rivetcliff Freight full-scale task, ~10 GB
 ```
 
 Banks live in `assets/evaluation/checkpoint-bank/WORLD/task-T-seed-S/`. Each
@@ -87,18 +87,18 @@ whenever environment code changes the digest.
 
 | Bank | Milestones | Reference actions | Reference actions per segment |
 | --- | ---: | ---: | --- |
-| Wildlands A, seed 7 | 12 | 1,131 | 1, 105, 160, 120, 75, 61, 127, 163, 136, 51, 27, 105 |
-| Wildlands B, seed 7 | 24 | 1,991 | 1, then 20–146 (median 87) |
-| Skylands full-scale A, seed 7 | 15 | 21,786 | 1, then 28–8,250 (median 780) |
-| Skylands full-scale B, seed 7 | 24 | 35,816 | 1, then 232–8,447 (median 827) |
+| Redpine Patrol A, seed 7 | 12 | 1,131 | 1, 105, 160, 120, 75, 61, 127, 163, 136, 51, 27, 105 |
+| Redpine Patrol B, seed 7 | 24 | 1,991 | 1, then 20–146 (median 87) |
+| Rivetcliff Freight full-scale A, seed 7 | 15 | 21,786 | 1, then 28–8,250 (median 780) |
+| Rivetcliff Freight full-scale B, seed 7 | 24 | 35,816 | 1, then 232–8,447 (median 827) |
 
 Banks for both environments were re-collected again on 2026-12-03 in the worlds
 built on the [shared mainland plan](mainland.md); the table shows those banks.
 Before that, banks for both environments were re-collected on 2026-12-02, after their roads,
 rivers and places stopped being straight lines and rectangles, each in its environment's one
-shared world ([Wildlands](wildlands.md), [Skylands](skylands.md#one-world)), so a bank's geography is the same for every task
+shared world ([Redpine Patrol](wildlands.md), [Rivetcliff Freight](skylands.md#one-world)), so a bank's geography is the same for every task
 and seed; only creatures and seeded task content differ between seeds. Held-out
-Wildlands banks are also committed for A seeds 1 and 11 (1,414 and 1,133 actions)
+Redpine Patrol banks are also committed for A seeds 1 and 11 (1,414 and 1,133 actions)
 and B seeds 4 and 8 (2,126 and 2,921 actions).
 
 ## Running checkpoint starts
@@ -154,14 +154,14 @@ replay, or that stopped before acting, are listed but not scored.
 
 Interpretation notes:
 
-- Milestone 1 in both Wildlands courses is a one-action inspect, so start 0
+- Milestone 1 in both Redpine Patrol courses is a one-action inspect, so start 0
   inflates the next-milestone rate. Compare starts after it.
 - A checkpoint-start result describes one segment, entered at the reference's
   position and route. It is not a full-episode success rate, and its
   difficulty depends on where the reference left the character.
 - Each bank is a single seed and covers a single reference route. Held-out
   seeds need their own banks.
-- Teyvat is not wired in yet; its branching tasks run through the generic
+- Sparshoal Survey is not wired in yet; its branching tasks run through the generic
   `owb.scripts.benchmark` runner without checkpoint starts. The lemon tart has checkpoint starts behind `owb.make_env` from its verified
   skill-oracle traces ([mobile-manipulation-tasks.md](mobile-manipulation-tasks.md#checkpoint-starts))
   and, for its default middle interface, from the middle-oracle traces with exact saved
@@ -196,6 +196,6 @@ tracker's decision count (its delays are in decisions).
 The lemon tart's are in `assets/evaluation/lemon-tart-middle-v1/` (21 checkpoints a seed,
 [middle-interface.md](middle-interface.md#checkpoint-starts)). Guest measurements (every K of every
 seed restored and checked; restore and go on to the end bit for bit from two K on each seed):
-[guest-middle-interface.md](guest-middle-interface.md#checkpoint-starts). As with the Wildlands
+[guest-middle-interface.md](guest-middle-interface.md#checkpoint-starts). As with the Redpine Patrol
 banks, a checkpoint start is one segment entered at the oracle's state and route, and each bank is
 one seed.

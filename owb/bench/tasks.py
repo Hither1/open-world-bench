@@ -37,12 +37,23 @@ class TaskSpec:
         return self.id.split("/", 1)[1].rsplit("-v", 1)[0]
 
     @property
+    def public_id(self):
+        world = PUBLIC_WORLDS.get(self.environment)
+        if world is None:
+            return self.id
+        name = PUBLIC_SURVEYS.get(self.name, self.name) if world == "sparshoal" else self.name
+        return f"{world}/{name}-v{self.id.rsplit('-v', 1)[1]}"
+
+    @property
     def demo_supported(self):
-        """The scripted demo policy only knows the open worlds and Teyvat."""
+        """The scripted demo policy only knows the open worlds and Sparshoal."""
         return self.backend in WORLD_BACKENDS
 
     def metadata(self):
-        return asdict(self)
+        record = asdict(self)
+        if self.environment in PUBLIC_WORLDS:
+            record.update(public_id=self.public_id, world_revision=WORLD_REVISIONS[self.environment])
+        return record
 
     def make(self, seed=7, native_config=None):
         from .framework import make_env
@@ -52,18 +63,18 @@ class TaskSpec:
 
 TASKS = (
     TaskSpec("wildlands/survival-v1", "wildlands", "wildlands_world", None,
-             "Open-ended survival; no task-success score", 3000, "diagnostic", False),
+             "Redpine Patrol | Open-ended survival", 3000, "diagnostic", False),
     TaskSpec("skylands/bridge-v1", "skylands", "skylands_world", None,
-             "Build a crossing and activate the beacon", 3000, "diagnostic"),
+             "Rivetcliff Freight | Build a crossing and activate the beacon", 3000, "diagnostic"),
     *(TaskSpec(f"teyvat/{task}-v1", "teyvat", "teyvat_campaign", task, description,
                40000, "branching task")
-      for task, description in (("cleansing", "Cleanse five shrines and defeat their boss (17 milestones)"),
-                                ("desert", "Three-tier desert clearance, cross-temple harmonics, relays, and two-phase Zenith boss (24 milestones)"))),
+      for task, description in (("cleansing", "Sparshoal Survey | Sound the Gale (17 milestones)"),
+                                ("desert", "Sparshoal Survey | Meridian Chart House (24 milestones)"))),
     *(TaskSpec(f"wildlands/task-{task}-v1", "wildlands", "wildlands_reference", task,
-               f"Authored repair course {task.upper()}: active skill discovery, shuffled transfer, continual adaptation, and working-memory probes",
+               f"Redpine Patrol | Rescue course {task.upper()}: active skill discovery, shuffled transfer, continual adaptation, and working-memory probes",
                14000, "compact course") for task in ("a", "b")),
     *(TaskSpec(f"skylands/task-{task}-v1", "skylands", "skylands_campaign", task,
-               f"Full-scale layered task {task.upper()}, with working-memory probes",
+               f"Rivetcliff Freight | Regional route {task.upper()}, with working-memory probes",
                80000, "full-scale task", memory_gb=12) for task in ("a", "b")),
     # Tier-2 memory probes (docs/memory-dimensions.md): default knobs; the seed is the instance.
     *(TaskSpec(f"wildlands/probe-{family}-v1", "wildlands", "wildlands_probe", family,
@@ -91,6 +102,21 @@ TASKS = (
              GUEST_DESSERT_BUDGET, "full-scale task", memory_gb=6),
 )
 
+# Public names resolve to the same backend keys used by existing tools.
+WORLD_KEYS = {"sparshoal": "teyvat", "redpine": "wildlands", "rivetcliff": "skylands"}
+SURVEY_TASKS = {"gale": "cleansing", "meridian": "desert"}
+
+
+PUBLIC_WORLDS = {v: k for k, v in WORLD_KEYS.items()}
+PUBLIC_SURVEYS = {v: k for k, v in SURVEY_TASKS.items()}
+WORLD_REVISIONS = {"teyvat": "sparshoal-survey-v4", "wildlands": "redpine-patrol-v1",
+                   "skylands": "rivetcliff-freight-v1"}
+
+
+def backend_key(environment):
+    return WORLD_KEYS.get(environment, environment)
+
+
 # Earlier IDs, kept so recorded configs and results still resolve.
 ALIASES = {"skylands/campaign-a-v1": "skylands/task-a-v1",
            "skylands/campaign-b-v1": "skylands/task-b-v1"}
@@ -117,6 +143,9 @@ def task_specs():
 def resolve_task(environment, name=None):
     """The TaskSpec for a task name within an environment, or None for an
     environment that has no registered tasks."""
+    environment = backend_key(environment)
+    if environment == "teyvat":
+        name = SURVEY_TASKS.get(name, name)
     specs = [spec for spec in TASKS if spec.environment == environment]
     if not specs:
         return None
@@ -128,6 +157,11 @@ def resolve_task(environment, name=None):
 
 
 def get_task(task_id):
+    world, sep, task = task_id.partition("/")
+    if sep and world in WORLD_KEYS:
+        if world == "sparshoal":
+            task = {"gale-v1": "cleansing-v1", "meridian-v1": "desert-v1"}.get(task, task)
+        task_id = f"{backend_key(world)}/{task}"
     task_id = ALIASES.get(task_id, task_id)
     if task_id in REMOVED:
         raise ValueError(f"Task {task_id!r} was removed: {REMOVED[task_id]}")

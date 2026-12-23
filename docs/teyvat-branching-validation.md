@@ -1,4 +1,6 @@
-# Teyvat branching-task validation
+# Sparshoal Survey branching-task validation
+
+> **Archive.** The island, mountain and freight recordings and results here describe earlier builds. See the [current world guide](world-identities.md) before replaying or comparing runs.
 
 Suite: `teyvat-campaign-v2`. All three tasks run on one shared island (`teyvat-shared-world-v2`, which adds the town of Emberwick and the camp road; the reference controller takes exactly the same actions and reaches the same final states as on v1): terrain, vegetation, buildings, and gate frames are identical for every task and seed at each geography scale. These are privileged reference-controller feasibility runs, not model or memory-performance results. Every action uses the native control interface; the controller is checked for simulator-state mutation.
 
@@ -21,7 +23,7 @@ Each run awards exactly +1 on its final action and zero on all earlier actions. 
 ## Tests
 
 - **27 focused task tests passed:** the 19 original task tests (observation/privacy contracts, deterministic seeds, native swing cooldown, quartz consumption and expiry, cold/warmth, shard prerequisites, unique wards, wrong-pattern recovery, remote-cast rejection, unbreakable puzzle seals, two boss phases, clearance/charge gates, final-door geometry, walkable final terrain, Gym/shared adapters, snapshot immutability, reward, truncation, state-digest coverage) plus 8 shared-island tests: identical landscape, architecture and initial seals across all tasks and seeds at both scales; seeds still vary puzzles but never sites; each task's fixtures lie in its own region; other regions' seals collide but stay outside task progress; snow only on the massif, sand only in the desert.
-- **314 tests passed in the broader regression run** (Slurm, 24 min): branching tasks and shared island, legacy Teyvat reference/model behavior, full-scale worlds, architecture, shared framework, combat, scene export, asset diversity, presentation, landscape rendering, world map, and release checks. This run overlaps the focused suite; the counts are not a unique combined total.
+- **314 tests passed in the broader regression run** (Slurm, 24 min): branching tasks and shared island, legacy Sparshoal Survey reference/model behavior, full-scale worlds, architecture, shared framework, combat, scene export, asset diversity, presentation, landscape rendering, world map, and release checks. This run overlaps the focused suite; the counts are not a unique combined total.
 - The public benchmark CLI completed a two-action random-policy smoke run using `--env teyvat --task summit`; it correctly truncated with zero reward and no success.
 
 [Task test log](../assets/evaluation/teyvat-campaign-v2/campaign-tests.log) · [Regression log](../assets/evaluation/teyvat-campaign-v2/regression-tests.log) · [Machine-readable aggregate](../assets/evaluation/teyvat-campaign-v2/validation.json)

@@ -1,20 +1,18 @@
-# Skylands: Aster Reach
+# Rivetcliff Freight at Aster Reach
 
-Skylands is an original Tears of the Kingdom-inspired environment built on OWB's
-voxel physics and CPU landscape renderer. The first course contains three connected
-layers: floating meadows, the surface below, and a crystal cavern. It is runnable
-through Gymnasium and the shared agent/recording interface.
+A freight crew keeps three levels of depots connected. The surface yards
+supply barges, underground shops hold heavy parts and the aerial terminals
+need equipment hauled up from below. The crew wears ochre work coats and
+hard hats. Cable decks, brake cabinets and a ringed navigation gyro identify
+equipment along the routes.
 
-The [long-horizon task designs](skylands-long-horizon-tasks.md) propose a
-15-milestone core-recovery expedition and a 24-milestone freight-restoration
-task. They specify construction, cross-layer memory, and delayed skill reuse;
-[full-scale reference implementations](skylands-full-scale-demos.md) now complete
-both journeys in 57.9 and 124.4 simulated minutes, with independent action replay
-and completed [GPU Cycles walkthroughs with milestone chapters](../assets/demos/skylands-campaign/index.html).
-The videos cover the full tasks with labeled travel timelapse.
-The guide describes their cargo-craft,
-reversal, rendering, and research limitations. A separate
-[compact testbed](skylands-reference-demos.md) remains available for mechanics checks.
+The [two authored assignments](skylands-long-horizon-tasks.md) use fixed
+service lifts. On Task B, board a cable car, `dispatch` it along its rail,
+and use `cancel` as a brake at the far terminal. The introductory bridge
+course below focuses on moving parts and building a crossing.
+
+The [full-scale walkthroughs](skylands-full-scale-demos.md), [compact recordings](skylands-reference-demos.md)
+and screenshots below document earlier builds.
 
 ![Aster Reach: golden trees, a broken crossing and a turquoise relic inside a ruined arch](../assets/screenshots/skylands.png)
 
@@ -31,7 +29,7 @@ no generated artwork or game assets are composited onto agent observations.
 
 ## One world
 
-Skylands has **one world** (2026-11-30). The bridge trial (`skylands/bridge-v1`,
+Rivetcliff Freight has **one world** (2026-11-30). The bridge trial (`skylands/bridge-v1`,
 `OpenWorldBench/Skylands-v0` and `-Small-v0`), and the full-scale Tasks A and B all run in the same 1,280 x 144 x 1,408 m Aster Reach. It is
 authored once per process from a fixed `WORLD_SEED`
 ([`owb/env/skylands_campaign.py`](../owb/env/skylands_campaign.py)), in this order:
@@ -63,7 +61,7 @@ its roof garden and crystal hollow) is retired; the screenshots above show it.
 
 ```bash
 pip install -e ".[dev,video]"
-python -B -m owb.scripts.benchmark --env skylands --seed 7 --steps 45 \
+python -B -m owb.scripts.benchmark --env rivetcliff --seed 7 --steps 45 \
   --size 384 216 --policy demo --video gif --output /tmp/owb-skylands-demo
 python -B -m owb.scripts.screenshots --environment skylands
 ```
@@ -84,7 +82,7 @@ The `small` variant is 48 x 64 x 48 voxels; `full` is 96 x 96 x 96 (x, y, z).
 import owb
 from owb.bench import COMMANDS, neutral_action
 
-with owb.make_env("skylands", seed=7) as env:
+with owb.make_env("rivetcliff", seed=7) as env:
     obs, info = env.reset()
     action = neutral_action()
     action["command"] = COMMANDS.index("grab")
@@ -95,9 +93,9 @@ with owb.make_env("skylands", seed=7) as env:
 Native IDs are `OpenWorldBench/Skylands-v0` and
 `OpenWorldBench/Skylands-Small-v0`. Native configuration is `owb.EnvConfig`.
 Native commands are exported by `owb.env.skylands.COMMANDS`; their indices differ
-from the common schema. Skylands supports only the native `multi` action mode.
+from the common schema. Rivetcliff Freight supports only the native `multi` action mode.
 `obs_rgb=False` disables automatic rendering in native rollouts.
-World generation uses dimensions and seed; Wildlands terrain presets and density
+World generation uses dimensions and seed; Redpine Patrol terrain presets and density
 settings do not apply to this introductory course.
 
 ## Construction and ascent
@@ -105,14 +103,14 @@ settings do not apply to this introductory course.
 Existing survival movement, gliding, climbing and inventory controls are retained.
 The common interface is now **schema 2**, with these additions on all backends:
 
-| Control | Behavior in Skylands |
+| Control | Behavior in Rivetcliff Freight |
 | --- | --- |
 | `grab` command | Pick up a visible part within 9 m of the agent's eyes. |
 | `part` | `0` chooses the nearest reachable part; `1..8` selects a stable part ID. |
 | `build_move` | Three floats in `[-1,1]`, ordered east/up/south. Values with magnitude at least 0.5 move the held anchor one voxel along that axis per decision. |
 | `rotate` command | Rotate the held beam 90 degrees around its lower corner. |
 | `place` command | Fix the held beam into empty voxels, touching an existing solid face. |
-| `ascend` command | Pass through the first overhead ceiling within 32 m, at most eight voxels thick, for 20 stamina. |
+| `ascend` command | Ride from an authored service stop to its paired landing for 20 stamina. The bridge course has no stops. |
 
 Held movement happens before the command, once per decision regardless of physics
 frame skip. The preview stays in world space when the agent walks. It can overlap
@@ -121,14 +119,13 @@ occupancy, agent overlap, and face support. A failed placement preserves the hel
 part and terrain. Placed beams are real collision geometry; agents can walk on
 them. The preview is turquoise when placeable and orange otherwise.
 
-Ascend requires a clear exit for the entire agent body and rejects liquid/fire
-exits, excessive thickness, insufficient stamina, or a held part. A shaft connects
+Board within 1.1 m of a stop. The service lift requires empty hands, sufficient stamina and a safe exit. A shaft connects
 the surface and depths. The full world has an intermediate ascent platform;
 gliding controls descent. Wind and fire spread default off for this course.
 
-Weather is random, as in Wildlands: fronts move between clear, cloud, rain,
+Weather is random, as in Redpine Patrol: fronts move between clear, cloud, rain,
 thunderstorm and fog, with snow instead of rain where it is cold (high sky
-islands). Unlike Wildlands, the fronts draw from a climate stream seeded by the
+islands). Unlike Redpine Patrol, the fronts draw from a climate stream seeded by the
 environment seed alone, so a seed has the same weather timeline whatever the
 policy does; only where the traveler stands decides rain or snow. Rain raises
 the stamina cost of climbing 1.9× and adds slip risk on any wall but vines,
@@ -174,7 +171,7 @@ Info includes structured construction events and per-layer visit counts.
 Same-seed resets reproduce terrain, scenery, part IDs, and action outcomes. Render
 calls do not consume the simulation RNG. Both renderers provide aligned RGB,
 depth, and semantic buffers; `style="voxel"` retains the block-debug view.
-Skylands uses exact voxel tracing at distance so floating architecture stays
+Rivetcliff Freight uses exact voxel tracing at distance so floating architecture stays
 suspended; landscape rendering also preserves the space beneath distant ruins.
 
 ## Current limits

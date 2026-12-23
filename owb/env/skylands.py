@@ -113,6 +113,10 @@ class SkylandsEnv(WildlandsEnv):
                 return events + [dict(type="action_failed", command=command, reason=reason)]
         return events + super()._dispatch(command, ingredients, action)
 
+    def _service_stops(self):
+        """Pairs of fixed boarding and exit points in authored depots."""
+        return ()
+
     def _ascend(self):
         def fail(reason):
             return [dict(type="action_failed", command="ascend", reason=reason)]
@@ -122,30 +126,27 @@ class SkylandsEnv(WildlandsEnv):
             return fail("holding_part")
         if not a.alive or a.stamina < 20:
             return fail("insufficient_stamina")
-        head = a.pos + (0, cfg.agent_height + 0.01, 0)
-        hit = w.raycast(head, (0, 1, 0), 32)
-        if not hit.hit:
-            return fail("no_ceiling")
-        x, bottom, z = hit.pos
-        top = bottom
-        while top < w.size_y and w.is_solid(x, top, z):
-            top += 1
-        if top - bottom > 8:
-            return fail("ceiling_too_thick")
-        feet = np.array((a.pos[0], top + 0.01, a.pos[2]), np.float32)
+        for start, end in self._service_stops():
+            if np.linalg.norm(a.pos - start) <= 1.1:
+                feet = np.asarray(end, np.float32)
+                break
+        else:
+            return fail("board_at_service_stop")
         center = feet + (0, cfg.agent_height / 2, 0)
-        if top + cfg.agent_height >= w.size_y or collide.box_collides(w, center, self.controller.half):
+        if feet[1] + cfg.agent_height >= w.size_y or collide.box_collides(w, center, self.controller.half):
             return fail("blocked_exit")
+        if not w.is_solid(int(feet[0]), int(feet[1])-1, int(feet[2])):
+            return fail("missing_landing")
         touching = collide.box_block_ids(w, center, self.controller.half)
         if touching & {B.LAVA, B.FIRE, B.CAMPFIRE_LIT, B.WATER}:
             return fail("unsafe_exit")
         previous = LAYERS[self._layer()]
-        a.pos, a.vel = feet, np.zeros(3, np.float32)
+        a.pos, a.vel = feet.copy(), np.zeros(3, np.float32)
         a.spend_stamina(20)
         a.on_ground, a.gliding, a.climbing, a.in_water, a.submerged = True, False, False, False, False
         a.air_time = 0
         return [dict(type="ascended", previous_layer=previous, layer=LAYERS[self._layer()],
-                     height=float(top))]
+                     height=float(int(feet[1])))]
 
     def bridge_complete(self):
         """A walkable, face-connected path across the gap at the deck height."""
@@ -184,7 +185,7 @@ class SkylandsEnv(WildlandsEnv):
             obs["text"] = (
                 "Aster bridge trial: join the two beams across the sky gap, cross, and interact with the beacon. "
                 "Grab a nearby part; build_move shifts east/up/south by one voxel; rotate turns 90 degrees; "
-                "place fixes it to a touching surface. Ascend passes through a thin ceiling overhead. "
+                "place fixes it to a touching surface. Ascend serves fixed depot stops on freight routes only. "
                 f"Layer: {LAYERS[self.layer]}. Held part: {self.construction.held or 0}. "
                 f"Health {self.agent.health:.1f}; stamina {self.agent.stamina:.1f}."
             )

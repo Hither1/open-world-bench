@@ -1,8 +1,10 @@
-# Skylands model pilots
+# Rivetcliff Freight model pilots
 
-Observation-only model runs on the full-scale Skylands tasks
+> Recorded pilots predate the [current world revisions](world-identities.md). Their scores and action logs belong to those earlier builds.
+
+Observation-only model runs on the full-scale Rivetcliff Freight tasks
 (`SkylandsCampaignEnv`). The runner reuses the
-[Wildlands model protocol](wildlands-model-pilots.md); only the action schema,
+[Redpine Patrol model protocol](wildlands-model-pilots.md); only the action schema,
 the control guide and one allowlisted observation field differ.
 
 ```bash
@@ -72,7 +74,7 @@ starts. Run it in a Slurm job; the login-node memory cgroup kills it.
   command mechanics, not task procedures. The fan-striking rhythm, mount slot
   assignments and routes have to be discovered.
 
-As in the Wildlands runner, up to three consecutive transient Codex failures are
+As in the Redpine Patrol runner, up to three consecutive transient Codex failures are
 retried. Each failed call counts against the decision budget, and state and
 memory are not reset. With `--stop-after-milestones N`, an episode ends with
 `milestone_target_reached` once N milestones are complete. Every episode is
@@ -91,7 +93,7 @@ skill transfer.
 [`privileged_view.py`](../owb/bench/baselines/privileged_view.py). For the
 current objective it reveals the location, clue, true roles and world positions
 of controls, bodies, parts, craft and cargo, plus the mechanism state. That
-includes the Wildlands support zone and load, and the Skylands craft slots,
+includes the Redpine Patrol support zone and load, and the Rivetcliff Freight craft slots,
 charge, route and destination. It also reveals a short rule for the milestone
 kind, including hidden constants such as the fan-strike window, and the events
 and failure reasons from the previous decision. It never supplies reference

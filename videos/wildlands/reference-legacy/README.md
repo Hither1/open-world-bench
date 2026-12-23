@@ -1,4 +1,6 @@
-# Earlier Wildlands checkpoint walkthroughs
+# Earlier Redpine Patrol checkpoint walkthroughs
+
+> **Archive note** — The survey, patrol and freight recordings show earlier builds. Their chapter titles and paths identify the recorded tasks. See the [current world guide](../../../docs/world-identities.md).
 
 `task-a.mp4` and `task-b.mp4` preserve the archived Cycles walkthroughs of
 The Frostbound Pass (12 milestones, 1:54) and The Valley Before the Storm

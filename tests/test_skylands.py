@@ -97,12 +97,15 @@ def test_move_is_once_per_decision_rotation_and_invalid_action_are_atomic(env):
     assert (env.steps, env.elapsed) == before[1:]
 
 
-def test_ascent_reaches_sky_and_layer_maps_remain_separate(env):
+def test_lift_reaches_sky_and_layer_maps_remain_separate(env, monkeypatch):
     edge, sky, z, _ = env.world.meta["bridge"]
     surface = env.world.meta["layer_heights"][1]
     env.agent.pos = np.array((edge - 1.5, surface + 1.01, z + 0.5), np.float32)
     env.agent.vel[:] = 0
     env.step(action())
+    start = env.agent.pos.copy()
+    end = np.array((start[0], sky + 1, start[2]), np.float32)
+    monkeypatch.setattr(env, "_service_stops", lambda: [(start, end)])
     surface_memory = env.map_memory.copy()
     assert env.layer == 1
     *_, info = env.step(action("ascend"))
@@ -115,9 +118,9 @@ def test_ascent_reaches_sky_and_layer_maps_remain_separate(env):
     assert env.agent.stamina < env.agent.max_stamina
 
 
-def test_ascent_rejects_thick_ceiling_blocked_exit_and_empty_sky(env):
+def test_lift_requires_a_stop_and_a_safe_landing(env, monkeypatch):
     *_, info = env.step(action("ascend"))
-    assert any(e.get("reason") == "no_ceiling" for e in info["events"])
+    assert any(e.get("reason") == "board_at_service_stop" for e in info["events"])
     edge, _, z, _ = env.world.meta["bridge"]
     surface = env.world.meta["layer_heights"][1]
     env.agent.pos = np.array((edge + 1.5, surface + 1.01, z + 0.5), np.float32)
@@ -126,11 +129,12 @@ def test_ascent_rejects_thick_ceiling_blocked_exit_and_empty_sky(env):
     env.world.fill_box((x - 1, y + 3, z - 1), (x + 1, y + 12, z + 1), B.BRICK)
     before = env.agent.pos.copy()
     *_, info = env.step(action("ascend"))
-    assert any(e.get("reason") == "ceiling_too_thick" for e in info["events"])
+    assert any(e.get("reason") == "board_at_service_stop" for e in info["events"])
     np.testing.assert_allclose(env.agent.pos, before, atol=0.02)
     env.world.fill_box((x - 1, y + 3, z - 1), (x + 1, env.world.size_y - 1, z + 1), B.AIR)
     env.world.set_block(x, y + 3, z, B.BRICK)
     env.world.set_block(x, y + 5, z, B.BRICK)
+    monkeypatch.setattr(env, "_service_stops", lambda: [(before, before + (0, 3, 0))])
     *_, info = env.step(action("ascend"))
     assert any(e.get("reason") == "blocked_exit" for e in info["events"])
 

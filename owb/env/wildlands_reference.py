@@ -782,7 +782,7 @@ class WildlandsWorldEnv(WildlandsEnv):
         hx,hy,hz=ROTOR_HUB
         station=self.by_id['B15'].state if 'B15' in self.by_id else (self.by_id['A11'].state if 'A11' in self.by_id else {})
         spin=(self.elapsed*2.4) if (q is not None and q.solved and (station.get('installed') or station.get('engaged'))) else 0.0
-        # Sculpted BotW-style timber-and-canvas windmill rotor on a stone/iron mast.
+        # Sculpted Redpine-style timber-and-canvas windmill rotor on a stone/iron mast.
         batch.current_material=4
         batch.tube((hx,Y+4,hz),(hx,hy,hz),.11,metal,end_radius=.09,sides=12)
         batch.tube((hx,Y+4,hz),(hx,Y+4.35,hz),.24,(.44,.42,.38),end_radius=.15,sides=10)
@@ -1086,7 +1086,7 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
             inlet=self.targets[self.by_id['B22'].targets['inlet']]
             inlet['pos']=np.array((119,34,96.5),float)
             # Ordinary enemies guard the yard; the safe reference uses the back.
-            self.npcs.spawn('bokoblin',(62.5,Y,67.5),home=(62.5,67.5))
+            self.npcs.spawn('thorn_runner',(62.5,Y,67.5),home=(62.5,67.5))
         role_index={'balance':{r:i for i,r in enumerate(BALANCE_ROLES)},
                     'thermal':{r:i for i,r in enumerate(THERMAL_ROLES)},
                     'flow':{r:i for i,r in enumerate(FLOW_ROLES)}}

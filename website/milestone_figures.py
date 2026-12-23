@@ -48,9 +48,14 @@ def records():
 
 
 def attach(tasks, output=None):
+    # The archived courses have different actions, visuals or milestone IDs.
+    archived = {"frostfall-spire", "fivefold-cleansing", "zenith-archive", "frostbound-pass",
+                "valley-before-storm", "fallen-observatory", "three-layer-lifeline"}
     figures = {}
     for record in records():
         key = (record["site_task"] if "site_task" in record else record["task"], record["milestone"])
+        if key[0] in archived:
+            continue
         if key in figures:
             raise ValueError(f"Duplicate milestone figure: {key}")
         figures[key] = record
@@ -60,6 +65,9 @@ def attach(tasks, output=None):
         raise ValueError(f"Figures for unknown milestones: {unknown}")
     for task in tasks:
         for milestone in task["milestones"]:
+            if task["world"] in ("teyvat", "wildlands", "skylands"):
+                milestone["figureUnavailable"] = "A matching Cycles still is pending."
+                continue
             key = (task["id"], milestone["id"])
             record = figures.get(key)
             if record is None:

@@ -1,4 +1,6 @@
-# Earlier Skylands campaign recordings
+# Earlier Rivetcliff Freight campaign recordings
+
+> **Archive note** — The survey, patrol and freight recordings show earlier builds. Their chapter titles and paths identify the recorded tasks. See the [current world guide](../../../docs/world-identities.md).
 
 These are the complete **earlier rectangular-world** Cycles recordings of
 The Fallen Observatory (A, 15 milestones) and The Three-Layer Lifeline (B, 24).

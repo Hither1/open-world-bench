@@ -1,7 +1,7 @@
 {
   "id": "core-v1",
   "status": "candidate",
-  "description": "Versioned candidate protocol. Full-horizon validation across these seeds is required before a scored release. Teyvat branching tasks, compact Wildlands courses, and full-scale Skylands tasks retain separate scores.",
+  "description": "Versioned candidate protocol. Full-horizon validation across these seeds is required before a scored release. Sparshoal Survey branching tasks, compact Redpine Patrol courses, and full-scale Rivetcliff Freight tasks retain separate scores.",
   "seeds": [7, 19, 23],
   "seed_split": "Public evaluation seeds; not a hidden test set or a generalization claim.",
   "information_condition": "native_observation",
@@ -11,7 +11,7 @@
   "model_calls": "Not metered by this generic agent interface. Model cost comparisons require a separately specified model-call protocol.",
   "recovery": "Unmodified native defaults, serialized in each episode config.json.",
   "scoring": "Replay-verified task success rate and task progress per task. Failed/incomplete runs are listed separately. No pooled native reward. Checkpoint and oracle runs are excluded from this suite.",
-  "resources": "Skylands tasks require approximately 12 GB per environment; run on an appropriately provisioned compute node. The lemon tart needs robosuite and robocasa (the robocasa conda env) and about 4 GB; the guest dessert the same and about 6 GB. Jobs and replay run sequentially.",
+  "resources": "Rivetcliff Freight tasks require approximately 12 GB per environment; run on an appropriately provisioned compute node. The lemon tart needs robosuite and robocasa (the robocasa conda env) and about 4 GB; the guest dessert the same and about 6 GB. Jobs and replay run sequentially.",
   "tasks": [
     {"task": "teyvat/cleansing-v1", "max_steps": 40000},
     {"task": "teyvat/desert-v1", "max_steps": 40000},

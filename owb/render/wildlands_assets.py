@@ -1,10 +1,10 @@
-"""Breath of the Wild inspired presentation assets for Wildlands Cycles renders.
+"""Redpine Patrol inspired presentation assets for Wildlands Cycles renders.
 
-Provides multi-branch botanical trees (Hyrule oak, Akkala autumn oak, silver
+Provides multi-branch botanical trees (Foothill oak, Akkala autumn oak, silver
 birch, whorled highland/frost pine, marsh willow, sandstone-shelf acacia,
 gnarled deadwood), lush windswept meadow grass and wildflower prototypes for
 Blender Geometry Nodes instancing, realistic campfires, tripod cookpots,
-leafy shrubs, helical thermal updraft wind ribbons, and regional Hylian/ancient
+leafy shrubs, helical thermal updraft wind ribbons, and regional Upland/ancient
 architectural set pieces.
 
 Presentation only: never collides, never enters policy observations, and keys
@@ -23,19 +23,19 @@ from open_world_bench.render.meshes import MeshBatch
 from .fixtures import rounded_box
 
 
-# Painterly BotW Hyrule palette
-HYLIAN_STONE = np.array((0.55, 0.52, 0.45), dtype=np.float32)
-HYLIAN_STONE_DARK = np.array((0.38, 0.36, 0.32), dtype=np.float32)
-HYLIAN_MOSS = np.array((0.30, 0.44, 0.20), dtype=np.float32)
-SHEIKAH_SLATE = np.array((0.23, 0.25, 0.29), dtype=np.float32)
-SHEIKAH_CYAN = np.array((0.20, 0.84, 0.92), dtype=np.float32)
-SHEIKAH_AMBER = np.array((0.96, 0.62, 0.16), dtype=np.float32)
-HYRULE_TIMBER = np.array((0.40, 0.28, 0.17), dtype=np.float32)
-HYRULE_TIMBER_DARK = np.array((0.25, 0.18, 0.11), dtype=np.float32)
-HYRULE_BRONZE = np.array((0.56, 0.43, 0.21), dtype=np.float32)
-HYRULE_IRON = np.array((0.18, 0.18, 0.19), dtype=np.float32)
-HYRULE_CANVAS = np.array((0.86, 0.81, 0.68), dtype=np.float32)
-HYRULE_TEAL = np.array((0.15, 0.46, 0.54), dtype=np.float32)
+# Painterly Redpine Foothill palette
+UPLAND_STONE = np.array((0.55, 0.52, 0.45), dtype=np.float32)
+UPLAND_STONE_DARK = np.array((0.38, 0.36, 0.32), dtype=np.float32)
+UPLAND_MOSS = np.array((0.30, 0.44, 0.20), dtype=np.float32)
+RELAY_SLATE = np.array((0.23, 0.25, 0.29), dtype=np.float32)
+RELAY_CYAN = np.array((0.99, 0.76, 0.39), dtype=np.float32)
+RELAY_AMBER = np.array((0.96, 0.62, 0.16), dtype=np.float32)
+FOOTHILL_TIMBER = np.array((0.40, 0.28, 0.17), dtype=np.float32)
+FOOTHILL_TIMBER_DARK = np.array((0.25, 0.18, 0.11), dtype=np.float32)
+FOOTHILL_BRONZE = np.array((0.56, 0.43, 0.21), dtype=np.float32)
+FOOTHILL_IRON = np.array((0.18, 0.18, 0.19), dtype=np.float32)
+FOOTHILL_CANVAS = np.array((0.86, 0.81, 0.68), dtype=np.float32)
+FOOTHILL_TEAL = np.array((0.73, 0.24, 0.16), dtype=np.float32)
 SANDSTONE_OCHRE = np.array((0.72, 0.56, 0.36), dtype=np.float32)
 BASALT_DARK = np.array((0.22, 0.22, 0.25), dtype=np.float32)
 SNOW_WHITE = np.array((0.92, 0.95, 0.99), dtype=np.float32)
@@ -140,7 +140,7 @@ def _crag_rock(batch, rng, center, radii, base_color, *, moss=0.0, snow=0.0, sid
             col = col * (1.0 - t) + SNOW_WHITE * t
         elif moss > 0 and up > 0.58:
             t = np.clip((up - 0.58) / 0.28, 0.0, 1.0) * moss
-            col = col * (1.0 - t) + HYLIAN_MOSS * t
+            col = col * (1.0 - t) + UPLAND_MOSS * t
         tris.append((q0, q1, q2))
         cols.append(col)
 
@@ -165,12 +165,12 @@ def _crag_rock(batch, rng, center, radii, base_color, *, moss=0.0, snow=0.0, sid
 
 
 # ---------------------------------------------------------------------------
-# Multi-branch BotW botanical trees (zero sphere blobs, zero stacked cones)
+# Multi-branch Redpine botanical trees (zero sphere blobs, zero stacked cones)
 # ---------------------------------------------------------------------------
 
-def botw_tree(batch, pos, height, kind, identity, *, detail=2, snowy=False, sid=1):
-    """Add a realistic multi-branch BotW-inspired tree anchored into the slope."""
-    rng = stable_rng("wildlands-botw-tree", kind, identity)
+def redpine_tree(batch, pos, height, kind, identity, *, detail=2, snowy=False, sid=1):
+    """Add a realistic multi-branch upland tree anchored into the slope."""
+    rng = stable_rng("wildlands-redpine-tree", kind, identity)
     p = np.asarray(pos, np.float32)
     h = float(np.clip(height, 4.4, 11.0))
     prev_mat = batch.current_material
@@ -207,7 +207,7 @@ def botw_tree(batch, pos, height, kind, identity, *, detail=2, snowy=False, sid=
         leaf_col = _jitter((0.84, 0.64, 0.18), rng, 0.08)
         lean = rng.uniform(-0.40, 0.40, 2).astype(np.float32)
     else:
-        # Classic Hyrule sunlit oak / broadleaf
+        # Classic Foothill sunlit oak / broadleaf
         species = int(rng.integers(0, 4))
         trunk_col = _jitter(((0.29, 0.22, 0.15), (0.35, 0.28, 0.20), (0.25, 0.19, 0.13), (0.33, 0.24, 0.16))[species], rng, 0.08)
         leaf_col = _jitter(((0.24, 0.45, 0.15), (0.32, 0.51, 0.17), (0.19, 0.39, 0.15), (0.39, 0.54, 0.19))[species], rng, 0.08)
@@ -318,7 +318,7 @@ def botw_tree(batch, pos, height, kind, identity, *, detail=2, snowy=False, sid=
 
 
 # ---------------------------------------------------------------------------
-# BotW meadow grass & wildflower prototypes for Cycles Geometry Nodes carpet
+# Redpine meadow grass & wildflower prototypes for Cycles Geometry Nodes carpet
 # ---------------------------------------------------------------------------
 
 WILDLANDS_CARPET_VARIANTS = 12
@@ -326,15 +326,15 @@ WILDLANDS_CARPET_VARIANTS = 12
 
 @lru_cache(maxsize=24)
 def wildlands_carpet_template(variant):
-    """Windswept Hyrule meadow grass and wildflower clump for Blender instancing."""
+    """Windswept Foothill meadow grass and wildflower clump for Blender instancing."""
     rng = np.random.default_rng(9413 + int(variant))
     batch = MeshBatch()
     batch.current_material = FOLIAGE
     hue = rng.uniform(0.0, 1.0)
-    # Sunlit BotW Hyrule Field green with warm chartreuse tips and slight dry-straw accents.
+    # Sunlit Redpine Foothill Field green with warm chartreuse tips and slight dry-straw accents.
     base = np.array((0.20, 0.38, 0.13)) * (1.0 - 0.25 * hue) + np.array((0.28, 0.42, 0.15)) * (0.25 * hue)
     tip = np.array((0.46, 0.66, 0.21)) * (1.0 - 0.30 * hue) + np.array((0.64, 0.68, 0.25)) * (0.30 * hue)
-    # Consistent gentle Hyrule breeze lean across blades in a clump.
+    # Consistent gentle Foothill breeze lean across blades in a clump.
     wind_dir = np.array((0.78, 0.0, 0.62), np.float32)
     n_blades = int(rng.integers(11, 17))
     for _ in range(n_blades):
@@ -360,7 +360,7 @@ def wildlands_carpet_template(variant):
     if variant % 3 == 0:
         palettes = (
             (0.62, 0.88, 0.98),  # Silent Princess pale cyan-blue
-            (0.96, 0.82, 0.24),  # Hyrule golden dandelion
+            (0.96, 0.82, 0.24),  # Foothill golden dandelion
             (0.92, 0.34, 0.26),  # Warm crimson poppy
             (0.96, 0.95, 0.90),  # White meadow daisy
         )
@@ -382,7 +382,7 @@ def wildlands_carpet_template(variant):
 
 
 # ---------------------------------------------------------------------------
-# Realistic BotW campfires, tripod cookpots, bushes, crystals & wind ribbons
+# Realistic Redpine campfires, tripod cookpots, bushes, crystals & wind ribbons
 # ---------------------------------------------------------------------------
 
 def _flame_tongues(batch, center, scale, time, rng, sid=1):
@@ -436,8 +436,8 @@ def _flame_tongues(batch, center, scale, time, rng, sid=1):
     batch.current_material = prev_mat
 
 
-def botw_prop(batch, block, pos, time=0.0, identity=None):
-    """High-detail BotW presentation meshes for natural/camp voxel props."""
+def redpine_prop(batch, block, pos, time=0.0, identity=None):
+    """High-detail Redpine presentation meshes for natural/camp voxel props."""
     from ..core import blocks as B
     p = np.asarray(pos, np.float32)
     rng = stable_rng("wildlands-prop", int(block), identity if identity is not None else tuple(np.round(p, 1)))
@@ -450,7 +450,7 @@ def botw_prop(batch, block, pos, time=0.0, identity=None):
             a = k * (2.0 * np.pi / 9.0) + float(rng.uniform(-0.14, 0.14))
             _crag_rock(batch, rng, p + (np.cos(a) * 0.56, 0.09, np.sin(a) * 0.56),
                        (float(rng.uniform(0.13, 0.18)), float(rng.uniform(0.08, 0.13)), float(rng.uniform(0.12, 0.17))),
-                       HYLIAN_STONE_DARK, sid=sid)
+                       UPLAND_STONE_DARK, sid=sid)
         # Crossed firewood logs under the pot
         batch.current_material = BARK
         for a in (0.3, 1.4, 2.5):
@@ -464,20 +464,20 @@ def botw_prop(batch, block, pos, time=0.0, identity=None):
         # Simmering hearty broth inside
         batch.current_material = 0
         batch.ellipsoid(p + (0.0, 0.55, 0.0), (0.44, 0.04, 0.44), (0.76, 0.50, 0.22), obj_id=sid, sides=14, rings=4)
-        # Sturdy lashed timber tripod poles (iconic BotW camp cooking pot silhouette)
+        # Sturdy lashed timber tripod poles (iconic Redpine camp cooking pot silhouette)
         apex = p + np.array((0.0, 1.48, 0.0), np.float32)
         batch.current_material = BARK
         for k in range(3):
             a = k * (2.0 * np.pi / 3.0) + 0.4
             foot = p + np.array((np.cos(a) * 0.72, -0.04, np.sin(a) * 0.72), np.float32)
             tip = apex + np.array((-np.cos(a) * 0.18, 0.22, -np.sin(a) * 0.18), np.float32)
-            batch.tube(foot, tip, 0.045, _jitter(HYRULE_TIMBER, rng, 0.08), obj_id=sid, end_radius=0.032, sides=7)
+            batch.tube(foot, tip, 0.045, _jitter(FOOTHILL_TIMBER, rng, 0.08), obj_id=sid, end_radius=0.032, sides=7)
         # Rope lashing + iron chain holding the pot
         batch.current_material = CLOTH
         batch.tube(apex - (0.0, 0.08, 0.0), apex + (0.0, 0.08, 0.0), 0.085, (0.64, 0.52, 0.34), obj_id=sid, sides=10)
         batch.current_material = METAL
         for side in (-1, 1):
-            batch.tube(apex - (0.0, 0.04, 0.0), p + (side * 0.46, 0.58, 0.0), 0.015, HYRULE_IRON, obj_id=sid, sides=6)
+            batch.tube(apex - (0.0, 0.04, 0.0), p + (side * 0.46, 0.58, 0.0), 0.015, FOOTHILL_IRON, obj_id=sid, sides=6)
 
     elif block in (B.CAMPFIRE, B.CAMPFIRE_LIT):
         sid = B.SEM_INTERACTIVE
@@ -487,14 +487,14 @@ def botw_prop(batch, block, pos, time=0.0, identity=None):
             r = float(rng.uniform(0.42, 0.52))
             _crag_rock(batch, rng, p + (np.cos(a) * r, 0.08, np.sin(a) * r),
                        (float(rng.uniform(0.13, 0.18)), float(rng.uniform(0.08, 0.14)), float(rng.uniform(0.12, 0.17))),
-                       HYLIAN_STONE_DARK, sid=sid)
+                       UPLAND_STONE_DARK, sid=sid)
         # Charred crossed split logs arranged in a teepee/star hearth
         batch.current_material = BARK
         for k in range(5):
             a = k * (2.0 * np.pi / 5.0) + float(rng.uniform(-0.15, 0.15))
             outer = p + np.array((np.cos(a) * 0.44, 0.07, np.sin(a) * 0.44), np.float32)
             inner = p + np.array((-np.cos(a) * 0.08, 0.28 + float(rng.uniform(-0.04, 0.06)), -np.sin(a) * 0.08), np.float32)
-            col = (0.18, 0.13, 0.10) if block == B.CAMPFIRE_LIT else _jitter(HYRULE_TIMBER, rng, 0.10)
+            col = (0.18, 0.13, 0.10) if block == B.CAMPFIRE_LIT else _jitter(FOOTHILL_TIMBER, rng, 0.10)
             batch.tube(outer, inner, 0.068, col, obj_id=sid, end_radius=0.052, sides=7)
         if block == B.CAMPFIRE_LIT:
             _flame_tongues(batch, p + (0.0, 0.06, 0.0), 1.0, time, rng, sid=B.SEM_FIRE)
@@ -522,9 +522,9 @@ def botw_prop(batch, block, pos, time=0.0, identity=None):
         sid = B.SEM_FIRE
         if block == B.TORCH_WALL:
             batch.current_material = BARK
-            batch.tube(p, p + (0.0, 0.68, 0.0), 0.065, HYRULE_TIMBER_DARK, obj_id=sid, end_radius=0.052, sides=7)
+            batch.tube(p, p + (0.0, 0.68, 0.0), 0.065, FOOTHILL_TIMBER_DARK, obj_id=sid, end_radius=0.052, sides=7)
             batch.current_material = METAL
-            batch.tube(p + (0.0, 0.62, 0.0), p + (0.0, 0.76, 0.0), 0.09, HYRULE_IRON, obj_id=sid, end_radius=0.14, sides=8)
+            batch.tube(p + (0.0, 0.62, 0.0), p + (0.0, 0.76, 0.0), 0.09, FOOTHILL_IRON, obj_id=sid, end_radius=0.14, sides=8)
             _flame_tongues(batch, p + (0.0, 0.72, 0.0), 0.55, time, rng, sid=sid)
         else:
             _flame_tongues(batch, p + (0.0, 0.06, 0.0), 0.85, time, rng, sid=sid)
@@ -564,17 +564,17 @@ def botw_prop(batch, block, pos, time=0.0, identity=None):
 
 
 def thermal_updraft(batch, x, y, z, elapsed, *, safe=True, active=True):
-    """Carved stone/bronze vent grate + helical BotW wind ribbons when heated."""
+    """Carved stone/bronze vent grate + helical Redpine wind ribbons when heated."""
     prev_mat = batch.current_material
     # Circular carved ancient vent grate flush with the shaft floor.
     batch.current_material = STONE
-    batch.tube((x, y + 0.02, z), (x, y + 0.14, z), 0.95, SHEIKAH_SLATE, end_radius=0.88, sides=16)
+    batch.tube((x, y + 0.02, z), (x, y + 0.14, z), 0.95, RELAY_SLATE, end_radius=0.88, sides=16)
     batch.current_material = METAL
-    batch.tube((x, y + 0.13, z), (x, y + 0.17, z), 0.86, HYRULE_BRONZE, end_radius=0.84, sides=16)
+    batch.tube((x, y + 0.13, z), (x, y + 0.17, z), 0.86, FOOTHILL_BRONZE, end_radius=0.84, sides=16)
     for k in range(6):
         a = k * (np.pi / 3.0)
         batch.tube((x + np.cos(a) * 0.82, y + 0.14, z + np.sin(a) * 0.82),
-                   (x - np.cos(a) * 0.82, y + 0.14, z - np.sin(a) * 0.82), 0.032, HYRULE_IRON, sides=6)
+                   (x - np.cos(a) * 0.82, y + 0.14, z - np.sin(a) * 0.82), 0.032, FOOTHILL_IRON, sides=6)
     if not active:
         batch.current_material = prev_mat
         return
@@ -613,17 +613,17 @@ def thermal_updraft(batch, x, y, z, elapsed, *, safe=True, active=True):
 
 
 # ---------------------------------------------------------------------------
-# Regional BotW dressing structures (ruins, ancient monoliths, reeds, crags)
+# Regional Redpine dressing structures (ruins, ancient monoliths, reeds, crags)
 # ---------------------------------------------------------------------------
 
-def botw_structure(batch, kind, seed):
-    """Build one regional BotW set-piece structure into ``batch``."""
+def redpine_structure(batch, kind, seed):
+    """Build one regional Redpine set-piece structure into ``batch``."""
     rng = np.random.default_rng(int(seed))
     prev_mat = batch.current_material
 
-    if kind == "hylian_ruin":
-        # Mossy weathered Hylian ruined archway with broken voussoirs & fallen rubble.
-        base = _jitter(HYLIAN_STONE, rng, 0.06)
+    if kind == "upland_ruin":
+        # Mossy weathered Upland ruined archway with broken voussoirs & fallen rubble.
+        base = _jitter(UPLAND_STONE, rng, 0.06)
         dark = base * 0.78
         span = float(rng.uniform(3.2, 4.0))
         h_left = float(rng.uniform(3.2, 4.2))
@@ -656,12 +656,12 @@ def botw_structure(batch, kind, seed):
             _crag_rock(batch, rng, (float(rng.uniform(-span * 0.7, span * 0.7)), 0.18, float(rng.uniform(-1.3, 1.3))),
                        (float(rng.uniform(0.28, 0.58)), float(rng.uniform(0.18, 0.34)), float(rng.uniform(0.26, 0.50))),
                        base, moss=0.65)
-        _add_leaves(batch, rng, (-span * 0.5, h_left * 0.72, 0.48), (0.65, 0.75, 0.32), HYLIAN_MOSS * 1.1, 20)
+        _add_leaves(batch, rng, (-span * 0.5, h_left * 0.72, 0.48), (0.65, 0.75, 0.32), UPLAND_MOSS * 1.1, 20)
 
     elif kind == "ancient_monolith":
-        # Sheikah-inspired carved dark slate waystone with subtle glowing rune band.
-        slate = _jitter(SHEIKAH_SLATE, rng, 0.07)
-        accent = SHEIKAH_CYAN if rng.random() < 0.72 else SHEIKAH_AMBER
+        # Relay-inspired carved dark slate waystone with subtle glowing rune band.
+        slate = _jitter(RELAY_SLATE, rng, 0.07)
+        accent = RELAY_CYAN if rng.random() < 0.72 else RELAY_AMBER
         h = float(rng.uniform(3.4, 4.8))
         batch.current_material = STONE
         rounded_box(batch, (0.0, 0.18, 0.0), (1.85, 0.38, 1.85), slate * 0.85, radius=0.06)
@@ -685,12 +685,12 @@ def botw_structure(batch, kind, seed):
 
     elif kind == "wood_signpost":
         # Weathered oak roadside signpost with pitched cap and directional boards.
-        wood = _jitter(HYRULE_TIMBER, rng, 0.08)
+        wood = _jitter(FOOTHILL_TIMBER, rng, 0.08)
         dark = wood * 0.68
         batch.current_material = STONE
         for k in range(4):
             a = k * 1.57 + 0.3
-            _crag_rock(batch, rng, (np.cos(a) * 0.26, 0.08, np.sin(a) * 0.26), (0.16, 0.11, 0.15), HYLIAN_STONE_DARK, moss=0.4)
+            _crag_rock(batch, rng, (np.cos(a) * 0.26, 0.08, np.sin(a) * 0.26), (0.16, 0.11, 0.15), UPLAND_STONE_DARK, moss=0.4)
         batch.current_material = BARK
         batch.tube((0.0, -0.1, 0.0), (0.0, 2.55, 0.0), 0.11, dark, end_radius=0.095, sides=8)
         for idx, (yy, yaw_b) in enumerate(((2.15, 0.25), (1.78, -0.85))):
@@ -701,7 +701,7 @@ def botw_structure(batch, kind, seed):
 
     elif kind == "supply_camp":
         # Lashed crates, banded oak barrels, and firewood stack.
-        wood = _jitter(HYRULE_TIMBER, rng, 0.08)
+        wood = _jitter(FOOTHILL_TIMBER, rng, 0.08)
         batch.current_material = BARK
         # Two oak barrels with iron hoops
         for bx, bz, bh in ((-0.75, 0.25, 0.92), (-0.15, -0.62, 0.86)):
@@ -710,7 +710,7 @@ def botw_structure(batch, kind, seed):
             batch.tube((bx, bh * 0.5, bz), (bx, bh, bz), 0.35, _jitter(wood, rng, 0.08), end_radius=0.30, sides=12)
             batch.current_material = METAL
             for frac in (0.22, 0.78):
-                batch.tube((bx, bh * frac - 0.025, bz), (bx, bh * frac + 0.025, bz), 0.34, HYRULE_IRON, sides=12)
+                batch.tube((bx, bh * frac - 0.025, bz), (bx, bh * frac + 0.025, bz), 0.34, FOOTHILL_IRON, sides=12)
         # Two timber supply crates
         batch.current_material = BARK
         rounded_box(batch, (0.68, 0.40, 0.18), (0.82, 0.80, 0.82), _jitter(wood * 1.15, rng, 0.08), yaw=0.22, radius=0.03)

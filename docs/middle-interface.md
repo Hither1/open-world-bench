@@ -52,9 +52,9 @@ take, press, turn and slide need an empty hand.
   `robot0_agentview_right`, `robot0_eye_in_hand`). It is a line-of-sight test with no
   field-of-view check, so it can list things beside or behind the robot. It is a listing
   only.
-- How this differs from Skylands, which also lists two tiers: there the second tier (6.0 m)
+- How this differs from Rivetcliff Freight, which also lists two tiers: there the second tier (6.0 m)
   can still be acted on for pick, mount, load, unload, drive, reverse and cancel, and neither
-  Skylands nor Wildlands limits the bearing (distance and line of sight only). In the lemon
+  Rivetcliff Freight nor Redpine Patrol limits the bearing (distance and line of sight only). In the lemon
   tart every interaction needs `within_reach`, which adds the +-60 degree bearing: the robot
   has to face what it manipulates. These were the decided defaults (two tiers, bearing on).
 - Ids are `Targets` ids (stable per episode, shuffled per seed), plus one "counter" target

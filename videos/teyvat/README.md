@@ -1,6 +1,8 @@
-# Teyvat task walkthroughs
+# Sparshoal Survey task walkthroughs
 
-Cycles walkthroughs of the two Teyvat tasks on the shared island, replayed from
+> **Archive note** — The survey, patrol and freight recordings show earlier builds. Their chapter titles and paths identify the recorded tasks. See the [current world guide](../../docs/world-identities.md).
+
+Cycles walkthroughs of the two Sparshoal Survey tasks on the shared island, replayed from
 the verified seed-7 reference traces in
 `assets/evaluation/teyvat-campaign-v2/full-seed7/`:
 
@@ -21,7 +23,7 @@ shortened to 5 m, and the character's action poses are drawn for the video
 only; policy observations are unchanged.
 
 Each replay is checked action by action against the trace's recorded positions,
-events and state digests. To regenerate:
+events and state digests. Use the matching historical revision to regenerate these videos.
 
 ```bash
 sbatch --array=0-5 tools/slurm/render_teyvat_walkthrough.slurm summit 6 CACHE
@@ -29,4 +31,4 @@ python -B -m owb.scripts.teyvat_walkthrough assemble summit --cache CACHE --outp
 ```
 
 Use `cleansing` and `videos/teyvat/fivefold-cleansing` for the second task. The
-website plays both from its **Reference video** panels.
+recordings remain available through the links above.

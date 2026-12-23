@@ -3,10 +3,12 @@
 The public entry points are `owb` (equivalently `python -m owb`),
 `owb.make_env(environment, task=...)` or `owb.make_env(task_id)`,
 `owb.make_task(task_id, seed=...)`, and `owb.task_specs()`. All of them return
-the shared [schema-4 interface](framework.md) for every task. Gymnasium
+the shared [schema-6 interface](framework.md) for every task. Gymnasium
 registrations and `python -m owb.scripts.*` commands remain supported, and the
 native simulators (for example `owb.env.wildlands_reference.WildlandsReferenceEnv`)
 stay importable for reference controllers and model baselines.
+
+See the [world identities and migration guide](world-identities.md) for public task IDs, versioned records and archived runs.
 
 ## Install and check
 
@@ -17,7 +19,7 @@ python -m venv .venv
 source .venv/bin/activate
 python -m pip install -e .
 owb list
-owb run --task skylands/bridge-v1 --policy demo --max-steps 45 --output runs/first-run
+owb run --task rivetcliff/bridge-v1 --policy demo --max-steps 45 --output runs/first-run
 owb report runs/first-run
 ```
 
@@ -30,7 +32,7 @@ The fixed bridge demo is an interface demonstration, not a learned baseline.
 Optional extras: `agent` for the OpenAI model policies, `video` for recordings,
 `gl` for the OpenGL observation backend, `fast` for Numba, and `dev` for tests
 and wheel builds. Install, for example, `python -m pip install -e '.[agent,video]'`.
-Teyvat/Wildlands presentation recordings continue to default to GPU Blender
+Sparshoal Survey/Redpine Patrol presentation recordings continue to default to GPU Blender
 Cycles. Native sensor frames are independent of presentation; see
 [rendering.md](rendering.md). The new evaluator records actions and scores;
 the existing recording commands create videos.
@@ -39,7 +41,7 @@ the existing recording commands create videos.
 
 `owb list --json` exposes task IDs, horizons, scopes, and approximate memory
 requirements. The registry distinguishes introductory diagnostics, compact
-reference courses, branching Teyvat tasks, and full-scale Skylands tasks.
+reference courses, branching Sparshoal Survey tasks, and full-scale Rivetcliff Freight tasks.
 It does not treat different course scales as equivalent difficulty.
 
 ```bash
@@ -49,13 +51,14 @@ owb evaluate --suite core-v1 --agent examples.random_agent:Agent --dry-run --out
 
 `smoke-v1` runs eight actions in each shared environment with seed 7. It checks
 installation and integration, not memory performance. `core-v1` is a **candidate**
-protocol with public seeds 7, 19, and 23, covering the six Teyvat/Wildlands/Skylands
-A/B courses. Its manifest is shipped in `owb/bench/suites/core-v1.json`. The
+protocol with 24 runs across public seeds 7, 19 and 23. Each seed covers two
+assignments each in Sparshoal Survey, Redpine Patrol and Rivetcliff Freight,
+plus two mobile manipulation tasks. Its manifest is shipped in `owb/bench/suites/core-v1.json`. The
 full horizons and reference feasibility across all these seeds must be validated
 before publishing scores as a released benchmark. These are public evaluation
 seeds, not a held-out test split.
 
-Remove `--dry-run` to execute the candidate suite. Skylands tasks require
+Remove `--dry-run` to execute the candidate suite. Rivetcliff Freight tasks require
 approximately 12 GB per environment; use a suitable compute node. Episodes and
 their independent replays execute sequentially. A `--max-steps` override is a
 diagnostic protocol, explicitly recorded and grouped separately in reports.
@@ -158,10 +161,25 @@ jobs require separate integration resources; they are not implied by a smoke pas
 The `checkpoint_bank` test marker identifies checks that require recollected,
 compatible banks. CI excludes those two integration tests; run
 `python -m pytest -m checkpoint_bank tests/test_wildlands_model.py` after collecting
-the current Wildlands A seed-7 bank.
+the current Redpine Patrol A seed-7 bank.
 
 Reusable evaluation code lives in `owb/bench`; compatibility commands stay in
 `owb/scripts`. Cluster templates live in [tools/slurm](../tools/slurm/README.md).
 Before tagging a scored release, validate the candidate suite at full horizons,
 publish matching bank artifacts, and retain the exact runtime dependency versions
 recorded in the validated results.
+
+## Before distributing environments or media
+
+- Review public names and descriptions in the paper, package, site, videos,
+  figures and download archives. Where a legacy ID is needed to reproduce a
+  result, identify it as an API or dataset key.
+- Record the author, source, license or permission, and required notices for
+  each distributed asset. Keep the scene and renderer manifests with captures.
+  Check character designs, interface art, maps, quest text and audio as well
+  as source files. Review the rights for each external contribution separately.
+- Have the institution's IP team review close similarities and relevant patents
+  in the intended release territories. Keep design influences documented.
+- Check changes against the recorded benchmark. Version changes to simulation
+  or policy inputs and validate the affected tasks and traces before reporting
+  new results. Keep archived results tied to the versions that produced them.

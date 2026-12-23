@@ -1,7 +1,7 @@
 """Figure 1 (Teaser): Five Persistent Domains + Two-Tier Diagnostic Architecture.
 
 Uses the verified 16:9 covers from ``open-world-bench/assets/covers/``:
-  - Teyvat, Wildlands, Skylands: Blender 4.5.4 LTS, Cycles / OptiX GPU, 1920x1080, 128 samples.
+  - Sparshoal Survey, Redpine Patrol, Rivetcliff Freight: Blender 4.5.4 LTS, Cycles / OptiX GPU, 1920x1080, 128 samples.
   - Minecraft: native MineStudio/MCU capture (640x360).
   - Mobile manipulation: native MuJoCo RoboCasa recording crop (1152x648).
 """
@@ -28,7 +28,7 @@ from style import (
 DOMAINS = [
     {
         "key": "teyvat",
-        "title": "Teyvat",
+        "title": "Sparshoal Survey",
         "file": "teyvat-cover.png",
         "meta": "17–24 milestones · 3.9 km²",
         "focus": "Branching quests & staleness",
@@ -37,7 +37,7 @@ DOMAINS = [
     },
     {
         "key": "wildlands",
-        "title": "Wildlands",
+        "title": "Redpine Patrol",
         "file": "wildlands-cover.png",
         "meta": "12–24 milestones · 3 skills",
         "focus": "Skill transfer & Tier-2 probes",
@@ -46,7 +46,7 @@ DOMAINS = [
     },
     {
         "key": "skylands",
-        "title": "Skylands",
+        "title": "Rivetcliff Freight",
         "file": "skylands-cover.png",
         "meta": "15–24 milestones · 3 layers",
         "focus": "Construction, Ascend, reversal",

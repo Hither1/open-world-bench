@@ -91,11 +91,11 @@ def clue_memory(bank,start):
 # Death/recovery rules applied to the env's SimConfig before reset. Runs without a
 # recorded 'recovery' predate the option and used permadeath.
 RECOVERY={
- 'zelda':dict(respawn_on_death=True,max_continues=3,void_out=True,void_out_damage=4.0),
+ 'checkpoint':dict(respawn_on_death=True,max_continues=3,void_out=True,void_out_damage=4.0),
  'permadeath':dict(respawn_on_death=False,void_out=False),
 }
 RECOVERY_NOTES={
- 'zelda':('\nDeath and recovery: if your stamina runs out while swimming you void out: you reappear on the '
+ 'checkpoint':('\nDeath and recovery: if your stamina runs out while swimming you void out: you reappear on the '
           'last safe solid ground you stood on (never a moving deck), lose 1 heart (4 health) and drop what '
           'you hold. At 0 health you die and continue from your checkpoint, the safe ground where you last '
           'completed a milestone, with full health; milestones, items and world changes persist. You have 3 '
@@ -177,7 +177,7 @@ def verify_run(directory,course=WILDLANDS):
 
 def run(task,directory,client,*,seed=7,model='gpt-6.1-sol',effort='medium',max_calls=200,
         max_actions=6000,wall_seconds=3600,transport='codex',resume_source=None,
-        course=WILDLANDS,stop_after=None,recovery='zelda',start_milestone=0,checkpoint_memory='empty',bank=None):
+        course=WILDLANDS,stop_after=None,recovery='checkpoint',start_milestone=0,checkpoint_memory='empty',bank=None):
     """One episode. With start_milestone=K>0 the world is restored from the verified checkpoint
     bank (reference prefix replayed and digest-checked) and the model plays from milestone K+1.
     Budgets, stop_after and the reported action count apply to the model's own actions only."""
@@ -438,8 +438,9 @@ def main(course=WILDLANDS,description=__doc__,privileged=WILDLANDS_PRIVILEGED,pe
     p.add_argument('--resume',type=Path,help='Prior task folder stopped by a Codex transport error; preserve state and budgets')
     p.add_argument('--stop-after-milestones',type=int,
                    help='End the episode once this many milestones are complete (counted from the start checkpoint)')
-    p.add_argument('--recovery',choices=tuple(RECOVERY),default='zelda',
-                   help='zelda: void-out to safe ground (-1 heart) and 3 continues from the last milestone checkpoint')
+    p.add_argument('--recovery',type=lambda name: 'checkpoint' if name == 'zelda' else name,
+                   choices=tuple(RECOVERY),default='checkpoint',
+                   help='checkpoint: void-out to safe ground (-1 heart) and 3 continues from the last milestone checkpoint')
     p.add_argument('--condition',choices=CONDITIONS,default='observation_only',
                    help='perception_oracle: perfect detector on the current frame (visual categories, positions); '
                         'perfect_recall: + every fixture shown so far (last-seen position) and every text read; '

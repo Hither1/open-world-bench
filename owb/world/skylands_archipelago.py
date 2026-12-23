@@ -1,20 +1,20 @@
 """Phase 2 three-layer worldgen for the shared Skylands world.
 
-Expands the Skylands world into a Tears of the Kingdom-inspired three-layer
+Expands the Skylands world into a freight depot three-layer
 geography while strictly preserving every authored site, trail, canal, shaft,
 settlement, and protected box (Aster Bridge Trial, Tempest works, vault):
 
   1. Sky Archipelago (`author_sky_archipelago`):
      ~28 organic multi-lobed floating islands arranged in tiered regional
      clusters (including a grand central "Great Sky Reach" sanctuary above the
-     Heartland), satellite rocky islets, ancient Zonai masonry arches, golden
+     Heartland), satellite rocky islets, ancient Depot masonry arches, golden
      sky-tree groves, glowing crystals, hanging cliff vines, and stone viaduct
      corbel piers beneath long sky bridges.
 
   2. Depths Cavern Ecosystem (`author_depths_ecosystem`):
      Inverted-topography tiered basalt cavern ridges and basins between routes,
      flared floor-to-ceiling cavern columns, hanging ceiling stalactites,
-     surface-aligned Lightroot sanctuary plinths ringed with luminous crystals,
+     surface-aligned Lampwood sanctuary plinths ringed with luminous crystals,
      and volcanic basalt crags framing the Surface-to-Depths chasm rim.
 
   3. Surface Overlook Ruins (`author_surface_ruins`):
@@ -108,7 +108,7 @@ def _organic_sky_island(w, cx, cz, rx, rz, top, depth, seed, *, terraced=False, 
         col[t_y] = B.GRASS
         placed += 1
 
-    # Carved ancient Zonai brick plaza / ruined colonnade arch on terraced sanctuary islands.
+    # Carved ancient Depot brick plaza / ruined colonnade arch on terraced sanctuary islands.
     icx, icz = int(round(cx)), int(round(cz))
     top_c = min(sy - 8, int(top + (3 if terraced and min(rx, rz) >= 16 else 0)))
     if arch and 6 <= icx < sx - 6 and 6 <= icz < sz - 6 and w.get(icx, top_c, icz) == B.GRASS:
@@ -156,7 +156,7 @@ def _organic_sky_island(w, cx, cz, rx, rz, top, depth, seed, *, terraced=False, 
 
 def _sky_bridge_corbels(w, env, seed):
     """Hang tapered stone viaduct corbel piers underneath long sky stone bridges
-    so elevated crossings look like ancient Zonai aqueducts instead of thin ribbons."""
+    so elevated crossings look like ancient Depot aqueducts instead of thin ribbons."""
     sky_y = env.levels[2] - 1
     road = env._layer_roads[2]
     sx, sz = road.shape
@@ -193,7 +193,7 @@ def _sky_bridge_corbels(w, env, seed):
 
 
 def author_sky_archipelago(w, env, identity):
-    """Populate the Sky layer with tiered Tears of the Kingdom floating island
+    """Populate the Sky layer with tiered freight island
     clusters, satellite rocky islets, ancient arches, golden groves, and bridge piers."""
     sx, sz = w.size_x, w.size_z
     seed = _seed("sky-archipelago", *identity)
@@ -215,7 +215,7 @@ def author_sky_archipelago(w, env, identity):
 
     # Authored regional sky clusters (u, v, rx, rz, top_y, depth, terraced, arch).
     # Scaled for the 1280x1408 shared world so the Great Sky Reach & regional
-    # archipelagos read as dramatic TotK landmarks from both Surface and Sky.
+    # archipelagos read as dramatic Strata landmarks from both Surface and Sky.
     clusters = [
         # Central Great Sky Reach sanctuary (grand 5-island multi-tier cluster)
         (0.49, 0.44, 52, 42, 118, 24, True, True),
@@ -299,13 +299,13 @@ def author_sky_archipelago(w, env, identity):
 
 
 # ---------------------------------------------------------------------------
-# 2. Depths Cavern Ecosystem (Inverted Relief, Stalactites & Lightroots)
+# 2. Depths Cavern Ecosystem (Inverted Relief, Stalactites & Lampwoods)
 # ---------------------------------------------------------------------------
 
 def author_depths_ecosystem(w, env, identity):
-    """Transform the flat Depths floor into a cavernous TotK subterranean realm:
+    """Transform the flat Depths floor into a cavernous Strata subterranean realm:
     tiered basalt ridges, flared floor-to-ceiling pillars, hanging stalactites,
-    and surface-aligned Lightroot sanctuary plinths ringed with luminous crystals."""
+    and surface-aligned Lampwood sanctuary plinths ringed with luminous crystals."""
     sx, sy, sz = w.size_x, w.size_y, w.size_z
     seed = _seed("depths-ecosystem", *identity)
     rng = np.random.default_rng(seed)
@@ -354,9 +354,9 @@ def author_depths_ecosystem(w, env, identity):
             blk = np.where(is_top & (moss_n > 0.25), B.MOSS_STONE, B.BASALT)
             w.vox[:, y, :] = np.where(sel, blk, w.vox[:, y, :])
 
-    # Surface-aligned Lightroot Sanctuaries beneath Surface sites (placed before
-    # columns so basalt pillars never crowd a Lightroot clearing).
-    lightroots = 0
+    # Surface-aligned Lampwood Sanctuaries beneath Surface sites (placed before
+    # columns so basalt pillars never crowd a Lampwood clearing).
+    lampwoods = 0
     seen_lr = set()
     for _, layer, px, pz, _ in env.world_sites():
         if layer != 1:
@@ -385,7 +385,7 @@ def author_depths_ecosystem(w, env, identity):
             cx_, cz_ = int(round(qx + np.cos(ang) * 4.5)), int(round(qz + np.sin(ang) * 4.5))
             if w.get(cx_, 8, cz_) == B.AIR and B.SOLID[w.get(cx_, 7, cz_)]:
                 w.set_block(cx_, 8, cz_, B.CRYSTAL)
-        lightroots += 1
+        lampwoods += 1
 
     # Flared floor-to-ceiling cavern columns & hanging ceiling stalactites.
     ceil_band = B.SOLID[w.vox[:, 32:47, :]]
@@ -450,8 +450,8 @@ def author_depths_ecosystem(w, env, identity):
         stalactites += 1
 
     w.meta["crystal_lights"] = [tuple(p + 0.5) for p in np.argwhere(w.vox == B.CRYSTAL)]
-    w.meta["depths_lightroots"] = [list(p) for p in sorted(seen_lr)]
-    return dict(columns=columns_built, stalactites=stalactites, lightroots=lightroots)
+    w.meta["depths_lampwoods"] = [list(p) for p in sorted(seen_lr)]
+    return dict(columns=columns_built, stalactites=stalactites, lampwoods=lampwoods)
 
 
 # ---------------------------------------------------------------------------
@@ -459,7 +459,7 @@ def author_depths_ecosystem(w, env, identity):
 # ---------------------------------------------------------------------------
 
 def author_surface_ruins(w, T, keep, identity, *, count=10):
-    """Place ancient mossy stone ruin circles & ruined Zonai arches on clear
+    """Place ancient mossy stone ruin circles & ruined Depot arches on clear
     elevated Surface overlooks (never colliding with roads, sites, or settlements)."""
     sx, sz = w.size_x, w.size_z
     rng = np.random.default_rng(_seed("surface-ruins", *identity))

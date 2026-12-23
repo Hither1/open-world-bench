@@ -186,7 +186,7 @@ class WildlandsEnv(gym.Env):
     def _reset_mechanics(self):
         """Extension point for worlds with additional mechanics."""
 
-    # ---------------- Zelda-style recovery (opt-in) ----------------------
+    # ---------------- Checkpoint recovery (opt-in) ----------------------
     def _init_recovery(self):
         self.safe_ground = self.agent.pos.astype(float).copy()
         self.checkpoint = self.safe_ground.copy()
@@ -489,11 +489,13 @@ class WildlandsEnv(gym.Env):
             if c.third_person:
                 cam = resolve_third_person(self.world, eye, yaw, pitch, c.cam_distance, c.cam_pitch_offset)
                 eye, yaw, pitch = cam.pos, cam.yaw, cam.pitch
+            from ..render.models import PATROL_COAT, FREIGHT_COAT
+            freight = self.world.meta.get("theme") == "skylands"
             entities = self.npcs.render_list(a.pos) + self.bodies.render_list() + self.gameplay.render_list()
             entities += self._extra_entities()
             if c.third_person:
                 entities.append(dict(pos=tuple(a.pos + (0, 0.9, 0)), radius=0.35, height=1.75,
-                                     color=(59, 128, 147), semantic=B.SEM_SELF,
+                                     color=FREIGHT_COAT if freight else PATROL_COAT, semantic=B.SEM_SELF,
                                      yaw=a.yaw, gliding=a.gliding,
                                      phase=a.distance_travelled * 2.5))
             self._frame = self.renderer.render(
@@ -502,7 +504,7 @@ class WildlandsEnv(gym.Env):
                 flash=cl.flash, rain_intensity=float(cl.raining), frame=self.ticks)
             if c.hud:
                 from ..render.hud import draw_hud
-                draw_hud(self._frame["rgb"], a)
+                draw_hud(self._frame["rgb"], a, freight=freight)
         return self._frame
 
     # ------------------------------------------------------------ world map

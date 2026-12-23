@@ -350,7 +350,7 @@ class SkylandsCampaignPolicy(SkylandsReferencePolicy):
                 # The decks' offset descent holes sit beside the centre: ascend
                 # only from under a ceiling.
                 a=self.steer(centre); self.explanation='Step to the middle of the tower deck'; return a
-            a=neutral(); a['command']=COMMANDS.index('ascend'); self.explanation='Ascend through the next physical tower ceiling'; return a
+            a=neutral(); a['command']=COMMANDS.index('ascend'); self.explanation='Take the lift to the next tower stop'; return a
         if abs(y-desired)>8 and not (current==desired and y<desired+8):
             if desired>y:
                 if e.task=='a' and desired==112 and y>50 and e.by_id['A14'].state['landed'] and np.linalg.norm(e.agent.pos[[0,2]]-e.by_id['A14'].pos[[0,2]])<15:

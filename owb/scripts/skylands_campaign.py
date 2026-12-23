@@ -20,7 +20,7 @@ LIMITATIONS=[
  'Privileged scripted action-only oracle; demonstrates executability, not learned skills or memory performance.',
  'Rated four-mount cargo craft and collision-backed grid-stepped actuators; no general rigid-body vehicle or fluid solver.',
  'Cargo uses a grounded roller-cradle position ledger; it cannot follow the agent through Ascend.',
- 'Authored regional campaign geometry; the scene is not Nintendo game footage.',
+ 'Regional freight course with fixed lift stops and motorized cable cars.',
  'Standard cold-weather clothing and paraglider supplied at reset.',
  'This reference itinerary does not validate every recovery, alternative construction, branch order, or held-out geometry in the research design.'
 ]
@@ -99,7 +99,7 @@ def collect(task,seed,directory,*,resume=None):
             controller='privileged action-only full-campaign reference policy',sources=sources(),actions_sha256=sha(directory/'actions.jsonl')))
     except BaseException:
         save(directory/'failure-context.json',dict(recent=recent,position=env.agent.pos,health=env.agent.health,
-            hauling=env.hauling,cargo=env.cargo,rafts=env.rafts,movers={k:{a:(list(b) if a=='history' else b) for a,b in v.items()} for k,v in env.movers.items()}))
+            hauling=env.hauling,cargo=env.cargo,rafts=env.rafts,movers=env.movers))
         with (directory/'failure.pkl').open('wb') as f: pickle.dump((env,policy,obs,initial,counts),f,protocol=5)
         raise
     finally: env.close()

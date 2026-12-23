@@ -1,4 +1,4 @@
-# Teyvat shared island scenery
+# Sparshoal Survey shared island scenery (archive)
 
 Open [the comparison viewer](index.html) locally and drag across a scene to compare it at the same step. The first three scenes use matching character positions, state digests, camera poses and lighting. Two additional images show closer views from the same runs.
 

@@ -22,7 +22,7 @@ LIMITATIONS=[
  'Compact authored reference course, not the full island-scale or long-duration benchmark.',
  'Privileged scripted controller, not evidence of learned skills or memory performance.',
  'Cargo craft use four discrete mounts, rated flotation and a straight authored water channel; no general rigid-body vehicle or fluid solver.',
- 'Deck movement is grid-stepped and collision-backed; freight lifts and reversible platforms are authored actuators.',
+ 'Deck movement is grid-stepped and collision-backed; freight lifts and cable cars are authored actuators.',
  'Heavy cargo uses a separate physical-position ledger with grounded roller-cradle towing, not the native inventory or a general contact solver.',
  'Task A uses one fixed return mooring rather than several agent-chosen docks; this video does not establish that spatial-memory probe.',
  'Standard cold-weather clothing is supplied at reset; provisioning is not evaluated.',
@@ -188,14 +188,14 @@ def selected_steps(rows):
     key_types={'part_picked','part_mounted','cargo_loaded','cargo_delivered','gallery_serviced','ascended',
       'core_extracted','raft_staged','dock_lit','freight_loaded','hoist_started','lift_arrived','core_installed',
       'reserves_cached','cache_retrieved','outpost_opened','station_engaged','service_part_recovered',
-      'reversal_started','reversal_cancelled','platform_landing_reached','maintenance_bridge_closed',
+      'car_dispatched','brake_applied','platform_landing_reached','maintenance_bridge_closed',
       'lock_coupling_installed','cargo_berth_opened','milestone_complete','calibration_trip'}
     for row in rows:
         types={e['type'] for e in row['events']}
         if row['milestone'] not in seen:
             selected.add(row['step']); seen.add(row['milestone'])
         if types&key_types: selected.add(row['step'])
-        if types&{'craft_moved','platform_reversed'} and row['step']%3==0: selected.add(row['step'])
+        if types&{'craft_moved','car_advanced'} and row['step']%3==0: selected.add(row['step'])
         if row['explanation'].startswith('Freight lift') and row['step']%8==0: selected.add(row['step'])
     return selected
 
@@ -239,7 +239,7 @@ def render(directory,cache,*,samples=48,device='CUDA',first=1,last=None):
                 r=env.rafts[rid]; lines += [f'Mounts: {sum(p is not None for p in r["parts"])}/4',f'Charge: {r["charge"]:.0f}',
                     f'Load: {r["cargo"] or "none"}',f'Travel: {r["travel"]:.0f} m',f'Moored: {r["moored"]}']
             elif m.state.get('mover'):
-                mv=env.movers[m.state['mover']]; lines += [f'Moving: {mv["moving"] or mv["reverse"]}',f'History: {len(mv["history"])}',f'Altitude: {mv["pos"][1]:.0f} m']
+                mv=env.movers[m.state['mover']]; lines += [f'Moving: {mv["moving"] or mv["dispatched"]}',f'Rail travel: {mv["rail_distance"]:.0f} m',f'Altitude: {mv["pos"][1]:.0f} m']
             else: lines += [f'Installed: {m.state["installed"]}',f'Stable: {m.state["stable"]:.1f} s',f'Stations: {len(env.online)}/3',f'Route updated: {env.closed}']
             for i,line in enumerate(lines): draw.text((992,106+i*28),line[:27],font=fonts[18],fill=(213,228,219))
             complete=any(e['type']=='milestone_complete' for e in row['events'])

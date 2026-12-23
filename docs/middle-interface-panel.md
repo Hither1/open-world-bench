@@ -7,7 +7,7 @@ JUDGE REPORT: a middle-level robot interface (read-only; nothing in either repo 
 ## 1. Spot-checks on vector (lt-align @ 8df4a5f, guest-dessert @ a2d604a)
 
 **Confirmed**
-- Wildlands lists controls only if they are reachable (`wildlands_reference.py:1322-1325`).
+- Redpine Patrol lists controls only if they are reachable (`wildlands_reference.py:1322-1325`).
   - `_reachable` is 3.2 m from the eye, with a raycast that stops 0.35 m short of the target (`:862-866`).
   - Only `none` and `drag` may repeat (`wildlands_model.py:53-55, 148-149`).
 - `Targets.visible`: VIEW_RANGE is 3.2 m from the base centre, plus an `mj_ray` from any of the three cameras with a 0.08 m margin (`lemon_tart_skills.py:38, 211-229`).
@@ -33,10 +33,10 @@ JUDGE REPORT: a middle-level robot interface (read-only; nothing in either repo 
 **Wrong or overstated**
 - **Measurement says the skills oracle stops at 19/21.** That is stale. The verified traces in `assets/evaluation/lemon-tart-v1` reach 21/21 on seeds 1, 7 and 19. Only the Status section of `docs/lemon-tart-model-pilots.md` still says 19/21, and that section is itself out of date.
 - **Measurement gives put as 1,917 steps on average.** The verified seed-1 trace gives 808.
-- **Measurement and game-parity say a repeat stops "when the feedback changes", and call that the Wildlands rule.** Wildlands stops a repeat only on a milestone, episode end or the budget. The lemon tart's low-level runner also stops on `heard` (`lemon_tart_model.py:283`). That is a defensible choice, but it is not parity.
+- **Measurement and game-parity say a repeat stops "when the feedback changes", and call that the Redpine Patrol rule.** Redpine Patrol stops a repeat only on a milestone, episode end or the budget. The lemon tart's low-level runner also stops on `heard` (`lemon_tart_model.py:283`). That is a defensible choice, but it is not parity.
 - **Game-parity says the posed checks show milestones latch from directly set states.** True, but `lemon_tart_sensing_check` runs the per-step update *without stepping physics*. Rule-set states that then go through real physics (grains settling, lumps, "hand away") have not been demonstrated. Measurement's Risk 3 is right.
-- **Physics-honest's "3.2 m listing matches Wildlands" is a units error.**
-  - In Wildlands, 3.2 m is about 4.4 walking decisions.
+- **Physics-honest's "3.2 m listing matches Redpine Patrol" is a units error.**
+  - In Redpine Patrol, 3.2 m is about 4.4 walking decisions.
   - For the robot, 3.2 m is about 25 decisions, and it covers most of the 5.5 m kitchen.
   - A reach-scaled radius (game-parity 0.6 m stance, measurement 0.9 m to the target) is the parity-correct number.
 
@@ -64,7 +64,7 @@ This combines game-parity A and measurement L1b, adds measurement's probe safegu
   - goto, move, rotate and pass are removed.
   - `add` becomes put(half → vessel).
   - `read` is dropped: the card text shows while the card is held. `recipe_stowed` already only needs `card_left` plus card home and shut (`lemon_tart_flow.py:701`).
-- One `target` (0–511, the same `Targets` IDs). Two-object actions become hold-then-act, as in Skylands pick→mount:
+- One `target` (0–511, the same `Targets` IDs). Two-object actions become hold-then-act, as in Rivetcliff Freight pick→mount:
   - take(X) puts X in the hand;
   - put(Y), pour(Y) and tip(Y) act with what is held;
   - cut needs the knife held, stir needs the whisk held.
@@ -78,9 +78,9 @@ This combines game-parity A and measurement L1b, adds measurement's probe safegu
   - the slot inside the chosen destination (`free_spot`, `rack_spot`, `cabinet_floor_spot`, `fit_in_box`, fridge, stove and oven slots, placemat centre);
   - a NavMap bumper (`free_at`, `:262`) that zeroes base commands that would collide. Room-door panels count as obstacles at their current angle, so doors move only by `open`/`close`.
 
-**Reach and listing** (two tiers, as in Skylands)
+**Reach and listing** (two tiers, as in Rivetcliff Freight)
 - `within_reach`: base centre to target point ≤ 0.9 m (room-door handles 1.0 m), bearing within ±60°, and the camera ray clear.
-  - This is about 0.3–0.5 m of slack over the FullChef stance gaps (0.35–0.65 m), roughly equal in decisions to Wildlands' 3.2 m.
+  - This is about 0.3–0.5 m of slack over the FullChef stance gaps (0.35–0.65 m), roughly equal in decisions to Redpine Patrol' 3.2 m.
 - `in_view`: the existing 3.2 m camera-ray set, as `id: kind`. This is a default-on open decision (see 5).
 - Closed containers hide their contents.
 - Reach is re-checked when the command runs.
@@ -138,10 +138,10 @@ These are estimates; the oracle in step 5 below replaces them.
 - Keep it as a later, harder rung, not a first build.
 
 ## 5. Open decisions for the user
-1. Should `in_view` be on by default (Skylands-like, easier driving) or a diagnostic only (Wildlands-like, more navigation memory)?
+1. Should `in_view` be on by default (as in Rivetcliff Freight, easier driving) or a diagnostic only (as in Redpine Patrol, more navigation memory)?
 2. Room doors: interaction only, with a bumper (recommended, cleaner `first_door_correct`), or physical base pushes as the guest doc allows?
 3. Drop `read` (text shows while the card is held), or keep it as a 13th command?
-4. Should a repeat stop on Senses feedback, as the lemon tart's low level does, or only on latch, end and budget, as Wildlands does?
+4. Should a repeat stop on Senses feedback, as the lemon tart's low level does, or only on latch, end and budget, as Redpine Patrol does?
 5. Budgets: 600 calls for the lemon tart and 1,400 for the guest dessert (2× the oracle), plus a common simulated-time cap?
 6. Build Alt 1 now as a cross-check, or after the guest oracle is fixed?
 7. Fix the stale Status section in `docs/lemon-tart-model-pilots.md`, which still says 19/21?

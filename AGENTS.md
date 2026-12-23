@@ -1,6 +1,6 @@
 # Rendering preference
 
-Use Blender Cycles for user-facing Teyvat and Wildlands screenshots, demos,
+Use Blender Cycles for user-facing Sparshoal Survey and Redpine Patrol screenshots, demos,
 previews, and recordings by default. The user explicitly prefers the full
 renderer. Do not silently substitute CPU renders, low-resolution upscaling,
 disabled visual features, or simplified scenery to save time. A lightweight

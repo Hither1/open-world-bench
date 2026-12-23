@@ -27,54 +27,49 @@ def _fixture(role, seed, used, version, detail=0):
     stone = (.56,.55,.50) if detail else (.46,.45,.40)
     dark_stone = (.36,.38,.44)
     gold = (.86,.66,.26)
-    if detail:
-        if role in ('ice','quartz'):
-            is_ice = role == 'ice'
-            rock_col = (.32,.37,.45) if is_ice else (.24,.21,.24)
-            _rock(b, rng, (0,.18,0), (1.28,.44,1.12), rock_col, detail=1)
+    if role in ('meter', 'logbook', 'radio'):
+        # Enamel cases, oilskin charts and a guyed radio mast. The mast light
+        # follows the transmitter state in both observations and presentation.
+        ink, brass, paper = (.10,.23,.29), (.77,.46,.21), (.97,.88,.67)
+        signal = (.24,.86,.66) if used else (.91,.32,.16)
+        b.current_material = METAL
+        if role == 'meter':
+            b.box((0,.35,0), (1.3,.68,.8), ink)
+            b.box((0,.75,0), (1.34,.12,.84), brass)
+            for x in (-.34,.34):
+                b.tube((x,.78,0), (x,1.15,0), .046, ink)
+            b.tube((-.34,1.15,0), (.34,1.15,0), .05, ink)
+            ring(b,(0,.40,-.42),.205,paper,vertical=True,tube=.03)
+            b.tube((0,.40,-.45),(.12,.51,-.45),.018,signal)
+        elif role == 'logbook':
+            for x in (-.45,.45):
+                b.box((x,.86,0),(.095,1.72,.12),ink)
+            b.box((0,1.28,0),(1.30,.86,.14),brass)
+            for side in (-1,1):
+                b.box((side*.29,1.28,0),(.54,.73,.17),paper)
+                for k in range(4):
+                    b.box((side*.29,1.1+k*.13,0),(.40-.04*k,.03,.19),ink)
+            b.box((0,1.77,0),(1.48,.09,.44),signal)
+        else:
+            b.box((0,.47,0),(.98,.94,.74),ink)
+            for k in range(5):
+                b.box((0,.19+k*.09,0),(.75,.033,.8),brass)
+            b.box((0,.78,0),(.72,.12,.80),signal,emissive=.7)
+            b.tube((0,.91,0),(0,3.32,0),.07,brass,end_radius=.032)
             for k in range(3):
-                a = k * 2.1 + rng.uniform(-.3,.3)
-                _rock(b, rng, (np.cos(a)*.85,.10,np.sin(a)*.85), (.38,.22,.34), rock_col, detail=0)
-            b.current_material = METAL
-            outer = (.16,.60,.86) if is_ice else (.74,.10,.10)
-            mid = (.28,.76,.94) if is_ice else (.90,.18,.12)
-            inner = (.58,.95,1.0) if is_ice else (1.0,.42,.18)
-            if is_ice and used:
-                # Thawed ancient rime: shattered low crystalline stumps + glowing thaw pool.
-                b.cone((0,.22,0), 1.05, .06, (.45,.88,.98), sides=16, taper=1.0, emissive=.45)
-                for i in range(6):
-                    a = i * 1.05 + rng.uniform(-.2,.2)
-                    d = np.array((np.cos(a)*.45, 1.0, np.sin(a)*.45))
-                    _tilted_crystal(b, (np.cos(a)*.52,.18,np.sin(a)*.52), d, .18, rng.uniform(.45,.95), outer, emissive=0.0)
-            else:
-                # Faceted crystalline outer prisms (lit by Cycles for crisp ice/ruby planes)
-                # around a slender luminous energy core.
-                h0 = rng.uniform(3.4,4.2) if is_ice else rng.uniform(1.35,1.85)
-                _tilted_crystal(b, (0,.22,0), (rng.uniform(-.10,.10), 1.0, rng.uniform(-.10,.10)),
-                                .40 if is_ice else .28, h0, mid, emissive=0.0)
-                _tilted_crystal(b, (0,.40,0), (rng.uniform(-.08,.08), 1.0, rng.uniform(-.08,.08)),
-                                .16 if is_ice else .12, h0 * .78, inner, emissive=.85 if is_ice else 1.4)
-                for i in range(6):
-                    a = i * np.pi / 3 + rng.uniform(-.22,.22)
-                    rad = rng.uniform(.32,.68) if is_ice else rng.uniform(.26,.54)
-                    tilt = rng.uniform(.20,.46)
-                    h = rng.uniform(1.9,3.3) if is_ice else rng.uniform(.85,1.45)
-                    d = np.array((np.cos(a)*tilt, 1.0, np.sin(a)*tilt))
-                    _tilted_crystal(b, (np.cos(a)*rad,.20,np.sin(a)*rad), d,
-                                    .25 if is_ice else .18, h, outer if i%2 else mid,
-                                    emissive=0.0)
-                if is_ice and version > 1:
-                    ring(b, (0,.95,0), .98, (.68,.92,1.0), tube=.045)
-                    b.emissive[-1][:] = .65
-                    ring(b, (0,1.75,0), .72, (.55,.90,1.0), tube=.032)
-                    b.emissive[-1][:] = .85
-                elif not is_ice:
-                    # Floating crimson energy diamond motes above scarlet quartz.
-                    for k in range(3):
-                        a = k * 2.1 + .4
-                        b.ellipsoid((np.cos(a)*.42, 1.75 + k*.22, np.sin(a)*.42), (.07,.11,.07), (1.0,.46,.22), sides=6, rings=3)
-                        b.emissive[-1][:] = 2.2
-        elif role == 'campfire':
+                y=2.1+.38*k
+                width=.85-.16*k
+                b.tube((-width,y,0),(width,y,0),.03,ink)
+            b.ellipsoid((0,3.34,0),(.09,.12,.09),signal)
+            b.emissive[-1][:] = 1.4
+            if detail:
+                for side in (-1,1):
+                    b.tube((side*.46,.94,0),(0,2,0),.013,brass)
+                    for z in (-.3,.3):
+                        b.box((side*.47,.45,z),(.08,.94,.08),brass)
+        return _pack(b)
+    if detail:
+        if role == 'campfire':
             for a in np.arange(10) * np.pi / 5:
                 _rock(b, rng, (np.cos(a)*.74,.14,np.sin(a)*.74), (.26,.20,.24), dark_stone, detail=0)
             # Glowing ember bed + crossed charred logs.
@@ -93,7 +88,7 @@ def _fixture(role, seed, used, version, detail=0):
                                 (np.cos(a)*.22, 1.0, np.sin(a)*.22), .16, .68 + .16*(i%2),
                                 (1.0,.40,.08), sides=6, emissive=2.4)
         elif role in ('lens','slate','mural'):
-            # Carved ancient Genshin shrine stele with stepped plinth, recessed frame,
+            # Carved ancient Tideglass shrine stele with stepped plinth, recessed frame,
             # gilded celestial astrolabe ring, and glowing runic glyphs.
             b.box((0,.16,0), (1.58,.32,1.22), dark_stone)
             b.box((0,.42,0), (1.28,.22,.96), stone)
@@ -115,31 +110,6 @@ def _fixture(role, seed, used, version, detail=0):
                     rz = face_z * .85
                     for i in range(3):
                         b.box((-.28 + i*.28, .82, rz), (.11,.22,.05), rune, emissive=.95 if used else .22)
-        elif role == 'spire':
-            # Monumental Dragonspine Skyfrost Nail / Genshin Spire!
-            b.cone((0,-.08,0), 1.72, .36, dark_stone, sides=8, taper=.92)
-            b.cone((0,.28,0), 1.32, .30, stone, sides=8, taper=.88)
-            # Four carved ruin corner plinth obelisks framing the hovering celestial pillar.
-            for a in np.arange(4) * np.pi / 2 + np.pi / 4:
-                px, pz = np.cos(a) * 1.18, np.sin(a) * 1.18
-                b.cone((px,.54,pz), .22, 1.35, stone, sides=4, taper=.65)
-                b.current_material = METAL
-                b.box((px,1.22,pz), (.20,.38,.20), (.32,.86,.98), emissive=1.1 if used else .35)
-                b.current_material = STONE
-            # Hovering split ancient celestial pillar (Skyfrost Nail silhouette).
-            glow_col = (.42,.92,1.0) if used else (.28,.72,.86)
-            emit = 2.2 if used else .75
-            b.cone((0,1.45,0), .48, 2.35, (.46,.52,.60), sides=8, taper=.76)
-            b.current_material = METAL
-            b.cone((0,3.82,0), .34, .58, glow_col, sides=8, taper=.95, emissive=emit)
-            b.current_material = STONE
-            b.cone((0,4.52,0), .38, 1.95, (.54,.60,.68), sides=8, taper=.12)
-            # Interlocking gilded bronze armillary rings encircling the floating core.
-            b.current_material = METAL
-            ring(b, (0,3.95,0), 1.18, gold, vertical=True, tube=.075)
-            ring(b, (0,3.95,0), 1.32, gold, vertical=False, tube=.065)
-            b.ellipsoid((0,6.68,0), (.24,.38,.24), glow_col, sides=8, rings=5)
-            b.emissive[-1][:] = emit * 1.1
         elif role == 'seal':
             # Ornate lotus-carved shrine ritual seal with twin gilded rings & faceted crystal.
             b.cone((0,-.06,0), 1.24, .32, dark_stone, sides=12, taper=.88)
@@ -153,21 +123,7 @@ def _fixture(role, seed, used, version, detail=0):
         else:
             raise ValueError('unknown campaign fixture: ' + role)
         return _pack(b)
-    if role in ('ice','quartz'):
-        _rock(b,rng,(0,.13,0),(1.05,.35,.9),stone,detail=1)
-        color = (.26,.60,.76) if role=='ice' else (.76,.17,.10)
-        for i in range(5):
-            angle = i*2.4
-            radius = .18 if i==0 else rng.uniform(.35,.7)
-            height = rng.uniform(2.1,3.9) if role=='ice' else rng.uniform(.8,1.6)
-            if used and role=='ice': height *= .25
-            p = (np.cos(angle)*radius,.2,np.sin(angle)*radius)
-            b.current_material = METAL
-            b.cone(p,.32 if role=='ice' else .22,height,color,sides=6,taper=.12,
-                   emissive=.35 if role=='quartz' or used else .06)
-        if role=='ice' and version>1:
-            ring(b,(0,.8,0),.85,(.78,.91,.95),tube=.04)
-    elif role=='campfire':
+    if role=='campfire':
         for a in np.arange(8)*np.pi/4:
             _rock(b,rng,(np.cos(a)*.7,.15,np.sin(a)*.7),(.28,.22,.25),stone,detail=0)
         b.current_material = BARK

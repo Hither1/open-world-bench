@@ -64,17 +64,17 @@ def test_each_task_lives_in_its_own_region_of_the_island(task):
 
 
 def test_other_regions_keep_their_seals_closed_but_outside_task_progress():
-    with TeyvatCampaignEnv('summit', seed=7, render_enabled=False, geography_scale=.5, width=16, height=12) as env:
+    with TeyvatCampaignEnv('cleansing', seed=7, render_enabled=False, geography_scale=.5, width=16, height=12) as env:
         env.reset(seed=7)
         arch = env.world.architecture
         own = {g['id'] for g in arch.active()}
         other = {g['id'] for g in arch.static}
-        assert own == {'summit_ward'}
-        assert other == {'heart_ward', 'temple_0_door', 'temple_1_door', 'temple_2_door', 'zenith_door'}
-        heart = next(g for g in arch.static if g['id'] == 'heart_ward')
-        center = np.asarray(heart['position'])+(0, 1.0, 0)
+        assert own == {'radio_gate'}
+        assert other == {'zenith_door'} | {f'temple_{i}_door' for i in range(5)}
+        door = next(g for g in arch.static if g['id'] == 'zenith_door')
+        center = np.asarray(door['position'])+(0, 1.0, 0)
         assert arch.blocked(center[None], margin=0)[0]
-        env.campaign.facts.add('ascent')
+        env.campaign.facts.add('forecast')
         assert not arch.active() and {g['id'] for g in arch.closed()} == other
 
 
@@ -84,7 +84,7 @@ def test_snow_stays_on_the_massif_and_sand_in_the_desert():
     for task, region in w.regions.items():
         heights = t.height_at(region.points[:, 0], region.points[:, 1])
         if task == 'summit':
-            assert heights.max() > t.cfg.snow_line  # the upper shards are snowy
+            assert heights.max() > t.cfg.snow_line  # the upper masts are snowy
         else:
             assert heights.max() < t.cfg.snow_line-30  # snow blending starts 30 m below the line
     from open_world_bench.campaign_world import sand_weight

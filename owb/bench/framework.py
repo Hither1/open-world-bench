@@ -36,7 +36,7 @@ BUTTONS = ("jump", "sprint", "climb", "glide", "dive", "crouch")
 TASK_COMMANDS = (
     "inspect", "operate", "grip", "drag", "drop", "install",
     "pick", "mount", "turn_part", "load", "unload", "drive", "use", "take", "cache", "retrieve",
-    "reverse", "cancel", "haul", "release",
+    "dispatch", "cancel", "haul", "release",
     "feed", "ride", "dismount", "whistle",
     # the lemon tart's middle interface (schema 6); with "none" and "take" above
     "open", "close", "put", "pour", "cut", "stir", "tip", "press", "turn", "slide",
@@ -602,13 +602,13 @@ class EnvironmentSpec:
 
 
 _REGISTRY = {
-    "teyvat": EnvironmentSpec("teyvat", _teyvat, TeyvatAdapter, "Party combat and traversal on one island; three branching tasks"),
+    "teyvat": EnvironmentSpec("teyvat", _teyvat, TeyvatAdapter, "Sparshoal Survey | Signal and navigation fieldwork"),
     "wildlands": EnvironmentSpec(
-        "wildlands", _wildlands, WildlandsAdapter, "Voxel exploration, weather, and survival; authored repair tasks A and B",
+        "wildlands", _wildlands, WildlandsAdapter, "Redpine Patrol | Survival and flood rescue",
         {"wildlands_reference": (_wildlands_task, WildlandsTaskAdapter),
          "wildlands_probe": (_wildlands_probe, WildlandsTaskAdapter)}),
     "skylands": EnvironmentSpec(
-        "skylands", _skylands, SkylandsAdapter, "Layered islands, construction, and ascent; full-scale tasks A and B",
+        "skylands", _skylands, SkylandsAdapter, "Rivetcliff Freight | Intermodal cargo and lift networks",
         {"skylands_campaign": (_skylands_task, SkylandsTaskAdapter)}),
     # Planned: listed so make_env explains where they run today.
     "minecraft": EnvironmentSpec(
@@ -647,11 +647,12 @@ def make_env(environment: str, *, config: BenchmarkConfig | None = None,
     """Construct a common-schema environment without changing either native API.
 
     `environment` is an environment name with an optional `task=`, or a full
-    task id from `owb list`: make_env("wildlands", task="task-a") and
-    make_env("wildlands/task-a-v1") build the same env.
+    task id from `owb list`: make_env("redpine", task="task-a") and
+    make_env("redpine/task-a-v1") build the same env.
     """
-    from .tasks import get_task, resolve_task
+    from .tasks import backend_key, get_task, resolve_task
 
+    environment = backend_key(environment)
     if "/" in environment:
         if "task" in overrides or (config is not None and config.task is not None):
             raise ValueError("a full task id already names the task; do not also pass task")

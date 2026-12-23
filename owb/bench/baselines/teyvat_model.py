@@ -1,10 +1,6 @@
-"""A per-decision model agent and episode runner for the Teyvat campaign (`teyvat-campaign-v2`).
+"""A per-decision model agent and episode runner for Sparshoal Survey.
 
-OWB has no model runner for the current Teyvat suite: its per-decision Teyvat agent
-(`owb/bench/baselines/teyvat_model.py`, `owb/scripts/teyvat_model.py`) served the legacy
-course tasks and was removed with them (OWB commit a241280). This module restores that agent
-for `TeyvatCampaignEnv`, changing only what the campaign changed, without editing OWB:
-
+The native campaign uses the legacy party action schema.
   - guide: the legacy text, except that the instruction is now the final goal only, with no
     current step, no waypoint and no task vector (the campaign zeroes it, so it is not shown);
     `local_text` reports the pack, task gauges, recent feedback and visible labelled objects;
@@ -16,12 +12,12 @@ for `TeyvatCampaignEnv`, changing only what the campaign changed, without editin
     buttons, swap, map click, repeat 1..30; interact/skill/burst/swap/click never repeat);
     repetition stops on a meaningful change (`repeat_stop`: new feedback, pack, the set of
     visible labels, a hit, a swap, a gauge crossing a band), a milestone or the episode end,
-    not on the Cold/Quartz/distance numbers that tick every step (the legacy rule stopped on
+    not on the Cold/distance numbers that tick every step (the legacy rule stopped on
     any change of the local text, so most requested repeats never ran);
   - recording: OWB's layout (config.json, actions.jsonl with per-step digests, requests/,
     responses/, observations/, summary.json) and an independent replay check of every row.
 
-Teyvat does not show progress to the agent (no current-step pointer, by design). The memory
+Sparshoal Survey does not show progress to the agent (no current-step pointer, by design). The memory
 methods' task boundary there is the completion of a milestone, passed to the policy as a bare
 counter (`progress_marker`), or the method's step limit; nothing else from the evaluator is
 passed. On Wildlands and Skylands the boundary is the visible objective sentence instead.
@@ -74,7 +70,7 @@ arrow = you, +x right, +z down); the world pauses until you click the logo again
 repeat=1..30 applies the same action without observing. Interact,skill,burst,
 a nonzero swap and a click require repeat=1. Repetition stops on new feedback, a changed
 pack or set of visible objects (distances aside), a hit, a character swap or
-downing, Cold crossing 90 or 100, Quartz coating gained or lost, a Slate energy
+downing, Cold crossing 90 or 100, a Slate energy
 change, milestone completion or episode end; ticking numbers do not stop it.
 Time pauses during inference. Old images
 are unavailable."""
@@ -84,7 +80,7 @@ INTERFACE, _n = re.subn(r"\s*Old images\s+are unavailable\.", "", _INTERFACE)
 assert _n == 1, "teyvat._INTERFACE changed: update INTERFACE"
 
 GUIDE = (
-    "Control a single party in the Teyvat campaign using the current native image,\n"
+    "Control a single party in Sparshoal Survey using the current native image,\n"
     "the final goal, local feedback, sensors, and six recent records.\n"
     "You have no tools, simulator access, reference controller or solution. Learn\n"
     "rules from local lessons and experiments.\n"
@@ -159,7 +155,7 @@ def decode(payload):
 
 
 class TeyvatPolicy(ModelPolicy):
-    """Memory-free per-decision policy for the Teyvat campaign."""
+    """Memory-free per-decision policy for Sparshoal Survey."""
     guide = GUIDE
     interface = INTERFACE
     schema_name = "teyvat_action"
@@ -234,7 +230,7 @@ def verify_run(directory, task, seed):
 # -- the repeat rule ------------------------------------------------------------------------
 #
 # The legacy rule stopped a repeat whenever `local_text` changed, but the text carries
-# numbers that tick on their own (the Cold gauge, the Quartz coating countdown, the distance
+# numbers that tick on their own (the Cold gauge, the distance
 # to every visible object), so most requested repeats were cut after a step or two for
 # nothing. A repeat now stops only on what the observation says has happened.
 
@@ -245,7 +241,7 @@ COLD_BANDS = (90, 100)
 COLD_TICK = 0.005
 _PACK = re.compile(r"^Pack: (.*?)\.(?:\s+|$)")
 _VISIBLE = re.compile(r"Visible: (.*?)\.?$")
-_GAUGE = re.compile(r"Cold: (?P<cold>\d+)/100\.\s*Quartz coating: (?P<quartz>\d+)s\.\s*"
+_GAUGE = re.compile(r"Cold: (?P<cold>\d+)/100\.\s*"
                     r"|Slate energy: (?P<slate>\d+)/6\.\s*")
 
 
@@ -282,7 +278,7 @@ def repeat_state(obs: dict[str, Any]) -> dict[str, Any]:
     slots = [party[i:i + 7] for i in range(0, min(len(party), 28) - 6, 7)]
     return dict(feedback=s["feedback"], pack=s["pack"], visible=sorted(s["visible"]),
                 cold=None if "cold" not in g else sum(g["cold"] >= b for b in COLD_BANDS),
-                quartz=None if "quartz" not in g else g["quartz"] > 0, slate=g.get("slate"),
+                slate=g.get("slate"),
                 active=[round(x[0]) for x in slots], alive=[round(x[6]) for x in slots],
                 hp=[x[1] for x in slots], shield=party[28] if len(party) > 28 else 0.0)
 
@@ -290,14 +286,14 @@ def repeat_state(obs: dict[str, Any]) -> dict[str, Any]:
 def repeat_stop(before: dict[str, Any], after: dict[str, Any]) -> str | None:
     """Why a repeat stops after the step `before` -> `after` (None: it goes on): a new
     feedback sentence (one that merely expires does not count), a changed pack, a changed
-    set of visible labels (their distances aside), a Cold band crossed (`COLD_BANDS`), the
-    Quartz coating gained or lost (not its countdown), a Slate energy change, the active
+    set of visible labels (their distances aside), a Cold band crossed (`COLD_BANDS`),
+    a Slate energy change, the active
     character or a downed one changing, or a hit (any party member's hp or the shield
     dropping). The runner also stops on a milestone and at the end of the episode."""
     a, b = repeat_state(before), repeat_state(after)
     if b["feedback"] and b["feedback"] != a["feedback"]:
         return "feedback"
-    for key in ("pack", "visible", "cold", "quartz", "slate"):
+    for key in ("pack", "visible", "cold", "slate"):
         if a[key] != b[key]:
             return key
     if a["active"] != b["active"] or a["alive"] != b["alive"]:
@@ -313,7 +309,7 @@ def repeat_stop(before: dict[str, Any], after: dict[str, Any]) -> str | None:
 def run(task, directory, client, *, policy_cls=TeyvatPolicy, seed=7, model="gpt-6.1-sol",
         effort="high", max_calls=400, max_actions=6000, wall_seconds=36000, transport="codex",
         progress=True, make=None):
-    """One Teyvat campaign episode by a per-decision agent; OWB's model-pilot record layout."""
+    """One Sparshoal Survey episode by a per-decision agent; OWB's model-pilot record layout."""
     from open_world_bench.campaign_tasks import GOALS, SUITE_VERSION
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=False)
@@ -331,7 +327,7 @@ def run(task, directory, client, *, policy_cls=TeyvatPolicy, seed=7, model="gpt-
                   policy=policy_cls.__name__, information_condition="observation_only",
                   milestones=list(env.campaign.milestones),
                   started_utc=datetime.now(timezone.utc).isoformat(),
-                  scope="Single-seed pilot of a per-decision agent on the Teyvat campaign.")
+                  scope="Single-seed pilot of a per-decision agent on Sparshoal Survey.")
     save(directory / "config.json", config)
     (directory / "control-guide.txt").write_text(policy.guide)
     started = time.monotonic()

@@ -1,6 +1,6 @@
-# Teyvat: party and elemental combat
+# Sparshoal Survey: party and elemental combat
 
-The anime-styled environment runs headlessly with the NumPy renderer. Its default
+The coastal survey environment runs headlessly with the NumPy renderer. Its default
 party is Kestrel (ember), Maren (tide), and Wren (gale). Nym (frost), Vex (spark),
 and Boro (stone) are also available; configure one to four slots with `PartyConfig`.
 Each member keeps their own health, energy, skill cooldown, and burst cooldown when
@@ -11,7 +11,7 @@ import gymnasium as gym
 import numpy as np
 import open_world_bench  # registers the Gymnasium environments
 
-# Any Teyvat task works; all three run on the same island.
+# Any Sparshoal Survey task works; all three run on the same island.
 env = gym.make("OpenWorldBench/Teyvat-Summit-v1", render_enabled=False, geography_scale=.5)
 obs, info = env.reset(seed=7)
 

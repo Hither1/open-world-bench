@@ -17,7 +17,7 @@ def main():
             'raft':'Join both pontoons, mount the forward fan and charged cell, secure the payload, board fully, then drive to the receiving dock and unload.',
             'stage':'Assemble and load the return raft, make a short outward test, return to the starting dock, and moor it for later retrieval.',
             'return':'Return to the staged raft, remove its test ballast, bring and secure the navigation core, then ferry it to the receiving dock.',
-            'ascend':'Reach the inspected launch point below the thin ceiling, ascend into the upper gallery, and operate its service control.',
+            'ascend':'Board the fixed service lift, ride to its landing and operate the upper-gallery control.',
             'dock':'Use the service authorization and issued lamp to open the depths staging dock.',
             'extract':'After opening the vault service entrance, release the original core and secure it in the transport cradle.',
             'freight':'Tow the core to the loading deck and secure it on the freight lift. The lift carries the cargo upward; the agent can use a separate route.',
@@ -28,7 +28,7 @@ def main():
             'outpost':'Return to the chosen cache for the lamp kit, travel to the depths outpost, light the staging area, and release its power module.',
             'station':'Bring the original module to its station, install it, and verify five seconds of stable output.',
             'ascend_station':'Ascend to the sky control room, install the recovered spindle, and verify five seconds of stable output.',
-            'reverse':'Observe a fresh inbound platform trip, board safely, reverse the recorded motion toward the far landing, cancel at the endpoint, and reach the service control.',
+            'reverse':'Board the cable car, dispatch it along its rail, brake at the far stop and reach the service control.',
             'retrieve':'Return to the earlier chosen cache for the lock coupling, then install it in the lower drive housing.',
             'compose':'Ascend into the control loft and engage the repaired lock drive. Return to the workshop, assemble the final barge, load the relief cargo, and complete a short loaded test.',
             'delivery':'Pilot the loaded barge to the receiving dock and unload into the refuge bay designated by the commission. All stations and the lock must remain operational.',
@@ -53,9 +53,9 @@ def main():
     save(root/'chapter-guide.json',tasks)
     data=json.dumps(tasks).replace('<','\\u003c')
     html='''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Skylands — verified reference walkthroughs</title><style>
+<title>Rivetcliff Freight — verified reference walkthroughs</title><style>
 :root{font-family:system-ui,sans-serif;color-scheme:dark;background:#10232d;color:#f4edda}body{max-width:1400px;margin:auto;padding:24px}p{line-height:1.6;color:#c0d4cd}a{color:#a3dfca}button{font:inherit;color:inherit;border:1px solid #568078;background:#23453f;padding:12px;border-radius:7px;text-align:left;cursor:pointer}button:hover,button:focus-visible{background:#326759}button[aria-pressed=true]{border-color:#edcb75}nav{display:flex;gap:12px;margin:24px 0}main{display:grid;grid-template-columns:minmax(0,3fr) minmax(260px,1fr);gap:24px}video{width:100%;background:black}#chapters{display:flex;flex-direction:column;gap:8px;max-height:680px;overflow:auto}small{display:block;color:#bad5ca;margin-top:5px}li{margin:8px 0}@media(max-width:900px){main{grid-template-columns:1fr}#chapters{max-height:350px}body{padding:14px}}
-</style><h1>Skylands reference walkthroughs</h1>
+</style><h1>Rivetcliff Freight reference walkthroughs</h1>
 <p>Executed compact courses for the 15- and 24-milestone task designs. Every action is independently replayed and checked. Blender Cycles renders the actual simulation state on a GPU. These are scripted reference solutions, not learned-agent results or the full long-duration campaigns.</p>
 <nav><button id="a">A · Fallen Observatory · 15 milestones</button><button id="b">B · Three-Layer Lifeline · 24 milestones</button></nav>
 <main><section><video id="video" controls preload="metadata"></video><p id="status"></p><article><h2 id="chapter-title"></h2><p id="instruction"></p><p id="clues"></p></article><p><a id="actions">Full action trace</a> · <a id="verify">Replay verification</a> · <a id="meta">Renderer and scope</a></p><details><summary>What this prototype demonstrates and omits</summary><ul id="limits"></ul></details></section><aside id="chapters" aria-label="Milestone chapters"></aside></main>

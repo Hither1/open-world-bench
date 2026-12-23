@@ -8,20 +8,20 @@ simulators; native simulation code, rewards, and task definitions are unchanged.
 ```python
 import owb
 
-env = owb.make_env("wildlands", task="task-a")   # environment + task name
-env = owb.make_env("wildlands/task-a-v1")        # the same env, by task id
-env = owb.make_task("wildlands/task-a-v1")       # the same env, at the task's recorded resolution
+env = owb.make_env("redpine", task="task-a")   # environment + task name
+env = owb.make_env("redpine/task-a-v1")        # the same env, by task id
+env = owb.make_task("redpine/task-a-v1")       # the same env, at the task's recorded resolution
 ```
 
 | Environment | Tasks (`task=`; first is the default) |
 | --- | --- |
-| `teyvat` | `summit`, `cleansing`, `desert` |
-| `wildlands` | `survival` (open world), `task-a`, `task-b`, `probe-working`, `probe-episodic`, `probe-spatial`, `probe-semantic`, `probe-procedural` |
-| `skylands` | `bridge` (construction trial), `task-a`, `task-b` |
+| `sparshoal` | `gale`, `meridian` |
+| `redpine` | `survival` (open world), `task-a`, `task-b`, `probe-working`, `probe-episodic`, `probe-spatial`, `probe-semantic`, `probe-procedural` |
+| `rivetcliff` | `bridge` (construction trial), `task-a`, `task-b` |
 | `mobile_manipulation` | `lemon-tart` (RoboCasa PandaOmron; needs robosuite and robocasa) |
 
-`owb list` prints the full ids, step budgets and scopes. Without `max_steps`, an
-env runs for its task's budget (for example 14,000 decisions for Wildlands
+`owb list` shows public IDs and scopes. `owb list --json` includes budgets, stored keys and world revisions. See the [migration guide](world-identities.md). Without `max_steps`, an
+env runs for its task's budget (for example 14,000 decisions for Redpine Patrol
 Task A). `info["task"]` and `info["episode"]["task"]` name the task.
 
 Minecraft is listed by `owb.bench.environment_specs()` but is not wired in:
@@ -32,11 +32,11 @@ harness on the real game. `available_environments("character")` and
 The common interface is **schema version 6**. It appends ten commands to
 `TASK_COMMANDS` (open, close, put, pour, cut, stir, tip, press, turn, slide) for the
 lemon tart's middle interface, now its default (see [Robot control](#robot-control));
-existing command indices are unchanged. Version 5 added the `robot` control (a
+existing indices stay in place. In Rivetcliff Freight the former platform command slot now dispatches a cable car. Historical recordings require their original simulator revision. Version 5 added the `robot` control (a
 robot's native continuous action, passed through) and the `robot_state`
 modality for the mobile-manipulation lemon tart (see [Robot control](#robot-control)),
 and lets `instruction` hold 4,096 characters. Version 4 added `target`, `option`, and
-`vector` for the Wildlands and Skylands authored tasks, their interaction
+`vector` for the Redpine Patrol and Rivetcliff Freight authored tasks, their interaction
 commands, and `control_mask` (see [Task controls](#task-controls)). Version 3
 added `pointer` and `click` for the on-screen world map (see
 [World map](#world-map)). Version 2 added construction commands, `part`,
@@ -59,15 +59,15 @@ for name in owb.available_environments():  # each environment's default task
 
 The common configuration sets task, seed, `small`/`full` variant, image size
 `(width, height)`, decision limit, decision duration, and optional goal hints. Keyword
-overrides work too: `owb.make_env("teyvat", max_steps=100)`.
+overrides work too: `owb.make_env("sparshoal", max_steps=100)`.
 
-Decisions advance 0.2 simulated seconds by default: six Teyvat physics ticks or
-two Wildlands ticks. `decision_seconds` must be a positive integer multiple of
+Decisions advance 0.2 simulated seconds by default: six Sparshoal Survey physics ticks or
+two Redpine Patrol ticks. `decision_seconds` must be a positive integer multiple of
 the native physics timestep. Death can end a decision early. Native movement
 speeds, camera rates, and gameplay remain different.
 
-Advanced settings use `native_config=owb.EnvConfig(...)` for the Wildlands and
-Skylands open worlds. Teyvat and the authored Wildlands/Skylands tasks do not
+Advanced settings use `native_config=owb.EnvConfig(...)` for the Redpine Patrol and
+Rivetcliff Freight open worlds. Sparshoal Survey and the authored Redpine Patrol and Rivetcliff Freight tasks do not
 accept a native configuration, because their worlds and settings are fixed; for
 the authored tasks only image size, render quality, horizon, and decision
 duration are applied, and the variant has no effect. The factory copies it; common
@@ -77,11 +77,11 @@ exposes the simulator for debugging.
 
 `render_quality="presentation"` enables 2x supersampling and stronger terrain/
 shadow sampling for policy observations. `"fast"` keeps lower-cost observations;
-neither setting changes physics, tasks, or the output tensor shape. Teyvat uses
+neither setting changes physics, tasks, or the output tensor shape. Sparshoal Survey uses
 original procedural adventurer meshes, layered foliage, softer cel lighting,
 atmospheric color, and fine outlines. It remains a CPU research renderer rather
 than a production game engine with authored animation and materials.
-User-facing Teyvat/Wildlands recordings use Blender Cycles independently of
+User-facing Sparshoal Survey/Redpine Patrol recordings use Blender Cycles independently of
 these sensor settings; see the [rendering guide](rendering.md).
 
 ## Controls
@@ -93,11 +93,11 @@ these sensor settings; see the [rendering guide](rendering.md).
 | `move` | float32 `[forward, right]` in `[-1, 1]`, relative to horizontal view direction. |
 | `look` | float32 `[turn right, look up]` in `[-1, 1]`. |
 | `buttons` | Six bits: jump, sprint, climb, glide, dive, crouch. |
-| `command` | Index in `COMMANDS`: none, interact, attack, skill, burst, eat, cook, equip, stow, grab, place, rotate, ascend, then the authored-task commands (`TASK_COMMANDS`): inspect, operate, grip, drag, drop, install, pick, mount, turn_part, load, unload, drive, use, take, cache, retrieve, reverse, cancel, haul, release, feed, ride, dismount, whistle, open, close, put, pour, cut, stir, tip, press, turn, slide. |
+| `command` | Index in `COMMANDS`: none, interact, attack, skill, burst, eat, cook, equip, stow, grab, place, rotate, ascend, then the authored-task commands (`TASK_COMMANDS`): inspect, operate, grip, drag, drop, install, pick, mount, turn_part, load, unload, drive, use, take, cache, retrieve, dispatch, cancel, haul, release, feed, ride, dismount, whistle, open, close, put, pour, cut, stir, tip, press, turn, slide. |
 | `swap` | 0 keeps the character; 1–4 selects a party slot. |
 | `slot` | Inventory slot 0–31. |
 | `ingredients` | Five entries: 0 unused, 1–32 selects inventory slot 0–31. |
-| `part`, `build_move` | Part ID 0–8 and three floats for grid manipulation in Skylands; see its guide. |
+| `part`, `build_move` | Part ID 0–8 and three floats for grid manipulation in Rivetcliff Freight; see its guide. |
 | `pointer`, `click` | Normalised screen point `[u, v]` in `[0, 1]` (u right, v down) and 0/1. A click on the map logo opens or closes the world map. |
 | `target`, `option`, `vector` | Authored tasks only; see [Task controls](#task-controls). |
 | `robot` | Robot tasks only: twelve float64 values in `[-1, 1]`; see [Robot control](#robot-control). |
@@ -107,7 +107,7 @@ these sensor settings; see the [rendering guide](rendering.md).
 current cooldown/proximity readiness. Unsupported but well-formed requests consume
 a decision and emit `action_unavailable`; supported movement still executes.
 Malformed actions fail before advancing. One command executes per decision.
-Teyvat swaps before skill logic, and translates glide/dive requests to its jump
+Sparshoal Survey swaps before skill logic, and translates glide/dive requests to its jump
 control only in the relevant movement states. Native APIs retain richer native
 simultaneous-button combinations.
 
@@ -141,34 +141,34 @@ state), the native control `native_observation` / `native`.
 
 ## Task controls
 
-The Wildlands and Skylands authored tasks (`task-a`, `task-b`, and the Wildlands
+The Redpine Patrol and Rivetcliff Freight authored tasks (`task-a`, `task-b`, and the Redpine Patrol
 probes) name the object an interaction acts on instead of resolving it from the
 view. The instruction lists the controls in reach as `id:symbol`, for example
 `Nearby controls 1:wave, 39:wave`. Send that id as `target` with an interaction
 command such as `inspect`, `operate`, or `install`; the simulator still checks
 reach and line of sight, so a target cannot be used from afar. `target=0` means
-no target. Skylands adds `option` (0–3, for example a keypad digit or cargo
-choice), and Wildlands adds `vector` (a displacement in `[-1, 1]^3` for `drag`).
+no target. Rivetcliff Freight adds `option` (0–3, for example a keypad digit or cargo
+choice), and Redpine Patrol adds `vector` (a displacement in `[-1, 1]^3` for `drag`).
 
-Teyvat has no such control: its interactions act on what is in front of the
+Sparshoal Survey has no such control: its interactions act on what is in front of the
 character. This is a real difference between the tasks, and `control_mask`
 reports it. A nonzero control the backend does not accept, or a `target` above
-the task's range (255 in Wildlands, 511 in Skylands), emits `action_unavailable`
+the task's range (255 in Redpine Patrol, 511 in Rivetcliff Freight), emits `action_unavailable`
 and is ignored for that decision.
 
 A native reference trace replays to the same final state digest through
-`make_env` as through the native env (checked on Wildlands Task A; translate the
+`make_env` as through the native env (checked on Redpine Patrol Task A; translate the
 native command index by name and put the native fifth button in `dive`).
 
 ## World map
 
-Every `rgb` frame in Teyvat, Wildlands, and Skylands shows a small map logo in
+Every `rgb` frame in Sparshoal Survey, Redpine Patrol, and Rivetcliff Freight shows a small map logo in
 the top-right corner. Clicking it (`click=1`, `pointer` inside the logo) replaces
 the view with a north-up map of the whole world: +x to the right, +z down, and
 an arrow for the agent's position and heading. Regions the agent has not
 explored are covered in shadow that reveals nothing about the terrain. Explored
-ground is a disc around the agent's path, wider from high ground in Teyvat and
-Wildlands. Discovered Wildlands landmarks appear as markers. Skylands keeps
+ground is a disc around the agent's path, wider from high ground in Sparshoal Survey and
+Redpine Patrol. Discovered Redpine Patrol landmarks appear as markers. Rivetcliff Freight keeps
 separate depths, surface, and sky maps; tabs on the left of the open map switch
 layers (sky at the top).
 
@@ -179,7 +179,7 @@ other click does nothing. `info["map_open"]` and `info["explored_fraction"]`
 report the state; events include `map_opened`, `map_closed`, and
 `map_layer_selected`. The map is drawn at the observation resolution, so small
 `image_size` values give a coarse map. Native APIs expose the same controls:
-Wildlands/Skylands `pointer`/`click` (plus a discrete `map` action), and Teyvat
+Redpine Patrol and Rivetcliff Freight `pointer`/`click` (plus a discrete `map` action), and Sparshoal Survey
 `pointer`/`click` (flat vectors may append click and pointer). Disable it with
 the native `world_map=False` option.
 
@@ -190,12 +190,12 @@ the native `world_map=False` option.
 | `rgb` | uint8 `(height, width, 3)`. |
 | `proprio` | `(12,)`: forward/right/up velocity in m/s, health/stamina fractions, grounded/airborne/swimming/climbing/gliding flags, time-of-day sine/cosine. |
 | `instruction` | Up to 1024 printable characters: quest or local survival description. |
-| `party` | `(30,)` Teyvat party state; see the [party layout](teyvat-combat.md). |
-| `inventory` | `(32, 16)` Wildlands stacks; `owb.env.INVENTORY_COLUMNS` and `ITEM_IDS` define the vocabulary. |
-| `survival` | `(8,)` Wildlands weather/time state; names in `owb.env.SURVIVAL_NAMES`. |
-| `minimap` | `(32, 32)` Wildlands visited-cell map. |
-| `goal` | `(15,)` Teyvat native objective vector; disabled by default. |
-| `construction`, `build_state` | `(8,9)` locally observable parts and `(6,)` held cursor/layer state in Skylands. |
+| `party` | `(30,)` Sparshoal Survey party state; see the [party layout](teyvat-combat.md). |
+| `inventory` | `(32, 16)` Redpine Patrol stacks; `owb.env.INVENTORY_COLUMNS` and `ITEM_IDS` define the vocabulary. |
+| `survival` | `(8,)` Redpine Patrol weather/time state; names in `owb.env.SURVIVAL_NAMES`. |
+| `minimap` | `(32, 32)` Redpine Patrol visited-cell map. |
+| `goal` | `(15,)` Sparshoal Survey native objective vector; disabled by default. |
+| `construction`, `build_state` | `(8,9)` locally observable parts and `(6,)` held cursor/layer state in Rivetcliff Freight. |
 | `modality_mask` | Seven bits: party, inventory, survival, minimap, goal, construction, build_state. Unsupported modalities are zero-filled. |
 | Capability masks | Commands, buttons, and party slots supported by the backend. |
 
@@ -210,8 +210,8 @@ import gymnasium as gym
 import owb
 
 envs = gym.vector.SyncVectorEnv([
-    lambda: owb.make_env("teyvat"),
-    lambda: owb.make_env("wildlands"),
+    lambda: owb.make_env("sparshoal"),
+    lambda: owb.make_env("redpine"),
 ])
 try:
     obs, info = envs.reset(seed=7)
@@ -236,9 +236,9 @@ termination reason, structured events, backend metrics, and native diagnostics.
 Ended episodes include an `episode` summary. Success/death takes precedence over
 a coincident time limit, so terminal flags are not both true.
 
-Teyvat success means completing the task's final goal; respawn on death is disabled.
-Wildlands has no victory predicate, so success and task progress are `None`.
-Skylands succeeds after building the crossing, reaching the far island, and
+Sparshoal Survey success means completing the task's final goal; respawn on death is disabled.
+Redpine Patrol has no victory predicate, so success and task progress are `None`.
+Rivetcliff Freight succeeds after building the crossing, reaching the far island, and
 interacting with the beacon; its progress is 0, 0.5 (bridge), or 1 (success).
 A time limit is truncation, not success. Metrics preserve quest counts versus
 visited cells/landmarks. Rewards stay native; do not average them across backends
@@ -252,7 +252,7 @@ metric and a failed task. They are also included in episode summaries.
 Policies are callables receiving observations and may implement `reset(seed)` to
 clear episode-local memory. The caller owns/closes the environment. `RandomPolicy`
 is seeded and capability-aware. `DemoPolicy` demonstrates party skills,
-gathering/cooking and traversal, or the fixed Skylands bridge course; it is not
+gathering/cooking and traversal, or the fixed Rivetcliff Freight bridge course; it is not
 a general task-solving baseline.
 
 `OpenAIPolicy` in `owb.bench.baselines` uses RGB and named sensor observations to
@@ -273,11 +273,11 @@ Example artifact: [shared pipeline recording](../assets/demos/shared-framework.g
 ```bash
 pip install -e ".[dev,video]"
 PYTHONDONTWRITEBYTECODE=1 python -m owb.scripts.benchmark \
-  --env teyvat wildlands --seed 7 --steps 60 --size 256 192 \
+  --env sparshoal redpine --seed 7 --steps 60 --size 256 192 \
   --policy demo --video gif --output /tmp/owb-shared-demo
 ```
 
-Teyvat and Wildlands videos default to Blender Cycles at 960×540 and 48 samples.
+Sparshoal Survey and Redpine Patrol videos default to Blender Cycles at 960×540 and 48 samples.
 Configure Blender using `--blender`, `OWB_BLENDER`, or the local configuration
 described in the [rendering guide](rendering.md). `--video-size` and `--samples`
 configure the video. `--size` and `--quality` configure policy observations.

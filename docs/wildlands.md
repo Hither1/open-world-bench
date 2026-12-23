@@ -1,11 +1,10 @@
-# Wildlands exploration and survival
+# Redpine Patrol exploration and survival
 
-Wildlands connects the voxel world, character controller, climate, creatures,
-inventory, cooking, and NumPy renderer into a Gymnasium environment. All content
-is original. It runs without a GPU or display server.
+Redpine Patrol connects the voxel world, character controller, climate, creatures,
+inventory, cooking, and NumPy renderer into a Gymnasium environment. It runs without a GPU or display server.
 
-For the shared Genshin/Zelda agent interface and recorder, use `owb.make_env()`;
-see [the common framework guide](framework.md). The APIs below are native Wildlands.
+For the shared OWB agent interface and recorder, use `owb.make_env()`;
+see [the common framework guide](framework.md). The APIs below are native Redpine Patrol.
 
 ## Run
 
@@ -32,7 +31,7 @@ On a quota-constrained cluster, use `PYTHONDONTWRITEBYTECODE=1` and
 ```python
 import gymnasium as gym
 import numpy as np
-import owb  # registers both Wildlands environments
+import owb  # registers both Redpine Patrol environments
 from owb.env import COMMANDS
 
 env = gym.make("OpenWorldBench/Wildlands-Small-v0")
@@ -50,7 +49,7 @@ frame = env.render()
 env.close()
 ```
 
-Wildlands has **one world**. `OpenWorldBench/Wildlands-v0`, `Wildlands-Small-v0`,
+Redpine Patrol has **one world**. `OpenWorldBench/Wildlands-v0`, `Wildlands-Small-v0`,
 `wildlands/survival-v1` and the authored tasks A and B all run in the same
 160 x 64 x 160 valley: terrain, river, roads, courtyards and every facility are
 fixed (`WORLD_SEED` and `FACILITIES` in
@@ -132,12 +131,12 @@ This iteration does not implement quest/puzzle completion, crafting actions, run
 controls, ranged combat, NPC trading/dialogue, hunger, or saved cross-session
 checkpoints. Enabling hunger raises an explicit error.
 
-Death ends the episode by default (permadeath). Zelda-style recovery is opt-in
+Death ends the episode by default (permadeath). Checkpoint recovery is opt-in
 through `SimConfig`, and the model runners enable it by default:
 
 - `void_out`: when stamina runs out while swimming, the character returns to the
   last safe solid ground it stood on, loses `void_out_damage` (default 4, one
-  heart) and drops what it holds. Skylands never counts a moving raft or lift
+  heart) and drops what it holds. Rivetcliff Freight never counts a moving raft or lift
   deck as safe ground.
 - `respawn_on_death` with `max_continues` (default 3): at 0 health the character
   continues from its checkpoint with full health. The checkpoint is the safe
@@ -150,12 +149,10 @@ happened, so traces recorded with permadeath keep their digests.
 
 `RenderConfig(style="landscape")` is the default. It renders a continuous natural
 surface, branching trees with layered crowns and individual folded leaves,
-wind-bent grass, modeled camp props, and an articulated traveler with cloth,
-boots, hair, scarf, satchel, sword and glider. World-space material variation adds
+wind-bent grass, modeled camp props, and an articulated patrol member with field gear. World-space material variation adds
 soil patches, moss colors and weathered rock. Sunlight uses terrain and mesh
 shadows, with local ambient occlusion at contact points. Water has animated
-ripples, sun highlights and depth-dependent color. The HUD uses hearts and a
-stamina ring.
+ripples, sun highlights and depth-dependent color. Two graduated bars show health and stamina. The patrol wears a red field coat and carries a radio and bedroll. Thorn runners, crag beetles and spore crabs inhabit the passes.
 
 `RenderConfig(quality="balanced")` is the default presentation tier. `"fast"`
 reduces foliage and omits material detail, mesh shadows and contact shading;

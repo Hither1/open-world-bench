@@ -137,7 +137,7 @@ def main(argv=None):
                 print(json.dumps(rows, indent=2))
             else:
                 for task in task_specs():
-                    print(f"{task.id:30} {task.scope:20} {task.description}")
+                    print(f"{task.public_id:30} {task.scope:20} {task.description}")
                 print("\nMinecraft and RoboCasa use external setup; see docs/release.md.")
             return
         if args.command == "run":

@@ -237,7 +237,7 @@ def draw_pipeline(output_path: Path):
     ax.text(c1x + 0.18, 7.04, "Tier 1 · Long Tasks", fontsize=8.8, fontweight="bold",
             color=C["ink"], ha="left", va="top")
     items(ax, c1x + 0.18, 6.68, [
-        ("5 persistent worlds", "Teyvat, Wildlands, Skylands,\nMinecraft, RoboCasa kitchen"),
+        ("5 persistent worlds", "Sparshoal, Redpine, Rivetcliff,\nMinecraft, RoboCasa kitchen"),
         ("Diagnostic starts", "Checkpoint starts & 4-rung\nmemory ladder"),
     ], fs=7.8, lead_gap=0.22, line_gap=0.20, item_gap=0.12)
 

@@ -60,14 +60,14 @@ def main():
     data=json.dumps(tasks).replace('<','\\u003c')
     html='''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Wildlands — verified reference walkthroughs</title>
+<title>Redpine Patrol — verified reference walkthroughs</title>
 <style>
 :root{color-scheme:dark;font-family:system-ui,sans-serif;background:#12272e;color:#f4efdc}
 body{max-width:1440px;margin:auto;padding:24px}h1{font-size:30px;margin:6px 0}p{line-height:1.6;color:#bfd5ce}
 button,a{font:inherit}button{background:#20434b;border:1px solid #4b7779;color:#f4efdc;border-radius:8px;padding:12px;cursor:pointer;text-align:left}button:hover,button:focus-visible{background:#305861}button[aria-pressed=true]{border-color:#d9bc79;background:#365b60}
 nav{display:flex;gap:12px;margin:20px 0}main{display:grid;grid-template-columns:minmax(0,3fr) minmax(280px,1fr);gap:24px}video{width:100%;background:#000;border-radius:8px}#chapters{display:flex;flex-direction:column;gap:8px;max-height:760px;overflow:auto}#chapters small{display:block;color:#bfd5ce;margin-top:5px}article{border-left:3px solid #d9bc79;padding:0 18px;margin:24px 0}article h2{font-size:20px}a{color:#a8dedc}footer{margin-top:32px;font-size:14px}#status{font-variant-numeric:tabular-nums} @media(max-width:900px){main{grid-template-columns:1fr}#chapters{max-height:360px}body{padding:14px}}
 </style>
-<h1>Wildlands reference walkthroughs</h1>
+<h1>Redpine Patrol reference walkthroughs</h1>
 <p>Two successful, replay-verified compact courses rendered in Blender Cycles. A privileged oracle performs the actions; these are not learned-agent memory results.</p>
 <nav aria-label="Choose task"><button id="task-a" aria-pressed="true">A · Frostbound Pass · 12 milestones</button><button id="task-b" aria-pressed="false">B · Valley Before the Storm · 24 milestones</button></nav>
 <main><section><video id="video" controls preload="metadata"></video><p id="status"></p>

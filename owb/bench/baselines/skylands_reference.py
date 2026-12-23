@@ -143,25 +143,23 @@ class SkylandsReferencePolicy:
         if not s['landed']:
             p=np.array(s['launch'])
             if not self.near(p,.6): return self.go(p)
-            a=neutral(); a['command']=COMMANDS.index('ascend'); self.explanation='Ascend through the inspected ceiling into the service gallery'; return a
+            a=neutral(); a['command']=COMMANDS.index('ascend'); self.explanation='Take the depot lift to the service gallery'; return a
         return self.approach(s['control'])
 
     def reverse(self,m):
         e=self.env; mv=e.movers[m.state['mover']]; target=m.state['platform_target']
-        if mv.get('paused'):
+        if mv.get('paused') and mv['pos'][0]>=mv['end']:
             return self.approach(m.state['control'])
-        if mv['reversed_distance']>=8 and mv['pos'][0]>=mv['end']-.1:
-            return self.command('cancel',target)
-        if mv['reverse']: self.explanation='Ride the platform along its recorded reverse trajectory'; return neutral()
         if e.on_deck(mv):
-            history=[p[0] for p in mv['history']]
-            if history and max(history)-mv['pos'][0]>=8: return self.command('reverse',target)
+            if mv['pos'][0]>=mv['end']:
+                return self.command('cancel',target)
+            if not mv['dispatched']:
+                return self.command('dispatch',target)
+            self.explanation='Ride the cable car to the terminus'
+            return neutral()
         start=np.array((mv['start']-2,m.y+.01,m.z+.5))
-        if not self.near(start,2.8) and not e.on_deck(mv): return self.go(start)
-        history=[p[0] for p in mv['history']]
-        if mv['pos'][0]==mv['start'] and mv['phase']=='waiting' and history and max(history)>=mv['end']:
-            return self.steer(mv['pos']+(.5,.01,.5))
-        self.explanation='Observe a fresh inbound platform cycle before boarding'; return neutral()
+        if not self.near(start,2.8): return self.go(start)
+        return self.steer(mv['pos']+(.5,.01,.5))
 
     def __call__(self,obs):
         e=self.env; m=e.current

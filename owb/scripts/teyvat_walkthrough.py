@@ -1,13 +1,14 @@
-"""Cycles walkthroughs of the verified shared-island Teyvat reference traces.
+"""Cycles walkthroughs of the verified Sparshoal Survey reference traces.
 
-Each task's seed-7 full-scale trace (assets/evaluation/teyvat-campaign-v2) is
+Each task's seed-7 full-scale trace under OWB_SURVEY_TRACES is
 replayed with native actions only and checked action by action against its
 recorded positions, events and state digests. Planned states are rendered in
 Blender Cycles from the presentation-only ``chase`` view: the policy's orbit
 camera with its boom shortened to 5 m (owb.render.scene_export.teyvat_camera).
 Exports are read-only; the state digest and every RNG are asserted unchanged.
 
-  # one GPU per chunk; frames are cached, so a requeued chunk resumes
+  # Point to the campaign recorder output and use a fresh cache per revision.
+  export OWB_SURVEY_TRACES=runs/sparshoal-full
   python -B -m owb.scripts.teyvat_walkthrough render summit --chunk 0 4 --cache DIR
   python -B -m owb.scripts.teyvat_walkthrough assemble summit --cache DIR --output DIR
 
@@ -27,8 +28,8 @@ import time
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
-TRACES = ROOT / "assets/evaluation/teyvat-campaign-v2/full-seed7"
-TITLES = dict(summit="Frostfall Spire", cleansing="Fivefold Cleansing", desert="Zenith Archive")
+TRACES = Path(os.environ.get("OWB_SURVEY_TRACES", ROOT / "runs/sparshoal-full"))
+TITLES = dict(summit="North Cap", cleansing="Sound the Gale", desert="Meridian Chart House")
 SIZE = (1280, 720)
 STRIDE, FPS = 5, 10          # one frame per simulated second, played at 10 fps: a 10x time-lapse
 MILESTONE_HOLD, START_HOLD, END_HOLD = 1.5, 1.0, 2.5   # seconds of repeated real frames
@@ -47,6 +48,9 @@ def trace_dir(task):
 def load_trace(task):
     directory = trace_dir(task)
     manifest = json.loads((directory / "manifest.json").read_text())
+    from open_world_bench.campaign_tasks import SUITE_VERSION
+    if manifest["suite_version"] != SUITE_VERSION or manifest["geography_scale"] != 2:
+        raise ValueError(f"Expected a full-scale {SUITE_VERSION} recording under OWB_SURVEY_TRACES")
     rows = [json.loads(line) for line in (directory / "actions.jsonl").open()]
     assert [r["step"] for r in rows] == list(range(1, len(rows) + 1)), "trace steps are not contiguous"
     return manifest, rows
@@ -174,7 +178,7 @@ def _font(size, bold=False):
 
 
 MAP_WIDTH, MAP_MARGIN = 416, 62.0    # inset width in pixels; metres of sea kept around the island
-SAND = (224, 198, 138)               # the Zenith desert's ground cover, as the Cycles scene dresses it
+SAND = (224, 198, 138)               # the Meridian flats's ground cover, as the Cycles scene dresses it
 
 
 def _draw_star(pen, x, y, outer, inner, fill, outline):
@@ -187,7 +191,7 @@ def _draw_star(pen, x, y, outer, inner, fill, outline):
 
 
 def route_map(manifest, rows=None):
-    """Genshin-inspired cartographic map of the three-region island, north up.
+    """coastal cartographic map of the three-region island, north up.
 
     Built from the same terrain surface as the policy's world map
     (open_world_bench.world_map.terrain_surface), enriched with presentation-only
@@ -211,7 +215,7 @@ def route_map(manifest, rows=None):
     sand = (sand_weight(gx, gz, scale) * land * ~snow)[..., None] * 0.85
     arr = base.astype(np.float32)
     shade = arr.mean(-1, keepdims=True) / max(float(arr[land].mean()), 1.0)
-    # Warm cartographic parchment-emerald tint on Blightroot, crisp glacial tint on snow, golden sand on Zenith.
+    # Warm cartographic parchment-emerald tint in Sounding Bay, crisp glacial tint on snow, golden sand on the Meridian flats.
     arr = arr * (1 - sand) + np.asarray(SAND, np.float32) * np.clip(shade, 0.65, 1.25) * sand
     # Topographic elevation contour lines every 7 m on land.
     contour_step = 7.0
@@ -266,7 +270,7 @@ def route_map(manifest, rows=None):
         sx, sz = world.regions[t].spawn
         q = to_pixel(sx, sz)
         _draw_star(pen, q[0], q[1], 5.5, 2.2, fill=(104, 224, 240), outline=(26, 48, 62))
-    # Active task sites as luminous Genshin diamond sigils (final site larger gold star).
+    # Active task sites as luminous Sparshoal diamond sigils (final site larger gold star).
     sites = world.regions[manifest["task"]].sites
     site_fill = (128, 220, 250) if manifest["task"] == "summit" else (246, 210, 114)
     for idx, (_, (x, z)) in enumerate(sites):
@@ -281,7 +285,7 @@ def route_map(manifest, rows=None):
     small = _font(11, True)
     north = to_pixel(0, float(axis[iz[0]]))[1]
     for task in TASKS:
-        name = REGION_NAMES[task].split()[0]        # Blightroot, Frostfall, Zenith: the full names collide
+        name = REGION_NAMES[task].split()[0]        # Sounding, North, Meridian: the full names collide
         x = to_pixel(REGIONS[task][0] * scale, 0)[0] - pen.textlength(name, font=font) / 2
         pen.text((x, north + 12), name, font=font, fill=(252, 248, 234), stroke_width=2, stroke_fill=(24, 34, 42))
     if world.town is not None:
@@ -299,7 +303,7 @@ def route_map(manifest, rows=None):
 
 
 class Captions:
-    """A quiet Genshin-styled overlay: task and goal top-left, progress top-right,
+    """A quiet Sparshoal-styled overlay: task and goal top-left, progress top-right,
     the cartographic route map bottom-right, provenance bottom."""
 
     def __init__(self, task, manifest, renderer, rows=None):

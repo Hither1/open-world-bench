@@ -1,7 +1,7 @@
 """Recreate the README screenshots: python -m owb.scripts.screenshots.
 
 Requires the video extra for PNG output. Both scenes use seed 7 and fixed
-showcase viewpoints. Teyvat and Wildlands use Blender Cycles by default.
+showcase viewpoints. Sparshoal Survey and Redpine Patrol use Blender Cycles by default.
 """
 from __future__ import annotations
 
@@ -102,7 +102,7 @@ def main():
     parser.add_argument("--skylands-layer", choices=("sky", "surface", "depths"), default="sky")
     parser.add_argument("--wildlands-view", choices=("overlook", "camp", "woodland"), default="overlook")
     parser.add_argument("--quality", choices=("fast", "balanced", "high"), default="high",
-                        help="Wildlands presentation tier; high uses 2x supersampling")
+                        help="Redpine Patrol presentation tier; high uses 2x supersampling")
     parser.add_argument("--size", type=int, nargs=2, default=(WIDTH, HEIGHT), metavar=("WIDTH", "HEIGHT"))
     parser.add_argument("--skylands-quality", choices=("fast", "balanced", "high"), default="balanced")
     parser.add_argument("--compare-wildlands", action="store_true", help="also capture the voxel backend from the same camera")

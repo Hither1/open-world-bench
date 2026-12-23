@@ -1,18 +1,18 @@
 # The shared mainland
 
-Wildlands and the Skylands surface are set on the same land. Both worlds are
+Redpine Patrol and the Rivetcliff Freight surface are set on the same land. Both worlds are
 built from one plan, [`owb/world/mainland.py`](../owb/world/mainland.py), so
 their maps share a coastline, a low central heartland and the same ring of
 regions around it. Each world keeps its own size, sites, roads and waterways.
 
-![Plan, Wildlands and Skylands surface](../assets/worlds/mainland/comparison.png)
+![Plan, Redpine Patrol and Rivetcliff Freight surface](../assets/worlds/mainland/comparison.png)
 
 *Top-down maps painted from each world's voxels; these are not Cycles renders.*
 
 ## What the plan fixes
 
 The plan is written in coordinates normalised to the map (`u` east, `v` south,
-both 0 to 1), so the 160 m Wildlands world and the 1280 x 1408 m Skylands
+both 0 to 1), so the 160 m Redpine Patrol world and the 1280 x 1408 m Rivetcliff Freight
 surface read as the same map at different scales.
 
 | Region | Where | Character |
@@ -32,12 +32,12 @@ its own seeded ridges, lakes and caves on top.
 
 ## How each world uses it
 
-- **Wildlands.** The plan reshapes the procedural terrain fields before the
+- **Redpine Patrol.** The plan reshapes the procedural terrain fields before the
   voxels are made (`mainland.shape_fields`): its coast replaces the
   generator's, the heartland settles toward the course level, the southern
   range rises, and snow, dry ground and woodland follow the regions. Relief
   between the roads is scaled and covered by region (`mainland.Relief`).
-- **Skylands surface.** The surface had no sea. The plan's sea is laid on it
+- **Rivetcliff Freight surface.** The surface had no sea. The plan's sea is laid on it
   at least 10 m from every trail, site, waterway and settlement
   (`mainland.flood_coast`), on a sealed bed so it cannot drain into the
   caverns. Relief is scaled and covered by region, and the keep is placed on
@@ -50,10 +50,10 @@ around it.
 
 ## Limits
 
-- The two worlds do not share a river. Wildlands keeps its authored river and
-  the Skylands surface keeps its cargo waterways; both run down the west side,
+- The two worlds do not share a river. Redpine Patrol keeps its authored river and
+  the Rivetcliff Freight surface keeps its cargo waterways; both run down the west side,
   but they are not the same course.
-- At 160 m the Wildlands course fills almost the whole map, so its coast is a
+- At 160 m the Redpine Patrol course fills almost the whole map, so its coast is a
   thin frame and its heartland hill is occupied by the kitchen and flow works.
-- The reedmere and greywall regions show mainly on the Skylands surface; in
-  Wildlands most of that ground is course.
+- The reedmere and greywall regions show mainly on the Rivetcliff Freight surface; in
+  Redpine Patrol most of that ground is course.

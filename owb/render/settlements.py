@@ -313,13 +313,13 @@ def settlement_meshes(records, batch):
         kind = record["kind"]
         layer = int(record.get("layer", 1))
         if layer == 2:
-            b = SA.sky_zonai_structure(record)
+            b = SA.sky_depot_structure(record)
         elif layer == 0:
-            b = SA.depths_zonai_structure(record)
+            b = SA.depths_depot_structure(record)
         elif kind == "cottage":
-            b = SA.surface_hyrule_cottage(record)
+            b = SA.surface_foothill_cottage(record)
         elif kind == "castle":
-            b = SA.surface_hyrule_castle(record)
+            b = SA.surface_foothill_castle(record)
         elif kind == "camp":
             b = _camp(record)
         else:

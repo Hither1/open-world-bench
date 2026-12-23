@@ -1,4 +1,4 @@
-"""Native-action, goal-first campaigns on one shared, fixed Teyvat island."""
+"""Native-action, goal-first campaigns on one shared, fixed Tideglass island."""
 from __future__ import annotations
 
 from dataclasses import asdict, is_dataclass, replace
@@ -82,8 +82,6 @@ class GateCollisions:
 class CampaignCombat(CombatSystem):
     def attack(self, char):
         events = super().attack(char)
-        if any(e.type=='swing' for e in events):
-            self.world.campaign.strike_ice(char)
         return events+self.world.drain_campaign_events()
 
     def cast(self, char, controller, *, burst=False):
@@ -184,7 +182,7 @@ class TeyvatCampaignEnv(OpenWorldEnv):
         inventory = ', '.join(f'{k}={v}' for k,v in sorted(c.inventory.items()) if v) or 'empty'
         parts = [f'Pack: {inventory}.']
         if self.task=='summit':
-            parts.append(f'Cold: {c.cold:.0f}/100. Quartz coating: {max(0,c.charge_until-self.world.elapsed):.0f}s.')
+            parts.append(f'Cold: {c.cold:.0f}/100.')
         if self.task=='desert': parts.append(f'Slate energy: {c.slate_energy}/6.')
         if self.world.elapsed-c.feedback_time<5:
             parts.append(c.feedback)

@@ -1,11 +1,9 @@
-# Wildlands long-horizon memory and skill-learning tasks
+# Redpine Patrol long-horizon memory and skill-learning tasks
 
 Status: full benchmark designs, with separate [compact executable reference
 courses and demonstration recordings](wildlands-reference-demos.md). The compact
-courses do not yet implement the full long-horizon memory evaluation. These two tasks
-use the original Breath of the Wild-inspired `wildlands` setting and retain
-exactly **12** and **24** milestones. The revision makes learning from experience,
-delayed retrieval, and reusable skills the central experimental structure.
+courses do not yet implement the full long-horizon memory evaluation. The two Redpine Patrol tasks
+have **12** and **24** milestones. The patrol learns repair procedures in the high passes and applies them under changing conditions along the evacuation road.
 
 ## What these tasks should establish
 
@@ -403,11 +401,11 @@ successful atomic installation. Provide local mechanism resets and deterministic
 resupply reachable at a travel cost. Unsafe flow trips a reversible interlock;
 critical refuges are not permanently destroyed. Cold/heat budgets, safe landings,
 and routes must be validated with the available food and controller. Death still
-ends the attempt, matching current Wildlands; recovery does not imply respawn.
+ends the attempt, matching current Redpine Patrol; recovery does not imply respawn.
 
 ## Implementation fit and first build
 
-The [Wildlands guide](wildlands.md) describes the existing survival sandbox.
+The [Redpine Patrol guide](wildlands.md) describes the existing survival sandbox.
 Its landmark-discovery reward mode does not implement these milestones. Both
 mission logic and the controlled diagnostic protocol require new implementation.
 
@@ -416,7 +414,7 @@ mission logic and the controlled diagnostic protocol require new implementation.
 | Embodiment | Traversal, stamina, cooking, temperature, weather, melee, and weapon wear. | Validate exposure budgets and separate basic-control training from skill acquisition. |
 | Mechanisms | Bodies with mass and magnetic/conductive tags; fire warmth and updrafts. | Expose magnetic-grip controls and author brakes, load sensors, shutters, bounded flow networks, temperature interlocks, feedback, and resets. Tags alone are not playable skills. |
 | Learning evidence | Local rendering/text and environment event machinery. | Author distinguishable training cases and unhinted practice fixtures; log the evidence actually exposed to each agent. |
-| Mission state | `WildlandsEnv._task_outcome()` extension hook; shared adapter currently reports undefined Wildlands success/progress. | Add stable milestones, dependencies, item transactions, task success, and one-time rewards. |
+| Mission state | `WildlandsEnv._task_outcome()` extension hook; shared adapter currently reports undefined Redpine Patrol success/progress. | Add stable milestones, dependencies, item transactions, task success, and one-time rewards. |
 | Memory experiments | Shared agent interface and rollout recording. | Add explicit storage policies, equal-budget memory conditions, action-accounted routines, acquisition/transfer annotations, and evaluator-only probe metadata. |
 | Persistence | Reproducible seed resets, without full task/world restoration. | Serialize world edits, entities, mechanisms, inventory, effects, clues, RNG, reward state, and agent memory separately for resume and paired diagnostic continuations. |
 

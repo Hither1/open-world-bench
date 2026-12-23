@@ -49,7 +49,7 @@ PERCEIVE = {'wildlands': perception_view.wildlands, 'skylands_campaign': percept
 TARGETED = {
     'wildlands': {'interact', 'inspect', 'operate', 'grip', 'install'},
     'skylands_campaign': {'inspect', 'pick', 'mount', 'load', 'unload', 'drive', 'use', 'take',
-                          'cache', 'retrieve', 'reverse', 'cancel', 'haul'},
+                          'cache', 'retrieve', 'dispatch', 'cancel', 'haul'},
 }
 REACH = {'wildlands': 3.2, 'skylands_campaign': 4.5}
 LADDER = ('observation_only', 'perception_oracle', 'perfect_recall', 'goal_location')

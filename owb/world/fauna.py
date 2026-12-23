@@ -17,8 +17,8 @@ from scipy import ndimage
 from ..core import blocks as B
 from .organic import can_reach, stable_seed, walk_heights, water_top, top_solid
 
-CAMPS = (("bokoblin", "bokoblin", "moblin"), ("bokoblin", "chuchu", "bokoblin"),
-         ("chuchu", "chuchu"), ("bokoblin", "moblin"))
+CAMPS = (("thorn_runner", "thorn_runner", "crag_beetle"), ("thorn_runner", "spore_crab", "thorn_runner"),
+         ("spore_crab", "spore_crab"), ("thorn_runner", "crag_beetle"))
 NIGHT_ONLY = ("stalker", "stalker", "stalker")
 HERDS = (("deer", 3, 1.0), ("boar", 2, 1.0), ("goat", 2, 1.0), ("bird", 3, 1.0))
 

@@ -1,12 +1,12 @@
 # Memory dimensions: integrated tasks and per-dimension probes
 
-Status: tier 2 implemented for Wildlands on 2026-11-30 and calibrated with scripted
-controlled-memory agents. No model results yet. Teyvat and Skylands probe families
+Status: tier 2 implemented for Redpine Patrol on 2026-11-30 and calibrated with scripted
+controlled-memory agents. No model results yet. Sparshoal Survey and Rivetcliff Freight probe families
 are not implemented.
 
 Each memory method should be measured on five dimensions: **working, episodic,
 spatial, semantic and procedural**. The integrated tasks alone cannot do this. A
-Wildlands task gives each dimension between zero and a few milestones, every one
+Redpine Patrol task gives each dimension between zero and a few milestones, every one
 behind all the milestones before it. Model pilots reach 0–3 milestones, so most of
 those measurements never happen. Adding more long tasks would not fix that: each
 costs hours, and a failure still mixes memory with navigation and control.
@@ -26,9 +26,9 @@ The two tiers are reported separately and never pooled.
 
 ## Tier 1: what the integrated tasks already probe
 
-Milestone roles from the Wildlands task designs ([wildlands-long-horizon-tasks.md](wildlands-long-horizon-tasks.md)):
+Milestone roles from the Redpine Patrol task designs ([wildlands-long-horizon-tasks.md](wildlands-long-horizon-tasks.md)):
 
-| Dimension | Wildlands A (12 milestones) | Wildlands B (24 milestones) |
+| Dimension | Redpine Patrol A (12 milestones) | Redpine Patrol B (24 milestones) |
 | --- | --- | --- |
 | Working | A07 (`WM-WA07`) | B11 (`WM-WB11`), B15 (`WM-WB15`) |
 | Episodic | A06 → A11 calibration | B01 → B22 authorization, B12 → B22 map, B19 update |
@@ -53,7 +53,7 @@ These are single readings inside one long task. The skill and middle oracles sol
 construction, so their traces show the reporting, not memory, and no model has been scored on
 them yet.
 
-Teyvat and Skylands carry the working-memory probes in
+Sparshoal Survey and Rivetcliff Freight carry the working-memory probes in
 [working-memory-probes.md](working-memory-probes.md) and the episodic, spatial and
 procedural probes in their own task designs. Tier 1 stays the ecological test. Its
 per-dimension readings are supporting evidence, not the dimension scores.
@@ -64,7 +64,7 @@ Implementation: [`owb/env/wildlands_probes.py`](../owb/env/wildlands_probes.py)
 (environment), [`owb/bench/probes.py`](../owb/bench/probes.py) (families, knobs,
 validity rule). Tasks: `wildlands/probe-{working,episodic,spatial,semantic,procedural}-v1`.
 
-1. **Same world as the tasks.** Every probe runs in the Wildlands task world (world
+1. **Same world as the tasks.** Every probe runs in the Redpine Patrol task world (world
    seed 7): the same terrain, roads and facility architecture. Probe fixtures (notice
    boards, name plaques, keypads, answer posts, caches, lever boxes, gauges) stand at
    the 19 courtyards whose fixture slots are clear, in reach and in sight. Each
@@ -143,7 +143,7 @@ it remembered.
 
 Result: [`assets/evaluation/memory-probes/calibration-v1/`](../assets/evaluation/memory-probes/calibration-v1/)
 (420 guided episodes, 2,100 agent tests, a 3 min 48 s job on 16 CPUs; `calibration.json`
-records the source hashes). Re-run on 2026-12-02 after the Wildlands roads became
+records the source hashes). Re-run on 2026-12-02 after the Redpine Patrol roads became
 winding: delays shifted by up to 3 keyframes, and a few window scores with them. Scores are means over 12 instances. Delay is the mean
 measured keyframes between the queried exposure and the start of the turn. Valid is
 the fraction of episodes inside the family's dimension.
@@ -290,8 +290,8 @@ about 8 (working) to 35 (episodic, delay 8) during the tour, plus the turn.
 
 ## Limitations
 
-- **Wildlands only.** Teyvat and Skylands probe families are not implemented. Teyvat's
-  NPC dialogue suits episodic probes and Skylands' three layers suit spatial ones; both
+- **Redpine Patrol only.** Sparshoal Survey and Rivetcliff Freight probe families are not implemented. Sparshoal Survey's
+  NPC dialogue suits episodic probes and Rivetcliff Freight' three layers suit spatial ones; both
   should reuse `owb/bench/probes.py` and this protocol.
 - **No model results.** Calibration covers the scripted agents only. The difficulty
   levels that matter for models (where scores leave ceiling and floor) are unknown.

@@ -164,9 +164,39 @@ def grass(batch, pos, variation, time, flower=False, detail=1):
         ellipsoid(batch, p + (0, 0.6, 0), (0.13, 0.10, 0.13), (0.92, 0.80, 0.47), B.SEM_PLANT)
 
 
-def traveler(batch, feet, yaw, height=1.75, color=(0.22, 0.51, 0.62),
+PATROL_COAT = (185, 61, 39)
+FREIGHT_COAT = (226, 146, 36)
+
+
+def field_kit(batch, p, sid, scale, freight):
+    """Local-frame gear works on foot, in the saddle and on a moving deck."""
+    shell = (.16, .19, .27) if freight else (.11, .24, .18)
+    band = (.98, .74, .20) if freight else (.94, .88, .68)
+    # A ribbed hardhat or a short-brimmed forestry hat.
+    ellipsoid(batch, p(0, 1.735, -.01), np.array((.20, .13, .20))*scale,
+              band if freight else shell, sid)
+    brim = .215 if freight else .276
+    ellipsoid(batch, p(0, 1.69, .035), np.array((brim, .028, brim))*scale, shell, sid)
+    # Canvas rucksack or a rigid battery case, with a reflective twin stripe.
+    for x in (-.09, 0, .09):
+        branch(batch, p(x, .88, -.21), p(x, 1.29, -.21), .108*scale, shell, sid, taper=1)
+    for y in (1.025, 1.105):
+        branch(batch, p(-.16, y, -.31), p(.16, y, -.31), .018*scale, band, sid, taper=1)
+    if freight:
+        for x in (-.14, .14):
+            branch(batch, p(x, .89, -.30), p(x, 1.31, -.30), .028*scale, band, sid, taper=1)
+        ellipsoid(batch, p(0, 1.75, .19), np.array((.065, .05, .065))*scale, (.96,.94,.83), sid)
+    else:
+        # Bedroll across the pack and a whip aerial on the left strap.
+        branch(batch, p(-.25, 1.34, -.27), p(.25, 1.34, -.27), .087*scale, band, sid, taper=1)
+        for x in (-.16, .16):
+            branch(batch, p(x-.02, 1.34, -.27), p(x+.02, 1.34, -.27), .092*scale, shell, sid, taper=1)
+        branch(batch, p(-.19, 1.18, -.19), p(-.32, 1.93, -.19), .012*scale, shell, sid)
+
+
+def traveler(batch, feet, yaw, height=1.75, color=np.asarray(FREIGHT_COAT)/255,
              semantic=B.SEM_SELF, phase=0, gliding=False, pose=None, fine=False):
-    """Tapered cloth, rounded head, articulated limbs, scarf and equipment.
+    """Tapered cloth, rounded head, articulated limbs, field gear.
 
     ``pose`` (owb.render.pose, presentation only) poses the limbs for an action
     or a way of moving; without it this is the walk cycle or the glide.
@@ -276,7 +306,7 @@ def traveler(batch, feet, yaw, height=1.75, color=(0.22, 0.51, 0.62),
     if fine:
         from open_world_bench.render import figure
         figure.draw(batch, p, semantic, legs=legs, arms=arms, hip_y=0.80, shoulder_y=1.30, neck_y=1.37,
-                    palette=dict(tunic=color, trousers=(0.63, 0.61, 0.46), boots=boot, skin=skin, hair=(0.61, 0.46, 0.23),
+                    palette=dict(tunic=color, trousers=(0.63, 0.61, 0.46), boots=boot, skin=skin, hair=(0.15, 0.11, 0.10),
                                  trim=(0.70, 0.53, 0.27), belt=leather, bracer=leather, eye=(0.15, 0.30, 0.32)))
     else:
         batch.ellipsoid(p(0, 1.16), np.array((0.17, 0.28, 0.23)) * scale,
@@ -287,7 +317,7 @@ def traveler(batch, feet, yaw, height=1.75, color=(0.22, 0.51, 0.62),
         branch(batch, p(0, 1.37), p(0, 1.48), 0.07 * scale, skin, semantic)
         batch.ellipsoid(p(0, 1.56, 0.015), np.array((0.15, 0.195, 0.15)) * scale,
                         skin, -yaw, semantic, sides=12, rings=6)
-        hair = (0.61, 0.46, 0.23)
+        hair = (0.15, 0.11, 0.10)
         batch.ellipsoid(p(0, 1.69, -0.025), np.array((0.165, 0.125, 0.17)) * scale,
                         hair, -yaw, semantic, sides=12, rings=5)
         for sign in (-1, 1):
@@ -297,29 +327,10 @@ def traveler(batch, feet, yaw, height=1.75, color=(0.22, 0.51, 0.62),
                    0.055 * scale, hair, semantic, taper=0.06)
             ellipsoid(batch, p(sign * 0.065, 1.57, 0.15), np.array((0.023, 0.027, 0.012)) * scale,
                       (0.15, 0.26, 0.27), semantic, -yaw)
-    # Draped Hylian shoulder mantle/hood (presentation) or short ochre scarf,
-    # satchel and diagonal scabbard distinguish the traveler.
-    if fine:
-        mantle = (0.34, 0.25, 0.16)
-        trim = (0.72, 0.56, 0.28)
-        # Soft hood collar tucked behind the neck + curved 2-segment back cape.
-        batch.ellipsoid(p(0, 1.36, -0.09), np.array((0.18, 0.08, 0.12)) * scale, mantle, -yaw, semantic, sides=12, rings=6)
-        batch.quad(p(-0.18, 1.35, -0.11), p(0.18, 1.35, -0.11),
-                   p(0.22, 1.06, -0.19), p(-0.22, 1.06, -0.19), mantle, semantic)
-        batch.quad(p(-0.22, 1.06, -0.19), p(0.22, 1.06, -0.19),
-                   p(0.26, 0.72, -0.25), p(-0.26, 0.72, -0.25), np.asarray(mantle) * 0.92, semantic)
-        batch.quad(p(-0.26, 0.72, -0.25), p(0.26, 0.72, -0.25),
-                   p(0.265, 0.67, -0.26), p(-0.265, 0.67, -0.26), trim, semantic)
-    else:
-        batch.quad(p(-0.20, 1.35, -0.15), p(0.20, 1.35, -0.15),
-                   p(0.25, 0.84, -0.28), p(-0.15, 0.92, -0.32), (0.70, 0.53, 0.27), semantic)
-    ellipsoid(batch, p(-0.25, 0.82, -0.05), np.array((0.12, 0.15, 0.12)) * scale, leather, semantic)
-    branch(batch, p(-0.25, 0.65, -0.27), p(0.30, 1.42, -0.27), 0.04 * scale, boot, semantic)
-    branch(batch, p(0.22, 1.37, -0.27), p(0.39, 1.57, -0.27), 0.03 * scale, leather, semantic)
-    branch(batch, p(0.21, 1.51, -0.27), p(0.40, 1.36, -0.27), 0.022 * scale,
-           (0.71, 0.65, 0.43), semantic)
+    if semantic == B.SEM_SELF:
+        field_kit(batch, p, semantic, scale, freight=color[1] > .46)
     if gliding:
-        # Sculpted wooden-framed Hylian paraglider with cambered sail panels.
+        # Sculpted wooden-framed Upland paraglider with cambered sail panels.
         branch(batch, p(-0.62, 1.58, 0.0), p(0.62, 1.58, 0.0), 0.024, leather, semantic)
         branch(batch, p(0.0, 2.38, -0.52), p(0.0, 2.40, 0.92), 0.030, leather, semantic)
         for sign in (-1, 1):
@@ -327,7 +338,7 @@ def traveler(batch, feet, yaw, height=1.75, color=(0.22, 0.51, 0.62),
             batch.quad(p(0, 2.40, -0.48), p(sign * 0.95, 2.24, -0.36),
                        p(sign * 0.82, 2.28, 0.98), p(0, 2.40, 0.88), (0.86, 0.79, 0.58), semantic)
             batch.quad(p(sign * 0.95, 2.24, -0.36), p(sign * 1.78, 1.98, -0.18),
-                       p(sign * 1.36, 2.08, 1.12), p(sign * 0.82, 2.28, 0.98), (0.20, 0.48, 0.56), semantic)
+                       p(sign * 1.36, 2.08, 1.12), p(sign * 0.82, 2.28, 0.98), color, semantic)
             branch(batch, p(0, 2.40, -0.48), p(sign * 1.78, 1.98, -0.18), 0.026, leather, semantic)
             branch(batch, p(0, 2.40, 0.20), p(sign * 1.52, 2.04, 0.46), 0.018, leather, semantic)
             branch(batch, p(sign * 0.60, 1.58, 0.0), p(sign * 1.05, 2.22, 0.12), 0.018, leather, semantic)
@@ -373,7 +384,10 @@ def entity(batch, e, time):
     height, radius = e.get("height", 1), e.get("radius", 0.4)
     sid = e.get("semantic", B.SEM_MONSTER)
     col = np.asarray(e.get("color", (150, 160, 90))) / 255
-    if sid in (B.SEM_SELF, B.SEM_NPC) or (sid == B.SEM_MONSTER and height > 1.3):
+    if sid == B.SEM_MONSTER and e.get("kind") in ("thorn_runner", "crag_beetle", "spore_crab", "fire_spore_crab", "ice_spore_crab", "electro_spore_crab"):
+        from .creatures import carapace
+        carapace(batch, e, time, False)
+    elif sid in (B.SEM_SELF, B.SEM_NPC) or (sid == B.SEM_MONSTER and height > 1.3):
         traveler(batch, p - (0, height / 2, 0), e.get("yaw", 0), height, col, sid,
                  e.get("phase", 0), e.get("gliding", False), e.get("pose"), e.get("fine", False))
     elif e.get("kind") == "sky_mushroom":

@@ -595,10 +595,19 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
                 w.fill_box((lo[0],y,lo[2]),(hi[0],y+2,hi[2]),B.AIR)
                 self._road_mask[lo[0]:hi[0]+1,lo[2]:hi[2]+1]=True
 
+    def _service_stops(self):
+        yield from super()._service_stops()
+        lines = [(self.vertical_xy, (8, 28, 48, 72, 96, 112))]
+        if self.task == 'a' or self.shared_world:
+            lines.append((self.point(460, 520), (54, 78, 102, 112)))
+        for (x, z), floors in lines:
+            for lower, upper in zip(floors, floors[1:]):
+                yield (x+.5, lower+.01, z+.5), (x+.5, upper+.01, z+.5)
+
     def _author_vertical_connections(self,w):
         x,z=self.vertical_xy
         w.fill_box((x-2,8,z-3),(x+4,110,z+3),B.AIR)
-        # Three genuine Ascend steps. Offset holes provide safe reverse travel.
+        # Fixed service stops. Offset holes provide safe reverse travel.
         for floor,left,right,hole in ((27,-13,4,-11),(71,-13,4,-11),(95,-9,4,-7),(111,-5,10,-3)):
             w.fill_box((x+left,floor,z-4),(x+right,floor,z+4),B.BRICK)
             w.fill_box((x+hole,floor,z-1),(x+hole+2,floor,z+1),B.AIR)
@@ -606,7 +615,7 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
         # Restore the intended holes after road construction.
         for floor,hole in ((27,-11),(71,-11),(95,-7),(111,-3)):
             w.fill_box((x+hole,floor,z-1),(x+hole+2,floor,z+1),B.AIR)
-        # Deep ascent needs an intermediate ceiling within the native 32 m reach.
+        # Reinforce the lower transfer deck.
         w.fill_box((x-2,27,z-3),(x+4,27,z+3),B.BRICK)
         dx,dz=self.descent_xy
         w.fill_box((dx-3,8,dz-3),(dx+3,57,dz+3),B.AIR)
@@ -1325,7 +1334,7 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
         if self.organic_world:
             from ..world.settlements import lights as settlement_lights
             lights+=settlement_lights(self.architecture)
-            # Warm Lightroot sanctuary pools beside Depths sites and Surface-aligned Lightroots.
+            # Warm Lampwood sanctuary pools beside Depths sites and Surface-aligned Lampwoods.
             seen=set()
             for _,layer,sx_p,sz_p,elev in self.world_sites():
                 if layer==0 and (sx_p,sz_p) not in seen:
@@ -1333,7 +1342,7 @@ class SkylandsCampaignEnv(SkylandsReferenceEnv):
                     lx=int(np.clip(sx_p+14,8,self.world.size_x-9))
                     lz=int(np.clip(sz_p-14,8,self.world.size_z-9))
                     lights.append(dict(pos=[lx+.5,float(elev)+6.5,lz+.5],color=[.98,.74,.38],power=2600.,radius=2.2))
-            for lx,lz in self.world.meta.get('depths_lightroots',()):
+            for lx,lz in self.world.meta.get('depths_lampwoods',()):
                 lights.append(dict(pos=[float(lx)+.5,float(self.levels[0])+6.8,float(lz)+.5],color=[.98,.74,.38],power=2800.,radius=2.4))
         if self.satchel['lamp']:
             lights.append(dict(pos=(self.agent.pos+(0,2.1,0)).tolist(),color=[1.,.74,.42],power=340.,radius=.95))

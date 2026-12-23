@@ -334,58 +334,19 @@ def add_character(batch: MeshBatch, st: CharacterState, obj_id: int = 2, spec=No
         batch.box(feet + up * 2.1, (0.06, 0.9, 0.06), pal["trim"], st.yaw, obj_id)
     elif not swimming:
         batch.current_material = 5
-        # A short cape so the silhouette reads from behind.
-        c, s = np.cos(st.yaw), np.sin(st.yaw)
-        right = np.array([c, 0.0, s], dtype=np.float32)
-        back = np.array([-s, 0.0, c], dtype=np.float32)
-        top = feet + np.array([0.0, 1.5, 0.0], dtype=np.float32)
-        flap = 0.12 * np.sin(st.anim_phase * 6.28)
-        if getattr(batch, "presentation_detail", False):
-            # Presentation: Genshin Traveler-inspired shoulder mantle with twin
-            # fluttering scarf tails, gold trim, and a glowing elemental Vision gem.
-            from . import figure
-            up = np.array([0.0, 1.0, 0.0], dtype=np.float32)
-            gold = (0.92, 0.76, 0.42)
-            # Fitted mantle hugging the upper shoulders.
-            tm = np.linspace(0, 1, 4)[:, None, None]
-            um = np.linspace(-1, 1, 9)[None, :, None]
-            mantle = (top - up * 0.06 + right * (um * (0.15 + 0.08 * tm))
-                      + back * (0.065 + 0.065 * tm + 0.025 * (1 - um * um)) - up * (0.24 * tm))
-            n_m = (back + up * 0.35) / np.linalg.norm(back + up * 0.35)
-            figure._grid(batch, mantle, np.broadcast_to(n_m, mantle.shape), pal["cape"], obj_id, closed=False)
-            for a, b in zip(mantle[-1][:-1], mantle[-1][1:]):
-                batch.tube(a, b, 0.008, gold, obj_id, sides=4)
-            # Twin tapered scarf tails fluttering independently with the gait.
-            for side in (-1.0, 1.0):
-                t = np.linspace(0, 1, 7)[:, None, None]
-                u = np.linspace(-1, 1, 5)[None, :, None]
-                wave = 0.06 * np.sin(st.anim_phase * 6.28 + side * 0.9 - t * 2.2) * t
-                half_w = 0.056 * (1.0 - 0.52 * t)
-                center = (top - up * 0.16 + right * (side * (0.070 + 0.060 * t) + wave * 0.4)
-                          + back * (0.105 + 0.20 * t + (flap + wave) * t) - up * (0.72 * t))
-                pts = center + right * (u * half_w)
-                n_s = (back + up * 0.2) / np.linalg.norm(back + up * 0.2)
-                figure._grid(batch, pts, np.broadcast_to(n_s, pts.shape), pal["cape"], obj_id, closed=False)
-                for k in (0, -1):
-                    for a, b in zip(pts[:-1, k], pts[1:, k]):
-                        batch.tube(a, b, 0.006, gold, obj_id, sides=4)
-            # Glowing elemental Vision gem mounted at the back collar clasp.
-            vis_col = gold
-            if spec is not None:
-                from ..elements import ELEMENT_COLORS
-                vis_col = ELEMENT_COLORS.get(spec.element, gold)
-            batch.current_material = 4
-            clasp = top - up * 0.14 + back * 0.125
-            batch.ellipsoid(clasp, (0.055, 0.062, 0.028), gold, st.yaw, obj_id, sides=8, rings=4)
-            batch.ellipsoid(clasp + back * 0.015, (0.036, 0.042, 0.022), vis_col, st.yaw, obj_id, sides=8, rings=4)
-            batch.emissive[-1][:] = 1.8
-            batch.current_material = 0
-            return
-        for side in (-1, 1):
-            a = top + right * (side * 0.24) + back * 0.12
-            b = top + right * (side * 0.03) + back * 0.18
-            c0 = top + right * (side * 0.07) + back * (0.30 + flap) - (0, 0.88, 0)
-            d = top + right * (side * 0.36) + back * (0.38 + flap) - (0, 0.77, 0)
-            batch.quad(a, b, c0, d, pal["cape"], obj_id)
-            batch.tube(d, c0, 0.012, (0.88, 0.74, 0.45), obj_id, sides=4)
+        # A waterproof chart case, rolled tide chart and a brass sighting tube.
+        right = np.array((np.cos(st.yaw), 0., np.sin(st.yaw)))
+        back = np.array((-np.sin(st.yaw), 0., np.cos(st.yaw)))
+        case = feet + (0., 1.18, 0.) + back*.225
+        navy, paper, brass = (.09,.21,.28), (.98,.89,.65), (.84,.49,.19)
+        batch.box(case, (.40,.46,.16), navy, st.yaw, obj_id)
+        batch.box(case + (0,.125,0) + back*.09, (.41,.10,.025), pal["tunic"], st.yaw, obj_id)
+        batch.tube(case - right*.29 + (0,.25,0), case + right*.29 + (0,.25,0),
+                   .074, paper, obj_id, sides=10)
+        for side in (-1,1):
+            offset = case + right*(side*.15)
+            batch.box(offset + back*.102, (.038,.42,.018), brass, st.yaw, obj_id)
+        base = case - right*.25 - (0,.21,0)
+        batch.tube(base, base+(0,.52,0), .057, brass, obj_id, sides=10)
+        batch.tube(base+(0,.5,0), base+(0,.59,0), .064, navy, obj_id, sides=10)
     batch.current_material = 0

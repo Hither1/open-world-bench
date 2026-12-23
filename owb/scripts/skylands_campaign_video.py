@@ -14,7 +14,7 @@ COMMAND_NAMES=SkylandsCampaignEnv.commands
 KEYS={'part_picked','part_mounted','cargo_loaded','cargo_delivered','gallery_serviced','ascended',
  'core_extracted','raft_staged','dock_lit','freight_loaded','hoist_started','lift_arrived','core_installed',
  'reserves_cached','cache_retrieved','outpost_opened','station_engaged','service_part_recovered',
- 'reversal_started','reversal_cancelled','platform_landing_reached','maintenance_bridge_closed',
+ 'car_dispatched','brake_applied','platform_landing_reached','maintenance_bridge_closed',
  'lock_coupling_installed','cargo_berth_opened','milestone_complete','clue_exposed'}
 
 def sampling(rows):

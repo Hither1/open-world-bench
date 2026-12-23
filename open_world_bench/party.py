@@ -65,14 +65,14 @@ class CharacterSpec:
 # ---------------------------------------------------------------- the roster
 ROSTER: dict[str, CharacterSpec] = {
     "kestrel": CharacterSpec(
-        id="kestrel", name="Kestrel", title="the Torchbearer", element=Element.EMBER,
+        id="kestrel", name="Kestrel", title="the Signals Officer", element=Element.EMBER,
         max_hp=110.0, attack=34.0,
         skill=Skill("Cinder Lash", SkillKind.STRIKE, Element.EMBER, cooldown=6.0,
                     damage=46.0, radius=4.0, description="A sweeping arc of flame in front of you."),
         burst=Skill("Pyre Bloom", SkillKind.FIELD, Element.EMBER, cooldown=14.0,
                     damage=105.0, radius=8.0, charge=1.6, energy_cost=MAX_ENERGY,
                     description="Erupts ember in a wide ring."),
-        tunic=(0.86, 0.33, 0.24), hair=(0.98, 0.76, 0.40)),
+        tunic=(0.79, 0.26, 0.19), hair=(0.19, 0.13, 0.11)),
     "maren": CharacterSpec(
         id="maren", name="Maren", title="of the Still Water", element=Element.TIDE,
         max_hp=125.0, attack=28.0,

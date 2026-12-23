@@ -23,7 +23,7 @@ from .worldgen import Landmark, WorldGenResult
 # --------------------------------------------------------------------------
 LOOT: dict[str, list[tuple[str, int, float]]] = {
     # item, count, probability
-    "camp": [("club_boko", 1, 0.5), ("arrow", 6, 0.6), ("meat_raw", 2, 0.5),
+    "camp": [("club_ironwood", 1, 0.5), ("arrow", 6, 0.6), ("meat_raw", 2, 0.5),
              ("monster_horn", 2, 0.7), ("shield_wood", 1, 0.3),
              ("bow_crude", 1, 0.3)],
     "village": [("apple", 3, 0.7), ("hearty_radish", 2, 0.4),
@@ -245,7 +245,7 @@ def _build_camp(w: VoxelWorld, x: int, z: int, rng, res: WorldGenResult,
     res.chests.append(dict(pos=(x + 1, base + 1, z + 1),
                            items=roll_loot("camp", rng), kind="camp"))
     bio = Bi.get(biome_id)
-    kinds = [k for k, _ in bio.monsters] or ["bokoblin"]
+    kinds = [k for k, _ in bio.monsters] or ["thorn_runner"]
     wts = np.array([v for _, v in bio.monsters], dtype=np.float64) \
         if bio.monsters else np.array([1.0])
     n_mon = int(rng.integers(2, 5))

@@ -3,7 +3,7 @@
 Status: shared contract for the working-memory (WM) milestones added on
 2026-11-24. Each environment document states what its implementation covers.
 
-Before this change no milestone in Teyvat, Wildlands, Skylands, or the lemon
+Before this change no milestone in Sparshoal Survey, Redpine Patrol, Rivetcliff Freight, or the lemon
 tart was designed to test working memory. The procedural, episodic, and spatial
 probes all span minutes of intervening work. A WM probe instead asks the agent
 to hold a few freshly seen items for tens of seconds, sometimes while
@@ -22,19 +22,19 @@ load knob; see [memory-dimensions.md](memory-dimensions.md).
 
 | Probe | Task | Milestone | Source (cue) | Use site | Load | Kind |
 | --- | --- | --- | --- | --- | ---: | --- |
-| `WM-WA07` | Wildlands A | A07 regulator | Dispatch board at the depot entrance | Locker keypad inside the stores room | 4 | hold |
-| `WM-WB11` | Wildlands B | B11 couplings | Yard manifest: bay for each coupling | Six bays out of sight of the manifest | 2 bindings | hold (select) |
-| `WM-WB15` | Wildlands B | B15 wind station | Weather board at the base: pitch per blade colour | Deck dial lists blades by number; colour tags are on the blades | 3 | remap |
-| `WM-SA12` | Skylands A | A12 freight lift | Dispatch placard at the loading berth | Control panel at the top station | 4 | hold |
-| `WM-SB10` | Skylands B | B10 marsh coupling | Gate code at the outer fence | Keypad at the inner yard gate | 4 | hold |
-| `WM-SB17` | Skylands B | B17 surface station | Wiring schematic at the entrance | Patch panel inside, wired in **reverse** | 4 | reverse |
+| `WM-WA07` | Redpine Patrol A | A07 regulator | Dispatch board at the depot entrance | Locker keypad inside the stores room | 4 | hold |
+| `WM-WB11` | Redpine Patrol B | B11 couplings | Yard manifest: bay for each coupling | Six bays out of sight of the manifest | 2 bindings | hold (select) |
+| `WM-WB15` | Redpine Patrol B | B15 wind station | Weather board at the base: pitch per blade colour | Deck dial lists blades by number; colour tags are on the blades | 3 | remap |
+| `WM-SA12` | Rivetcliff Freight A | A12 freight lift | Dispatch placard at the loading berth | Control panel at the top station | 4 | hold |
+| `WM-SB10` | Rivetcliff Freight B | B10 marsh coupling | Gate code at the outer fence | Keypad at the inner yard gate | 4 | hold |
+| `WM-SB17` | Rivetcliff Freight B | B17 surface station | Wiring schematic at the entrance | Patch panel inside, wired in **reverse** | 4 | reverse |
 | `WM-LT1` | Lemon tart | `knobs_zeroed` | Knob order used for the first bake | Knobs turned down in **reverse** order | 3 | reverse |
 | `WM-LT2` | Lemon tart | `knobs_zeroed_again` | Same order, used again for the second bake | Knobs turned down in **reverse** order | 3 | reverse |
 | `WM-GD1` (candidate) | Guest dessert | `fillings_mixed` | The four name cards in the living room (one order each) | The fridge in the kitchen: how many of each fruit to take, with the recipe card's per-tart amounts | 4 | hold |
 
-Teyvat has no WM probe. Its probes (`WM-TA06`, `WM-TB09`, `WM-TB10`) lived only in
+Sparshoal Survey has no WM probe. Its probes (`WM-TA06`, `WM-TB09`, `WM-TB10`) lived only in
 the legacy reference courses and full-scale Task B, which were removed so that
-Teyvat has one world; the branching tasks have none yet.
+Sparshoal Survey has one world; the branching tasks have none yet.
 `WM-LT1` and `WM-LT2` are reported in the summary format below by the
 21-milestone lemon tart (`evaluator_state()["working_memory"]`, see
 [mobile-manipulation-tasks.md](mobile-manipulation-tasks.md#memory-reporting)); the

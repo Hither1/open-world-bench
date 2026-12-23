@@ -136,7 +136,16 @@ def test_suite_discovery_requires_no_world_build(tmp_path, monkeypatch, capsys):
     output = tmp_path / "uncreated"
     main(["evaluate", "--suite", "core-v1", "--dry-run", "--output", str(output)])
     result = json.loads(capsys.readouterr().out)
-    assert result["suite"]["status"] == "candidate" and len(result["jobs"]) == 27  # 9 tasks x 3 seeds
+    assert result["suite"]["status"] == "candidate"
+    public_ids = {
+        "sparshoal/gale-v1", "sparshoal/meridian-v1",
+        "redpine/task-a-v1", "redpine/task-b-v1",
+        "rivetcliff/task-a-v1", "rivetcliff/task-b-v1",
+        "mobile_manipulation/lemon-tart-v1", "mobile_manipulation/guest-dessert-v1",
+    }
+    expected = {(task, seed) for task in public_ids for seed in (7, 19, 23)}
+    assert len(result["jobs"]) == len(expected)
+    assert {(get_task(j["task_id"]).public_id, j["seed"]) for j in result["jobs"]} == expected
     assert not output.exists()
 
 

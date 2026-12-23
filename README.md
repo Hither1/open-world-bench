@@ -20,7 +20,7 @@ python -m venv .venv
 source .venv/bin/activate
 python -m pip install -e .
 owb list
-owb run --task skylands/bridge-v1 --policy demo --max-steps 45 --output runs/first-run
+owb run --task rivetcliff/bridge-v1 --policy demo --max-steps 45 --output runs/first-run
 owb report runs/first-run
 ```
 
@@ -37,7 +37,7 @@ owb evaluate --suite smoke-v1 --output runs/smoke
 [Installation, custom agents, suites, and replay](docs/release.md) ·
 [Example agent](examples/random_agent.py) ·
 [Shared API](docs/framework.md) · [Demo gallery](docs/demos.md) ·
-[Teyvat combat](docs/teyvat-combat.md)
+[Sparshoal crew and combat](docs/teyvat-combat.md)
 
 `core-v1` is a versioned **candidate** evaluation protocol; full multi-seed
 validation is still required before a scored release. `owb list` distinguishes
@@ -46,57 +46,31 @@ external setup and are not yet registered with the common CLI.
 
 ## Environments
 
-OWB spans voxel crafting, large-scale 3D exploration, physics-driven traversal,
-and robot manipulation. Teyvat, Wildlands, and Skylands are original research
-simulators inspired by the games below. Minecraft runs the real game through
-MineStudio; mobile manipulation uses a RoboCasa kitchen and PandaOmron robot.
+Three OWB simulators share the agent interface. Each has a different field assignment.
+The landscape covers below are archived Cycles images from earlier builds.
+[Current designs and compatibility](docs/world-identities.md) lists the API keys and the changes to each task.
 
-| Teyvat | Minecraft | Mobile manipulation |
+| [Sparshoal Survey](docs/teyvat-long-horizon-tasks.md) | [Redpine Patrol](docs/wildlands.md) | [Rivetcliff Freight](docs/skylands.md) |
 | --- | --- | --- |
-| [![Teyvat island landscape](assets/covers/teyvat-cover.png)](docs/teyvat-long-horizon-tasks.md) | [![Minecraft forest and survival inventory](assets/covers/minecraft-cover.png)](docs/minecraft-long-horizon-tasks.md) | [![PandaOmron robot working in a kitchen](assets/covers/mobile-manipulation-cover.png)](docs/mobile-manipulation-tasks.md) |
-| **Explore. Solve. Remember.** Explore an island world of quests, elemental puzzles, and combat. Remember clues, landmarks, and earlier discoveries to unlock new paths and complete distant objectives. | **Gather. Craft. Remember.** Gather resources, craft tools, and progress from basic survival to deep mining and exploration. Remember recipes, routes, and useful procedures across long journeys. | **Navigate. Manipulate. Remember.** Navigate a kitchen, handle ingredients and tools, and carry out cooking tasks. Remember object locations, recipe instructions, and appliance controls through cleanup. |
+| ![Archived island coast](assets/covers/teyvat-cover.png) | ![Archived mountain pass](assets/covers/wildlands-cover.png) | ![Archived aerial crossing](assets/covers/skylands-cover.png) |
+| A gale is closing in on the fleet. Read the tide gauges at the inlet and jetty, tune two wind stations and combine their readings at the forecast desk. Carry the warning back to the coast radio. | A landslide has cut the road to Reedbank. Ride to the mountain intake, learn how to run its machinery and reopen the evacuation route before the valley floods. | The freight network has failed. Rig a barge, send a cable car across a broken span and get the right cargo to a refuge three levels away. |
 
-| Wildlands | Skylands |
+The three archived covers use seed 7 and Blender Cycles with OptiX at native
+1920 × 1080 and 128 samples. See the [cover records](assets/covers/README.md).
+
+| World | Example | Focus |
+| --- | --- | --- |
+| Sparshoal Survey | `owb.make_env("sparshoal", task="gale")` | Retain readings across two branches. The second assignment, `meridian`, requires navigation charts and relay settings. |
+| Redpine Patrol | `owb.make_env("redpine", task="task-a")` | Learn repair procedures and adapt them to changed terrain and flood controls. |
+| Rivetcliff Freight | `owb.make_env("rivetcliff", task="task-b")` | Manage cargo, transfer points, equipment and route changes. |
+
+Redpine Patrol and Rivetcliff Freight share a [mainland](docs/mainland.md).
+[Earlier videos and trace records](videos/README.md) document the versions that produced them.
+
+| [Minecraft](docs/minecraft-long-horizon-tasks.md) | [Mobile manipulation](docs/mobile-manipulation-tasks.md) |
 | --- | --- |
-| [![Wildlands: forested cliffs, mountain landmarks, and turquoise water](assets/covers/wildlands-cover.png)](docs/wildlands.md) | [![Skylands: golden trees, floating islands, and a ruined arch across a construction gap](assets/covers/skylands-cover.png)](docs/skylands.md) |
-| **Explore. Survive. Remember.** Explore a changing wilderness, manage supplies, and overcome environmental challenges. Remember landmarks, resources, and past discoveries to plan your next move. | **Build. Traverse. Remember.** Traverse floating islands, surface landscapes, and underground depths. Build crossings, transport cargo, and reuse earlier discoveries to complete journeys across all three layers. |
-
-Teyvat, Wildlands, and Skylands covers: seed 7, Blender Cycles / OptiX, native
-1920 × 1080, 128 samples. Skylands shows the introductory Aster Reach course.
-Minecraft: native 640 × 360 game capture. Mobile manipulation: a 1152 × 648 crop
-from the MuJoCo recording. Neither native capture is upscaled or rendered in Cycles.
-[Assets, scope, and render settings](assets/covers/README.md).
-
-| Environment | Inspired by | What it stresses |
-| --- | --- | --- |
-| `minecraft` | Minecraft | Open-ended crafting and building: deep tech trees, resource bookkeeping, base/landmark recall over very long horizons. |
-| `teyvat` | Genshin Impact | Large anime-styled 3D island world: multi-stage quests, NPC dialogue, elemental interactions, long-range navigation and landmark memory. |
-| `wildlands` | The Legend of Zelda: Breath of the Wild | Emergent physics and survival: shrine-style puzzles, weather and temperature, durable-vs-consumable resource tracking, exploration under partial maps. |
-| `skylands` | The Legend of Zelda: Tears of the Kingdom | Vertical, three-layer worlds plus construction: combining parts into contraptions, reusing recipes discovered much earlier, sky/surface/depths cross-referencing. |
-| `mobile_robot` | Real indoor/outdoor mobile robots | Grounded embodied navigation: continuous control, noisy sensing, semantic mapping, revisiting places and objects after long delays. The kitchen track has two RoboCasa PandaOmron tasks, the lemon tart and the guest dessert, both in `owb.make_env` and `core-v1` (see [Kitchen tasks](#kitchen-tasks-the-lemon-tart-and-the-new-guest-dessert)). |
-
-[Teyvat branching tasks](docs/teyvat-long-horizon-tasks.md) provide two
-Genshin-inspired final goals: cleanse five shrines and defeat their sealed boss,
-or upgrade desert clearance and revisit ancient archives. Use
-`owb.make_env("teyvat", task="cleansing", variant="full", max_steps=40_000)`;
-tasks are `cleansing` and `desert` (`summit` was removed from the benchmark).
-The suite uses persistent prerequisites and local clues, with no policy waypoint oracle.
-[Native-action validation](docs/teyvat-branching-validation.md) records feasibility
-and independent replay separately from model or memory performance.
-
-[Skylands long-horizon task designs](docs/skylands-long-horizon-tasks.md) outline
-two tasks with 15 and 24 milestones. The
-[full-scale reference tasks](docs/skylands-full-scale-demos.md) now execute
-57.9- and 124.4-minute journeys with independently verified action traces and a
-[chaptered GPU Cycles video player](assets/demos/skylands-campaign/index.html).
-Watch the Task B [preview clip](videos/clips/skylands-b-preview-clip.mp4)
-([first person](videos/clips/skylands-b-preview-clip-first-person.mp4)); the
-full walkthroughs exceed GitHub's file limit and are listed in
-[videos/skylands](videos/skylands/README.md). A separate
-[compact mechanics testbed](docs/skylands-reference-demos.md) supports regression checks.
-
-Wildlands and the Skylands surface are set on [one shared mainland](docs/mainland.md):
-the same coast, central heartland and surrounding regions, each at its own scale.
+| ![Minecraft inventory](assets/covers/minecraft-cover.png) | ![Kitchen](assets/covers/mobile-manipulation-cover.png) |
+| MineStudio runs Minecraft for crafting, exploration and resource management. | A PandaOmron robot uses a RoboCasa kitchen for multi-step cooking and cleanup. |
 
 ### Kitchen tasks: the lemon tart and the new guest dessert
 
@@ -158,9 +132,9 @@ in seconds, bit-identical to the uninterrupted run ([docs/checkpoint-starts.md](
 **Aligned with the other worlds.**
 - Both tasks are registered in `owb/bench/tasks.py` and in `core-v1`.
 - Both model runners (`owb.scripts.lemon_tart_model`, `owb.scripts.guest_dessert_model`) write
-  `milestones.json` and per-milestone efficiency, as the Wildlands runner does.
+  `milestones.json` and per-milestone efficiency, as the Redpine Patrol runner does.
 - Every run gets an independent replay check.
-- First-N pilots use the Wildlands/Skylands protocol (seed 7, 3 milestones, 200 calls, 1 h).
+- First-N pilots use the Redpine Patrol and Rivetcliff Freight protocol (seed 7, 3 milestones, 200 calls, 1 h).
 - Both tasks are in the tier-1 memory tables.
 
 Not yet aligned:
@@ -218,7 +192,7 @@ python -m owb.bench.baselines.memory --method <method> --world <wildlands|skylan
 | `prolong` | [PRO-LONG](https://arxiv.org/abs/2607.20064) | Sandboxed coding-agent harness (`bwrap`) with append-only episode log, frames, workspace files, and batched plans | [`owb/bench/baselines/memory/prolong.py`](owb/bench/baselines/memory/prolong.py), [`owb/bench/baselines/prolong.py`](owb/bench/baselines/prolong.py) | All OWB envs |
 | `vista` | [VISTA](https://arxiv.org/abs/2610.02200) | Containerized visual harness with `play`, `inspect`/`read_pixels`, `history`, and `GUIDE.md`/`WORKING.md` | [`owb/bench/baselines/memory/vista.py`](owb/bench/baselines/memory/vista.py), [`owb/bench/baselines/vista_course.py`](owb/bench/baselines/vista_course.py) | All OWB envs |
 
-*Shared infrastructure:* [`model_policy.py`](owb/bench/baselines/model_policy.py) (memory-free base actor), [`shim.py`](owb/bench/baselines/memory/shim.py) (local OpenAI-compatible shim for method LLM/embedding calls), [`vendor.py`](owb/bench/baselines/memory/vendor.py) (pinned clone loader via `$OWB_BASELINES`), [`teyvat_model.py`](owb/bench/baselines/teyvat_model.py) (Teyvat campaign policy/runner), and [`minecraft.py`](owb/bench/baselines/memory/minecraft.py) (Minecraft chassis adapter).
+*Shared infrastructure:* [`model_policy.py`](owb/bench/baselines/model_policy.py) (memory-free base actor), [`shim.py`](owb/bench/baselines/memory/shim.py) (local OpenAI-compatible shim for method LLM/embedding calls), [`vendor.py`](owb/bench/baselines/memory/vendor.py) (pinned clone loader via `$OWB_BASELINES`), [`teyvat_model.py`](owb/bench/baselines/teyvat_model.py) (Sparshoal Survey campaign policy/runner), and [`minecraft.py`](owb/bench/baselines/memory/minecraft.py) (Minecraft chassis adapter).
 
 ## Evaluation results
 
@@ -226,7 +200,7 @@ Planned task success rates (%) for each model and environment. **—** means res
 are pending; no benchmark success rates are reported yet. See the pilot below for
 early milestone counts.
 
-| Model | Minecraft | Teyvat | Wildlands | Skylands | Mobile robot |
+| Model | Minecraft | Sparshoal Survey | Redpine Patrol | Rivetcliff Freight | Mobile robot |
 | --- | --- | --- | --- | --- | --- |
 | Opus5.5 | — | — | — | — | — |
 | GPT-6-Astra | — | — | — | — | — |
@@ -236,7 +210,9 @@ Published results will include the task suite/version, seeds, episode counts, an
 action/model-call budgets used for comparison. Environments without a defined
 task-success criterion will remain unscored.
 
-### Pilot: memory baselines
+### Archived pilot on earlier builds
+
+These results predate the [current worlds](docs/world-identities.md).
 
 A first, single-seed pilot (2026-12-01) runs each published method as released.
 Each method keeps its own agent loop, its released code, and its own embeddings
@@ -256,7 +232,7 @@ replay-verified.
 
 Milestones reached per task (bold: best in column; *running*: not yet finished):
 
-| Method | Wildlands Task A | Skylands Task A | Teyvat Frostfall Spire |
+| Method | Redpine Patrol Task A | Rivetcliff Freight Task A | Archived Frostfall Spire |
 | --- | ---: | ---: | ---: |
 | No memory | **3/12** | *running* | *running* |
 | [Dynamic Cheatsheet](https://arxiv.org/abs/2504.07952) | **3/12** | *running* | *running* |
@@ -267,7 +243,7 @@ Milestones reached per task (bold: best in column; *running*: not yet finished):
 | [PRO-LONG](https://github.com/alexisfox7/PRO-LONG) | | | |
 | [VISTA](https://arxiv.org/abs/2610.02200) | | | |
 
-Wildlands Task A run details:
+Redpine Patrol Task A run details:
 
 | Method | Decisions | Primitive actions | Wall (s) | Agent input tokens | Memory LLM calls | Deaths | Stop |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
@@ -288,13 +264,13 @@ These numbers are preliminary and do not rank the methods yet:
 
 Runs: `/n/netscratch/sham_lab/Lab/chloe00/mdb-runs/native-wildlands-a-20261201-65196248/`,
 from OWB `05a9107` and database-memory `70e0010`, plus the uncommitted `mdb/native`
-code archived in the run folder (Wildlands Task A). Skylands Task A and Teyvat
+code archived in the run folder (Redpine Patrol Task A). Rivetcliff Freight Task A and Sparshoal Survey
 Frostfall Spire runs are in progress.
 MIRIX and the VISTA harness are wired in and pending.
 
 ## Demos
 
-See the [demo gallery](docs/demos.md) for videos, Cycles screenshots, render
+See the [archived demo gallery](docs/demos.md) for videos, Cycles screenshots, render
 settings, and reproduction commands. These demonstrations are separate from
 benchmark scores.
 
@@ -318,14 +294,14 @@ and detours that are only solvable with the right recollection), not on reward a
 Memory is evaluated in [two tiers](docs/memory-dimensions.md). Tier 1 is the
 integrated long tasks. Tier 2 is short, generated probe families, one per
 dimension (working, episodic, spatial, semantic, procedural), each with
-difficulty knobs and a matched control (Wildlands so far, suite `memory-v1`).
+difficulty knobs and a matched control (Redpine Patrol so far, suite `memory-v1`).
 
 ## Status
 
-Early and under active construction. Wildlands (`owb/`) now connects voxel terrain,
+Early and under active construction. Redpine Patrol (`owb/`) now connects voxel terrain,
 rendering, traversal, weather, gathering, cooking, and survival in a runnable
-Gymnasium environment. The anime-styled world lives in `open_world_bench/`.
-Skylands adds a runnable layered construction course on the Wildlands simulator.
+Gymnasium environment. Sparshoal Survey lives in `open_world_bench/`.
+Rivetcliff Freight adds a runnable layered construction course on the Redpine Patrol simulator.
 The kitchen track has two RoboCasa tasks (lemon tart, guest dessert) with a middle
 action interface as the default and verified reference traces for every interface
 ([status](docs/status-2026-12-12.md)).
@@ -342,7 +318,7 @@ Set `OPENAI_API_KEY` in your environment, then run:
 
 ```bash
 pip install -e ".[agent,video]"
-python -B -m owb.scripts.benchmark --env skylands teyvat wildlands \
+python -B -m owb.scripts.benchmark --env rivetcliff sparshoal redpine \
   --seed 7 --steps 12 --size 320 240 --policy openai --model gpt-6-astra \
   --max-model-calls 12 --video gif --output runs/astra-trial
 ```
@@ -362,18 +338,18 @@ the simulator.
 
 ### Shared and native interfaces
 
-Every runnable task uses one agent interface (schema version 4), with
-mixed-environment batching and recording: `owb.make_env("teyvat", task="desert")`,
-`owb.make_env("wildlands", task="task-a")`, `owb.make_env("skylands", task="task-b")`,
-or a task id such as `owb.make_env("wildlands/task-a-v1")`. The Wildlands and
-Skylands authored tasks add an object `target` control that Teyvat does not
+Every runnable task uses one agent interface (schema version 6), with
+mixed-environment batching and recording: `owb.make_env("sparshoal", task="meridian")`,
+`owb.make_env("redpine", task="task-a")`, `owb.make_env("rivetcliff", task="task-b")`,
+or a task id such as `owb.make_env("redpine/task-a-v1")`. The Redpine Patrol and
+Rivetcliff Freight authored tasks add an object `target` control that Sparshoal Survey does not
 have; `control_mask` reports it. See the [shared framework guide](docs/framework.md).
 In every environment the agent can click a small map logo on screen to open a
 [fog-of-war map of the whole world](docs/framework.md#world-map); regions it has
 not explored stay in shadow.
 
 ```bash
-python -B -m owb.scripts.benchmark --env skylands --seed 7 --steps 45 \
+python -B -m owb.scripts.benchmark --env rivetcliff --seed 7 --steps 45 \
   --size 384 216 --policy demo --video gif --output /tmp/owb-skylands-demo
 ```
 
@@ -382,7 +358,7 @@ Record both with the same policy and recorder, using the presentation preset:
 ```bash
 pip install -e ".[video]"
 PYTHONDONTWRITEBYTECODE=1 python -m owb.scripts.benchmark \
-  --env teyvat wildlands --seed 7 --steps 40 --size 384 216 \
+  --env sparshoal redpine --seed 7 --steps 40 --size 384 216 \
   --policy demo --quality presentation --video gif \
   --output /tmp/owb-readme-demo
 ```
@@ -391,7 +367,7 @@ Each environment gets its own GIF, configuration, event log, and episode summary
 Choose a new output directory for another run; existing recordings are preserved.
 Use `--quality fast` for lower-cost rendering.
 
-The native Wildlands demo is also available:
+The native Redpine Patrol demo is also available:
 
 ```bash
 python -m owb.scripts.wildlands --seed 7 --steps 100 --output /tmp/wildlands.ppm
@@ -399,14 +375,15 @@ python -m owb.scripts.wildlands --interactive --steps 3000
 ```
 
 For agents, import `owb` and use `gymnasium.make("OpenWorldBench/Wildlands-Small-v0")`.
-See [the Wildlands guide](docs/wildlands.md) for actions, observations, configuration,
+See [the Redpine Patrol guide](docs/wildlands.md) for actions, observations, configuration,
 terminal controls, and current limitations. Rendering runs on the CPU without a display.
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Environments are original implementations; the games
-listed above are referenced only to describe the setting each environment evokes, and
-are trademarks of their respective owners.
+See the [MIT license](LICENSE) for OWB code. Open-World Bench is an independent
+research project without affiliation with or endorsement by HoYoverse or
+Nintendo. The MIT license grants no rights to third-party game
+content or trademarks.
 
 ## Citation
 

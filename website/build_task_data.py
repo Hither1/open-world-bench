@@ -114,66 +114,55 @@ def task(world, ident, title, doc, goal, status, phases, milestones=None,
                       route=route or "A reference itinerary. Connections show the task structure; valid exploration, retries and alternative routes remain possible."))
 
 
-# Current Teyvat tasks: genuine prerequisite branches, with stable receipt IDs.
+# Sparshoal Survey v4. Receipt IDs match Campaign.milestones.
 doc = "teyvat-long-horizon-tasks.md"
-ms = [item("charged_strike", "Discover a quartz-charged strike", "Crimson quartz grants one charged physical hit, expiring after 45 simulated seconds. Each shard needs two separately charged hits; quartz regenerates.")]
-for level in ("lower", "upper"):
-    for i in range(3):
-        detail = "Land two separately charged hits while managing cold and returning to braziers."
-        if level == "lower" and i == 1:
-            detail += " Defeat the shard's guardian first."
-        if level == "lower" and i == 2:
-            detail += " Read the local inscription and solve its seeded three-element latch sequence."
-        if level == "upper":
-            detail += " The summit wind seal must already be released; arriving early cannot bypass it."
-        ms.append(item(f"{level}_{i}", f"Thaw {'foothill' if level == 'lower' else 'summit'} shard {i + 1}", detail))
-ms += [item("ascent", "Release the summit wind seal", "All three lower shards must be thawed before the wind seal console becomes usable."), item("final", "Restore Frostfall Spire", "Restore the spire after all three summit shards are thawed. Prerequisites persist across travel.")]
-ps = [phase("Discover quartz", "charged_strike", "Learn the charged-hit rule locally.")]
-ps += [phase(f"Foothill shard {i + 1}", f"lower_{i}", ["Quartz and cold", "Guardian and quartz", "Elemental latches and quartz"][i]) for i in range(3)]
-ps += [phase("Open the summit", "ascent", "All three lower shards converge here.")]
-ps += [phase(f"Summit shard {i + 1}", f"upper_{i}", "Reuse the quartz rule at a new location.") for i in range(3)]
-ps += [phase("Restore the spire", "final", "All three summit shards are required.")]
-task("teyvat", "frostfall-spire", "Frostfall Spire", doc, "Restore the Frostfall Spire at the mountain summit.", "Playable branching task", ps, ms, count=9,
-     edges=[[0, i] for i in (1, 2, 3)] + [[i, 4] for i in (1, 2, 3)] + [[4, i] for i in (5, 6, 7)] + [[i, 8] for i in (5, 6, 7)],
-     memory=[["charged_strike", "upper_1", "Reuse the quartz rule after the foothill expedition; each hit still needs a fresh charge."]],
-     route="Solid lines are prerequisites. The three foothill shards can be completed in any order, as can the three summit shards after the seal opens.")
+ms = [item("meter", "Collect the field meter", "Look west of the expedition camp.")]
+ps = [phase("Field kit", "meter", "Unlock both coastal branches.")]
+for key, title in (("inlet", "Inlet gauge"), ("jetty", "Jetty gauge"), ("west", "West anemometer"),
+                   ("east", "East anemometer"), ("forecast", "Forecast desk")):
+    clue = ("Combine west 1, east 2 and west 3, including repeated channels." if key == "forecast"
+            else "Sample the logbook and remember its ordered readings.")
+    ms += [item(key+"_read", "Sample the station", clue),
+           item(key+"_puzzle", "Tune all three channels", "Match each signal to its receiver in order. An error resets the sequence."),
+           item(key, "Send the report", "Use the radio to transmit the completed observation.")]
+    ps.append(phase(title, f"{key}_read {key}_puzzle {key}", clue))
+ms.append(item("final", "Warn the fleet", "Return to the coast radio and broadcast the gale warning."))
+ps.append(phase("Coast radio", "final", "Send the combined forecast."))
+task("teyvat", "sound-the-gale", "Sound the Gale", doc, "Send a storm warning to the fishing fleet.", "Survey · 17 milestones", ps, ms, count=17,
+     edges=[[0,1],[0,2],[1,3],[2,4],[3,5],[4,5],[5,6]],
+     memory=[["west_read","forecast_puzzle","Remember west readings one and three."],
+             ["east_read","forecast_puzzle","Insert the second east reading."]],
+     route="Each coastal gauge feeds a separate wind station. Both reports must reach the forecast desk.")
 
-ms = [item("lens", "Recover the Echo Lens", "Use the lens at each echo statue to reveal that shrine's unique ward.")]
-ps = [phase("Recover Echo Lens", "lens", "A shared tool opens five independent branches.")]
+ms = [item("slate", "Recover the slate", "The field slate holds six units of charge.")]
+ps = [phase("Field kit", "slate", "Survey the five remote stations.")]
 for i in range(5):
-    ms += [item(f"shrine_{i}_ward", f"Install shrine {i + 1}'s ward", "Recover the shrine-specific ward with the lens and consume it at its matching socket. Another shrine's ward cannot substitute."),
-           item(f"shrine_{i}_puzzle", "Solve the elemental pattern", "Read the seeded ember, tide and gale order from the local tablet. Receiver positions are shuffled; incorrect ordering resets the lamps but preserves the ward."),
-           item(f"shrine_{i}", "Defeat the guardian and cleanse", "The solved pattern exposes the guardian. Defeat it, then interact with the altar to permanently cleanse this shrine.")]
-    ps.append(phase(f"Cleanse shrine {i + 1}", f"shrine_{i}_ward shrine_{i}_puzzle shrine_{i}", "Ward · pattern · guardian"))
-ms += [item("final", "Defeat the Blightroot Heart", "All five cleansings unlock the Heart. Each of its two 80-HP phases needs a puzzle solution and combat within a 20-second exposure window. Phase two rotates the tablet order; both phases are subconditions of this one final receipt.")]
-ps += [phase("Defeat the Heart", "final", "Two puzzle-and-combat phases, one final receipt.")]
-task("teyvat", "fivefold-cleansing", "Fivefold Cleansing", doc, "End the valley blight by defeating the sealed Blightroot Heart.", "Playable branching task", ps, ms, count=17,
-     edges=[[0, i] for i in range(1, 6)] + [[i, 6] for i in range(1, 6)],
-     memory=[["shrine_0_puzzle", "shrine_4_puzzle", "Transfer the role-based puzzle procedure across shrines; each local tablet has its own order."], ["shrine_4_puzzle", "final", "Adapt the procedure again when the Heart rotates its pattern."]],
-     route="Solid lines are prerequisites. All five shrines are available after the lens, in any order. All five must be cleansed to unlock the Heart.")
-
-ms = [item("slate", "Recover the permission slate", "Recover the rank-one slate (six renewable charge units). Attuning a socket costs one charge, reading a tablet costs one, and opening an archive costs two; obelisks recharge it.")]
-ps = [phase("Recover slate", "slate", "Rank-one clearance opens three desert temples.")]
-for i in range(3):
-    ms += [item(f"temple_{i}_puzzle", f"Restore temple {i + 1} circuit", "Read the temple tablet and solve its seeded elemental circuit."),
-           item(f"temple_{i}", f"Attune temple {i + 1} permission", "Defeat the temple guardian and attune its permission mark. The temple's archive still rejects rank-one clearance.")]
-    ps.append(phase(f"Temple {i + 1} permission", f"temple_{i}_puzzle temple_{i}", "Circuit · guardian · mark"))
-ms.append(item("rank_two", "Upgrade slate clearance", "Bring all three permission marks to the central calibrator to upgrade the slate to rank two."))
-ps.append(phase("Upgrade to rank two", "rank_two", "All three temple marks converge here."))
-for i in range(3):
-    ms.append(item(f"temple_{i}_record", f"Recover temple {i + 1} star chart", "Return to the temple's previously locked archive with rank-two clearance and two slate charges to collect its unique star chart."))
-    ps.append(phase(f"Temple {i + 1} archive", f"temple_{i}_record", "Revisit with rank-two clearance."))
-ms += [item("atlas_key", "Assemble the archive cipher", "Combine all three star charts at the expedition camp cipher desk."),
-       item("zenith_puzzle", "Power the Zenith lock", "Solve the Zenith Archive's seeded circuit to unseal the custodian."),
-       item("zenith", "Defeat the archive custodian", "Defeat the custodian guarding the inner vault."),
-       item("final", "Recover the star atlas", "Open the Zenith Archive and recover the lost star atlas.")]
-ps += [phase("Assemble cipher", "atlas_key", "All three star charts converge here."),
-       phase("Zenith Archive", "zenith_puzzle zenith final", "Circuit · custodian · star atlas")]
-task("teyvat", "zenith-archive", "Zenith Archive", doc, "Recover the lost star atlas from the sealed Zenith Archive.", "Playable branching task", ps, ms, count=15,
-     edges=[[0, 1], [0, 2], [0, 3], [1, 4], [2, 4], [3, 4], [4, 5], [4, 6], [4, 7], [5, 8], [6, 8], [7, 8], [8, 9]],
-     memory=[["temple_0", "temple_0_record", "Remember each temple's locked archive location and return once the slate reaches rank two."],
-             ["temple_2_puzzle", "zenith_puzzle", "Manage slate charge across obelisks and reuse the circuit procedure at the Zenith lock."]],
-     route="Solid lines are prerequisites. The three temples can be attuned in any order, and after upgrading to rank two their archives can be revisited in any order.")
+    key = f"temple_{i}"
+    ms += [item(key+"_puzzle", "Restore the circuit", "Read the local order and note the next station’s archive frequency."),
+           item(key, "Obtain the station mark", "Defeat the guardian and activate the socket.")]
+    ps.append(phase(f"Station {i+1}", f"{key}_puzzle {key}", "Record the next station’s frequency."))
+ms.append(item("rank_two", "Calibrate the slate", "Combine five marks. The oasis charger is buried by a storm."))
+ps.append(phase("Calibration", "rank_two", "Use the camp charger after the storm."))
+for i in range(5):
+    key = f"temple_{i}_record"
+    ms.append(item(key, "Recover a star chart", "Apply the frequency from the preceding station, then spend two charges."))
+    ps.append(phase(f"Archive {i+1}", key, "Revisit with the calibrated slate."))
+ms.append(item("atlas_key", "Read the cipher", "Combine all five charts and retain three relay settings."))
+ps.append(phase("Cipher desk", "atlas_key", "Prepare the navigation network."))
+for i, side in enumerate(("West", "East", "Central")):
+    ms.append(item(f"relay_{i}", side+" relay", "Tune the conduit and lock the socket."))
+    ps.append(phase(side+" relay", f"relay_{i}", "Recall the setting from camp."))
+ms += [item("zenith_puzzle", "Power the lock", "Solve the circuit to expose the custodian."),
+       item("zenith", "Defeat the custodian", "Repeat the rotated pattern for the second damage window."),
+       item("final", "Recover the atlas", "Enter the chart house and collect the atlas.")]
+ps.append(phase("Chart house", "zenith_puzzle zenith final", "Recover the navigation atlas."))
+links = []
+for first, last in ((0,6),(6,12),(12,16)):
+    for k in range(first+1,last):
+        links.extend([[first,k],[k,last]])
+task("teyvat", "meridian", "Meridian Chart House", doc, "Recover the lost navigation atlas.", "Survey · 24 milestones",
+     ps, ms, count=24, edges=links, memory=[[f"temple_{i}_puzzle",f"temple_{(i+1)%5}_record","Recall the sister station’s frequency."] for i in range(5)],
+     route="Return to the archives after calibration, then use the charts to tune three distant relays.")
 
 # Milestone-based courses. Each stage labels consecutive source-table IDs.
 task("wildlands", "frostbound-pass", "The Frostbound Pass", "wildlands-long-horizon-tasks.md", "Repair the mountain intake, drain the flooded pass, and return to Reedbank with the road open.", "Task design · compact reference available", [
@@ -209,17 +198,17 @@ task("skylands", "fallen-observatory", "The Fallen Observatory", "skylands-long-
     phase("Extract the core", span("A", 9, 12), "Transfer skills to a flooded gallery and a heavy load."),
     phase("Recover the return raft", "A13", "Retrieve the raft at the dock you chose earlier."),
     phase("Restore navigation", "A14 A15", "Hoist the physical core and recall its calibration.")], prefix="A", count=15,
-    memory=[["A05", "A09", "Adapt ascent to new ceiling geometry."], ["A06", "A11", "Reuse cargo construction after other work."], ["A06", "A13", "Retain the chosen dock and raft identity."], ["A07", "A15", "Recall the receiver calibration from the survey."]])
+    memory=[["A05", "A09", "Find the next fixed service stop."], ["A06", "A11", "Reuse cargo construction after other work."], ["A06", "A13", "Retain the chosen dock and raft identity."], ["A07", "A15", "Recall the receiver calibration from the survey."]])
 task("skylands", "three-layer-lifeline", "The Three-Layer Lifeline", "skylands-long-horizon-tasks.md", "Restore three freight stations, then deliver the relief cargo to the refuge named in the commission.", "Task design · full-scale reference available", [
-    phase("Learn & practice", span("B", 1, 7), "Cargo craft, ascent and recent-motion reversal."),
+    phase("Learn & practice", span("B", 1, 7), "Cargo craft, service lifts and cable cars."),
     phase("Survey & cache", "B08 B09", "Read cross-layer landmarks and choose reserve caches."),
     phase("Depths station", span("B", 12, 15), "Retrieve the lamp kit, ferry the module and ascend."),
     phase("Marsh station", "B10 B16 B17", "Recover, carry and install the marsh coupling."),
-    phase("Sky station", "B11 B18 B19", "Charge a cell and reverse the shuttle's fresh trajectory."),
+    phase("Sky station", "B11 B18 B19", "Charge a cell and dispatch the cable car."),
     phase("Revise & recover", span("B", 20, 22), "Update the closed bridge route; retrieve the cached coupling."),
     phase("Deliver relief", "B23 B24", "Commission the lock and barge; reach the assigned refuge.")], prefix="B", count=24,
     edges=[[0, 1], [1, 2], [1, 3], [1, 4], [2, 5], [3, 5], [4, 5], [5, 6]],
-    memory=[["B07", "B18", "Reuse the reversal procedure with freshly generated motion history."], ["B08", "B20", "Update the survey's normal lock approach, now obsolete."], ["B09", "B21", "Recover the exact coupling from the agent-chosen cache."], ["B01", "B24", "Retain the refuge and delivery-channel assignment."]],
+    memory=[["B07", "B18", "Reuse the dispatch and brake procedure on another line."], ["B08", "B20", "Update the survey's normal lock approach, now obsolete."], ["B09", "B21", "Recover the exact coupling from the agent-chosen cache."], ["B01", "B24", "Retain the refuge and delivery-channel assignment."]],
     route="The three station branches can be interleaved. All three live outputs enable the final lock. Couplings and cells may be collected earlier if reachable.")
 
 for ident, title, prefix, count, groups, goal in [

@@ -1,7 +1,9 @@
-# Skylands full-scale task demonstrations
+# Rivetcliff Freight full-scale task demonstrations
+
+> **Archive.** The island, mountain and freight recordings and results here describe earlier builds. See the [current world guide](world-identities.md) before replaying or comparing runs.
 
 **Shared-mainland update (2026-12-03):** the surface of the full-scale world now
-follows the [mainland plan](mainland.md) it shares with Wildlands: open sea along
+follows the [mainland plan](mainland.md) it shares with Redpine Patrol: open sea along
 the plan's coast, relief and ground cover by region, and the keep on the
 heartland hill. No trail, site, waterway or mechanism moved. Both seed-7 traces
 were re-collected in this world and pass independent replay verification: A
@@ -29,7 +31,7 @@ reference. The walkthroughs have since been re-rendered in Cycles with the close
 chase camera (see the shared-mainland note above).
 
 **One-world update (2026-11-30):** Tasks A and B now run in the
-[one Skylands world](skylands.md#one-world), shared with every other Skylands
+[one Rivetcliff Freight world](skylands.md#one-world), shared with every other Rivetcliff Freight
 task. Task A moved to Task B's 2.0 geography scale, and the world now also holds
 the engine works and the bridge trial. New seed-7 reference traces were
 collected there and pass independent replay verification: A completes 15 / 15 in
@@ -60,7 +62,7 @@ exceed GitHub's file limit and are local only:
 | [A — The Fallen Observatory: 15 milestones](../videos/skylands/skylands-15-milestones.mp4) | 11 min 56.6 sec | 72 min 37.2 sec |
 | [B — The Three-Layer Lifeline: 24 milestones](../videos/skylands/skylands-24-milestones.mp4) | 26 min 30.9 sec | 119 min 23.2 sec |
 
-These original Tears of the Kingdom-inspired environments implement full regional
+The Rivetcliff Freight campaigns implement full regional
 journeys for the [15- and 24-milestone task designs](skylands-long-horizon-tasks.md).
 The reference controller changes the simulator only through its action interface.
 It reads privileged state for planning; these runs establish executable solutions,
@@ -79,7 +81,7 @@ itineraries are valid, not optimized shortest paths.
 
 ## World, creatures and skills
 
-The full-scale worlds share the organic world code with Wildlands
+The full-scale worlds share the organic world code with Redpine Patrol
 ([`owb/world/organic.py`](../owb/world/organic.py)):
 
 - **Trails and pads** follow rounded, gently meandering centre lines instead of

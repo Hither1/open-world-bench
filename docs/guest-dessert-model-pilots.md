@@ -41,8 +41,8 @@ MUJOCO_GL=egl python -u -B -m owb.scripts.guest_dessert_model --interface middle
 
 ## First-N pilots
 
-The first-N protocol of the Wildlands and Skylands model pilots
-([Wildlands](wildlands-model-pilots.md), [Skylands](skylands-model-pilots.md)): seed 7, 200
+The first-N protocol of the Redpine Patrol and Rivetcliff Freight model pilots
+([Redpine Patrol](wildlands-model-pilots.md), [Rivetcliff Freight](skylands-model-pilots.md)): seed 7, 200
 model calls, 6,000 primitive actions, one wall-clock hour, a 90 s timeout, 6,000 memory
 characters, `--stop-after-milestones 3`. The episode ends with `milestone_target_reached`
 after three milestones, and `config.json`'s scope says it was scored on the first three only.

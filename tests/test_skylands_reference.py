@@ -57,16 +57,16 @@ def test_lift_can_descend_past_its_old_deck_but_not_an_obstacle():
         np.testing.assert_array_equal(mv['pos'],before)
 
 
-def test_obstructed_reversal_preserves_history_and_cannot_rewind_inventory():
+def test_obstruction_brakes_the_car_without_changing_inventory():
     with SkylandsReferenceEnv('b') as e:
         e.reset(); mv=e.movers['B06_platform']; p=mv['pos'].copy(); q=p+(1,0,0)
-        mv['history'].clear(); mv['history'].append(q.tolist()); mv['reverse']=True
+        mv['dispatched']=True
         e.satchel['test_item']=1; health=e.agent.health
         e.world.set_block(int(q[0])+1,int(q[1]),int(q[2]),B.BRICK)
         events=e._advance([])
         assert any(x['type']=='motion_blocked' for x in events)
         np.testing.assert_array_equal(mv['pos'],p)
-        assert list(mv['history'])==[q.tolist()] and not mv['reverse']
+        assert mv['rail_distance']==0 and not mv['dispatched']
         assert e.satchel['test_item']==1 and e.agent.health==health
 
 
