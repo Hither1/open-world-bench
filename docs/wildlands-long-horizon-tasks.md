@@ -427,7 +427,7 @@ skill, applicability test, final composition, and bridge update after those
 mechanisms are reliable. Full session and paired-snapshot studies follow complete
 state restoration; uninterrupted rollouts can establish the initial behavior.
 
-## Hardened v5 executable course notes (`owb/env/wildlands_reference.py`)
+## Hardened v6 executable course notes (`owb/env/wildlands_reference.py`)
 
 Both compact reference courses harden all **five memory dimensions** (procedural,
 semantic, episodic, spatial, and working memory) without altering world geometry
@@ -436,85 +436,54 @@ or supplying recipes/symbol tables on plaques:
 - **Global target-ID shuffling:** All numeric target IDs are globally permuted per
   episode after construction so IDs never leak role order, family offsets, or real
   vs. decoy caches.
-- **Procedural memory — 5-role 2×2 conditional mechanisms, Mark II device lineage, and deferred transfer validation:**
-  - Every device family (`balance`, `thermal`, `flow`) binds all five symbols
-    `('sun', 'wave', 'leaf', 'star', 'ring')` with independent per-family permutations:
-    - **Balance (`S1`):** `('brake', 'trim', 'pin', 'release', 'bleed')` with two
-      orthogonal conditions: *housing* (`seized` requires `bleed` before `brake`; `free`
-      forbids `bleed`) and *load regime* (`heavy` > 320 kg requires `trim`; `light` ≤ 320 kg
-      forbids `trim`). Workshops (`A02`, `B02`) are `seized + heavy`; practice gates
-      (`A04`, `B03`) are `free + light`.
-    - **Thermal (`S2`):** `('vent', 'purge', 'damper', 'heat', 'exposed_heat')` with
-      two orthogonal conditions: *soot* (`fouled` requires `purge`; `clear` forbids
-      `purge`) and *moisture* (`damp` or `rain`/`storm` weather override requires
-      `damper` before `heat`). Workshops (`A03`, `B04`) are `damp + fouled`; practice
-      shafts (`A05`, `B05`) are `dry + clear`.
-    - **Flow (`S3`):** `('inlet', 'equalize', 'outlet0', 'outlet1', 'outlet2')` with
-      *line pressure* (`pressurized` sites `B06`, `B16`, `B22` require pre-equalizing
-      with all outlets closed *before* opening target outlets, then equalizing again
-      before opening `inlet`; `ambient` sites `B07`, `B17` forbid pre-equalization).
-  - **Mark II Device Lineage (`A09`, `A10`):** Delayed Task A sites (`A09` balance,
-    `A10` thermal) are stamped **Mark II**. `A06` West posts two procedural delta
-    addenda: on Mark II housings, engage `trim` *before* `brake` and swap a seeded
-    pair of balance symbols; on Mark II shafts, pivot `damper` *before* `purge` and
-    swap a seeded pair of thermal symbols.
-  - **Deferred fault verification:** On delayed transfer sites (`A09`, `A10`, `B13`,
-    `B14`, `B16`, `B17`, `B18`, `B21`, `B22`, `B23`), intermediate controls click
-    neutrally without revealing per-step validity; the full conditional sequence,
-    load/corrosion check, and routing are validated only on final engagement (`release`,
-    `heat`, `inlet`), dealing 15 HP on Mark II sites (10 HP on Mark I deferred sites)
-    and resetting the fixture on any mismatch.
-- **Semantic memory — partial early scales, algebraic 5th-alloy law, equal-sum wet lifts, 2-hop ledgers, and 4-symbol interlocks:**
-  - **5 alloy slabs (`S1`):** `('iron', 'copper', 'lead', 'tin', 'bronze')` mapped to
-    a per-seed permutation of `(90, 140, 190, 240, 290)` kg. In Task A, `A02` spawns
-    only the 3-slab subset `{90, 190, 290}` (`Scale: online`, target `480 kg`) and
-    `A04` spawns `{90, 140, 290}` (`Scale: online`, target `230 kg`); the `240 kg`
-    alloy is never weighable early and must be computed from the foundry alloy law
-    posted on `A06` East (`mat_240 = mat_190 + mat_140 - mat_90 kg`). Delayed sites
-    (`A09`, `B13`, `B21`) run with `Scale: offline`. On wet-spray lifts, `A09`
-    requires a 3-slab **`520 kg`** load admitting exactly two subsets (`{90, 140, 290}`
-    and `{90, 190, 240}`), and `B21` requires a 2-slab `380 kg` load (`{90, 290}` and
-    `{140, 240}`); a seeded metallurgy advisory (`A06` East / `B08`) identifies which
-    alloy corrodes in wet spray, uniquely determining the safe set.
-  - **Two-tower valley survey (`A06`):** Requires inspecting both the East survey
-    plaque at `(136, 60)` (calibration ledger, metallurgy advisory, foundry alloy law)
-    and the West ridge survey plaque at `(24, 96)` (`Dispatch v2`, Mark II addenda,
-    and `A11` retrospective `A04` seal rule).
-  - **2-hop calibration ledger (`A01` + `A06` East → `A11`):** `A01` announces the
-    active water regime (`glacial`, `silty`, `mineral`); `A06` East posts the 3-regime
-    ledger mapping each regime to `(mark, band)`.
-  - **4-symbol cross-family interlocks (`A11`, `B23`):** `A11` requires a 4-symbol
-    sequence (3 seeded Mark I role symbols named at `A01` + the unannounced `A04`
-    completion seal; 625 × 9 = 5,625 combinations; wrong engage clears all settings
-    and deals 10 HP). `B23` requires a 4-symbol Master Interlock (`balance.trim`,
-    `thermal.purge`, `flow.equalize`, plus the emblem of the first regional station
-    brought online).
-- **Episodic memory — 3-step superseding dispatches & unannounced retrospective recall:**
-  - In Task A, five reporting beacons (`North Pass`, `West Ridge`, `East Gate`,
-    `South Weir`, `High Fen`) stand at `A12`. `A01` posts `Dispatch v1`, `A06` West
-    supersedes it with `Dispatch v2`, and opening the real `A08` ranger cache emits
-    `Dispatch v3` (the true target). Signaling any stale beacon clears road
-    verification and logs a stale-signal error.
-  - Task A emits a seeded completion seal on each workshop (`A02`, `A03`, `A04`, `A05`)
-    before `A06` West reveals that `A11` requires the `A04` seal; Task B emits a
-    station emblem on `B15`/`B16`/`B18` before `B19` reveals that `B23` requires the
-    first online station's emblem.
+- **Unannounced high-cardinality station telemetry & retrospective rank queries (Episodic memory):**
+  - Every Task A station plaque (`A01` Reedbank Post, `A02` Timbermill Lift, `A03`
+    Ashvent Gallery, `A04` Millrace Gate, `A05` Highflue Shaft, plus `A06` East
+    Watchtower and West Archive Court) logs natural multi-attribute telemetry
+    (`crest`, `pressure` in bar, `temp` in C, `flow` in L/m) with no write-time
+    hint that these readings will be queried later.
+  - Only upon reaching `A11` does the `intake plaque` reveal two per-seed
+    retrospective rank queries over `A01`–`A05` (e.g., 2nd-highest pressure,
+    lowest temperature), whose matching station crests form slots 3 and 4 of `A11`'s
+    4-symbol interlock (`625 × 9 = 5,625` combinations).
+- **Distributed inductive rules & multi-slab alloy equations (Procedural + Semantic memory):**
+  - **2-slab-minimum early scales (`A02`, `A04`) + distributed alloy relation:**
+    `A02` spawns `{90, 190, 290}` kg (`480 kg` target) and `A04` spawns
+    `{90, 140, 290}` kg (`230 kg` target), with `Scale: load below 2-slab minimum`
+    when only 1 slab rests on the plate — forcing multi-slab linear-system
+    inference. `A04`'s plaque adds `Foundry note (foundry_alloys): mat_190 + mat_140
+    equals mat_240 + mat_90 kg` to derive the never-weighed `240 kg` alloy needed
+    for `A09`'s offline-scale 3-slab `520 kg` wet lift.
+  - **Distributed Mark II incident logs (`A03`, `A05`, `A06` East/West):** Instead
+    of one copy-pasteable recipe plaque, the Mark II procedural deltas and symbol
+    swaps are split across four site logs sharing consistent subjects
+    (`mark2_counterweight` order delta on `A03` + symbol swap on `A06 East`;
+    `mark2_thermal` order delta on `A05` + symbol swap on `A06 West`).
+  - **Strictly neutral deferred fault verification:** Delayed transfer sites
+    (`A09`, `A10`, `B13`, `B14`, `B16`, `B17`, `B18`, `B21`, `B22`, `B23`) validate
+    only on final engagement (`release`, `heat`, `inlet`) with strictly neutral
+    fault feedback (no per-step or rain-override leak) and `-15 HP` on Mark II
+    (`-10 HP` on Mark I deferred). `A10`'s hearth extinguishes after landing on the
+    `A11` deck.
+- **Multi-parameter versioned belief updates & dormant conditional rules:**
+  - Three named beliefs are superseded across Task A: `pass_dispatch` (`v1` at `A01`
+    → `v2` at `A06 West` → `v3` at `A08` real cache across 5 reporting beacons),
+    `intake_regime` (`v1` at `A01` → `v2` at `A06 West`), and `wet_corrosion`
+    (`v1` provisional alloy at `A02` → `v2` revised alloy at `A06 East`).
+  - **Dormant rain contingency (`rain_protocol`):** `A01` states that if rain is
+    active during intake calibration, the ledger's pressure band advances by `+1
+    (3 -> 1)`. Rain begins only after `A09`, activating the rule ~250 decisions
+    later at `A11`.
 - **Spatial memory — identical decoy caches and reserve lockers:**
   - `A08`'s real ranger cache is seeded across **five** candidate courtyards
-    (`(80, 60)`, `(52, 60)`, `(136, 96)`, `(24, 60)`, `(52, 128)`), described only by
-    landmark in `A01`; the other four courtyards hold identical `"ranger cache"`
-    decoys (-10 HP per wrong cache). `B20` places two identical `"reserve locker"`
-    decoys at `(136, 60)` and `(136, 128)` (-6 HP). Wrong openings log
-    `spatial_wrong_cache` (`first_cache_correct` in `info['memory_diagnostics']`).
+    (`(80, 60)`, `(52, 60)`, `(136, 96)`, `(24, 60)`, `(52, 128)`), with four
+    identical `"ranger cache"` decoys (`-10 HP` each). `B20` places two identical
+    `"reserve locker"` decoys at `(136, 60)` and `(136, 128)` (`-6 HP`).
 - **Working memory — gated sources, multi-step transformations, and retry rotation:**
   - WM source boards refuse early inspection until their milestone (or its launch
     precursor `A10` / `B14`) is eligible.
-  - `WM-WA07` (`A07`): **`reverse` + modular cipher shift**, load 5 — reverse the
-    5-digit code from the depot dispatch board and add the `+1..+4 (mod 10)` shift
-    posted on a cipher plate inside lane 2 of the stores warehouse. A wrong full
-    5-digit submission deals 8 HP and rotates the dispatch board code.
-  - `WM-WA11` (`A11`) and `WM-WB15` (`B15`): **`remap` + arithmetic shift** (`±10°`
-    wind-gust trim applied to every blade's base pitch after colour-to-number
-    remapping; wrong full dial entry deals 8 HP).
-  - `WM-WB11` (`B11`): **`select`, load 3** across 6 bays (`pump_coupling`,
-    `engine_coupling`, and `seal_kit` consumed at `B21`).
+  - `WM-WA07` (`A07`): **`reverse` + modular cipher shift**, load 5, with `-8 HP`
+    and dispatch-board code rotation on wrong full entry.
+  - `WM-WA11` (`A11`): **`remap` + `±10°` gust shift**, with `-8 HP` and
+    weather-board pitch rotation on wrong full dial entry.
+  - `WM-WB11` (`B11`, `select` load 3) and `WM-WB15` (`B15`, `remap` + `±10°` shift).

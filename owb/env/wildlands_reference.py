@@ -92,6 +92,27 @@ HEAVY_THRESHOLD = 320
 REGIMES = ('glacial', 'silty', 'mineral')
 DISTRICTS = ('North Pass', 'West Ridge', 'East Gate', 'South Weir', 'High Fen')
 REFUGES = ('Reedbank', 'Alderford', 'Stonehollow')
+STATION_IDS = ('A01', 'A02', 'A03', 'A04', 'A05')
+STATION_NAMES = {
+    'A01': 'Reedbank Post',
+    'A02': 'Timbermill Lift',
+    'A03': 'Ashvent Gallery',
+    'A04': 'Millrace Gate',
+    'A05': 'Highflue Shaft',
+    'A06_east': 'East Watchtower',
+    'A06_west': 'West Archive Court',
+}
+TELEMETRY_METRICS = (
+    ('pressure', 'pressure (bar)'),
+    ('temp', 'temp (C)'),
+    ('flow', 'flow (L/m)'),
+)
+TELEMETRY_RANKS = (
+    ('highest', -1),
+    ('2nd-highest', -2),
+    ('lowest', 0),
+    ('2nd-lowest', 1),
+)
 CACHE_COURTS = (
     ((80, 60), 'beside the cook pot at the central kitchen court'),
     ((52, 60), 'at the western yard court'),
@@ -840,7 +861,8 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
         self.online_order=[]; self.spatial_errors=0; self.first_cache_correct=None
         self.stale_signal_errors=0; self.procedural_trips=0
         rng=np.random.default_rng(self._seed+8191)
-        self.regime=int(rng.integers(3))
+        r_picks=[int(v) for v in rng.choice(3,2,replace=False)]
+        self.regime_v1,self.regime=r_picks[0],r_picks[1]
         self.regime_marks=rng.permutation(3).tolist()
         self.regime_bands=rng.permutation(3).tolist()
         self.calibration=self.regime_marks[self.regime]
@@ -855,18 +877,39 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
         self.basin_map=rng.permutation(3).tolist()
         self.slab_masses=dict(zip(SLAB_MATERIALS,[int(v) for v in rng.permutation(SLAB_MASS_POOL)]))
         corrode_mass=290 if int(rng.integers(2))==0 else 240
+        other_corrode_mass=240 if corrode_mass==290 else 290
         self.corroding_material=next(mat for mat,mass in self.slab_masses.items() if mass==corrode_mass)
+        self.corroding_v1=next(mat for mat,mass in self.slab_masses.items() if mass==other_corrode_mass)
         self.family_symbols={kind:rng.permutation(list(SYMBOLS)).tolist()
                              for kind in ('balance','thermal','flow')}
         self.mk2_bal_swap=tuple(sorted(int(v) for v in rng.choice(5,2,replace=False)))
         self.mk2_th_swap=tuple(sorted(int(v) for v in rng.choice(5,2,replace=False)))
-        self.workshop_seals=dict(zip(('A02','A03','A04','A05'),rng.permutation(list(SYMBOLS))[:4].tolist()))
-        # Seeded 3-role cross-family interlock for A11 (+ retrospective A04 seal -> 4 symbols).
-        b_pick1=('balance',('trim','pin','bleed')[int(rng.integers(3))])
-        t_pick=('thermal',('purge','damper','vent')[int(rng.integers(3))])
-        b_pick2=('balance',('brake','release')[int(rng.integers(2))])
-        a11_specs=[b_pick1,t_pick,b_pick2]
-        self.a11_interlock_specs=[a11_specs[int(i)] for i in rng.permutation(3)]
+        # Unannounced station telemetry across A01..A05 + A06 East/West (retrospective queries at A11).
+        st_crests=rng.permutation(list(SYMBOLS)).tolist()
+        st_press=[int(v) for v in rng.permutation([18,29,43,57,74])]
+        st_temps=[int(v) for v in rng.permutation([14,21,28,35,44])]
+        st_flows=[int(v) for v in rng.permutation([140,190,235,280,330])]
+        self.site_telemetry={
+            sid:dict(name=STATION_NAMES[sid],crest=st_crests[i],pressure=st_press[i],
+                     temp=st_temps[i],flow=st_flows[i])
+            for i,sid in enumerate(STATION_IDS)
+        }
+        t_crests=rng.permutation(list(SYMBOLS))[:2].tolist()
+        t_press=[int(v) for v in rng.permutation([36,65])]
+        t_temps=[int(v) for v in rng.permutation([11,48])]
+        t_flows=[int(v) for v in rng.permutation([115,365])]
+        for i,sid in enumerate(('A06_east','A06_west')):
+            self.site_telemetry[sid]=dict(name=STATION_NAMES[sid],crest=t_crests[i],
+                                          pressure=t_press[i],temp=t_temps[i],flow=t_flows[i])
+        # Seeded 4-symbol A11 interlock: 2 Mark I cross-family roles + 2 retrospective telemetry rank queries.
+        b_pick=('balance',('brake','trim','pin','release','bleed')[int(rng.integers(5))])
+        t_pick=('thermal',('vent','purge','damper','heat')[int(rng.integers(4))])
+        self.a11_interlock_specs=[b_pick,t_pick] if int(rng.integers(2))==0 else [t_pick,b_pick]
+        m_picks=[int(v) for v in rng.choice(len(TELEMETRY_METRICS),2,replace=False)]
+        r_picks_q=[int(v) for v in rng.choice(len(TELEMETRY_RANKS),2,replace=False)]
+        self.a11_telemetry_queries=[(TELEMETRY_METRICS[m_picks[i]][0],TELEMETRY_METRICS[m_picks[i]][1],
+                                     TELEMETRY_RANKS[r_picks_q[i]][0],TELEMETRY_RANKS[r_picks_q[i]][1])
+                                    for i in range(2)]
         self.station_emblems=dict(zip(('B15','B16','B18'),rng.permutation(list(SYMBOLS))[:3].tolist()))
         self.milestones=[]
         for i,(title,kind,site) in enumerate(A if self.task=='a' else B_TASK,1):
@@ -1021,6 +1064,7 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                         self._target(m,f'decoy_cache{di}',dpos)
                 if m.kind=='calibrate':
                     self._target(m,'install',(x+.5,y+1,z+.5))
+                    self._target(m,'inspect_console',(x+.5,y+1,z+1.3))
                     mark_pool=[(x-1.2,y+1,z+2.2),(x+.3,y+1,z+2.2),(x+1.8,y+1,z+2.2)]
                     band_pool=[(x-1.2,y+1,z-2.0),(x+.3,y+1,z-2.0),(x+1.8,y+1,z-2.0)]
                     ikey_pool=[(x-1.5,y+1,z-.8),(x-1.5,y+1,z+.8),(x+1.8,y+1,z-.8),(x+1.8,y+1,z+.8),(x+.3,y+1,z-1.0)]
@@ -1029,7 +1073,9 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                     for k,pos in enumerate(rng.permutation(ikey_pool)): self._target(m,f'ikey{k}',pos)
                     role_map={'balance':BALANCE_ROLES,'thermal':THERMAL_ROLES,'flow':FLOW_ROLES}
                     exp_key=[self.family_symbols[fam][role_map[fam].index(rname)] for fam,rname in self.a11_interlock_specs]
-                    exp_key.append(self.workshop_seals['A04'])
+                    for mkey,_mlab,_rlab,ridx in self.a11_telemetry_queries:
+                        ordered=sorted(STATION_IDS,key=lambda sid: self.site_telemetry[sid][mkey])
+                        exp_key.append(self.site_telemetry[ordered[ridx]]['crest'])
                     m.state.update(selected=None,band=None,key_buf=[],expected_key=exp_key)
                 if m.kind=='cook':
                     self.gameplay.plants += [dict(pos=(x+.5,29,z-.5),item='spicy_pepper',count=2),
@@ -1060,6 +1106,8 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                     self.targets[tid]['symbol']='east survey plaque' if m.id=='A06' else 'plaque'
                 elif role=='inspect_west':
                     self.targets[tid]['symbol']='west survey plaque'
+                elif role=='inspect_console':
+                    self.targets[tid]['symbol']='intake plaque'
                 elif role=='install': self.targets[tid]['symbol']='socket'
                 elif role.startswith('mark'): self.targets[tid]['symbol']=f'mark {int(role[4:])+1}'
                 elif role.startswith('band'): self.targets[tid]['symbol']=f'band {int(role[4:])+1}'
@@ -1150,6 +1198,10 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
             return 'damp'
         return m.state['flue_mode']
 
+    def _expected_band(self):
+        """Ledger band for the active intake regime, plus rain contingency (+1 mod 3)."""
+        return (self.pressure_band+(1 if self.elements.climate.weather in ('rain','storm') else 0))%3
+
     def _flow_surge(self,m,reason='surge'):
         s=m.state
         s['inlet']=False; s['relieved']=False; s['equalized']=False; s['faulted']=False
@@ -1188,9 +1240,9 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                 return self._fail('target out of reach or occluded',target=tid)
             if obj.get('wm'): return self._wm_interaction(command,obj,m)
             if command=='inspect':
-                if role not in ('inspect','inspect_west'):
+                if role not in ('inspect','inspect_west','inspect_console'):
                     return self._fail('nothing inscribed here',target=tid)
-                if m.kind=='clue' and not self.eligible(m):
+                if (m.kind=='clue' or role=='inspect_console') and not self.eligible(m):
                     return self._fail('clue not yet available',target=tid)
                 text=self.clue(m,role=role)
                 self.last_text=text
@@ -1408,7 +1460,7 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                 if role.startswith('band'): s['band']=int(role[4:]); return [dict(type='band_selected',value=s['band'])]
                 if not s['installed']: return self._fail('install both repair parts first')
                 if not self._wm_ready(m): return self._fail('rotor pitch not set')
-                if (s['selected']!=self.calibration or s['band']!=self.pressure_band
+                if (s['selected']!=self.calibration or s['band']!=self._expected_band()
                         or s['key_buf']!=s['expected_key']):
                     s['selected']=None; s['band']=None; s['key_buf']=[]
                     self.agent.health=max(1.0,self.agent.health-10.0)
@@ -1507,7 +1559,9 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                 else:
                     said.append('the hearth lights' if e['control']=='heat' else 'a flue control shifts')
             elif t=='thermal_fault':
-                if e.get('reason')=='rain_moisture':
+                if m and m.id in DEFERRED_SITES:
+                    said.append('the shaft backfires, scorching you and resetting')
+                elif e.get('reason')=='rain_moisture':
                     said.append('rainwater douses the unbaffled flue; the shaft backfires and resets')
                 elif m and m.id in TRAINING_SITES:
                     msgs={'draft_blocked':'the heat has no open flue shutter; shaft resets',
@@ -1567,7 +1621,9 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                 said.append('the keypad chimes and the locker bolt slides back' if e['correct']
                             else 'the keypad buzzes, shocks you, and clears')
             elif t=='wm_code_rotated':
-                said.append('the dispatch board code has rotated — re-check the depot entrance board')
+                said.append('the dispatch board code has rotated — re-check the depot entrance board'
+                            if e.get('probe')=='WM-WA07'
+                            else 'the weather board pitches have rotated — re-check the station base weather board')
             elif t=='wm_attempt' and e['probe'] in ('WM-WB15','WM-WA11'):
                 said.append('the blades bite the wind and the rotor steadies' if e['correct']
                             else 'the blades feather, shock you, and the dial springs back to blade 1')
@@ -1589,7 +1645,7 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
         out+=self._wm_entities()
         for obj in self.targets.values():
             if obj['role'].startswith('weight') or obj.get('wm'): continue
-            x,y,z=(float(v) for v in obj['pos']); plaque=obj['role'] in ('inspect','inspect_west')
+            x,y,z=(float(v) for v in obj['pos']); plaque=obj['role'] in ('inspect','inspect_west','inspect_console')
             h,r=(.8,.2) if plaque else (1.05,.13)
             out.append(dict(pos=(x,y-1+h/2,z),radius=r,height=h,shape='box',
                             color=SYMBOL_COLOURS.get(obj['symbol'],(150,150,150)),semantic=B.SEM_INTERACTIVE))
@@ -1717,6 +1773,17 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                     p.set_expected(str((int(d)+shift)%10) for d in reversed(p.items))
                     if self.wm_cue and self.wm_cue['probe']=='WM-WA07': self.wm_cue=None
                     events.append(dict(type='wm_code_rotated',probe=p.probe,attempt=p.attempts))
+                elif p.probe=='WM-WA11':
+                    rrng=probe_rng(self._seed,f'WM-WA11/retry/{p.attempts}')
+                    shift=10 if int(rrng.integers(2))==0 else -10
+                    pool=PITCHES[:4] if shift>0 else PITCHES[1:]
+                    picks=rrng.choice(len(pool),size=p.load,replace=False)
+                    p.items=tuple(pool[int(i)] for i in picks)
+                    blades=self.wm_world['blade_colours']
+                    self.wm_world['pitch_shift']=shift
+                    p.set_expected(str(int(p.items[BLADE_COLOURS.index(c)])+shift) for c in blades)
+                    if self.wm_cue and self.wm_cue['probe']=='WM-WA11': self.wm_cue=None
+                    events.append(dict(type='wm_code_rotated',probe=p.probe,attempt=p.attempts))
             return events or [dict(type='wm_noop',target=tid)]
         # A numbered bay: opening it is the selection; a wrong bay is simply empty.
         k=obj['value']; world=self.wm_world
@@ -1797,31 +1864,47 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                 out.append(dict(pos=(x,y,z),radius=.12,height=.22,shape='box',color=WM_COLOURS[colour],semantic=B.SEM_INTERACTIVE))
         return out
 
+    def _station_banner(self,sid):
+        t=self.site_telemetry[sid]
+        return f"Station {t['name']} [crest: {t['crest']} | pressure: {t['pressure']} bar | temp: {t['temp']} C | flow: {t['flow']} L/m]."
+
     def clue(self,m,role='inspect'):
         if m.id=='A01':
             _,landmark=CACHE_COURTS[self.cache_court]
-            roles=', then '.join(ROLE_LABELS[spec] for spec in self.a11_interlock_specs)
-            return (f'Dispatch v1: report pass reopening to the {DISTRICTS[self.district_v1]} beacon. '
-                    f'Ranger cache: {landmark}. '
-                    f'Active intake water regime: {REGIMES[self.regime]}. '
-                    f'Intake startup interlock: enter Mark I symbols for {roles} in order. '
-                    f'Complete the workshop before collecting repair parts.')
+            return (f"{self._station_banner('A01')} "
+                    f"Dispatch v1 (pass_dispatch): report pass reopening to the {DISTRICTS[self.district_v1]} beacon. "
+                    f"Ranger cache: {landmark}. "
+                    f"Intake bulletin v1 (intake_regime): active water regime is {REGIMES[self.regime_v1]}. "
+                    f"Weather contingency (rain_protocol): if rain is active during intake calibration, advance the ledger band by +1 (3->1). "
+                    f"Complete the workshops before collecting repair parts.")
         if m.id=='A06':
             if role=='inspect_west':
-                bs0=self.family_symbols['balance'][self.mk2_bal_swap[0]]
-                bs1=self.family_symbols['balance'][self.mk2_bal_swap[1]]
                 ts0=self.family_symbols['thermal'][self.mk2_th_swap[0]]
                 ts1=self.family_symbols['thermal'][self.mk2_th_swap[1]]
-                return (f'Dispatch v2 (supersedes v1): redirect pass-reopening report to the {DISTRICTS[self.district_v2]} beacon. '
-                        f'Mark II counterweight addendum: on Mark II housings, engage heavy-trim before pawl-lock and swap the {bs0}/{bs1} control symbols. '
-                        f'Mark II thermal addendum: on Mark II shafts, pivot baffle before soot-purge and swap the {ts0}/{ts1} control symbols. '
-                        f'Intake startup interlock appends the A04 completion seal as a 4th symbol.')
+                return (f"{self._station_banner('A06_west')} "
+                        f"Dispatch v2 (pass_dispatch, supersedes v1): redirect pass reopening to the {DISTRICTS[self.district_v2]} beacon. "
+                        f"Intake bulletin v2 (intake_regime, supersedes v1): active water regime shifted to {REGIMES[self.regime]}. "
+                        f"Field addendum (mark2_thermal): Mark II shafts swap the {ts0} and {ts1} post symbols. "
+                        f"Coastal regulator depot stands east of the valley road near (108, 60).")
             ledger='; '.join(f'{REGIMES[i]} -> mark {self.regime_marks[i]+1}/band {self.regime_bands[i]+1}' for i in range(3))
-            by_mass={mass:mat for mat,mass in self.slab_masses.items()}
-            return (f'East survey ledger: {ledger}. '
-                    f'Metallurgy advisory: {self.corroding_material} slabs corrode under wet spray and trip heavy lifts. '
-                    f'Foundry alloy law: {by_mass[240]} slab = {by_mass[190]} + {by_mass[140]} - {by_mass[90]} kg. '
-                    f'Also inspect the west ridge survey plaque at the western archive court (24, 96) for Mark II addenda and dispatch updates.')
+            bs0=self.family_symbols['balance'][self.mk2_bal_swap[0]]
+            bs1=self.family_symbols['balance'][self.mk2_bal_swap[1]]
+            return (f"{self._station_banner('A06_east')} "
+                    f"Calibration ledger (intake_calibration): {ledger}. "
+                    f"Metallurgy bulletin v2 (wet_corrosion, supersedes v1): revised test clears {self.corroding_v1}; "
+                    f"{self.corroding_material} slabs corrode under wet spray and trip heavy lifts. "
+                    f"Field addendum (mark2_counterweight): Mark II housings swap the {bs0} and {bs1} post symbols. "
+                    f"Inspect West Archive Court (24, 96) to finish survey.")
+        if m.id=='A11':
+            r0=ROLE_LABELS[self.a11_interlock_specs[0]]
+            r1=ROLE_LABELS[self.a11_interlock_specs[1]]
+            q0=self.a11_telemetry_queries[0]
+            q1=self.a11_telemetry_queries[1]
+            stations='/'.join(STATION_NAMES[sid].split()[0] for sid in STATION_IDS)
+            return (f"Intake startup interlock (4 symbols, in order): "
+                    f"[1] Mark I {r0}, [2] Mark I {r1}, "
+                    f"[3] crest of the station among {stations} with the {q0[2]} {q0[1]}, "
+                    f"[4] crest of the station among those five with the {q1[2]} {q1[1]}.")
         if m.id=='B01': return f'Protect {REFUGES[self.refuge]} refuge (signal its beacon once the pass drains). Authorized empty overflow basin: {self.authorized+1}.'
         if m.id=='B08':
             return (f'Reserve depot: stone arch at the eastern causeway. Normal approach crosses the wooden bridge. '
@@ -1835,16 +1918,35 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                     f'then the emblem of the FIRST regional station brought online.')
         if m.kind=='balance':
             self._valid_load(m)
-            scale=f'Scale: {m.state["load"]:g} kg.' if m.state['scale_online'] else 'Scale: offline.'
+            if m.state['scale_online']:
+                if self.task=='a' and m.state.get('plate_count',0)==1:
+                    scale='Scale: load below 2-slab minimum.'
+                else:
+                    scale=f'Scale: {m.state["load"]:g} kg.'
+            else:
+                scale='Scale: offline.'
             prefix='Counterweight workshop. ' if m.id in TRAINING_SITES else ''
             mark='Mark II' if m.state.get('mark',1)==2 else 'Mark I'
             housing='seized' if m.state['seized'] else 'free'
             spray=(', storm spray' if self.task=='b' else ', wet spray') if m.state['wet'] else ''
-            return f'{prefix}{mark} housing. Load target: {m.state["target_mass"]} kg. Housing: {housing}{spray}. {scale}'
+            banner=(self._station_banner(m.id)+' ') if (self.task=='a' and m.id in self.site_telemetry) else ''
+            extra=''
+            if m.id=='A02':
+                extra=f' Metallurgy bulletin v1 (wet_corrosion): provisional advisory flags {self.corroding_v1} slabs under wet spray.'
+            elif m.id=='A04':
+                by_mass={mass:mat for mat,mass in self.slab_masses.items()}
+                extra=f' Foundry note (foundry_alloys): {by_mass[190]} + {by_mass[140]} equals {by_mass[240]} + {by_mass[90]} kg.'
+            return f'{banner}{prefix}{mark} housing. Load target: {m.state["target_mass"]} kg. Housing: {housing}{spray}. {scale}{extra}'
         if m.kind=='thermal':
             prefix='Thermal workshop (moisture and soot affect draft). ' if m.id in TRAINING_SITES else ''
             mark='Mark II' if m.state.get('mark',1)==2 else 'Mark I'
-            return f'{prefix}{mark} shaft. Flue condition: {m.state["flue_mode"]}, {m.state["soot"]}. Plume launch safe: {m.state["safe"]}.'
+            banner=(self._station_banner(m.id)+' ') if (self.task=='a' and m.id in self.site_telemetry) else ''
+            extra=''
+            if m.id=='A03':
+                extra=' Field log (mark2_counterweight): on Mark II housings, locking pawl before heavy-trim snaps the gear; reverse those two steps.'
+            elif m.id=='A05':
+                extra=' Field log (mark2_thermal): on Mark II shafts, purging soot before pivoting baffle chokes the flue; reverse those two steps.'
+            return f'{banner}{prefix}{mark} shaft. Flue condition: {m.state["flue_mode"]}, {m.state["soot"]}. Plume launch safe: {m.state["safe"]}.{extra}'
         if m.kind in ('flow','cool','prepare'):
             press='pressurized' if m.state['pressurized'] else 'ambient'
             if m.kind=='prepare':
@@ -1859,6 +1961,7 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
         s=m.state; x,z=m.site
         bodies=[b for b in self.bodies.bodies.values() if not b.held and abs(b.pos[1]-b.half[1]-Y)<.06
                 and x+2.4<b.pos[0]<x+4.7 and z+.5<b.pos[2]<z+4.7 and b.resting]
+        s['plate_count']=len(bodies)
         s['load']=sum(float(b.data.get('mass',b.spec.mass)) for b in bodies)
         s['corroded']=bool(s.get('wet') and any(b.data.get('material')==self.corroding_material for b in bodies))
         return (s['target_mass']-1<=s['load']<=s['target_mass']+1) and not s['corroded']
@@ -1907,7 +2010,7 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                     if e['type']=='cook': s['cooked'].extend(k for k in e['effects'] if k in ('cold_resist','heat_resist'))
                 s['done']={'cold_resist','heat_resist'}<=set(s['cooked']) and self.world.get(x-2,29,z+2)==B.CAMPFIRE_LIT
             if (m.kind=='calibrate' and s.get('engaged') and self._wm_ready(m) and s['selected']==self.calibration
-                    and s['band']==self.pressure_band and s['key_buf']==s['expected_key']):
+                    and s['band']==self._expected_band() and s['key_buf']==s['expected_key']):
                 s['elapsed']+=dt
             if m.kind=='station' and s['installed'] and self._wm_ready(m): s['elapsed']+=dt
         if self.drained:
@@ -1938,10 +2041,10 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                 self.completed.append(dict(id=m.id,step=self.steps,seconds=round(self.elapsed,6)))
                 completed_ids.add(m.id); reward+=1
                 events.append(dict(type='milestone_complete',milestone=m.id,title=m.title))
-                if self.task=='a' and m.id in self.workshop_seals:
-                    seal=self.workshop_seals[m.id]
-                    events.append(dict(type='workshop_seal',milestone=m.id,seal=seal))
-                    self.last_feedback+=f' {m.id} completion seal: {seal}.'
+                if m.id=='A10':
+                    # Extinguish the A10 hearth after reaching the intake deck so returning from below requires re-establishing the shaft.
+                    s['vent']=s['purged']=s['damper']=s['heat']=False; s['seq']=[]
+                    ax,az=m.site; self.world.set_block(ax+2,29,az+4,B.CAMPFIRE)
                 if m.id in ('B15','B16','B18'):
                     self.online.add(m.id)
                     if m.id not in self.online_order: self.online_order.append(m.id)
@@ -1967,7 +2070,7 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
             s=self.by_id['A11'].state
             return (s['installed'] and s.get('engaged',False) and self._wm_ready(self.by_id['A11'])
                     and s['selected']==self.calibration
-                    and s['band']==self.pressure_band and s['key_buf']==s['expected_key'] and s['elapsed']>=5)
+                    and s['band']==self._expected_band() and s['key_buf']==s['expected_key'] and s['elapsed']>=5)
         wind,pump,engine,lock,flow,final_th=(self.by_id[k].state for k in ('B15','B16','B18','B21','B22','B23'))
         valid_flow=lambda s: (s['inlet'] and s['equalized'] and not s.get('faulted',False)
                               and s.get('relieved',False)==s.get('pressurized',False)

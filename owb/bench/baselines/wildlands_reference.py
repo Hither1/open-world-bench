@@ -215,7 +215,7 @@ class WildlandsReferencePolicy:
             return self.at_target(m.targets['inspect'],'inspect')
         if m.kind=='exchange': return self.at_target(m.targets['interact'],'interact')
         if m.kind=='balance':
-            if m.id in ('A02','B02') and not s['observed']:
+            if m.id in ('A02','A04','B02') and not s['observed']:
                 return self.at_target(m.targets['inspect'],'inspect')
             if m.id in ('A02','B02') and m.id not in self.demonstrated:
                 if e._reachable(e.targets[m.targets['release']]['pos']):
@@ -252,7 +252,7 @@ class WildlandsReferencePolicy:
             if self.carry_stage==2 and np.linalg.norm(body.pos-target)<.02: return self.command('drop')
             return self.command('drag',vector=np.clip((target-body.pos)/.4,-1,1).astype(np.float32))
         if m.kind=='thermal':
-            if m.id in ('A03','B04') and not s['observed']: return self.at_target(m.targets['inspect'],'inspect')
+            if m.id in ('A03','A05','B04') and not s['observed']: return self.at_target(m.targets['inspect'],'inspect')
             if not s['heat']:
                 if m.id in DEFERRED_SITES:
                     if s.get('mark',1)==2:
@@ -302,13 +302,16 @@ class WildlandsReferencePolicy:
             if not s['installed']: return self.at_target(m.targets['interact'],'interact')
             self.explanation='Verify stable wind-station output for five seconds'; return neutral()
         if m.kind=='calibrate':
+            if not s.get('observed') and 'inspect_console' in m.targets:
+                return self.at_target(m.targets['inspect_console'],'inspect')
             if not s['installed']: return self.at_target(m.targets['install'],'install')
             if s['key_buf']!=s['expected_key']:
                 k=len(s['key_buf']) if s['key_buf']==s['expected_key'][:len(s['key_buf'])] else 0
                 sym=s['expected_key'][k]
                 return self.at_target(m.targets[f'ikey{SYMBOLS.index(sym)}'])
             if s['selected']!=e.calibration: return self.at_target(m.targets[f'mark{e.calibration}'])
-            if s['band']!=e.pressure_band: return self.at_target(m.targets[f'band{e.pressure_band}'])
+            exp_band=e._expected_band()
+            if s['band']!=exp_band: return self.at_target(m.targets[f'band{exp_band}'])
             if not s.get('engaged'): return self.at_target(m.targets['interact'],'interact')
             self.explanation='Verify calibrated flow and drain the road'; return neutral()
         if m.kind=='cook':

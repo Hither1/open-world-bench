@@ -32,13 +32,13 @@ LIMITATIONS=[
  'Flow and cooling are discrete authored networks, not a general fluid solver.',
  'Training procedures are readable local instructions plus observable practice, not a separately animated teacher.',
  'Training workshops withhold all procedural recipes and symbol-to-role tables; agents must discover all 5 roles per '
- 'device family, partial alloy slab subsets (with the 5th alloy derived algebraically at A06), and 2x2 conditional '
- 'operating laws through physical experimentation. All numeric target IDs are globally shuffled per episode. Delayed '
- 'transfer fixtures shuffle post positions, take load scales offline, introduce Mark II order deltas and symbol swaps '
- 'on A09/A10, defer fault verification until final engagement, enforce alloy corrosion rules on equal-sum wet lifts '
- '(3-slab 520 kg on A09; 2-slab 380 kg on B21), weather-conditioned flue damping and soot purging, pressurized '
- 'double-equalization, 2-hop semantic ledgers, 3-step superseding dispatches (v1->v2->v3), 5-courtyard decoy caches, '
- '4-symbol cross-family interlocks with retrospective seal/station-order recall, and transformed WM probes.',
+ 'device family, 2-slab-minimum alloy equations (with the 5th alloy relation in an A04 foundry note), and 2x2 '
+ 'conditional operating laws through physical experimentation. All numeric target IDs are globally shuffled per episode. '
+ 'Every Task A station (A01-A06) logs unannounced multi-attribute field telemetry (crest, pressure, temp, flow) queried '
+ 'retrospectively by rank at A11. Delayed transfer fixtures shuffle post positions, take load scales offline, distribute '
+ 'Mark II order deltas and symbol swaps across A03/A05/A06 incident logs, enforce strictly neutral deferred fault '
+ 'verification, supersede three beliefs (pass_dispatch v1->v2->v3, intake_regime v1->v2, wet_corrosion v1->v2), apply an '
+ 'A01 rain contingency (+1 band mod 3), extinguish A10 after ascent, and rotate WM-WA07/WM-WA11 cues on wrong entry.',
  'Repair parts use a separate persistent satchel; ordinary food uses native inventory and cooking.',
  'The road and bridge really change voxel collision; no controller teleportation or direct completion edits.',
  'Working-memory probes WM-WA07 (reverse + aisle cipher shift, code rotates on error), WM-WA11 (remap + gust shift), '
