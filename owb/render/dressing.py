@@ -2095,6 +2095,12 @@ def teyvat_island_layout(native):
             anchors.extend(np.asarray(centers['base_2']) + offset
                            for offset in ((0,8),(-6,-3),(6,-3),(0,-8)))
             pts = np.unique(np.vstack((pts, anchors)), axis=0)
+        elif t == "desert" and scale >= 1:
+            # The archived three-station route skirts the west side of the
+            # central buildings on the way from camp to the final archive.
+            archive = dict(region.sites)["zenith"]
+            bypass = np.array([region.spawn, archive]) - (8.0, 0.0)
+            route_segs.append(bypass[None, :, :])
         if len(pts) > 1:
             pairs = np.array([(a, b) for i, a in enumerate(pts) for b in pts[i + 1:]]).reshape(-1, 2, 2)
             route_segs.append(pairs)
