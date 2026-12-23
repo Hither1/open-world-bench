@@ -33,6 +33,7 @@ from open_world_bench.render.meshes import MeshBatch
 TERRAIN = 7  # MATERIAL_NAMES index of "terrain"
 METAL = 4    # MATERIAL_NAMES index of "metal"
 LAYOUT_VERSION = 2
+TEYVAT_LAYOUT_VERSION = 3
 
 
 def _rng(*identity):
@@ -218,7 +219,10 @@ def structure_template(kind, seed):
     rng = np.random.default_rng(seed)
     batch = MeshBatch()
     batch.current_material = STONE
-    if kind == "ruin_wall":
+    from . import teyvat_scenery
+    if kind in teyvat_scenery.OBJECTS:
+        teyvat_scenery.OBJECTS[kind][1](batch, rng)
+    elif kind == "ruin_wall":
         length, height = rng.uniform(5.5, 9.0), rng.uniform(1.4, 2.9)
         _wall(batch, rng, length, height)
         if rng.random() < .6:  # a return wall forming a corner
@@ -907,6 +911,8 @@ def _build_piece(layout, identity, kind, xz, yaw):
                   town_fountain=3.6, street_lamp=1.0,
                   hylian_ruin=4.4, ancient_monolith=2.4, wood_signpost=1.2, supply_camp=2.2,
                   reeds_cluster=2.2, sandstone_mesa=3.8, basalt_crag=3.8)[kind]
+    if kind == "column_pair" and layout.kit is TEYVAT_KIT:
+        radius = 6.3  # includes the fallen drums beside the two columns
     piece = Piece(identity, kind, np.asarray(xz, float), float(yaw), radius)
     species = _region_species(layout, xz)
     if kind in ("torii_gate", "stone_lantern", "town_fountain", "street_lamp", "wood_signpost", "supply_camp"):
@@ -1083,7 +1089,7 @@ def paint_ground(layout, resolution=2048, margin=24.0):
     for piece in layout.pieces:
         w = window(piece.xz, piece.radius * 1.3 + 3)
         d = np.hypot(x[w] - piece.xz[0], z[w] - piece.xz[1]) + jag_all[w]
-        if piece.kind in ("outcrop", "boulders", "cairn"):
+        if piece.kind in ("outcrop", "boulders", "cairn", "sandstone"):
             rock[w] = np.maximum(rock[w], .85 * _smooth(piece.radius * .75, piece.radius * .35, d))
         soil[w] = np.maximum(soil[w], .62 * _smooth(piece.radius * 1.05, piece.radius * .4, d))
     # Restrained dry patches and rock exposures across open ground.
@@ -1334,7 +1340,8 @@ def layout_summary(layout):
     counts = {}
     for piece in layout.pieces:
         counts[piece.kind] = counts.get(piece.kind, 0) + 1
-    summary = dict(version=LAYOUT_VERSION, kit=layout.kit.name, pieces=len(layout.pieces), kinds=counts,
+    version = TEYVAT_LAYOUT_VERSION if layout.kit is TEYVAT_KIT else LAYOUT_VERSION
+    summary = dict(version=version, kit=layout.kit.name, pieces=len(layout.pieces), kinds=counts,
                    route_margin=layout.route_margin, point_margin=layout.point_margin,
                    collision=False, observation=False)
     if layout.landmark is not None:
@@ -2245,7 +2252,7 @@ def teyvat_island_layout(native):
     """
     from open_world_bench.architecture import RADII
     from open_world_bench.campaign_world import (
-        PLAZA_RADIUS, ROAD_WIDTH, TASKS, TOWN_RADIUS, WORLD_VERSION, region_weights)
+        PLAZA_RADIUS, ROAD_WIDTH, TASKS, TOWN_RADIUS, WORLD_VERSION)
     island = getattr(native, "island", None)
     if island is None:
         return None
@@ -2262,6 +2269,7 @@ def teyvat_island_layout(native):
             route_segs.append(pairs)
     camps = np.array([island.regions[t].spawn for t in TASKS])
     route_segs.append(np.stack((camps[:-1], camps[1:]), 1))
+    road_start = len(route_segs)
     for road in island.roads:
         if len(road) > 1:
             route_segs.append(np.stack((road[:-1], road[1:]), 1))
@@ -2318,7 +2326,7 @@ def teyvat_island_layout(native):
         return np.asarray(terrain.height_at(x, z), float)
 
     layout = Layout(
-        identity=("teyvat-island", WORLD_VERSION, round(scale, 3), LAYOUT_VERSION),
+        identity=("teyvat-island", WORLD_VERSION, round(scale, 3), TEYVAT_LAYOUT_VERSION),
         kit=TEYVAT_KIT, ground=ground, region=region, routes=routes, points=all_points,
         obstacles=obstacles, sites=[], paths=paths, courts=courts, allowed=allowed,
         route_margin=5.5, point_margin=9.5, footprint=.65, relief=.65,
@@ -2340,7 +2348,7 @@ def teyvat_island_layout(native):
                 vignettes = ("frost_ruin", "frost_crag", "frost_crag", "cairn")
                 dists = (14.0, 17.5, 21.0, 25.0, 30.0)
             else:
-                vignettes = ("desert_obelisk", "ruin_wall", "outcrop")
+                vignettes = ("desert_obelisk", "ruin_wall", "column_pair")
                 dists = (14.0, 18.0, 22.0, 27.0)
             for n, kind in enumerate(vignettes):
                 probe = _build_piece(layout, f"{t}:{sid}:{n}", kind, cx, 0.0)
@@ -2352,7 +2360,10 @@ def teyvat_island_layout(native):
                         if _clear(layout, p, probe.radius, placed):
                             toward = cx - p
                             yaw = float(np.arctan2(toward[0], toward[1]))
-                            placed.append(_build_piece(layout, f"{t}:{sid}:{n}", kind, p, yaw))
+                            piece = _build_piece(layout, f"{t}:{sid}:{n}", kind, p, yaw)
+                            if t == "desert":
+                                piece.elements = [el for el in piece.elements if el.template[0] == "structure"]
+                            placed.append(piece)
                             done = True
                             break
                     if done:
@@ -2392,35 +2403,13 @@ def teyvat_island_layout(native):
                     yaw = -np.pi / 2 if side > 0 else np.pi / 2
                     placed.append(_build_piece(layout, f"town:lamp:{idx}:{side}", "street_lamp", p, yaw))
 
-    # 3. Region-aware ambient landmarks across the island (breaks up flat expanses).
-    spacing = 36.0 * max(0.75, scale * .5)
-    xmin, xmax, zmin, zmax = layout.region
-    snow_y = float(terrain.cfg.snow_line) - 18.0
-    for gx in np.arange(xmin + spacing * .5, xmax, spacing):
-        for gz in np.arange(zmin + spacing * .5, zmax, spacing):
-            cell = (int(round(gx / spacing)), int(round(gz / spacing)))
-            jitter = np.array((_hash(cell[0], cell[1], 171), _hash(cell[0], cell[1], 172))) - .5
-            p = np.array((gx, gz)) + spacing * .72 * jitter
-            if fbm(p[0], p[1], 110.0, 3, salt=711) < .46:
-                continue
-            y = float(terrain.height_at(p[0], p[1]))
-            if y <= sea:
-                continue
-            w = region_weights(p[0] / scale, p[1] / scale)
-            choice = _hash(cell[0], cell[1], 173)
-            if float(w["desert"]) >= 0.5:
-                kind = "desert_obelisk" if choice < .28 else "outcrop" if choice < .68 else "boulders"
-            elif float(w["summit"]) >= 0.5 and y >= snow_y:
-                kind = "frost_crag" if choice < .64 else "frost_ruin" if choice < .84 else "cairn"
-            elif float(w["summit"]) >= 0.5:
-                kind = "frost_crag" if choice < .36 else "grove" if choice < .70 else "outcrop"
-            else:  # Blightroot Valley: lush groves, mossy karst crags, occasional ruins
-                kind = "grove" if choice < .42 else "karst_crag" if choice < .70 else "thicket" if choice < .86 else "ruin_wall"
-            probe = _build_piece(layout, f"ambient:{cell}", kind, p, 0.0)
-            if _clear(layout, p, probe.radius, placed):
-                yaw = float(_hash(cell[0], cell[1], 174) * 2 * np.pi)
-                placed.append(_build_piece(layout, f"ambient:{cell}", kind, p, yaw))
-
+    # Smaller working areas fit closer to the courts than the large landmarks.
+    # Retain every pairwise approach and the wider verge on the camp roads.
+    from . import teyvat_scenery
+    layout.route_margin, layout.point_margin = 2.5, 4.5
+    roads = np.concatenate(route_segs[road_start:])
+    teyvat_scenery.populate(layout, island, placed, roads)
     layout.pieces = placed
     layout.mask_image = paint_ground(layout, resolution=2048, margin=24.0)
+    teyvat_scenery.dry_ground(layout, island)
     return layout

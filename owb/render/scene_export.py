@@ -460,7 +460,7 @@ def _teyvat(native, size, view="presentation"):
     if layout is None and island is not None and not getattr(native, "disable_presentation_layout", False):
         from . import dressing
         from open_world_bench.campaign_world import WORLD_VERSION
-        key = ("teyvat-island", WORLD_VERSION, round(float(island.scale), 3), dressing.LAYOUT_VERSION)
+        key = ("teyvat-island", WORLD_VERSION, round(float(island.scale), 3), dressing.TEYVAT_LAYOUT_VERSION)
         layout = dressing._cached(key, lambda: dressing.teyvat_island_layout(native))
     axis = np.linspace(-terrain.cfg.size / 2, terrain.cfg.size / 2, terrain.cfg.resolution)
     x, z = np.meshgrid(axis, axis, indexing="ij")
@@ -553,6 +553,10 @@ def _teyvat(native, size, view="presentation"):
             occludes = lambda xz, base, height, radius: _occludes(eye, head, xz, base, height, radius)
         scene.metadata["presentation_landscape"]["visible"] = dressing.emit_pieces(
             layout, batch, eye, forward, max_distance=380.0, near_detail=110.0, occludes=occludes)
+        if island is not None and layout.kit is dressing.TEYVAT_KIT:
+            from .teyvat_scenery import ground_patches
+            scene.metadata["presentation_landscape"]["visible"]["ground_patches"] = ground_patches(
+                layout, island, batch, eye)
         faded.add(dressing.OBJ_FADED)
     lights = _teyvat_point_lights(world, layout, eye)
     if lights:

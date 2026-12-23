@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teyvat · Island scenery</title>
+<style>
+  * {box-sizing:border-box}
+  body {background:#122020; color:#f6f1e6; margin:0; font:16px/1.5 system-ui,sans-serif}
+  main {max-width:1336px; margin:auto; padding:clamp(12px,3vw,28px)}
+  h1 {font:clamp(1.8rem,4vw,3rem)/1.1 Georgia,serif; margin:.4em 0}
+  p {color:#c7d6cf; margin:.6em 0}
+  nav,footer {display:flex; gap:.5rem 1.2rem; flex-wrap:wrap; align-items:center}
+  nav {margin:1.5rem 0 .9rem}
+  button {font:inherit; color:inherit; background:none; border:0; border-bottom:2px solid transparent; padding:.4rem 0; cursor:pointer}
+  button[aria-pressed=true],button:hover,a {color:#ffce87; border-color:currentColor}
+  figure {margin:0; position:relative; aspect-ratio:16/9; background:#273737; overflow:hidden}
+  img {width:100%; display:block}
+  #old {position:absolute; inset:0; clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+  #bar {position:absolute; top:0; bottom:0; left:var(--split); width:2px; background:white; pointer-events:none}
+  #bar::after {content:"↔"; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:white; color:#152322; font-size:22px; text-align:center; width:36px; height:36px; border-radius:50%}
+  input {position:absolute; inset:0; margin:0; width:100%; height:100%; opacity:0; cursor:ew-resize; touch-action:pan-y}
+  figure:focus-within {outline:3px solid #ffce87; outline-offset:3px}
+  span {position:absolute; top:4%; padding:.22em .65em; font-size:.85rem; background:#122020df; border-radius:.25em}
+  #left {left:2%} #right {right:2%}
+  footer {margin:1em 0; font-size:.9rem} footer p {margin:0; flex:1 1 370px}
+  [hidden] {display:none}
+</style>
+<main>
+  <h1>Teyvat · Island scenery</h1>
+  <p>Drag across a scene or use the arrow keys to compare the same moment in the agent’s run.</p>
+  <nav aria-label="Scenes"></nav>
+  <figure style="--split:40%">
+    <img id="new" alt="">
+    <img id="old" alt="">
+    <div id="bar"></div>
+    <span id="left">Before</span><span id="right">After</span>
+    <input aria-label="Percentage of the original scene visible" type="range" min="0" max="100" value="40">
+  </figure>
+  <footer>
+    <p id="details"></p>
+    <a id="original">Original PNG</a><a id="updated">Updated PNG</a><a href="settings.json">Render settings</a>
+  </footer>
+  <p>Blender Cycles · OptiX · 1280 × 720 · 64 samples · Seed 7 · Chase camera</p>
+</main>
+<script>
+  const scenes = [
+    ['desert-392', 'Temple court', 'A delivery cart and pottery beside the ritual court.'],
+    ['desert-215', 'Desert crossing', 'Eroded sandstone, dry grass and gravel along the approach.'],
+    ['cleansing-289', 'Valley shrine', 'A ribbon rack and stored timber beside the pavilion.'],
+    ['desert-1033', 'Archive approach', 'A second view of the desert campaign.'],
+    ['cleansing-330', 'Inside the shrine', 'A closer view of the shrine during the ritual.']
+  ];
+  const get = id => document.getElementById(id);
+  const slider = document.querySelector('input');
+  const frame = document.querySelector('figure');
+  slider.oninput = () => frame.style.setProperty('--split', slider.value+'%');
+  function show(i) {
+    const [name, title, description] = scenes[i];
+    const pair = i < 3;
+    document.querySelectorAll('button').forEach((b,j) => b.setAttribute('aria-pressed',i===j));
+    for (const el of [slider, get('old'), get('bar'), get('left'), get('original')]) el.hidden = !pair;
+    if (pair) get('original').href = get('old').src = name+'-before.png';
+    get('updated').href = get('new').src = name+'.png';
+    get('old').alt = title+' before the scenery update';
+    get('new').alt = description;
+    get('details').textContent = 'Step '+name.split('-')[1]+' · '+description;
+  }
+  scenes.forEach(([,title],i) => {
+    const b = document.createElement('button');
+    b.textContent = title;
+    b.onclick = () => show(i);
+    document.querySelector('nav').appendChild(b);
+  });
+  show(0);
+</script>
+</html>
