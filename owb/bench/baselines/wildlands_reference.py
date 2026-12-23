@@ -209,11 +209,13 @@ class WildlandsReferencePolicy:
         if self.chapter_steps>1500: raise RuntimeError(f'Reference stuck at {m.id}: pos={e.agent.pos}, state={m.state}')
         s=m.state; x,z=m.site
         if m.kind=='clue':
-            if m.id=='A06':
-                if not s.get('observed_east'): return self.at_target(m.targets['inspect'],'inspect')
-                return self.at_target(m.targets['inspect_west'],'inspect')
             return self.at_target(m.targets['inspect'],'inspect')
-        if m.kind=='exchange': return self.at_target(m.targets['interact'],'interact')
+        if m.kind=='exchange':
+            if m.id=='A08' and s['lock_buf']!=s['expected_lock']:
+                k=len(s['lock_buf']) if s['lock_buf']==s['expected_lock'][:len(s['lock_buf'])] else 0
+                sym=s['expected_lock'][k]
+                return self.at_target(m.targets[f'ckey{SYMBOLS.index(sym)}'])
+            return self.at_target(m.targets['interact'],'interact')
         if m.kind=='balance':
             if m.id in ('A02','A04','B02') and not s['observed']:
                 return self.at_target(m.targets['inspect'],'inspect')
@@ -252,6 +254,19 @@ class WildlandsReferencePolicy:
             if self.carry_stage==2 and np.linalg.norm(body.pos-target)<.02: return self.command('drop')
             return self.command('drag',vector=np.clip((target-body.pos)/.4,-1,1).astype(np.float32))
         if m.kind=='thermal':
+            if m.id=='A10' and not s['safe']:
+                cs=s['cool']
+                if not cs.get('observed'): return self.at_target(m.targets['inspect_cool'],'inspect')
+                if cs['pressurized'] and not cs['relieved'] and not any(cs['outlets']):
+                    return self.at_target(m.targets['cool_equalize'])
+                expected=cs['expected_mask']
+                if cs['outlets']!=expected:
+                    if cs['inlet']: return self.at_target(m.targets['cool_inlet'])
+                    for k in range(3):
+                        if cs['outlets'][k]!=expected[k]: return self.at_target(m.targets[f'cool_outlet{k}'])
+                if not cs['equalized']: return self.at_target(m.targets['cool_equalize'])
+                if not cs['inlet']: return self.at_target(m.targets['cool_inlet'])
+                self.explanation='Wait for intake bypass manifold to cool the shaft plume'; return neutral()
             if m.id in ('A03','A05','B04') and not s['observed']: return self.at_target(m.targets['inspect'],'inspect')
             if not s['heat']:
                 if m.id in DEFERRED_SITES:
@@ -285,6 +300,7 @@ class WildlandsReferencePolicy:
                 if not flow.state['inlet']: return self.at_target(flow.targets['inlet'])
             self.explanation='Verify service landing and stable station output'; return neutral()
         if m.kind in ('flow','cool','prepare'):
+            if m.id=='A06' and not s.get('observed_east'): return self.at_target(m.targets['inspect'],'inspect')
             if m.id in ('B06','B07','B16','B17') and not s['observed']: return self.at_target(m.targets['inspect'],'inspect')
             if m.consumes and not s['installed']: return self.at_target(m.targets['install'],'install')
             if s['pressurized'] and not s['relieved'] and not any(s['outlets']):
@@ -296,6 +312,8 @@ class WildlandsReferencePolicy:
                     if s['outlets'][k]!=expected[k]: return self.at_target(m.targets[f'outlet{k}'])
             if not s['equalized']: return self.at_target(m.targets['equalize'])
             if m.kind!='prepare' and not s['inlet']: return self.at_target(m.targets['inlet'])
+            if m.id=='A06' and s.get('stable',0)>=5 and not s.get('observed_west'):
+                return self.at_target(m.targets['inspect_west'],'inspect')
             self.explanation='Check safe plume temperature' if m.kind=='cool' else 'Verify stable authorized flow for five seconds'
             return neutral()
         if m.kind=='station':

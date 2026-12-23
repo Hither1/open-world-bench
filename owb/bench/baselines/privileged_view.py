@@ -46,25 +46,27 @@ WILDLANDS_RULES = {
                 'install parts after release.'),
     'thermal': ('5 controls (vent, purge, damper, heat, exposed_heat). On Mark I (state.mark == 1): vent, then purge '
                 'iff state.soot == "fouled", then damper iff state.flue_mode == "damp" or weather is rain/storm. On '
-                'Mark II (state.mark == 2, A10): damper BEFORE purge (from A05 log) with swapped symbols (from A06 West '
-                'addendum). Delayed transfer sites defer validation until heat with strictly neutral feedback and deal '
-                '10-15 HP on fault. Glide to state.landing (A10 hearth extinguishes on landing). On B23, enter the '
-                '4-symbol master interlock (balance.trim, thermal.purge, flow.equalize, first online station emblem) '
-                'before opening B22 inlet.'),
+                'Mark II (state.mark == 2, A10): first cool the embedded Mark II pressurized cooling manifold at '
+                '(108, 96) using basin_map + Mark II flow swap until temperature <= 45 C, then operate damper BEFORE '
+                'purge (from A05 log) with swapped symbols (from A06 West addendum). Delayed transfer sites defer '
+                'validation with strictly neutral feedback and deal 10-15 HP on fault. Glide to state.landing (A10 '
+                'hearth extinguishes on landing). On B23, enter the 4-symbol master interlock before opening B22 inlet.'),
     'flow': ('if state.pressurized, operate equalize once with all outlets closed before routing; toggle outlets to match '
-             'state.expected_mask; operate equalize again; then operate inlet. Delayed transfer sites defer fault checks '
-             'until inlet and deal 10 HP on surge. Keep valid 5 s; install consumed parts if any.'),
+             'state.expected_mask; operate equalize again; then operate inlet. On A06, also inspect both East and West '
+             'survey plaques. Delayed transfer sites defer fault checks until inlet and deal 10-15 HP on surge. Keep '
+             'valid 5 s; install consumed parts if any.'),
     'cool': 'as flow; keep valid until temperature <= 45 C.',
     'prepare': 'as flow for storm-revised basin pair (pressurized: pre-equalize, set outlets, equalize) and leave inlet closed.',
     'calibrate': ('inspect intake plaque, install both repair parts, complete WM-WA11 (remap + gust shift on deck dial; '
-                  'rotates on wrong entry), enter the 4-symbol interlock (2 Mark I roles + 2 retrospective station '
-                  'telemetry rank crests across A01-A05) on ikey0..4, select mark and band for the superseded v2 '
-                  'intake_regime from A06 East ledger plus A01 rain contingency (+1 band mod 3 when raining), then '
-                  'engage and stay 5 s.'),
+                  'rotates on wrong entry), enter the 4-symbol interlock (Mark I role + Mark II swapped role + 2 '
+                  'retrospective sector-filtered summed telemetry crest ranks across all 35 channels of A01-A06 West) '
+                  'on ikey0..4, select mark and band for the superseded v3 intake_regime from A08 cache dispatch + A06 '
+                  'East ledger + A01 rain contingency (+1 band mod 3 when raining), then engage and stay 5 s.'),
     'station': 'operate/interact with the required coupling in the satchel; complete WM-WB15 (remap + pitch shift) and run 5 s.',
     'exchange': ('interact with the real locker/cache (avoid decoy caches at other courtyards) while carrying required '
-                 'inputs. On A07, unlock WM-WA07 by reversing the 5-digit board code and adding the +shift (mod 10) from '
-                 'the cipher plate inside the stores aisles (wrong full entry rotates the code).'),
+                 'inputs. On A07, unlock WM-WA07 by reversing the 6-digit board code, applying the cipher plate A swap, '
+                 'then adding the alternating cipher plate B shifts (mod 10; wrong entry rotates the code). On A08, '
+                 'enter the 3-family Mark I cache lock from A06 West on ckey0..4 before opening the real cache.'),
     'report': 'after verifying the drained road (south then north), interact with the active (superseded v3 in A; B01 refuge in B) beacon.',
     'cook': 'cook dishes giving cold_resist and heat_resist with the site campfire (site_x-2, ground, site_z+2) lit.',
 }

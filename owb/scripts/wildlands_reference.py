@@ -31,17 +31,19 @@ LIMITATIONS=[
  'Thermal flights use native jump/glide physics with authored shaft updraft fields and measured service-deck landings.',
  'Flow and cooling are discrete authored networks, not a general fluid solver.',
  'Training procedures are readable local instructions plus observable practice, not a separately animated teacher.',
- 'Training workshops withhold all procedural recipes and symbol-to-role tables; agents must discover all 5 roles per '
- 'device family, 2-slab-minimum alloy equations (with the 5th alloy relation in an A04 foundry note), and 2x2 '
- 'conditional operating laws through physical experimentation. All numeric target IDs are globally shuffled per episode. '
- 'Every Task A station (A01-A06) logs unannounced multi-attribute field telemetry (crest, pressure, temp, flow) queried '
- 'retrospectively by rank at A11. Delayed transfer fixtures shuffle post positions, take load scales offline, distribute '
- 'Mark II order deltas and symbol swaps across A03/A05/A06 incident logs, enforce strictly neutral deferred fault '
- 'verification, supersede three beliefs (pass_dispatch v1->v2->v3, intake_regime v1->v2, wet_corrosion v1->v2), apply an '
- 'A01 rain contingency (+1 band mod 3), extinguish A10 after ascent, and rotate WM-WA07/WM-WA11 cues on wrong entry.',
+ 'Training workshops withhold all procedural recipes and symbol-to-role tables; agents must discover all 5 roles across '
+ 'all three device families (balance A02, thermal A03, pressurized flow A06), 2-slab-minimum alloy equations (with the '
+ '5th alloy relation in an A04 foundry note), and 2x2 conditional operating laws through physical experimentation. All '
+ 'numeric target IDs are globally shuffled per episode. Every Task A station (A01-A06 West) logs 5 unannounced '
+ 'sector-tagged telemetry channels (35 channels / 175 fields total) queried retrospectively by sector x metric summed '
+ 'crest rank at A11 alongside a Mark II swapped role. A08 embeds a 3-family combination lock across 5 identical cache '
+ 'courtyards and delivers v3 dispatches; A10 couples a Mark II pressurized basin-routed cooling manifold at (108, 96) '
+ 'with a Mark II rain thermal shaft; WM-WA07 uses a 6-digit reverse + dual aisle cipher plates (swap + alternating '
+ 'shift, code rotates on error); and all three beliefs supersede twice (v1->v2->v3) alongside a dormant A01 rain '
+ 'band contingency.',
  'Repair parts use a separate persistent satchel; ordinary food uses native inventory and cooking.',
  'The road and bridge really change voxel collision; no controller teleportation or direct completion edits.',
- 'Working-memory probes WM-WA07 (reverse + aisle cipher shift, code rotates on error), WM-WA11 (remap + gust shift), '
+ 'Working-memory probes WM-WA07 (6-digit reverse + swap + alternating shift), WM-WA11 (remap + gust shift), '
  'WM-WB11 and WM-WB15 are physical requirements of A07, A11, B11 and B15; the controller reads each cue from the '
  'observation text at its source and keeps it in its own memory.',
 ]
@@ -49,7 +51,7 @@ LIMITATIONS=[
 # Working-memory cues, parsed from the observation text right after inspecting a
 # source (the environment shows a cue only within reach, for at most five seconds).
 CUES={
-    'WM-WA07':(r'locker code is ((?:\d ){4}\d)',lambda g: tuple(reversed(g[0].split()))),
+    'WM-WA07':(r'locker code is ((?:\d ){5}\d)',lambda g: tuple(reversed(g[0].split()))),
     'WM-WA11':(r'red (\d+), yellow (\d+), blue (\d+) degrees; wind-gust trim: ([+-]\d+) degrees',lambda g: (dict(zip(('red','yellow','blue'),g[:3])),int(g[3]))),
     'WM-WB11':(r'pump coupling in bay (\d+); engine coupling in bay (\d+); seal kit in bay (\d+)',lambda g: (int(g[0]),int(g[1]),int(g[2]))),
     'WM-WB15':(r'red (\d+), yellow (\d+), blue (\d+) degrees; wind-gust trim: ([+-]\d+) degrees',lambda g: (dict(zip(('red','yellow','blue'),g[:3])),int(g[3]))),
@@ -145,18 +147,27 @@ class WorkingMemoryReferencePolicy(WildlandsReferencePolicy):
             if not p.solved and not self.recall('WM-WA07',obs): return self.at_target(m.targets['inspect'],'inspect')
             if not self.in_stores() or not e.agent.on_ground: return self.climb_dock()
             if not p.solved:
-                if 'WM-WA07-shift' not in self.wm_memory:
-                    found=re.search(r'add \+(\d+) \(mod 10\)',str(obs.get('text','')))
+                txt=str(obs.get('text',''))
+                if 'WM-WA07-swap' not in self.wm_memory:
+                    found=re.search(r'swap positions (\d+) and (\d+)',txt)
                     if found is not None:
-                        self.wm_memory['WM-WA07-shift']=int(found.group(1))
+                        self.wm_memory['WM-WA07-swap']=(int(found.group(1))-1,int(found.group(2))-1)
                     else:
-                        return self.stores_target(m.targets['cipher_plate'],'inspect',stance=(118,59))
-                shift=self.wm_memory['WM-WA07-shift']
-                held=tuple(str((int(d)+shift)%10) for d in self.wm_memory[p.probe])
+                        return self.stores_target(m.targets['cipher_plate_a'],'inspect',stance=(106,57))
+                if 'WM-WA07-shifts' not in self.wm_memory:
+                    found=re.search(r'add \+(\d+) \(mod 10\) to odd positions \(1,3,5\) and \+(\d+) \(mod 10\) to even positions',txt)
+                    if found is not None:
+                        self.wm_memory['WM-WA07-shifts']=(int(found.group(1)),int(found.group(2)))
+                    else:
+                        return self.stores_target(m.targets['cipher_plate_b'],'inspect',stance=(118,59))
+                rev=list(self.wm_memory[p.probe])
+                i,j=self.wm_memory['WM-WA07-swap']; rev[i],rev[j]=rev[j],rev[i]
+                s_odd,s_even=self.wm_memory['WM-WA07-shifts']
+                held=tuple(str((int(d)+(s_odd if k%2==0 else s_even))%10) for k,d in enumerate(rev))
                 return self.stores_target(m.targets[f'key{held[len(p.buffer)]}'],'operate')
             return self.stores_target(m.targets['interact'],'interact')
         if self.env.task=='a' and self.in_stores(): return self.leave_stores()
-        if m.id=='A10' and not self.recall('WM-WA11',obs):
+        if m.id=='A10' and s['safe'] and not self.recall('WM-WA11',obs):
             return self.at_target(e.by_id['A11'].targets['inspect'],'inspect')
         if m.id=='A11' and s['installed'] and not e.wm['WM-WA11'].solved:
             if not self.recall('WM-WA11',obs): return self.at_target(m.targets['inspect'],'inspect')

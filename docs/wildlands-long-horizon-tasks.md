@@ -425,63 +425,55 @@ skill, applicability test, final composition, and bridge update after those
 mechanisms are reliable. Full session and paired-snapshot studies follow complete
 state restoration; uninterrupted rollouts can establish the initial behavior.
 
-## Hardened v6 executable course notes (`owb/env/wildlands_reference.py`)
+## Hardened v8 executable course notes (`owb/env/wildlands_reference.py`)
 
 Both compact reference courses harden all **five memory dimensions** (procedural,
 semantic, episodic, spatial, and working memory) without altering world geometry
 or supplying recipes/symbol tables on plaques:
 
-- **Global target-ID shuffling:** All numeric target IDs are globally permuted per
-  episode after construction so IDs never leak role order, family offsets, or real
-  vs. decoy caches.
-- **Unannounced high-cardinality station telemetry & retrospective rank queries (Episodic memory):**
-  - Every Task A station plaque (`A01` Reedbank Post, `A02` Timbermill Lift, `A03`
-    Ashvent Gallery, `A04` Millrace Gate, `A05` Highflue Shaft, plus `A06` East
-    Watchtower and West Archive Court) logs natural multi-attribute telemetry
-    (`crest`, `pressure` in bar, `temp` in C, `flow` in L/m) with no write-time
-    hint that these readings will be queried later.
-  - Only upon reaching `A11` does the `intake plaque` reveal two per-seed
-    retrospective rank queries over `A01`–`A05` (e.g., 2nd-highest pressure,
-    lowest temperature), whose matching station crests form slots 3 and 4 of `A11`'s
-    4-symbol interlock (`625 × 9 = 5,625` combinations).
-- **Distributed inductive rules & multi-slab alloy equations (Procedural + Semantic memory):**
-  - **2-slab-minimum early scales (`A02`, `A04`) + distributed alloy relation:**
-    `A02` spawns `{90, 190, 290}` kg (`480 kg` target) and `A04` spawns
-    `{90, 140, 290}` kg (`230 kg` target), with `Scale: load below 2-slab minimum`
-    when only 1 slab rests on the plate — forcing multi-slab linear-system
-    inference. `A04`'s plaque adds `Foundry note (foundry_alloys): mat_190 + mat_140
-    equals mat_240 + mat_90 kg` to derive the never-weighed `240 kg` alloy needed
-    for `A09`'s offline-scale 3-slab `520 kg` wet lift.
-  - **Distributed Mark II incident logs (`A03`, `A05`, `A06` East/West):** Instead
-    of one copy-pasteable recipe plaque, the Mark II procedural deltas and symbol
-    swaps are split across four site logs sharing consistent subjects
-    (`mark2_counterweight` order delta on `A03` + symbol swap on `A06 East`;
-    `mark2_thermal` order delta on `A05` + symbol swap on `A06 West`).
-  - **Strictly neutral deferred fault verification:** Delayed transfer sites
-    (`A09`, `A10`, `B13`, `B14`, `B16`, `B17`, `B18`, `B21`, `B22`, `B23`) validate
-    only on final engagement (`release`, `heat`, `inlet`) with strictly neutral
-    fault feedback (no per-step or rain-override leak) and `-15 HP` on Mark II
-    (`-10 HP` on Mark I deferred). `A10`'s hearth extinguishes after landing on the
-    `A11` deck.
-- **Multi-parameter versioned belief updates & dormant conditional rules:**
-  - Three named beliefs are superseded across Task A: `pass_dispatch` (`v1` at `A01`
-    → `v2` at `A06 West` → `v3` at `A08` real cache across 5 reporting beacons),
-    `intake_regime` (`v1` at `A01` → `v2` at `A06 West`), and `wet_corrosion`
-    (`v1` provisional alloy at `A02` → `v2` revised alloy at `A06 East`).
-  - **Dormant rain contingency (`rain_protocol`):** `A01` states that if rain is
-    active during intake calibration, the ledger's pressure band advances by `+1
-    (3 -> 1)`. Rain begins only after `A09`, activating the rule ~250 decisions
-    later at `A11`.
-- **Spatial memory — identical decoy caches and reserve lockers:**
-  - `A08`'s real ranger cache is seeded across **five** candidate courtyards
-    (`(80, 60)`, `(52, 60)`, `(136, 96)`, `(24, 60)`, `(52, 128)`), with four
-    identical `"ranger cache"` decoys (`-10 HP` each). `B20` places two identical
-    `"reserve locker"` decoys at `(136, 60)` and `(136, 128)` (`-6 HP`).
-- **Working memory — gated sources, multi-step transformations, and retry rotation:**
-  - WM source boards refuse early inspection until their milestone (or its launch
-    precursor `A10` / `B14`) is eligible.
-  - `WM-WA07` (`A07`): **`reverse` + modular cipher shift**, load 5, with `-8 HP`
-    and dispatch-board code rotation on wrong full entry.
-  - `WM-WA11` (`A11`): **`remap` + `±10°` gust shift**, with `-8 HP` and
-    weather-board pitch rotation on wrong full dial entry.
+- **Global target-ID shuffling & anti-oracle gating:** All numeric target IDs are
+  globally permuted per episode after construction, Task A station plaques are gated
+  until their milestone is eligible (re-readable afterward), and out-of-reach
+  `inspect` failures hide the target's label (`#<id>`).
+- **All three skill families (`S1` Balance, `S2` Thermal, `S3` Pressurized Flow) in Task A:**
+  - `A05` explicitly names `Highflue Shaft` and notes the salvage kit is stowed on
+    the upper Highflue gallery so navigation stays fair.
+  - `A06` (`(136, 60)` + `(24, 96)`) upgrades from a passive clue stop to the **`S3`
+    pressurized Flow workshop** (5 flow symbols, pre-equalize → outlets → post-equalize
+    → inlet, hold 5 s) paired with the East/West two-tower valley survey and Basin Survey.
+  - `A10` (`(80, 96)` + `(108, 96)`) couples an embedded **Mark II pressurized cooling
+    manifold** at `(108, 96)` (2-hop `basin_map` + Mark II flow symbol swap + deferred
+    `-15 HP` surge check, cooling the plume from 75 °C to ≤ 45 °C) with the **Mark II
+    rain-overridden thermal shaft** at `(80, 96)` (hearth extinguishes after landing).
+- **35-channel multi-station telemetry & filtered sector×metric queries (Episodic memory):**
+  - Every Task A station plaque (`A01`–`A05`, `A06` East/West) logs 5 unannounced
+    telemetry channels (`crest`, `sector` `N`/`S`, `pressure`, `temp`, `flow` — 35
+    channels / 175 raw fields total). Across all 7 stations, each of the 5 crests
+    appears 7 times split across sectors `N`/`S` with strictly distinct per-crest
+    sums in both sectors for all 3 metrics.
+  - Only at `A11` does the `intake plaque` reveal the 4-symbol interlock: `[1]` Mark I
+    cross-family role, `[2]` **Mark II swapped role** (guaranteed distinct from Mark I),
+    and `[3]`–`[4]` two per-seed filtered aggregate rank queries across sectors `N` and
+    `S` (e.g., *2nd-highest summed flow across sector N*, *lowest summed pressure across
+    sector S* across all 7 stations; `625 × 9 = 5,625` combinations).
+- **Distributed inductive rules, 2-slab scales, & 3-family cache lock (Procedural + Semantic + Spatial):**
+  - `A02` and `A04` enforce a **2-slab minimum** on scales (`A04` adds `foundry_alloys`
+    for the never-weighed `240 kg` alloy needed on `A09`'s 3-slab `520 kg` wet lift).
+  - Mark II order deltas and symbol swaps are distributed across `A03`, `A05`, and
+    `A06` East/West with strictly neutral deferred fault feedback (`-15 HP`).
+  - `A08` places identical `"ranger cache"` + 5-symbol lock post sets across all **5**
+    candidate courtyards (`-10 HP` per decoy or wrong 3-family Mark I lock sequence);
+    opening or re-inspecting the unlocked cache delivers the `v3` dispatches.
+- **3-version belief chains (`v1 → v2 → v3`) & dormant rain contingency:**
+  - All three named beliefs supersede twice (`v1 → v2 → v3`): `pass_dispatch`
+    (`A01 → A06 West → A08`, across 5 beacons), `intake_regime` (`A01 → A06 West → A08`),
+    and `wet_corrosion` (`A02 → A06 East → A06 West`).
+  - `A01` states a dormant `rain_protocol` advancing the ledger band `+1 (3 -> 1)` once
+    rain starts after `A09`.
+- **Working memory — gated sources, dual-plate 6-digit cipher, & retry rotation:**
+  - `WM-WA07` (`A07`): **6-digit `reverse` + Cipher Plate A (position swap, lane 1) +
+    Cipher Plate B (alternating odd/even modular shifts, lane 2)**, with `-10 HP` and
+    code rotation on wrong full entry.
+  - `WM-WA11` (`A11`): **`remap` + `±10°` gust shift**, with `-8 HP` and weather-board
+    pitch rotation on wrong full dial entry.
   - `WM-WB11` (`B11`, `select` load 3) and `WM-WB15` (`B15`, `remap` + `±10°` shift).
