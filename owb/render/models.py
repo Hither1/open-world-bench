@@ -278,7 +278,10 @@ def traveler(batch, feet, yaw, height=1.75, color=np.asarray(FREIGHT_COAT)/255,
         if kind in ("pull", "strike", "two_hand", "reach"):
             s = (.22 if kind == "pull" else .10) * sign
             return (sign * .15, .43, s * .6 + .04), (sign * .16, .10, s), (sign * .16, .08, .08 + s)
-        return (sign * 0.14, 0.43, swing * 0.6), (sign * 0.15, 0.10, swing), (sign * 0.15, 0.08, 0.08 + swing)
+        # The fine figure draws its sole .035 + .030 + .014 m below
+        # the ankle. Anchor a neutral stance at the supplied feet position.
+        ankle_y = .079 if fine and not lean else .10
+        return (sign * 0.14, 0.43, swing * 0.6), (sign * 0.15, ankle_y, swing), (sign * 0.15, 0.08, 0.08 + swing)
 
     boot, skin, leather = (0.25, 0.23, 0.19), (0.82, 0.66, 0.46), (0.37, 0.27, 0.17)
     for sign in (-1, 1):

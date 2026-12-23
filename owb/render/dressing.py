@@ -1389,11 +1389,16 @@ def _pitched_roof(batch, rng, cx, y0, cz, length, depth, ridge_h, *, along_x=Tru
                     p1 = (cx + s * t1, y_lo + .05, cz + u1)
                     p2 = (cx + s * t0, y_hi + .08, cz + u1)
                     p3 = (cx + s * t0, y_hi + .08, cz + u0)
-                batch.quad(p0, p1, p2, p3, col)
-                # Underside dark soffit
-                off_y = -0.05
-                batch.quad((p0[0], p0[1] + off_y, p0[2]), (p3[0], p3[1] + off_y, p3[2]),
-                           (p2[0], p2[1] + off_y, p2[2]), (p1[0], p1[1] + off_y, p1[2]), dark * .8)
+                # Export the tile and its dark underside as one solid.
+                # Separate planar patches give the winding correction no
+                # interior reference and can flip just half of a shingle.
+                top = np.array((p0, p1, p2, p3))
+                vertices = np.vstack((top, top - (0, .05, 0)))
+                faces = [[0, 1, 2], [0, 2, 3], [4, 7, 6], [4, 6, 5]]
+                for a in range(4):
+                    b = (a + 1) % 4
+                    faces.extend(([a, a + 4, b + 4], [a, b + 4, b]))
+                batch.add(vertices[faces], [col] * 2 + [dark * .8] * 2 + [col * .75] * 8)
     # Gable end timber triangles + optional Redpine crossed stable finials
     batch.current_material = BARK
     for end in (-1, 1):
@@ -1424,11 +1429,15 @@ def _gate_shaft(batch, rng, style, cx, cz, tone, side=1):
     iron = (.18, .18, .19)
     if style == "stable":
         # Foothill Stable timber pier on a dressed stone plinth with diagonal knee brace.
+        # Recess the front face inside the gate footprint to clear the
+        # tethered horse's hind legs and tail at the edge of the court.
+        cz += .25
         batch.current_material = STONE
-        rounded_box(batch, (cx, 29.45, cz), (2.15, .90, 2.15), _stone(rng, tone, .06), radius=.06)
-        rounded_box(batch, (cx, 29.96, cz), (2.30, .18, 2.30), _stone(rng, dark, .05), radius=.04)
+        rounded_box(batch, (cx, 29.45, cz), (1.84, .90, 1.40), _stone(rng, tone, .06), radius=.06)
+        rounded_box(batch, (cx, 29.96, cz), (2.00, .18, 1.48), _stone(rng, dark, .05), radius=.04)
         batch.current_material = BARK
         rounded_box(batch, (cx, 31.95, cz), (1.05, 3.90, 1.05), _stone(rng, wood, .08), radius=.06)
+        rounded_box(batch, (cx, 33.99, cz), (1.55, .24, 1.40), wood_dark, radius=.04)
         for sx in (-.48, .48):
             for sz in (-.48, .48):
                 batch.tube((cx + sx, 30.02, cz + sz), (cx + sx, 33.90, cz + sz), .13, _stone(rng, wood_dark, .06), sides=8)
@@ -1444,12 +1453,13 @@ def _gate_shaft(batch, rng, style, cx, cz, tone, side=1):
         batch.current_material = STONE
         y, k = 29.0, 0
         for h in rng.uniform(.46, .62, 3):
-            top = min(y + h, 30.6)
+            top = 30.61 if k == 2 else y + h
             w = 2.02 if k % 2 == 0 else 1.84
-            rounded_box(batch, (cx, (y + top) / 2, cz), (w, top - y - .025, w), _stone(rng, tone, .09), radius=.05)
+            rounded_box(batch, (cx, (y + top) / 2, cz), (w, top - y, w), _stone(rng, tone, .09), radius=.05)
             y, k = top, k + 1
         rounded_box(batch, (cx, 30.68, cz), (2.16, .16, 2.16), _stone(rng, dark, .05), radius=.04)
         batch.current_material = BARK
+        rounded_box(batch, (cx, 34.0, cz), (1.75, .18, 1.55), wood_dark, radius=.04)
         for sx in (-.52, .52):
             for sz in (-.52, .52):
                 batch.tube((cx + sx, 30.72, cz + sz), (cx + sx, 33.95, cz + sz), .17, _stone(rng, wood, .08), end_radius=.15, sides=8)
@@ -1468,7 +1478,7 @@ def _gate_shaft(batch, rng, style, cx, cz, tone, side=1):
         batch.box((cx, 31.35, cz), (1.76, .10, 1.76), (.22, .84, .92), emissive=.85)
         batch.box((cx, 32.85, cz), (1.58, .08, 1.58), (.22, .84, .92), emissive=.75)
         batch.current_material = STONE
-        rounded_box(batch, (cx, 33.76, cz), (2.25, .36, 2.25), _stone(rng, slate * 1.08, .05), radius=.06)
+        rounded_box(batch, (cx, 33.80, cz), (2.25, .44, 2.25), _stone(rng, slate * 1.08, .05), radius=.06)
         return
     if style == "aqueduct":
         # Weathered Upland limestone aqueduct pier with clustered shafts & cutwater plinth.
@@ -1480,7 +1490,8 @@ def _gate_shaft(batch, rng, style, cx, cz, tone, side=1):
                 batch.tube((cx + sx, 29.75, cz + sz), (cx + sx, 33.45, cz + sz), .38, _stone(rng, tone, .07), end_radius=.35, sides=14)
         for y in (31.05, 32.55):
             rounded_box(batch, (cx, y, cz), (1.92, .16, 1.92), _stone(rng, dark, .05), radius=.05)
-        rounded_box(batch, (cx, 33.68, cz), (2.32, .38, 2.32), _stone(rng, tone, .05), radius=.06)
+        rounded_box(batch, (cx, 33.66, cz), (2.32, .46, 2.32), _stone(rng, tone, .05), radius=.06)
+        rounded_box(batch, (cx, 34.08, cz), (1.95, .44, 1.85), dark, radius=.04)
         return
     if style == "workshop":
         # Octagonal stone & iron-banded industrial workshop pier with timber bolster.
@@ -1494,7 +1505,7 @@ def _gate_shaft(batch, rng, style, cx, cz, tone, side=1):
         batch.current_material = BARK
         batch.tube((cx - side * .62, 32.25, cz), (cx - side * 1.90, 33.90, cz), .14, wood_dark, sides=7)
         batch.current_material = STONE
-        rounded_box(batch, (cx, 33.68, cz), (2.30, .42, 2.30), _stone(rng, tone, .05), radius=.06)
+        rounded_box(batch, (cx, 33.72, cz), (2.30, .66, 2.30), _stone(rng, tone, .05), radius=.06)
         return
     # "ruin": weathered Upland ashlar stone pier with stepped plinth & moss accents.
     batch.current_material = STONE
@@ -1507,10 +1518,10 @@ def _gate_shaft(batch, rng, style, cx, cz, tone, side=1):
         if k in (1, 4) and rng.random() < .45:
             c = c * .72 + np.array((.28, .42, .18)) * .28   # mossy weathered block
         rounded_box(batch, (cx + rng.uniform(-.03, .03), y + h * .5, cz + rng.uniform(-.02, .02)),
-                    (w, h - .025, w), c, radius=.05)
+                    (w, h, w), c, radius=.05)
         y += h
         k += 1
-    rounded_box(batch, (cx, 33.76, cz), (2.34, .36, 2.34), _stone(rng, dark, .05), radius=.06)
+    rounded_box(batch, (cx, 33.78, cz), (2.34, .56, 2.34), _stone(rng, dark, .05), radius=.06)
 
 
 def _gate_crown(batch, rng, style, x, z, tone, reg="heartland"):

@@ -797,6 +797,17 @@ def _wildlands(native, size):
         if style is not None:
             scene.metadata["style"] = dict(style)
     density, relaxed = _presentation_density(renderer, native)
+    occupied = renderer._detail.vox != B.AIR
+    if hasattr(native, "world_seed"):
+        # The replacement gates cover two mesh sources. Moss-stone shafts
+        # are in the padded density field, brick lintels in the voxel mesh.
+        from . import dressing
+        density = density.copy()
+        core = density[1:-1, 1:-1, 1:-1]
+        for lo, hi in dressing.wildlands_hidden_voxels(native):
+            region = tuple(slice(a, b + 1) for a, b in zip(lo, hi))
+            occupied[region] = False
+            core[region] = 0
     triangles = _isosurface(density)
     color = natural_terrain_colors(world.blocks_at, triangles)
     if relaxed is not None:
@@ -805,12 +816,6 @@ def _wildlands(native, size):
     if is_wildlands:
         color = _redpine_terrain_colors(color, triangles, world)
     scene.add("Terrain with caves", triangles, color, smooth=True, material="terrain", blend=True)
-    occupied = renderer._detail.vox != B.AIR
-    if hasattr(native, "world_seed"):
-        # Gate shafts and lintels redrawn as differentiated Redpine architectures; still solid in simulation.
-        from . import dressing
-        for lo, hi in dressing.wildlands_hidden_voxels(native):
-            occupied[lo[0]:hi[0] + 1, lo[1]:hi[1] + 1, lo[2]:hi[2] + 1] = False
     triangles, block = _voxel_faces(renderer._detail.vox, occupied)
     scene.add("Architecture", triangles, P.COLOR_F[block], material="stone")
     # Presentation grade for dusk, night and storms: atmospheric and clearly
@@ -850,7 +855,8 @@ def _wildlands(native, size):
     mounted = riding is not None and riding.mounted
     if cfg.render_cfg.third_person and not mounted:
         from . import pose          # action and movement poses: presentation only
-        entities.append(dict(pos=tuple(agent.pos + (0, 0.9, 0)), radius=0.35, height=1.75,
+        height = 1.75
+        entities.append(dict(pos=tuple(agent.pos + (0, height / 2, 0)), radius=0.35, height=height,
             color=(PATROL_COAT if is_wildlands else FREIGHT_COAT), semantic=B.SEM_SELF, yaw=agent.yaw,
             gliding=agent.gliding, phase=agent.distance_travelled * 2.5, pose=pose.of(native)))
     # Human figures get the finer presentation body (open_world_bench.render.figure).

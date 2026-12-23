@@ -4,49 +4,83 @@
   "images": {
     "wildlands": {
       "scene": {
-        "scope": "Full-size procedural Wildlands sandbox, reset state",
+        "scope": "Shared-mainland Wildlands reference world (Task B, seed-7 reset)",
+        "task": "b",
         "seed": 7,
         "world_shape": [
-          256,
-          80,
-          256
+          160,
+          64,
+          160
         ],
         "camera": {
           "eye": [
-            163.5,
-            73.0,
-            236.5
+            15.5,
+            35.29999923706055,
+            15.5
           ],
           "target": [
-            163.1930389404297,
-            72.7927017211914,
-            235.57113647460938
+            16.082801818847656,
+            35.130455017089844,
+            16.29473114013672
           ],
-          "fov_y": 41.554596568496
+          "fov_y": 46.69212571046592
         },
-        "time_of_day": 0.3,
-        "state_sha256_before": "afee815b1edb5078ffe6c8350d0aa04e57a5c4cdf6ac1dd4de0297ee14655013",
-        "state_sha256_after": "afee815b1edb5078ffe6c8350d0aa04e57a5c4cdf6ac1dd4de0297ee14655013",
+        "time_of_day": 0.55,
+        "weather": {
+          "kind": "clear",
+          "flash": 0.0,
+          "seconds": 0.0,
+          "seed": 7,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "state_sha256_before": "ed02127603bdc94898ca6d436356849bb604fbf163360ccdab6094ebc2a4cf4b",
+        "state_sha256_after": "ed02127603bdc94898ca6d436356849bb604fbf163360ccdab6094ebc2a4cf4b",
         "simulation_rng_unchanged": true,
         "agent_position": [
-          143.5,
-          46.0099983215332,
-          123.5
+          22.5,
+          29.010000228881836,
+          24.5
         ],
         "actions_executed": 0,
-        "scene_sha256": "bc751b9d0290558a6fa1a17f2f918f2038979e6dd2356fc00ade292db4f30d5f",
+        "scene_sha256": "2314efa02aabdc7e34ef01de38054e9b64f280e158a1b52b13c3d7d9081a4fa3",
         "presentation_landscape": {
-          "horizon_layers": 2
+          "horizon_layers": 2,
+          "version": 2,
+          "kit": "wildlands",
+          "pieces": 30,
+          "kinds": {
+            "cairn": 1,
+            "thicket": 3,
+            "ancient_monolith": 7,
+            "reeds_cluster": 2,
+            "ruin_wall": 1,
+            "basalt_crag": 2,
+            "outcrop": 2,
+            "grove": 1,
+            "boulders": 1,
+            "sandstone_mesa": 1,
+            "wood_signpost": 9
+          },
+          "route_margin": 2.5,
+          "point_margin": 12.0,
+          "collision": false,
+          "observation": false
         },
         "source_sha256": {
-          "assets/covers/export.py": "5278c07c23e28cd706c9d93ab3ed44ba36b72f008e63cae15e70e4405ac11faa",
-          "owb/render/scene_export.py": "cdfa39b46aafba3a22878c924d38ea164690f6e919dafda24c26523a10932749",
-          "owb/render/blender_scene.py": "ae3b16fa80e1dbc0148badcad620ddfb6b964745ad922d8f30df8333dea43990",
-          "owb/render/landscape.py": "962cc0032d566099efc22a7f2f6c5eaee1565bd9418f9ef99cb5021054f8cbd0",
-          "owb/render/models.py": "6d5e435356885ac7051e77a64609717171f866f00be74f2cf061ba00c49a66a3",
-          "owb/render/dressing.py": "0108db6882a9a68f7bb5f47a1ff5ecd0336c56e9f3eeecba1ef8726226f4d3cb",
-          "owb/world/skylands.py": "9cb36dc5aa8b7c82075e199fe03710c253a291285bd2f9d4dcf537a2d5a849ce",
-          "owb/world/worldgen.py": "192e3036bcbe9f82575a718b149aa08e028d6965eca808ee380dd60c21286951"
+          "assets/covers/export.py": "75207cd0e1f72c0a6ca1531c3cdea817c05315b6d4a090e700c6cce98d75fffd",
+          "assets/covers/render.py": "7f85f4ac0a5c8d07aab4b38f85ba7e2a5551a02ef5b2c422d7a395984301289f",
+          "owb/env/wildlands_reference.py": "1ca12395ea22a8ed9c233aaa3e685c5bfcdb36035b2981288ffc157c766a2e0d",
+          "owb/world/mainland.py": "968d3ae7f4ae2b8c0ff99302ec7d46c439d797f12febc0a08a77848154add65f",
+          "owb/render/scene_export.py": "d8197d645d877d00ac5045ea030b7300063d7e72835236ea0b0a02e4b9211285",
+          "owb/render/blender_scene.py": "1e477d0aea58410faaa3cc2ccee23ddce2710bbf6cba15823d9969dad6c694b3",
+          "owb/render/wildlands_assets.py": "9abe70044288b5c979e2b1193be3585d3e1bb5d683a88b2629a853cf7a37a8c0",
+          "owb/render/fixtures.py": "15e37fa5c472c3e9494b45347753c8683faec4a00eafb591b837b83523f78940",
+          "owb/render/models.py": "56e05e68783115ff48e0e6ec3dedf89ea00def387884db1e7a72ae1b33c57322",
+          "owb/render/dressing.py": "5a65c9a6ee15de6ac1c6638d97651e85cdc63605ab977d5618975272ff9d05a4"
         }
       },
       "renderer": {
@@ -55,7 +89,7 @@
         "device": "GPU",
         "compute_device": "OPTIX",
         "accelerators": [
-          "NVIDIA A100-SXM4-40GB"
+          "NVIDIA RTX A6000"
         ],
         "samples": 128,
         "denoising": true,
@@ -65,19 +99,19 @@
         "resolution_percentage": 100,
         "view_transform": "AgX",
         "look": "AgX - Medium High Contrast",
-        "exposure": 0.6499999761581421,
+        "exposure": 0.10000000149011612,
         "transparent": false,
         "output_format": "PNG",
         "output_color_mode": "RGBA"
       },
       "files": {
         "wildlands-cover.png": {
-          "bytes": 2886381,
-          "sha256": "89d39b44dc1673771bca1dc51f3e6b03689f2a228c64394bbc093038dd8feec7"
+          "bytes": 3604200,
+          "sha256": "756aad37d1ac945175d8a4bc66584a30f96ed432e734a143a6706488e87ca8f8"
         },
         "wildlands-cover.webp": {
-          "bytes": 184862,
-          "sha256": "26571a7ec045407a1e149802a9c571744000a7d101e20badceeeca372112561a"
+          "bytes": 376740,
+          "sha256": "3ecaa2250576e84432f5f0c8bc87892e73c968d49c00c5cc971e8c6052ae5ee5"
         }
       },
       "webp": {
@@ -85,7 +119,7 @@
         "method": 6,
         "resized": false
       },
-      "source_directory": ".cache/covers-20261124-v2"
+      "source_directory": ".cache/redpine-fixture-check-20261223-v2"
     },
     "skylands": {
       "scene": {
@@ -357,6 +391,6 @@
     "assets/covers/render_teyvat.slurm": "3501e1888e15140ca7c12bb196f4eb0c30954fcd5248e361c86fbcd90a322cc5",
     "assets/covers/extract_native.py": "e99dcba77861e2fb8a197b797abf6d8a5790fbc47599f986f8cc23218d55a555"
   },
-  "updated": "2026-11-30",
+  "updated": "2026-12-23",
   "post_render_processing": "Cycles renders unchanged; native RGB decoding/crop recorded per image; WebP format conversion only."
 }

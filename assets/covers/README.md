@@ -31,7 +31,7 @@ delivery copies retain their native pixel dimensions; none is upscaled.
 | Cover | Actual scene | Renderer and output |
 | --- | --- | --- |
 | Sparshoal Survey | A Blightroot Valley shrine on the one shared Sparshoal Survey island, cleansing task at its seed-7 reset; independent presentation camera. | Blender Cycles / OptiX, 1920 × 1080, 128 samples. |
-| Redpine Patrol | Seed-7 reset of the full-size procedural sandbox. | Blender Cycles / OptiX, 1920 × 1080, 128 samples. |
+| Redpine Patrol | Shared-mainland reference world (Task B at seed-7 reset; elevated 3/4 courtyard presentation camera). | Blender Cycles / OptiX, 1920 × 1080, 128 samples. |
 | Rivetcliff Freight | Seed-7 reset of the introductory Aster Reach construction course, full-size variant. | Blender Cycles / OptiX, 1920 × 1080, 128 samples. |
 | Minecraft | Step 1 of a Mine Diamond from Scratch run, in the Overworld. | Native Minecraft client via MineStudio/MCU, 640 × 360; HUD retained. |
 | Mobile manipulation | PandaOmron lemon-tart run at video timestamp 05:20. | Native MuJoCo recording, 1152 × 648 pixel crop from 1280 × 720. |

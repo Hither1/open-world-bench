@@ -126,24 +126,46 @@ def box_entity(batch, e, loose=False):
                     radius=cap * 0.35)
 
 
+def signal_inlay(batch, pos, color):
+    """Walkable reporting beacon with a brass rim and a coloured annulus.
+
+    The start court doubles as the reporting station. One signal can share
+    the spawn and another the inspection post, so keep the band visible
+    outside the post's square foot even when the centre is occupied.
+    """
+    x, y, z = (float(v) for v in pos)
+    floor = y - 1.0
+    material = batch.current_material
+    batch.current_material = 4
+    bronze = (.54, .38, .16)
+    batch.tube((x, floor, z), (x, floor + .004, z), .51, bronze, sides=48)
+    batch.current_material = 0
+    batch.tube((x, floor + .003, z), (x, floor + .006, z), .47, color, sides=48)
+    batch.current_material = 4
+    batch.tube((x, floor + .005, z), (x, floor + .008, z), .38, bronze, sides=48)
+    batch.current_material = 1
+    batch.tube((x, floor + .007, z), (x, floor + .009, z), .35, (.35, .33, .29), sides=48)
+    batch.current_material = material
+
+
 def control_post(batch, pos, color, *, wheel=False, tone=1.0):
     """A control post: stone foot, turned timber shaft with iron collars and a
     bronze bezel holding the coloured state lens (which faces +-z, as the plain
     disc did). ``wheel`` adds a valve hand-wheel behind the lens. ``pos`` is the
-    lens centre; the post stands 0.7 m below it, like the box it replaces."""
+    lens centre, one metre above the floor in the reference courses."""
     x, y, z = (float(v) for v in pos)
     wood, iron, bronze = np.array((.40, .29, .18)) * tone, (.17, .16, .15), (.50, .37, .17)
     material = getattr(batch, "current_material", 0)
     batch.current_material = 1
-    rounded_box(batch, (x, y - .65, z), (.52, .1, .52), np.array((.50, .48, .43)) * tone, radius=.03)
-    rounded_box(batch, (x, y - .57, z), (.4, .07, .4), np.array((.44, .42, .38)) * tone, radius=.025)
+    rounded_box(batch, (x, y - .95, z), (.52, .1, .52), np.array((.50, .48, .43)) * tone, radius=.03)
+    rounded_box(batch, (x, y - .87, z), (.4, .07, .4), np.array((.44, .42, .38)) * tone, radius=.025)
     batch.current_material = 2
-    batch.tube((x, y - .54, z), (x, y - .40, z), .15, wood * .85, end_radius=.105, sides=14)
-    batch.tube((x, y - .40, z), (x, y - .22, z), .105, wood, end_radius=.095, sides=14)
+    batch.tube((x, y - .84, z), (x, y - .70, z), .15, wood * .85, end_radius=.105, sides=14)
+    batch.tube((x, y - .70, z), (x, y - .22, z), .105, wood, end_radius=.095, sides=14)
     batch.tube((x, y - .22, z), (x, y - .10, z), .095, wood * .92, end_radius=.14, sides=14)
-    rounded_box(batch, (x, y + .345, z), (.74, .05, .34), wood * .7, radius=.02)      # weather hood
+    rounded_box(batch, (x, y + .33, z), (.74, .05, .34), wood * .7, radius=.02)      # weather hood
     batch.current_material = 4
-    for collar in (y - .40, y - .22):
+    for collar in (y - .70, y - .22):
         batch.tube((x, collar - .018, z), (x, collar + .018, z), .118, iron, sides=14)
     batch.tube((x, y, z - .085), (x, y, z + .085), .31, bronze, sides=24)                # bezel
     batch.tube((x, y, z - .10), (x, y, z + .10), .27, np.asarray(bronze) * .55, sides=24)
