@@ -208,7 +208,11 @@ class WildlandsReferencePolicy:
         self.chapter_steps+=1
         if self.chapter_steps>1500: raise RuntimeError(f'Reference stuck at {m.id}: pos={e.agent.pos}, state={m.state}')
         s=m.state; x,z=m.site
-        if m.kind=='clue': return self.at_target(m.targets['inspect'],'inspect')
+        if m.kind=='clue':
+            if m.id=='A06':
+                if not s.get('observed_east'): return self.at_target(m.targets['inspect'],'inspect')
+                return self.at_target(m.targets['inspect_west'],'inspect')
+            return self.at_target(m.targets['inspect'],'inspect')
         if m.kind=='exchange': return self.at_target(m.targets['interact'],'interact')
         if m.kind=='balance':
             if m.id in ('A02','B02') and not s['observed']:
@@ -218,6 +222,7 @@ class WildlandsReferencePolicy:
                     self.demonstrated.add(m.id)
                 return self.at_target(m.targets['release'])
             if s['seized'] and not s['bled']: return self.at_target(m.targets['bleed'])
+            if s.get('mark',1)==2 and s['heavy'] and not s['trimmed']: return self.at_target(m.targets['trim'])
             if not s['braked']: return self.at_target(m.targets['brake'])
             stance=np.array((x+.5,Y,z+2.4))
             if e.held is None:
@@ -230,7 +235,7 @@ class WildlandsReferencePolicy:
                             self.carry_stage=0
                             return self.command('grip',m.targets[f'weight{k}'])
                     self.explanation='Wait for dropped weights to settle on their supports'; return neutral()
-                if s['heavy'] and not s['trimmed']: return self.at_target(m.targets['trim'])
+                if s.get('mark',1)!=2 and s['heavy'] and not s['trimmed']: return self.at_target(m.targets['trim'])
                 if not s['pinned']: return self.at_target(m.targets['pin'])
                 if not s['released']: return self.at_target(m.targets['release'])
                 if m.consumes and not s['installed']: return self.at_target(m.targets['install'],'install')
@@ -250,7 +255,10 @@ class WildlandsReferencePolicy:
             if m.id in ('A03','B04') and not s['observed']: return self.at_target(m.targets['inspect'],'inspect')
             if not s['heat']:
                 if m.id in DEFERRED_SITES:
-                    expected_seq=['vent']+(['purge'] if s['soot']=='fouled' else [])+(['damper'] if e._effective_flue_mode(m)=='damp' else [])
+                    if s.get('mark',1)==2:
+                        expected_seq=['vent']+(['damper'] if e._effective_flue_mode(m)=='damp' else [])+(['purge'] if s['soot']=='fouled' else [])
+                    else:
+                        expected_seq=['vent']+(['purge'] if s['soot']=='fouled' else [])+(['damper'] if e._effective_flue_mode(m)=='damp' else [])
                     if s['seq']!=expected_seq:
                         return self.at_target(m.targets[expected_seq[len(s['seq'])]])
                 else:

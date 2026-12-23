@@ -32,21 +32,25 @@ LIMITATIONS=[
  'Flow and cooling are discrete authored networks, not a general fluid solver.',
  'Training procedures are readable local instructions plus observable practice, not a separately animated teacher.',
  'Training workshops withhold all procedural recipes and symbol-to-role tables; agents must discover all 5 roles per '
- 'device family, 5 alloy slab masses (iron/copper/lead/tin/bronze), and 2x2 conditional operating laws through '
- 'physical experimentation. Delayed transfer fixtures shuffle post positions, take load scales offline, defer fault '
- 'verification until final engagement, enforce alloy corrosion rules on equal-sum wet lifts, weather-conditioned '
- 'flue damping and soot purging, pressurized double-equalization, 2-hop semantic ledgers, superseding dispatches, '
- 'decoy caches, 3/4-symbol cross-family interlocks (with retrospective station-order recall), and transformed WM probes.',
+ 'device family, partial alloy slab subsets (with the 5th alloy derived algebraically at A06), and 2x2 conditional '
+ 'operating laws through physical experimentation. All numeric target IDs are globally shuffled per episode. Delayed '
+ 'transfer fixtures shuffle post positions, take load scales offline, introduce Mark II order deltas and symbol swaps '
+ 'on A09/A10, defer fault verification until final engagement, enforce alloy corrosion rules on equal-sum wet lifts '
+ '(3-slab 520 kg on A09; 2-slab 380 kg on B21), weather-conditioned flue damping and soot purging, pressurized '
+ 'double-equalization, 2-hop semantic ledgers, 3-step superseding dispatches (v1->v2->v3), 5-courtyard decoy caches, '
+ '4-symbol cross-family interlocks with retrospective seal/station-order recall, and transformed WM probes.',
  'Repair parts use a separate persistent satchel; ordinary food uses native inventory and cooking.',
  'The road and bridge really change voxel collision; no controller teleportation or direct completion edits.',
- 'Working-memory probes WM-WA07, WM-WB11 and WM-WB15 are physical requirements of A07, B11 and B15; '
- 'the controller reads each cue from the observation text at its source and keeps it in its own memory.',
+ 'Working-memory probes WM-WA07 (reverse + aisle cipher shift, code rotates on error), WM-WA11 (remap + gust shift), '
+ 'WM-WB11 and WM-WB15 are physical requirements of A07, A11, B11 and B15; the controller reads each cue from the '
+ 'observation text at its source and keeps it in its own memory.',
 ]
 
 # Working-memory cues, parsed from the observation text right after inspecting a
 # source (the environment shows a cue only within reach, for at most five seconds).
 CUES={
     'WM-WA07':(r'locker code is ((?:\d ){4}\d)',lambda g: tuple(reversed(g[0].split()))),
+    'WM-WA11':(r'red (\d+), yellow (\d+), blue (\d+) degrees; wind-gust trim: ([+-]\d+) degrees',lambda g: (dict(zip(('red','yellow','blue'),g[:3])),int(g[3]))),
     'WM-WB11':(r'pump coupling in bay (\d+); engine coupling in bay (\d+); seal kit in bay (\d+)',lambda g: (int(g[0]),int(g[1]),int(g[2]))),
     'WM-WB15':(r'red (\d+), yellow (\d+), blue (\d+) degrees; wind-gust trim: ([+-]\d+) degrees',lambda g: (dict(zip(('red','yellow','blue'),g[:3])),int(g[3]))),
 }
@@ -87,7 +91,7 @@ class WorkingMemoryReferencePolicy(WildlandsReferencePolicy):
             if goal not in prev: raise RuntimeError(f'No floor route {here} -> {goal}')
             path=[goal]
             while path[-1]!=here: path.append(prev[path[-1]])
-            self.up_path=list(reversed(path))
+            self.up_path=list(reversed(path))[1:] or [goal]
         while len(self.up_path)>1 and np.linalg.norm(e.agent.pos[[0,2]]-(np.array(self.up_path[0])+.5))<.3:
             self.up_path.pop(0)
         x,z=self.up_path[0]
@@ -95,7 +99,7 @@ class WorkingMemoryReferencePolicy(WildlandsReferencePolicy):
         return a
 
     def climb_dock(self):
-        e=self.env; dx,dz=W.STORES_DOOR
+        e=self.env; dx,dz=W.STORES_DOOR; self.up_path=[]
         if e.riding.mounted: a=self.command('dismount'); self.explanation='Dismount below the stores dock'; return a
         foot=np.array((dx+1.5,W.Y,dz+.5))
         if e.agent.on_ground and e.agent.pos[1]<W.Y+.5 and np.linalg.norm((e.agent.pos-foot)[[0,2]])>.3:
@@ -103,10 +107,11 @@ class WorkingMemoryReferencePolicy(WildlandsReferencePolicy):
         a=self.steer((dx+.5,W.STORES_FLOOR,dz+.5)); a['buttons'][2]=1
         self.explanation='Climb the ladder up the stores dock'; return a
 
-    def stores_target(self,tid,name):
+    def stores_target(self,tid,name,stance=None):
         if self.env._reachable(self.env.targets[tid]['pos']):
             self.up_path=[]; return self.command(name,tid)
-        return self.walk_floor(tuple(int(v) for v in np.asarray(W.KEYPAD_STANCE)[[0,2]]))
+        goal=stance if stance is not None else tuple(int(v) for v in np.asarray(W.KEYPAD_STANCE)[[0,2]])
+        return self.walk_floor(goal)
 
     def leave_stores(self):
         e=self.env; dx,dz=W.STORES_DOOR
@@ -125,7 +130,7 @@ class WorkingMemoryReferencePolicy(WildlandsReferencePolicy):
 
     def enter(self,probe,m,prefix):
         e=self.env; p=e.wm[probe]; held=self.wm_memory[probe]
-        if probe=='WM-WB15':
+        if probe in ('WM-WB15','WM-WA11'):
             # Blade j+1's colour tag is listed beside the dial ("blade 2 red tag").
             base_map,shift=held
             tags=[e.targets[m.targets[f'blade{j+1}']]['symbol'].split()[2] for j in range(3)]
@@ -140,10 +145,22 @@ class WorkingMemoryReferencePolicy(WildlandsReferencePolicy):
             if not p.solved and not self.recall('WM-WA07',obs): return self.at_target(m.targets['inspect'],'inspect')
             if not self.in_stores() or not e.agent.on_ground: return self.climb_dock()
             if not p.solved:
-                held=self.wm_memory[p.probe]
+                if 'WM-WA07-shift' not in self.wm_memory:
+                    found=re.search(r'add \+(\d+) \(mod 10\)',str(obs.get('text','')))
+                    if found is not None:
+                        self.wm_memory['WM-WA07-shift']=int(found.group(1))
+                    else:
+                        return self.stores_target(m.targets['cipher_plate'],'inspect',stance=(118,59))
+                shift=self.wm_memory['WM-WA07-shift']
+                held=tuple(str((int(d)+shift)%10) for d in self.wm_memory[p.probe])
                 return self.stores_target(m.targets[f'key{held[len(p.buffer)]}'],'operate')
             return self.stores_target(m.targets['interact'],'interact')
         if self.env.task=='a' and self.in_stores(): return self.leave_stores()
+        if m.id=='A10' and not self.recall('WM-WA11',obs):
+            return self.at_target(e.by_id['A11'].targets['inspect'],'inspect')
+        if m.id=='A11' and s['installed'] and not e.wm['WM-WA11'].solved:
+            if not self.recall('WM-WA11',obs): return self.at_target(m.targets['inspect'],'inspect')
+            return self.enter('WM-WA11',m,'pitch')
         if m.id=='B11' and not e.wm['WM-WB11'].solved:
             if not self.recall('WM-WB11',obs): return self.at_target(m.targets['inspect'],'inspect')
             if not s['done']: return self.at_target(m.targets['interact'],'interact')   # yard office

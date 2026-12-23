@@ -35,27 +35,33 @@ def feedback(events, limit=15):
 
 
 WILDLANDS_RULES = {
-    'clue': 'inspect the milestone inspect control (within 3.2m, visible).',
-    'balance': ('5 controls (bleed, brake, trim, pin, release) and 5 alloy slabs (iron/copper/lead/tin/bronze, permutation '
-                'of 90/140/190/240/290 kg). If state.seized, operate bleed BEFORE brake (otherwise bleed trips). Operate '
-                'brake, place slabs summing to target_mass +/- 1 kg inside support_zone (avoiding corroding_material when '
-                'state.wet), operate trim iff state.heavy (>320 kg), then pin, then release. Delayed transfer sites defer '
-                'validation until release and deal 10 HP on trip. Keep valid 2 s after release; install parts after release.'),
-    'thermal': ('5 controls (vent, purge, damper, heat, exposed_heat). Sequence before heat: vent, then purge iff '
-                'state.soot == "fouled", then damper iff state.flue_mode == "damp" or weather is rain/storm. Delayed '
-                'transfer sites defer validation until heat and deal 10 HP on fault. Glide to state.landing. On B23, enter '
-                'the 4-symbol master interlock (balance.trim, thermal.purge, flow.equalize, first online station emblem) '
-                'before opening B22 inlet.'),
+    'clue': 'inspect the milestone inspect control (and inspect_west on A06) within 3.2m and visible.',
+    'balance': ('5 controls (bleed, brake, trim, pin, release) and alloy slabs (iron/copper/lead/tin/bronze, permutation '
+                'of 90/140/190/240/290 kg; A02/A04 spawn 3-slab subsets and A06 East states the 5th-alloy law). If '
+                'state.seized, operate bleed first. On Mark I (state.mark == 1): brake, load slabs summing to '
+                'target_mass +/- 1 kg inside support_zone (avoiding corroding_material when state.wet), trim iff '
+                'state.heavy (>320 kg), pin, release. On Mark II (state.mark == 2, A09): trim BEFORE brake (bleed -> '
+                'trim -> brake -> pin -> release) with the Mark II swapped symbols from A06 West. Delayed transfer '
+                'sites defer validation until release and deal 10-15 HP on trip. Keep valid 2 s; install parts after release.'),
+    'thermal': ('5 controls (vent, purge, damper, heat, exposed_heat). On Mark I (state.mark == 1): vent, then purge '
+                'iff state.soot == "fouled", then damper iff state.flue_mode == "damp" or weather is rain/storm. On '
+                'Mark II (state.mark == 2, A10): damper BEFORE purge with the Mark II swapped symbols from A06 West. '
+                'Delayed transfer sites defer validation until heat and deal 10-15 HP on fault. Glide to state.landing. '
+                'On B23, enter the 4-symbol master interlock (balance.trim, thermal.purge, flow.equalize, first online '
+                'station emblem) before opening B22 inlet.'),
     'flow': ('if state.pressurized, operate equalize once with all outlets closed before routing; toggle outlets to match '
              'state.expected_mask; operate equalize again; then operate inlet. Delayed transfer sites defer fault checks '
              'until inlet and deal 10 HP on surge. Keep valid 5 s; install consumed parts if any.'),
     'cool': 'as flow; keep valid until temperature <= 45 C.',
     'prepare': 'as flow for storm-revised basin pair (pressurized: pre-equalize, set outlets, equalize) and leave inlet closed.',
-    'calibrate': ('install both repair parts, enter the seeded 3-symbol cross-family interlock from A01 on ikey0..4, '
-                  'select mark and band for A01 active regime using A06 calibration ledger, then engage and stay 5 s.'),
+    'calibrate': ('install both repair parts, complete WM-WA11 (remap + gust shift on the deck dial), enter the 4-symbol '
+                  'interlock (3 Mark I roles from A01 + A04 completion seal) on ikey0..4, select mark and band for A01 '
+                  'active regime using A06 East calibration ledger, then engage and stay 5 s.'),
     'station': 'operate/interact with the required coupling in the satchel; complete WM-WB15 (remap + pitch shift) and run 5 s.',
-    'exchange': 'interact with the real locker/cache (avoid decoy caches at other courtyards) while carrying required inputs.',
-    'report': 'after verifying the drained road (south then north), interact with the active (superseded v2 in A; B01 refuge in B) beacon.',
+    'exchange': ('interact with the real locker/cache (avoid decoy caches at other courtyards) while carrying required '
+                 'inputs. On A07, unlock WM-WA07 by reversing the 5-digit board code and adding the +shift (mod 10) from '
+                 'the cipher plate inside the stores aisles (wrong full entry rotates the code).'),
+    'report': 'after verifying the drained road (south then north), interact with the active (superseded v3 in A; B01 refuge in B) beacon.',
     'cook': 'cook dishes giving cold_resist and heat_resist with the site campfire (site_x-2, ground, site_z+2) lit.',
 }
 
@@ -72,10 +78,13 @@ def wildlands(env, events):
             pos = env.bodies.get(s['bodies'][int(role[6:])]).pos
         controls.append(dict(id=tid, role=role, symbol=obj['symbol'], pos=_r(pos),
                              reachable=bool(env._reachable(pos, 4 if role.startswith('weight') else 3.2))))
+    clue_text = env.clue(m)
+    if m.id == 'A06':
+        clue_text = clue_text + ' | ' + env.clue(m, role='inspect_west')
     out = dict(objective=dict(id=m.id, title=m.title, kind=m.kind, site=[x, WILD_GROUND, z],
                               prerequisites=list(m.prereqs), prerequisites_met=bool(env.eligible(m)),
                               consumes=list(m.consumes), gives=list(m.gives)),
-               clue=env.clue(m), state=plain({k: v for k, v in s.items() if k != 'bodies'}),
+               clue=clue_text, state=plain({k: v for k, v in s.items() if k != 'bodies'}),
                controls=controls, rule=WILDLANDS_RULES.get(m.kind, ''), satchel=dict(env.satchel),
                holding_body=env.held is not None, feedback=feedback(events))
     if m.kind == 'balance':

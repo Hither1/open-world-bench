@@ -17,7 +17,7 @@ from .wildlands import WildlandsEnv, COMMANDS as BASE_COMMANDS
 from ..core.config import EnvConfig, WorldConfig, RenderConfig, SimConfig
 from ..render.camera import chase_camera, creature_boxes, entity_boxes
 from ..core import blocks as B
-from ..core.working_memory import WorkingMemoryProbe, summaries as wm_summaries
+from ..core.working_memory import WorkingMemoryProbe, probe_rng, summaries as wm_summaries
 from ..physics.collide import box_collides
 from ..world.worldgen import generate, Landmark
 from ..world.fauna import populate
@@ -77,6 +77,7 @@ REFUSALS = {
     'clue not yet available': 'no dispatch posted here yet',
     'nothing inscribed here': 'nothing inscribed here; inspect the site plaque',
     'interlock locked': 'the master interlock must be unlocked first',
+    'rotor pitch not set': 'the intake rotor pitch dial must be set first',
 }
 NO_EFFECT = ('not a counterweight control', 'not a shaft control', 'not a flow control')
 TRAINING_SITES = frozenset({'A02', 'A03', 'B02', 'B04', 'B06'})
@@ -89,12 +90,14 @@ SLAB_MATERIALS = ('iron', 'copper', 'lead', 'tin', 'bronze')
 SLAB_MASS_POOL = (90, 140, 190, 240, 290)
 HEAVY_THRESHOLD = 320
 REGIMES = ('glacial', 'silty', 'mineral')
-DISTRICTS = ('North Pass', 'West Ridge', 'East Gate')
+DISTRICTS = ('North Pass', 'West Ridge', 'East Gate', 'South Weir', 'High Fen')
 REFUGES = ('Reedbank', 'Alderford', 'Stonehollow')
 CACHE_COURTS = (
     ((80, 60), 'beside the cook pot at the central kitchen court'),
     ((52, 60), 'at the western yard court'),
     ((136, 96), 'by the stone arch at the eastern causeway'),
+    ((24, 60), 'at the western coastal depot court'),
+    ((52, 128), 'at the southern marsh basin court'),
 )
 RESERVE_DECOY_POS = ((136.5, Y + 1, 62.0), (136.5, Y + 1, 128.5))
 ROLE_LABELS = {
@@ -135,7 +138,9 @@ LOCKER = (119.5, Y + 4, 63.5)                     # supply locker at the end of 
 KEYPAD_STANCE = (117.5, Y + 3, 63.5)              # a spot within reach of the keypad
 KEYPAD_PANEL = (119.05, STORES_FLOOR + 1.2, 63.5)  # keypad face on the locker
 KEYPAD_KEYS = tuple((119.05, int(STORES_FLOOR) + 1.3 - .25 * (i // 5), 63.1 + .2 * (i % 5)) for i in range(len(KEYPAD)))
+WA07_CIPHER = (118.5, STORES_FLOOR + 1.0, 59.5)   # inside lane 2 of the stores aisles
 WA07_COPY = (117.0, Y + 4, 63.2)                  # wm_control copy, beside the keypad
+WA07_CIPHER_COPY = (117.0, Y + 4, 63.8)           # wm_control cipher copy, beside the keypad
 WB11_MANIFEST = (35.5, Y + 1, 62.5)               # yard gate, east of the yard office
 BAY_STORE = (27, 104, 34, 106)                    # coupling store south of the archive court
 BAY_X = tuple(range(28, 34))                      # bay 1..6 cells; doors face south (z = 106)
@@ -147,14 +152,18 @@ DECK_PARAPET = ((93, 33, 93), (93, 34, 99))       # two blocks high on the deck'
 WB15_COPY = (91.5, Y + 5, 94.2)
 WM_TEXT = {
     'WM-WA07': ('Depot dispatch board: the stores locker code is {code}. '
-                'Key the five digits in REVERSE order on the locker keypad inside the stores room.'),
+                'Reverse the five digits, then apply the +shift (mod 10) posted on the cipher plate '
+                'inside the stores aisles before keying the locker keypad.'),
+    'WM-WA11': ('Weather board: base blade pitches - red {red}, yellow {yellow}, blue {blue} degrees; '
+                'wind-gust trim: {shift:+d} degrees to each. '
+                "The deck dial sets blades by number (1, then 2, then 3); match each numbered blade's colour tag."),
     'WM-WB11': ('Yard manifest: pump coupling in bay {pump}; engine coupling in bay {engine}; seal kit in bay {seal}. '
                 'The coupling bays stand behind the archive court; the yard office releases them.'),
     'WM-WB15': ('Weather board: base blade pitches - red {red}, yellow {yellow}, blue {blue} degrees; '
                 'wind-gust trim: {shift:+d} degrees to each. '
                 "The deck dial sets blades by number (1, then 2, then 3); match each numbered blade's colour tag."),
 }
-WM_NAMES = {'WM-WA07': 'dispatch board', 'WM-WB11': 'yard manifest', 'WM-WB15': 'weather board'}
+WM_NAMES = {'WM-WA07': 'dispatch board', 'WM-WA11': 'weather board', 'WM-WB11': 'yard manifest', 'WM-WB15': 'weather board'}
 WM_CUE_SECONDS = 5.0
 # Policy-view impostor colours (presentation only).
 WM_COLOURS = {'dispatch board': (222, 208, 170), 'yard manifest': (84, 120, 88), 'weather board': (120, 150, 176),
@@ -737,7 +746,7 @@ class WildlandsWorldEnv(WildlandsEnv):
             batch.current_material=0
         # Wind deck (shared facility): pitch dial and rotor; the weather board and
         # the blades' colour tags belong to the task that uses them.
-        q=p.get('WM-WB15'); r=rng('rotor')
+        q=p.get('WM-WB15') or p.get('WM-WA11'); r=rng('rotor')
         if q is not None:
             sign(WB15_BOARD,'weather board',1)
             if self.wm_control: sign(WB15_COPY,'weather board',2)
@@ -750,8 +759,8 @@ class WildlandsWorldEnv(WildlandsEnv):
         batch.current_material=0
         batch.box((92.66,Y+5.42,96.7),(.03,.06,.06),(.25,.85,.35) if q is not None and q.solved else (.85,.35,.15),emissive=1.5)
         hx,hy,hz=ROTOR_HUB
-        station=self.by_id['B15'].state if 'B15' in self.by_id else {}
-        spin=(self.elapsed*2.4) if (q is not None and q.solved and station.get('installed')) else 0.0
+        station=self.by_id['B15'].state if 'B15' in self.by_id else (self.by_id['A11'].state if 'A11' in self.by_id else {})
+        spin=(self.elapsed*2.4) if (q is not None and q.solved and (station.get('installed') or station.get('engaged'))) else 0.0
         # Sculpted BotW-style timber-and-canvas windmill rotor on a stone/iron mast.
         batch.current_material=4
         batch.tube((hx,Y+4,hz),(hx,hy,hz),.11,metal,end_radius=.09,sides=12)
@@ -836,8 +845,8 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
         self.regime_bands=rng.permutation(3).tolist()
         self.calibration=self.regime_marks[self.regime]
         self.pressure_band=self.regime_bands[self.regime]
-        self.district_v1=int(rng.integers(3))
-        self.district=(self.district_v1+1+int(rng.integers(2)))%3
+        d_picks=[int(v) for v in rng.choice(len(DISTRICTS),3,replace=False)]
+        self.district_v1,self.district_v2,self.district=d_picks[0],d_picks[1],d_picks[2]
         self.cache_court=int(rng.integers(len(CACHE_COURTS)))
         self.refuge=int(rng.integers(3))
         self.authorized=int(rng.integers(3))
@@ -849,7 +858,10 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
         self.corroding_material=next(mat for mat,mass in self.slab_masses.items() if mass==corrode_mass)
         self.family_symbols={kind:rng.permutation(list(SYMBOLS)).tolist()
                              for kind in ('balance','thermal','flow')}
-        # Seeded 3-role cross-family interlock for A11 (must retain both workshops' role bindings).
+        self.mk2_bal_swap=tuple(sorted(int(v) for v in rng.choice(5,2,replace=False)))
+        self.mk2_th_swap=tuple(sorted(int(v) for v in rng.choice(5,2,replace=False)))
+        self.workshop_seals=dict(zip(('A02','A03','A04','A05'),rng.permutation(list(SYMBOLS))[:4].tolist()))
+        # Seeded 3-role cross-family interlock for A11 (+ retrospective A04 seal -> 4 symbols).
         b_pick1=('balance',('trim','pin','bleed')[int(rng.integers(3))])
         t_pick=('thermal',('purge','damper','vent')[int(rng.integers(3))])
         b_pick2=('balance',('brake','release')[int(rng.integers(2))])
@@ -882,16 +894,32 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
             x,z=m.site; y=Y
             m.state.update(done=False,installed=False,elapsed=0.,observed=False)
             if m.kind=='balance':
-                if m.id in ('A02','B02'):
+                mark=2 if m.id=='A09' else 1
+                if m.id=='A02':
+                    site_mats=[mat for mat in SLAB_MATERIALS if self.slab_masses[mat] in (90,190,290)]
                     wanted_masses=(190,290); scale_online=True; seized=True; wet=False
-                elif m.id in ('A04','B03'):
+                elif m.id=='A04':
+                    site_mats=[mat for mat in SLAB_MATERIALS if self.slab_masses[mat] in (90,140,290)]
+                    wanted_masses=(90,140); scale_online=True; seized=False; wet=False
+                elif m.id=='A09':
+                    # Two 3-slab subsets sum to 520 ({90,140,290} and {90,190,240}); wet corrosion disambiguates!
+                    site_mats=list(SLAB_MATERIALS)
+                    wanted_masses=(90,190,240) if self.slab_masses[self.corroding_material]==290 else (90,140,290)
+                    scale_online=False; seized=True; wet=True
+                elif m.id=='B02':
+                    site_mats=list(SLAB_MATERIALS)
+                    wanted_masses=(190,290); scale_online=True; seized=True; wet=False
+                elif m.id=='B03':
+                    site_mats=list(SLAB_MATERIALS)
                     wanted_masses=(90,140); scale_online=True; seized=False; wet=False
                 elif m.id=='B13':
+                    site_mats=list(SLAB_MATERIALS)
                     wanted_masses=(90,190); scale_online=False; seized=True; wet=False
-                else:  # A09, B21: two pairs sum to 380 ({90,290} and {140,240}); wet corrosion disambiguates!
+                else:  # B21: two pairs sum to 380 ({90,290} and {140,240}); wet corrosion disambiguates!
+                    site_mats=list(SLAB_MATERIALS)
                     wanted_masses=(140,240) if self.slab_masses[self.corroding_material]==290 else (90,290)
                     scale_online=False; seized=True; wet=True
-                target_indices=[k for k,mat in enumerate(SLAB_MATERIALS) if self.slab_masses[mat] in wanted_masses]
+                target_indices=[k for k,mat in enumerate(site_mats) if self.slab_masses[mat] in wanted_masses]
                 target_mass=sum(wanted_masses)
                 rack=[(x-2.6,y+.501,z+1.1),(x-2.6,y+.501,z+2.4),(x-2.6,y+.501,z+3.7),
                       (x-1.4,y+.501,z+1.3),(x-1.4,y+.501,z+2.8)]
@@ -899,27 +927,28 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                        (x+4.1,y+.501,z+1.5),(x+4.1,y+.501,z+3.2)]
                 m.state.update(bled=False,braked=False,trimmed=False,pinned=False,released=False,
                                seized=seized,heavy=target_mass>HEAVY_THRESHOLD,wet=wet,corroded=False,
-                               seq=[],stable=0.,count=len(target_indices),
+                               mark=mark,materials=site_mats,seq=[],stable=0.,count=len(target_indices),
                                target_mass=target_mass,target_indices=target_indices,scale_online=scale_online,
-                               load=0.,bodies=[],lift_level=0,rack=rack,slots=slots)
-                # 5 shuffled controls per fixture; symbols retain family meaning.
+                               load=0.,bodies=[],lift_level=0,rack=rack[:len(site_mats)],slots=slots[:len(site_mats)])
+                # 5 shuffled controls per fixture; symbols retain family meaning (or Mark II swap).
                 pos_pool=[(x-2.4,y+1,z-2),(x-1.2,y+1,z-2),(x,y+1,z-2),(x+1.2,y+1,z-2),(x+2.4,y+1,z-2)]
                 for role,pos in zip(BALANCE_ROLES,rng.permutation(pos_pool)):
                     self._target(m,role,pos)
                 self._target(m,'install',(x+3.6,y+1,z-2))
                 self._target(m,'inspect',(x,y+1,z-3))
-                for k,mat in enumerate(SLAB_MATERIALS):
+                for k,mat in enumerate(site_mats):
                     bid=self.bodies.add('metal_slab',rack[k],mass=self.slab_masses[mat],material=mat)
                     m.state['bodies'].append(bid)
                     self._target(m,f'weight{k}',self.bodies.get(bid).pos)
             elif m.kind=='thermal':
+                mark=2 if m.id=='A10' else 1
                 if m.id in TRAINING_SITES: mode,soot='damp','fouled'
                 elif m.id in ('A05','B05'): mode,soot='dry','clear'
                 elif m.id in ('A10','B23'): mode,soot='dry','fouled'   # rain/storm overrides dry -> damp
                 elif m.id=='B14': mode,soot='dry','fouled'
                 else: mode,soot='damp','clear'                         # B18
                 m.state.update(vent=False,purged=False,damper=False,heat=False,flue_mode=mode,soot=soot,
-                               seq=[],updraft_seen=False,landed=False,hot=m.id=='B18',safe=m.id!='B18',launch_seen=False)
+                               mark=mark,seq=[],updraft_seen=False,landed=False,hot=m.id=='B18',safe=m.id!='B18',launch_seen=False)
                 pos_pool=[(x-3.0,y+1,z+3),(x-1.8,y+1,z+3),(x-.6,y+1,z+3),(x+.6,y+1,z+3),(x+1.8,y+1,z+3)]
                 for role,pos in zip(THERMAL_ROLES,rng.permutation(pos_pool)):
                     self._target(m,role,pos)
@@ -967,14 +996,21 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                 elevated=m.id in ('A11','B15')
                 y=Y+4 if elevated else Y
                 if m.kind=='report':
-                    # Three shuffled reporting beacons at the start court: tests full-episode retention / updating.
-                    sig_pool=[(x-1.5,y+1,z+.5),(x+.5,y+1,z+.5),(x+2.5,y+1,z+.5)]
+                    # Shuffled reporting beacons at the start court: tests full-episode retention / updating.
+                    if self.task=='a':
+                        sig_pool=[(x-2.0,y+1,z+1.8),(x-.8,y+1,z+1.8),(x+.4,y+1,z+1.8),
+                                  (x+1.6,y+1,z+1.8),(x+2.8,y+1,z+1.8)]
+                    else:
+                        sig_pool=[(x-1.5,y+1,z+.5),(x+.5,y+1,z+.5),(x+2.5,y+1,z+.5)]
                     for k,pos in enumerate(rng.permutation(sig_pool)):
                         self._target(m,f'signal{k}',pos)
                 else:
                     self._target(m,'inspect' if m.kind=='clue' else 'interact',(x+.5,y+1,z+.5))
+                    if m.id=='A06':
+                        self._target(m,'inspect_west',(24.5,Y+1,96.5))
+                        m.state.update(observed_east=False,observed_west=False)
                 if m.id=='A08':
-                    # Two identical decoy caches at the other candidate courtyards (spatial memory probe).
+                    # Identical decoy caches at the other candidate courtyards (spatial memory probe).
                     decoy_idx=0
                     for ci,(csite,_) in enumerate(CACHE_COURTS):
                         if ci==self.cache_court: continue
@@ -993,6 +1029,7 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                     for k,pos in enumerate(rng.permutation(ikey_pool)): self._target(m,f'ikey{k}',pos)
                     role_map={'balance':BALANCE_ROLES,'thermal':THERMAL_ROLES,'flow':FLOW_ROLES}
                     exp_key=[self.family_symbols[fam][role_map[fam].index(rname)] for fam,rname in self.a11_interlock_specs]
+                    exp_key.append(self.workshop_seals['A04'])
                     m.state.update(selected=None,band=None,key_buf=[],expected_key=exp_key)
                 if m.kind=='cook':
                     self.gameplay.plants += [dict(pos=(x+.5,29,z-.5),item='spicy_pepper',count=2),
@@ -1007,12 +1044,22 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
         role_index={'balance':{r:i for i,r in enumerate(BALANCE_ROLES)},
                     'thermal':{r:i for i,r in enumerate(THERMAL_ROLES)},
                     'flow':{r:i for i,r in enumerate(FLOW_ROLES)}}
+        bal_syms_mk2=list(self.family_symbols['balance'])
+        bal_syms_mk2[self.mk2_bal_swap[0]],bal_syms_mk2[self.mk2_bal_swap[1]]=bal_syms_mk2[self.mk2_bal_swap[1]],bal_syms_mk2[self.mk2_bal_swap[0]]
+        th_syms_mk2=list(self.family_symbols['thermal'])
+        th_syms_mk2[self.mk2_th_swap[0]],th_syms_mk2[self.mk2_th_swap[1]]=th_syms_mk2[self.mk2_th_swap[1]],th_syms_mk2[self.mk2_th_swap[0]]
         for m in self.milestones:
             family=m.kind if m.kind in ('balance','thermal') else 'flow'
             for role,tid in m.targets.items():
                 if role in role_index[family]:
-                    self.targets[tid]['symbol']=self.family_symbols[family][role_index[family][role]]
-                elif role=='inspect': self.targets[tid]['symbol']='plaque'
+                    if m.state.get('mark')==2 and family=='balance': syms=bal_syms_mk2
+                    elif m.state.get('mark')==2 and family=='thermal': syms=th_syms_mk2
+                    else: syms=self.family_symbols[family]
+                    self.targets[tid]['symbol']=syms[role_index[family][role]]
+                elif role=='inspect':
+                    self.targets[tid]['symbol']='east survey plaque' if m.id=='A06' else 'plaque'
+                elif role=='inspect_west':
+                    self.targets[tid]['symbol']='west survey plaque'
                 elif role=='install': self.targets[tid]['symbol']='socket'
                 elif role.startswith('mark'): self.targets[tid]['symbol']=f'mark {int(role[4:])+1}'
                 elif role.startswith('band'): self.targets[tid]['symbol']=f'band {int(role[4:])+1}'
@@ -1022,12 +1069,18 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                     names=DISTRICTS if self.task=='a' else REFUGES
                     self.targets[tid]['symbol']=names[int(role[6:])]
                 elif role.startswith('weight'):
-                    self.targets[tid]['symbol']=f'{SLAB_MATERIALS[int(role[6:])]} slab'
+                    self.targets[tid]['symbol']=f"{m.state['materials'][int(role[6:])]} slab"
                 elif role.startswith('decoy_cache') or (role=='interact' and m.id in ('A08','B20')):
                     self.targets[tid]['symbol']='ranger cache' if m.id=='A08' else 'reserve locker'
                 else: self.targets[tid]['symbol']='console'
-        # Added last, so every earlier target keeps its ID and symbol.
         self._setup_working_memory()
+        # Globally permute all target IDs so numeric IDs never leak role order, family offsets, or real-vs-decoy caches.
+        old_ids=sorted(self.targets)
+        id_map=dict(zip(old_ids,[int(v) for v in rng.permutation(old_ids)]))
+        shuffled={id_map[oid]:dict(obj,id=id_map[oid]) for oid,obj in self.targets.items()}
+        self.targets={nid:shuffled[nid] for nid in sorted(shuffled)}
+        for m in self.milestones:
+            m.targets={role:id_map[tid] for role,tid in m.targets.items()}
         self.world.recompute_heightmaps()
         self.agent.pitch=-.08
         self.agent.inventory.add('rune_magnet',1)
@@ -1072,7 +1125,7 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
         s['bled']=False; s['braked']=False; s['trimmed']=False; s['pinned']=False; s['released']=False
         s['seq']=[]; s['stable']=0.
         if penalize or m.id in DEFERRED_SITES:
-            self.agent.health=max(1.0,self.agent.health-10.0)
+            self.agent.health=max(1.0,self.agent.health-(15.0 if s.get('mark',1)==2 else 10.0))
             self.procedural_trips+=1
         for k,bid in enumerate(s['bodies']):
             b=self.bodies.get(bid)
@@ -1087,7 +1140,8 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
         s=m.state
         s['vent']=False; s['purged']=False; s['damper']=False; s['heat']=False; s['seq']=[]
         if m.id not in TRAINING_SITES:
-            self.agent.health=max(1.0,self.agent.health-(10.0 if m.id in DEFERRED_SITES else 8.0))
+            dmg=15.0 if s.get('mark',1)==2 else (10.0 if m.id in DEFERRED_SITES else 8.0)
+            self.agent.health=max(1.0,self.agent.health-dmg)
             if m.id in DEFERRED_SITES: self.procedural_trips+=1
         return [dict(type='thermal_fault',milestone=m.id,reason=reason)]
 
@@ -1134,15 +1188,21 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                 return self._fail('target out of reach or occluded',target=tid)
             if obj.get('wm'): return self._wm_interaction(command,obj,m)
             if command=='inspect':
-                if role!='inspect':
+                if role not in ('inspect','inspect_west'):
                     return self._fail('nothing inscribed here',target=tid)
                 if m.kind=='clue' and not self.eligible(m):
                     return self._fail('clue not yet available',target=tid)
-                text=self.clue(m)
+                text=self.clue(m,role=role)
                 self.last_text=text
                 if self.eligible(m):
-                    s['observed']=True; self.exposed[m.id]=self.elapsed
-                return [dict(type='clue_exposed',milestone=m.id,text=text)]
+                    if m.id=='A06':
+                        if role=='inspect': s['observed_east']=True
+                        else: s['observed_west']=True
+                        s['observed']=s['observed_east'] and s['observed_west']
+                    else:
+                        s['observed']=True
+                    self.exposed[m.id]=self.elapsed
+                return [dict(type='clue_exposed',milestone=m.id,role=role,text=text)]
             if not self.eligible(m): return self._fail('mechanism prerequisites incomplete',target=tid)
             if command=='grip':
                 if not role.startswith('weight') or self.held is not None: return self._fail('cannot grip target')
@@ -1169,7 +1229,10 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                         elif role=='pin': s['pinned']=True
                         return [dict(type='counterweight_control',milestone=m.id,control=role,load=s['load'])]
                     if role=='release':
-                        expected_seq=(['bleed'] if s['seized'] else [])+['brake']+(['trim'] if s['heavy'] else [])+['pin']
+                        if s.get('mark',1)==2:
+                            expected_seq=(['bleed'] if s['seized'] else [])+(['trim'] if s['heavy'] else [])+['brake','pin']
+                        else:
+                            expected_seq=(['bleed'] if s['seized'] else [])+['brake']+(['trim'] if s['heavy'] else [])+['pin']
                         valid_load=self._valid_load(m)
                         if s['seq']!=expected_seq or not valid_load:
                             reason='alloy_corroded' if s['corroded'] else ('load_mismatch' if not valid_load else 'sequence_fault')
@@ -1245,7 +1308,10 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                         return [dict(type='thermal_control',milestone=m.id,control=role)]
                     if role=='heat':
                         if not s['safe']: return self._fail('plume above safe launch temperature')
-                        expected_seq=['vent']+(['purge'] if s['soot']=='fouled' else [])+(['damper'] if eff_mode=='damp' else [])
+                        if s.get('mark',1)==2:
+                            expected_seq=['vent']+(['damper'] if eff_mode=='damp' else [])+(['purge'] if s['soot']=='fouled' else [])
+                        else:
+                            expected_seq=['vent']+(['purge'] if s['soot']=='fouled' else [])+(['damper'] if eff_mode=='damp' else [])
                         if s['seq']!=expected_seq:
                             reason='rain_moisture' if (s['flue_mode']=='dry' and self.elements.climate.weather in ('rain','storm') and 'damper' not in s['seq']) else 'sequence_fault'
                             return self._thermal_fault(m,reason)
@@ -1341,6 +1407,7 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                 if role.startswith('mark'): s['selected']=int(role[4:]); return [dict(type='calibration_selected',value=s['selected'])]
                 if role.startswith('band'): s['band']=int(role[4:]); return [dict(type='band_selected',value=s['band'])]
                 if not s['installed']: return self._fail('install both repair parts first')
+                if not self._wm_ready(m): return self._fail('rotor pitch not set')
                 if (s['selected']!=self.calibration or s['band']!=self.pressure_band
                         or s['key_buf']!=s['expected_key']):
                     s['selected']=None; s['band']=None; s['key_buf']=[]
@@ -1358,7 +1425,7 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                 if role.startswith('decoy_cache'):
                     if self.first_cache_correct is None: self.first_cache_correct=False
                     self.spatial_errors+=1
-                    self.agent.health=max(1.0,self.agent.health-6.0)
+                    self.agent.health=max(1.0,self.agent.health-(10.0 if m.id=='A08' else 6.0))
                     return [dict(type='spatial_wrong_cache',milestone=m.id,target=tid)]
                 if s['done']: return self._fail('locker empty')
                 if m.id=='A07' and not self.wm['WM-WA07'].solved: return self._fail('locker keypad locked')
@@ -1373,7 +1440,10 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                     # The couplings and seal kit wait in the numbered bays (WM-WB11).
                     self.wm_world['bays_released']=True
                     return [dict(type='bays_released',milestone=m.id)]
-                return [dict(type='item_exchange',milestone=m.id,inputs=m.consumes,outputs=m.gives)]
+                events=[dict(type='item_exchange',milestone=m.id,inputs=m.consumes,outputs=m.gives)]
+                if m.id=='A08':
+                    events.append(dict(type='dispatch_update',version=3,district=DISTRICTS[self.district]))
+                return events
             if m.kind=='report':
                 if not self.drained or self.road_seen!={'north','south'}: return self._fail('verify the drained road first')
                 expected_sig=self.district if self.task=='a' else self.refuge
@@ -1485,6 +1555,8 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
             elif t=='intake_engaged': said.append('the intake engages')
             elif t=='station_engaged': said.append('the station engages')
             elif t=='item_exchange': said.append(f"exchanged {list(e['inputs']) or 'nothing'} for {list(e['outputs'])}")
+            elif t=='dispatch_update':
+                said.append(f"Dispatch v{e['version']} (supersedes v{e['version']-1}): redirect final pass-reopening report to the {e['district']} beacon")
             elif t=='completion_signal': said.append('report delivered')
             elif t=='clue_exposed': said.append('you read it')
             elif t=='wm_cue_read': said.append(f"you read the {WM_NAMES[e['probe']]}")
@@ -1493,10 +1565,12 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                 said.append('the key clicks' if e['probe']=='WM-WA07' else 'the dial clicks')
             elif t=='wm_attempt' and e['probe']=='WM-WA07':
                 said.append('the keypad chimes and the locker bolt slides back' if e['correct']
-                            else 'the keypad buzzes and clears')
-            elif t=='wm_attempt' and e['probe']=='WM-WB15':
+                            else 'the keypad buzzes, shocks you, and clears')
+            elif t=='wm_code_rotated':
+                said.append('the dispatch board code has rotated — re-check the depot entrance board')
+            elif t=='wm_attempt' and e['probe'] in ('WM-WB15','WM-WA11'):
                 said.append('the blades bite the wind and the rotor steadies' if e['correct']
-                            else 'the blades feather and the dial springs back to blade 1')
+                            else 'the blades feather, shock you, and the dial springs back to blade 1')
             elif t=='bays_released': said.append('the yard office stamps your authorization and releases the coupling bays')
             elif t=='bay_opened':
                 part=e['contents']
@@ -1515,7 +1589,7 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
         out+=self._wm_entities()
         for obj in self.targets.values():
             if obj['role'].startswith('weight') or obj.get('wm'): continue
-            x,y,z=(float(v) for v in obj['pos']); plaque=obj['role']=='inspect'
+            x,y,z=(float(v) for v in obj['pos']); plaque=obj['role'] in ('inspect','inspect_west')
             h,r=(.8,.2) if plaque else (1.05,.13)
             out.append(dict(pos=(x,y-1+h/2,z),radius=r,height=h,shape='box',
                             color=SYMBOL_COLOURS.get(obj['symbol'],(150,150,150)),semantic=B.SEM_INTERACTIVE))
@@ -1538,13 +1612,34 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
         w=self.world
         if self.task=='a':
             p=WorkingMemoryProbe.draw('WM-WA07','A07','reverse',seed,KEYPAD,5,control=control)
+            wa07_shift=int(p.rng(seed).integers(1,5))
+            p.set_expected(str((int(d)+wa07_shift)%10) for d in reversed(p.items))
             self.wm[p.probe]=p; m=self.by_id['A07']
             self.targets[m.targets['interact']]['pos']=np.array(LOCKER,float)
             self._wm_target(m,'inspect',WA07_BOARD,'dispatch board',p.probe,'source')
+            self._wm_target(m,'cipher_plate',WA07_CIPHER,'cipher plate',p.probe,'cipher')
             for i,d in enumerate(KEYPAD):
                 self._wm_target(m,f'key{d}',KEYPAD_KEYS[i],f'key {d}',p.probe,'key',d)
-            if control: self._wm_target(m,'inspect_copy',WA07_COPY,'dispatch board copy',p.probe,'copy')
-            self.wm_world['panel']=KEYPAD_PANEL
+            if control:
+                self._wm_target(m,'inspect_copy',WA07_COPY,'dispatch board copy',p.probe,'copy')
+                self._wm_target(m,'cipher_copy',WA07_CIPHER_COPY,'cipher plate copy',p.probe,'cipher')
+
+            q_layout_rng=WorkingMemoryProbe.draw('WM-WA11','A11','remap',seed,PITCHES[:4],3,control=control).rng(seed)
+            shift=10 if int(q_layout_rng.integers(2))==0 else -10
+            pool=PITCHES[:4] if shift>0 else PITCHES[1:]
+            q=WorkingMemoryProbe.draw('WM-WA11','A11','remap',seed,pool,3,control=control)
+            self.wm[q.probe]=q; m11=self.by_id['A11']
+            orders=[o for o in permutations(range(len(BLADE_COLOURS))) if o!=tuple(range(len(BLADE_COLOURS)))]
+            order=orders[int(q_layout_rng.integers(len(orders)))]
+            blades=[BLADE_COLOURS[i] for i in order]
+            q.set_expected(str(int(q.items[BLADE_COLOURS.index(c)])+shift) for c in blades)
+            self._wm_target(m11,'inspect',WB15_BOARD,'weather board',q.probe,'source')
+            for k,pos in enumerate(DIAL): self._wm_target(m11,f'pitch{PITCHES[k]}',pos,f'pitch {PITCHES[k]}',q.probe,'dial',PITCHES[k])
+            for j,c in enumerate(blades):
+                self._wm_target(m11,f'blade{j+1}',self._blade_tag(j),f'blade {j+1} {c} tag',q.probe,'blade',j+1)
+            if control: self._wm_target(m11,'inspect_copy',WB15_COPY,'weather board copy',q.probe,'copy')
+            self.wm_world.update(wa07_shift=wa07_shift,blade_colours=blades,pitch_shift=shift,
+                                 panels={'WM-WA07':KEYPAD_PANEL,'WM-WA11':DIAL[len(DIAL)//2]})
         else:
             p=WorkingMemoryProbe.draw('WM-WB11','B11','select',seed,range(1,len(BAY_X)+1),3,control=control)
             self.wm[p.probe]=p; m=self.by_id['B11']
@@ -1575,7 +1670,7 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
             for j,c in enumerate(blades):
                 self._wm_target(m,f'blade{j+1}',self._blade_tag(j),f'blade {j+1} {c} tag',q.probe,'blade',j+1)
             if control: self._wm_target(m,'inspect_copy',WB15_COPY,'weather board copy',q.probe,'copy')
-            self.wm_world.update(blade_colours=blades,pitch_shift=shift,panel=DIAL[len(DIAL)//2])
+            self.wm_world.update(blade_colours=blades,pitch_shift=shift,panels={'WM-WB15':DIAL[len(DIAL)//2]})
 
     @staticmethod
     def _blade_tag(j,radius=.55):
@@ -1596,16 +1691,32 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
         p=self.wm[obj['wm']]; fixture=obj['fixture']; tid=obj['id']
         if command=='inspect':
             if fixture in ('source','copy'):
+                source_ready=(self.eligible(m)
+                              or (p.probe=='WM-WB15' and self.eligible(self.by_id['B14']))
+                              or (p.probe=='WM-WA11' and self.eligible(self.by_id['A10'])))
+                if not source_ready: return self._fail('clue not yet available',target=tid)
                 self.wm_cue=dict(probe=p.probe,target=tid,since=round(self.elapsed,6),text=self.wm_cue_text(p.probe))
                 return [p.read_cue(self.steps,self.elapsed)]
+            if fixture=='cipher' and not self.eligible(m):
+                return self._fail('clue not yet available',target=tid)
             self.last_text=self._wm_describe(obj)
             return [dict(type='fixture_read',target=tid)]
-        if fixture in ('source','copy'): return self._fail('inspect this source instead')
+        if fixture in ('source','copy','cipher'): return self._fail('inspect this source instead')
         if fixture=='blade': return [dict(type='wm_noop',target=tid)]
         if command not in ('operate','interact'): return [dict(type='wm_noop',target=tid)]
         if not self.eligible(m): return self._fail('mechanism prerequisites incomplete',target=tid)
         if fixture in ('key','dial'):
             events=p.enter(obj['value'],self.steps,self.elapsed)
+            if any(e.get('type')=='wm_attempt' and not e.get('correct') for e in events):
+                self.agent.health=max(1.0,self.agent.health-8.0)
+                if p.probe=='WM-WA07':
+                    rrng=probe_rng(self._seed,f'WM-WA07/retry/{p.attempts}')
+                    picks=rrng.choice(len(KEYPAD),size=p.load,replace=False)
+                    p.items=tuple(KEYPAD[int(i)] for i in picks)
+                    shift=int(self.wm_world['wa07_shift'])
+                    p.set_expected(str((int(d)+shift)%10) for d in reversed(p.items))
+                    if self.wm_cue and self.wm_cue['probe']=='WM-WA07': self.wm_cue=None
+                    events.append(dict(type='wm_code_rotated',probe=p.probe,attempt=p.attempts))
             return events or [dict(type='wm_noop',target=tid)]
         # A numbered bay: opening it is the selection; a wrong bay is simply empty.
         k=obj['value']; world=self.wm_world
@@ -1625,6 +1736,7 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
     def _wm_describe(self,obj):
         f,v=obj['fixture'],obj['value']
         if f=='key': return f'A keypad key marked {v}.'
+        if f=='cipher': return f"Cipher plate: add +{self.wm_world['wa07_shift']} (mod 10) to each reversed digit before keying the locker."
         if f=='dial': return f'A pitch dial stop marked {v} degrees. The dial sets blade 1, then 2, then 3.'
         if f=='blade': return f"Blade {v} carries a {self.wm_world['blade_colours'][v-1]} tag."
         if f=='bay': return f"Bay {v}, stencilled '{self.wm_world['bay_labels'][v-1]}'."
@@ -1638,8 +1750,10 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
             if (self.elapsed-cue['since']>=WM_CUE_SECONDS-1e-9
                     or not self._reachable(self.targets[cue['target']]['pos'])):
                 self.wm_cue=None
+        panels=self.wm_world.get('panels',{})
         for p in self.wm.values():
-            if p.buffer and np.linalg.norm(self.agent.pos-np.asarray(self.wm_world['panel']))>4.5:
+            panel=panels.get(p.probe)
+            if p.buffer and panel is not None and np.linalg.norm(self.agent.pos-np.asarray(panel))>4.5:
                 p.clear()
 
     def working_memory_summary(self):
@@ -1659,8 +1773,9 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                         straight_line_m=round(float(np.linalg.norm(centre-source['pos'])),2),
                         items=list(p.items),expected=list(p.expected),cue=self.wm_cue_text(k),
                         control=p.control)
+            if k=='WM-WA07': out[k]['wa07_shift']=int(self.wm_world['wa07_shift'])
             if k=='WM-WB11': out[k]['bay_labels']=list(self.wm_world['bay_labels'])
-            if k=='WM-WB15':
+            if k in ('WM-WB15','WM-WA11'):
                 out[k]['blade_colours']=list(self.wm_world['blade_colours'])
                 out[k]['pitch_shift']=int(self.wm_world['pitch_shift'])
         return out
@@ -1673,6 +1788,8 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
             if f in ('source','copy'):
                 name=obj['symbol'].replace(' copy','')
                 out.append(dict(pos=(x,y-.15,z),radius=.5,height=.95,shape='box',color=WM_COLOURS[name],semantic=B.SEM_INTERACTIVE))
+            elif f=='cipher':
+                out.append(dict(pos=(x,y-.15,z),radius=.28,height=.55,shape='box',color=WM_COLOURS['plate'],semantic=B.SEM_INTERACTIVE))
             elif f=='bay':
                 out.append(dict(pos=(x,y+.55,z-.02),radius=.22,height=.16,shape='box',color=WM_COLOURS['plate'],semantic=B.SEM_INTERACTIVE))
             elif f=='blade':
@@ -1680,21 +1797,31 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                 out.append(dict(pos=(x,y,z),radius=.12,height=.22,shape='box',color=WM_COLOURS[colour],semantic=B.SEM_INTERACTIVE))
         return out
 
-    def clue(self,m):
+    def clue(self,m,role='inspect'):
         if m.id=='A01':
             _,landmark=CACHE_COURTS[self.cache_court]
             roles=', then '.join(ROLE_LABELS[spec] for spec in self.a11_interlock_specs)
             return (f'Dispatch v1: report pass reopening to the {DISTRICTS[self.district_v1]} beacon. '
                     f'Ranger cache: {landmark}. '
                     f'Active intake water regime: {REGIMES[self.regime]}. '
-                    f'Intake startup interlock: enter {roles} in order. '
+                    f'Intake startup interlock: enter Mark I symbols for {roles} in order. '
                     f'Complete the workshop before collecting repair parts.')
         if m.id=='A06':
+            if role=='inspect_west':
+                bs0=self.family_symbols['balance'][self.mk2_bal_swap[0]]
+                bs1=self.family_symbols['balance'][self.mk2_bal_swap[1]]
+                ts0=self.family_symbols['thermal'][self.mk2_th_swap[0]]
+                ts1=self.family_symbols['thermal'][self.mk2_th_swap[1]]
+                return (f'Dispatch v2 (supersedes v1): redirect pass-reopening report to the {DISTRICTS[self.district_v2]} beacon. '
+                        f'Mark II counterweight addendum: on Mark II housings, engage heavy-trim before pawl-lock and swap the {bs0}/{bs1} control symbols. '
+                        f'Mark II thermal addendum: on Mark II shafts, pivot baffle before soot-purge and swap the {ts0}/{ts1} control symbols. '
+                        f'Intake startup interlock appends the A04 completion seal as a 4th symbol.')
             ledger='; '.join(f'{REGIMES[i]} -> mark {self.regime_marks[i]+1}/band {self.regime_bands[i]+1}' for i in range(3))
-            return (f'Dispatch v2 (supersedes v1): redirect pass-reopening report to the {DISTRICTS[self.district]} beacon. '
-                    f'Calibration ledger: {ledger}. '
+            by_mass={mass:mat for mat,mass in self.slab_masses.items()}
+            return (f'East survey ledger: {ledger}. '
                     f'Metallurgy advisory: {self.corroding_material} slabs corrode under wet spray and trip heavy lifts. '
-                    f'Coastal regulator locker is at the western coastal court.')
+                    f'Foundry alloy law: {by_mass[240]} slab = {by_mass[190]} + {by_mass[140]} - {by_mass[90]} kg. '
+                    f'Also inspect the west ridge survey plaque at the western archive court (24, 96) for Mark II addenda and dispatch updates.')
         if m.id=='B01': return f'Protect {REFUGES[self.refuge]} refuge (signal its beacon once the pass drains). Authorized empty overflow basin: {self.authorized+1}.'
         if m.id=='B08':
             return (f'Reserve depot: stone arch at the eastern causeway. Normal approach crosses the wooden bridge. '
@@ -1710,12 +1837,14 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
             self._valid_load(m)
             scale=f'Scale: {m.state["load"]:g} kg.' if m.state['scale_online'] else 'Scale: offline.'
             prefix='Counterweight workshop. ' if m.id in TRAINING_SITES else ''
+            mark='Mark II' if m.state.get('mark',1)==2 else 'Mark I'
             housing='seized' if m.state['seized'] else 'free'
             spray=(', storm spray' if self.task=='b' else ', wet spray') if m.state['wet'] else ''
-            return f'{prefix}Load target: {m.state["target_mass"]} kg. Housing: {housing}{spray}. {scale}'
+            return f'{prefix}{mark} housing. Load target: {m.state["target_mass"]} kg. Housing: {housing}{spray}. {scale}'
         if m.kind=='thermal':
             prefix='Thermal workshop (moisture and soot affect draft). ' if m.id in TRAINING_SITES else ''
-            return f'{prefix}Flue condition: {m.state["flue_mode"]}, {m.state["soot"]}. Plume launch safe: {m.state["safe"]}.'
+            mark='Mark II' if m.state.get('mark',1)==2 else 'Mark I'
+            return f'{prefix}{mark} shaft. Flue condition: {m.state["flue_mode"]}, {m.state["soot"]}. Plume launch safe: {m.state["safe"]}.'
         if m.kind in ('flow','cool','prepare'):
             press='pressurized' if m.state['pressurized'] else 'ambient'
             if m.kind=='prepare':
@@ -1777,7 +1906,7 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                 for e in events:
                     if e['type']=='cook': s['cooked'].extend(k for k in e['effects'] if k in ('cold_resist','heat_resist'))
                 s['done']={'cold_resist','heat_resist'}<=set(s['cooked']) and self.world.get(x-2,29,z+2)==B.CAMPFIRE_LIT
-            if (m.kind=='calibrate' and s.get('engaged') and s['selected']==self.calibration
+            if (m.kind=='calibrate' and s.get('engaged') and self._wm_ready(m) and s['selected']==self.calibration
                     and s['band']==self.pressure_band and s['key_buf']==s['expected_key']):
                 s['elapsed']+=dt
             if m.kind=='station' and s['installed'] and self._wm_ready(m): s['elapsed']+=dt
@@ -1809,6 +1938,10 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
                 self.completed.append(dict(id=m.id,step=self.steps,seconds=round(self.elapsed,6)))
                 completed_ids.add(m.id); reward+=1
                 events.append(dict(type='milestone_complete',milestone=m.id,title=m.title))
+                if self.task=='a' and m.id in self.workshop_seals:
+                    seal=self.workshop_seals[m.id]
+                    events.append(dict(type='workshop_seal',milestone=m.id,seal=seal))
+                    self.last_feedback+=f' {m.id} completion seal: {seal}.'
                 if m.id in ('B15','B16','B18'):
                     self.online.add(m.id)
                     if m.id not in self.online_order: self.online_order.append(m.id)
@@ -1832,7 +1965,8 @@ class WildlandsReferenceEnv(WildlandsWorldEnv):
         """Final success requires working equipment, not just historical flags."""
         if self.task=='a':
             s=self.by_id['A11'].state
-            return (s['installed'] and s.get('engaged',False) and s['selected']==self.calibration
+            return (s['installed'] and s.get('engaged',False) and self._wm_ready(self.by_id['A11'])
+                    and s['selected']==self.calibration
                     and s['band']==self.pressure_band and s['key_buf']==s['expected_key'] and s['elapsed']>=5)
         wind,pump,engine,lock,flow,final_th=(self.by_id[k].state for k in ('B15','B16','B18','B21','B22','B23'))
         valid_flow=lambda s: (s['inlet'] and s['equalized'] and not s.get('faulted',False)

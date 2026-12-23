@@ -94,7 +94,7 @@ def wildlands(env, limit=MAX_ENTRIES, creatures=True):
                 items.append(frame.entry(body.pos, id=tid, kind='movable block',
                                          size_m=np.round(2 * np.asarray(body.half), 2).tolist()))
             continue
-        plaque = role == 'inspect'
+        plaque = role in ('inspect', 'inspect_west')
         h = .8 if plaque else 1.05
         centre = np.asarray(obj['pos'], float) - (0, 1 - h / 2, 0)   # the drawn post, as in _extra_entities
         if frame.sees(centre):
