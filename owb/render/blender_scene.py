@@ -1008,6 +1008,49 @@ def glow_material():
     return add_haze(mat)
 
 
+def cloud_bank_material():
+    """Feather the two Rivetcliff cloud strata without obscuring the whole mainland."""
+    mat = bpy.data.materials.new("Rivetcliff cloud banks")
+    mat.use_nodes = True
+    mat.cycles.emission_sampling = "NONE"
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    shader = nodes.get("Principled BSDF")
+    shader.inputs["Roughness"].default_value = 1.0
+    shader.inputs["Specular IOR Level"].default_value = 0.0
+
+    # Sample the same 3D field at both elevations. Its coordinates are fixed
+    # in world metres, so the layers have parallax without sliding with the camera.
+    position = nodes.new("ShaderNodeNewGeometry").outputs["Position"]
+    banks = _noise(nodes, links, position, 0.028, 5.0)
+    wisps = _noise(nodes, links, position, 0.135, 3.0)
+    density = _mix(nodes, links, 0.22, banks, wisps)
+    opacity = _range(nodes, links, density, 0.45, 0.63, 0.0, 0.86)
+    light = _range(nodes, links, density, 0.43, 0.64)
+    tint = _mix(nodes, links, light, _rgb(nodes, (0.45, 0.64, 0.82)),
+                _rgb(nodes, (0.99, 0.98, 0.96)))
+    colors = nodes.new("ShaderNodeVertexColor")
+    colors.layer_name = "Color"
+    links.new(_mix(nodes, links, 1.0, colors.outputs["Color"], tint, "MULTIPLY"),
+              shader.inputs["Base Color"])
+    bump = nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.55
+    bump.inputs["Distance"].default_value = 4.0
+    links.new(banks, bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], shader.inputs["Normal"])
+
+    # Haze only the cloudy portions. Applying haze after transparency would
+    # make the rectangular boundary of the mesh visible again at the horizon.
+    add_haze(mat)
+    def feather(nodes, links, surface):
+        mix = nodes.new("ShaderNodeMixShader")
+        links.new(opacity, mix.inputs[0])
+        links.new(nodes.new("ShaderNodeBsdfTransparent").outputs[0], mix.inputs[1])
+        links.new(surface, mix.inputs[2])
+        return mix.outputs[0]
+    _route_output(mat, feather)
+    return mat
+
+
 def build_materials(metadata, data=None):
     """All shared materials; a snapshot's ground-detail texture goes on terrain."""
     ground = None
@@ -1019,6 +1062,8 @@ def build_materials(metadata, data=None):
                      water=material("Water", water=True, volume=bool(metadata.get("water_volume"))))
     for kind in MATERIAL_KINDS:
         materials[kind] = material(kind.title(), kind=kind, ground=ground if kind == "terrain" else None)
+    if any(mesh.get("material") == "cloud" for mesh in metadata.get("meshes", ())):
+        materials["cloud"] = cloud_bank_material()
     if STYLE is not None:
         materials["outline"] = outline_material()
     return materials
@@ -1093,6 +1138,9 @@ def add_mesh(data, index, spec, materials):
     mesh.update(calc_edges=True)
     obj = bpy.data.objects.new(spec["name"], mesh)
     bpy.context.collection.objects.link(obj)
+    if spec.get("material") == "cloud":
+        # The decorative layer must not block sunlight on the surface course.
+        obj.visible_shadow = False
     blend = bool(spec.get("blend"))
     per_face = not blend and len(triangles) > FACE_COLOR_TRIANGLES
     colors = linear(np.asarray(data[prefix + "colors"]))

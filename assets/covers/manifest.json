@@ -1939,7 +1939,7 @@
         "name": "rivetcliff",
         "scope": "Full-scale Rivetcliff Sky archipelago (Task B, seed-7 reset)",
         "layer": 2,
-        "render_seconds": 48.7,
+        "render_seconds": 57.1,
         "camera": {
           "eye": [
             912.0,
@@ -1952,24 +1952,35 @@
             1031.0
           ],
           "fov_y": 50.0
+        },
+        "source_sha256": {
+          "owb/render/blender_campaign.py": "0a519dce733093adda501e034d898fe0108f039c463d8a76ac9b42d7a8665b15",
+          "owb/render/blender_campaign_baked.py": "9f9494b6a3e06b9d85aed3ec2ebce3669620c789d921b4f586677d7c71b4e298",
+          "owb/render/blender_scene.py": "faa6f0494d19e542781bd98d13af196f2810005ae94e15f68fa89d7f161bc844",
+          "assets/covers/render_rivetcliff.py": "ab32be7c6442a3796cc1d66a692fef55b65080034368e1cdadaeb5fcd65be6b9"
+        },
+        "cloud_banks": "Two world-space noise layers with soft opacity and no shadow casting.",
+        "input_sha256": {
+          "static.npz": "866fa4c270beeed1f0cda9a1354b7d3e7fd337d270f95333b59db6e8cafa1360",
+          "ground-cover.npz": "21ee6a38c9aa9ca830aa781d3aa1dbcc187202837b7ce7ce9c63bbbfd443bc4a",
+          "grass-prototypes.npz": "79c92fce78a5dc34208a27a9ceb8805ebed02513b719549107c5aebbc0cf4c15"
         }
       },
       "files": {
         "rivetcliff-cover.png": {
-          "bytes": 3974889,
-          "sha256": "1e880b2a3ae66f979879e103062cbfe72ad1b7c69043a29d4507212d3ab5129c"
+          "bytes": 4160977,
+          "sha256": "58c3b2b02eafd3bff9ef0b694f8598d2416648b5185499565c32cf9e92654523"
         },
         "rivetcliff-cover.webp": {
-          "bytes": 516188,
-          "sha256": "676efe09074cd3584a1011cf84874e161f545156e4cd2ce980daf86d54627bbc"
+          "bytes": 559184,
+          "sha256": "bbd5bf9bbd4c330f59baf48efb5e4ff3ee2b98a0e30c9d9bdc2500993a2b71d1"
         }
       },
       "webp": {
         "quality": 92,
         "method": 6,
         "resized": false
-      },
-      "source_directory": ".cache/redpine-rivetcliff-covers-20261223-v2"
+      }
     },
     "sparshoal": {
       "scene": {
@@ -2158,7 +2169,7 @@
   "sources": {
     "assets/covers/export.py": "75207cd0e1f72c0a6ca1531c3cdea817c05315b6d4a090e700c6cce98d75fffd",
     "assets/covers/render.py": "7f85f4ac0a5c8d07aab4b38f85ba7e2a5551a02ef5b2c422d7a395984301289f",
-    "assets/covers/render_rivetcliff.py": "9afa45b2c9e0e0ccb64999b4391ec49defd1b82954e98f1020d9a9df5e6e2799",
+    "assets/covers/render_rivetcliff.py": "ab32be7c6442a3796cc1d66a692fef55b65080034368e1cdadaeb5fcd65be6b9",
     "assets/covers/render.slurm": "6001e620e5a94088b1fb8c1d35da9907db5ac57f493ab2a6556835e13b26cefa",
     "assets/covers/export_sparshoal.py": "85b7b62640320a5072228345f38466329a931e685ddac84d5614904a875406bb",
     "assets/covers/render_sparshoal.slurm": "3501e1888e15140ca7c12bb196f4eb0c30954fcd5248e361c86fbcd90a322cc5",

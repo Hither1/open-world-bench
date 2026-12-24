@@ -52,7 +52,7 @@ The landscape covers below are archived Cycles images from earlier builds.
 
 | [Sparshoal Survey](docs/sparshoal-long-horizon-tasks.md) | [Redpine Patrol](docs/redpine.md) | [Rivetcliff Freight](docs/rivetcliff.md) |
 | --- | --- | --- |
-| ![Archived island coast](assets/covers/sparshoal-cover.png) | ![Archived mountain pass](assets/covers/redpine-cover.png) | ![Archived aerial crossing](assets/covers/rivetcliff-cover.png) |
+| ![Archived island coast](assets/covers/sparshoal-cover.png) | ![Archived mountain pass](assets/covers/redpine-cover.png) | ![Rivetcliff sky depot in a field of golden flowers](assets/covers/rivetcliff-cover.png) |
 | A gale is closing in on the fleet. Read the tide gauges at the inlet and jetty, tune two wind stations and combine their readings at the forecast desk. Carry the warning back to the coast radio. | A landslide has cut the road to Reedbank. Ride to the mountain intake, learn how to run its machinery and reopen the evacuation route before the valley floods. | The freight network has failed. Rig a barge, send a cable car across a broken span and get the right cargo to a refuge three levels away. |
 
 The three archived covers use seed 7 and Blender Cycles with OptiX at native

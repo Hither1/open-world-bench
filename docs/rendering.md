@@ -36,6 +36,7 @@ geometry collides or appears in policy RGB observations.
 | --- | --- | --- |
 | Horizon ridges | Two rings of ridged terrain beyond the walkable world. The near ring has gaps and a beach line; the far ring is taller with snow. | island, Redpine Patrol, Rivetcliff Freight |
 | Distance haze | Camera-distance blend toward the horizon colour, so far ridges read as layered silhouettes. Subjects within about 45–90 m are unaffected. | All Cycles scenes |
+| Cloud banks | Two layers between the mainland and the sky islands sample the same noise field in world coordinates. Gaps reveal the terrain below. Clouds receive light but cast no shadows on the surface course. | Rivetcliff Freight full-scale campaign |
 | Set pieces | Locations rather than a scatter. Each task site gets a role-specific vignette (ruined walls framing a relay court, a standing-stone cairn at a survey point, a stair-and-terrace ruin by a lift, a broken colonnade by a sentinel). Ambient clusters group trees, bushes, and grass around rock outcrops, with regional tree species. | Redpine Patrol course, Rivetcliff Freight full-scale surface |
 | Ground detail | A world-space texture (path wear, soil, paving, exposed rock) applied to upward-facing terrain, with noise-broken edges. Relay courts get irregular flagstones; the route between sites is a worn path. | Same as set pieces |
 | Gate trim | Bases, banded shafts, capitals, and a cornice wrapped around the Redpine Patrol courtyard gate voxels; the voxels remain the collision geometry. | Redpine Patrol course |
@@ -183,8 +184,10 @@ selection still uses the native renderer's visibility and population limits.
 The mesh includes more terrain than an agent can see, so it should not be supplied
 to a policy that is being evaluated on RGB-only observations. Presentation frames
 are separate from policy RGB observations and never advance the simulation.
-Rivetcliff Freight export is explicitly rejected until its construction objects and layered
-lighting have a dedicated adapter.
+The full-scale Rivetcliff Freight campaign uses its own
+[scene exporter](../owb/render/rivetcliff_campaign.py) for the construction
+objects and lighting on each layer. The [cover renderer](../assets/covers/README.md)
+uses this exporter and the same cloud material as the campaign recordings.
 
 ## Record Cycles video
 
