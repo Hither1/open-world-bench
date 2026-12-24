@@ -1,0 +1,85 @@
+{
+  "success": true,
+  "failures": [],
+  "completed": 15,
+  "required": 15,
+  "metrics": {
+    "wrong_applications": 0,
+    "blocked_interactions": 3,
+    "quartz_expirations": 0,
+    "cold_damage": 0.0,
+    "distance_metres": 5324.869575150311,
+    "recharge_visits": 2,
+    "archive_revisits": 3,
+    "boss_windows": 0
+  },
+  "scope": "Procedural campaign; native-action feasibility, not a learned-agent score",
+  "actions": 4999,
+  "simulated_seconds": 999.799999999748,
+  "milestone_order": [
+    {
+      "id": "slate",
+      "time": 12.033333
+    },
+    {
+      "id": "temple_0_puzzle",
+      "time": 93.233333
+    },
+    {
+      "id": "temple_0",
+      "time": 100.633333
+    },
+    {
+      "id": "temple_1_puzzle",
+      "time": 221.233333
+    },
+    {
+      "id": "temple_1",
+      "time": 230.833333
+    },
+    {
+      "id": "temple_2_puzzle",
+      "time": 325.033333
+    },
+    {
+      "id": "temple_2",
+      "time": 333.233333
+    },
+    {
+      "id": "rank_two",
+      "time": 414.433333
+    },
+    {
+      "id": "temple_0_record",
+      "time": 522.833333
+    },
+    {
+      "id": "temple_1_record",
+      "time": 628.833333
+    },
+    {
+      "id": "temple_2_record",
+      "time": 714.233333
+    },
+    {
+      "id": "atlas_key",
+      "time": 828.433333
+    },
+    {
+      "id": "zenith_puzzle",
+      "time": 985.433333
+    },
+    {
+      "id": "zenith",
+      "time": 992.833333
+    },
+    {
+      "id": "final",
+      "time": 999.633333
+    }
+  ],
+  "final_digest": "a0ecf2888fff9e047a9e87612592774ec2d3018cffe7b0f67bb9ae46207b5bdf",
+  "actions_sha256": "3cacf59fb31b4286dc6350112ea117bb031feb5a60697d7dd85a27d66ee450a5",
+  "geometry_digest": "4f59c80ed57e55f833aea9984c0e2b22721b33a3c178f46559bc6a7fc170d067",
+  "wall_seconds": 117.71957541815937
+}

@@ -1,0 +1,284 @@
+{
+  "campaign": "sparshoal-campaign-v3",
+  "controller": "CampaignReferencePolicy",
+  "seed": 7,
+  "geography_scale": 2,
+  "view": "chase",
+  "renderer": {
+    "engine": "CYCLES",
+    "blender_version": "4.5.4 LTS",
+    "device": "GPU",
+    "compute_device": "OPTIX",
+    "accelerators": [
+      "NVIDIA H200"
+    ],
+    "samples": 64,
+    "denoising": true,
+    "max_bounces": 6,
+    "width": 1280,
+    "height": 720,
+    "resolution_percentage": 100,
+    "view_transform": "AgX",
+    "look": "AgX - Medium High Contrast",
+    "exposure": 0.07999999821186066,
+    "transparent": false,
+    "output_format": "PNG",
+    "output_color_mode": "RGBA"
+  },
+  "frames": {
+    "cleansing-289": {
+      "task": "cleansing",
+      "step": 289,
+      "camera": {
+        "eye": [
+          -1092.9617919921875,
+          22.8102970123291,
+          195.88877868652344
+        ],
+        "target": [
+          -1095.5587158203125,
+          21.332698822021484,
+          191.87973022460938
+        ],
+        "fov_y": 58.0
+      },
+      "digest": "84988a6ccc3e77aedfc29bb0c9a205b9ef62ce47728277ee565df14c22c897ee",
+      "rng_unchanged": true,
+      "after": {
+        "file": "cleansing-289.png",
+        "sha256": "60c687fbadaba1b60545f586972b51b9dadb9edbf65d8712f8a48c991b873b19",
+        "layout_version": 3,
+        "pieces": 2223,
+        "visible": {
+          "pieces": 97,
+          "elements": 467,
+          "ground_patches": 645
+        }
+      },
+      "before": {
+        "file": "cleansing-289-before.png",
+        "sha256": "91614b333a931adbf3ec45d4f3ffc08960f0ec81a563dedd0b79905b38e8506d",
+        "layout_version": 2,
+        "pieces": 1053,
+        "visible": {
+          "pieces": 49,
+          "elements": 283
+        }
+      }
+    },
+    "cleansing-330": {
+      "task": "cleansing",
+      "step": 330,
+      "camera": {
+        "eye": [
+          -1100.619140625,
+          22.810300827026367,
+          179.5462646484375
+        ],
+        "target": [
+          -1096.1318359375,
+          21.332698822021484,
+          177.90908813476562
+        ],
+        "fov_y": 58.0
+      },
+      "digest": "dfd11cd0ab35f86101cf50000e6768300ef6d53070ac11b5d54e3e53cc57db7c",
+      "rng_unchanged": true,
+      "after": {
+        "file": "cleansing-330.png",
+        "sha256": "4b1a3d8aa588b0619a4d3480a22adbf1eb929ca59b975cdaf540c39b780102bf",
+        "layout_version": 3,
+        "pieces": 2223,
+        "visible": {
+          "pieces": 106,
+          "elements": 475,
+          "ground_patches": 684
+        }
+      }
+    },
+    "desert-1033": {
+      "task": "desert",
+      "step": 1033,
+      "camera": {
+        "eye": [
+          1129.41455078125,
+          20.246578216552734,
+          135.51585388183594
+        ],
+        "target": [
+          1134.0458984375,
+          18.768966674804688,
+          136.68504333496094
+        ],
+        "fov_y": 58.0
+      },
+      "digest": "fa1e3b0c01e3aec19fa59d205d0bede4daa36ee036bfcc42947abe3a0be29f8e",
+      "rng_unchanged": true,
+      "after": {
+        "file": "desert-1033.png",
+        "sha256": "63af3897176a9df49269e711378f6e5b7fd294c06a3a7f07314419365b6b51b6",
+        "layout_version": 3,
+        "pieces": 2223,
+        "visible": {
+          "pieces": 201,
+          "elements": 201,
+          "ground_patches": 655
+        }
+      }
+    },
+    "desert-215": {
+      "task": "desert",
+      "step": 215,
+      "camera": {
+        "eye": [
+          729.5306396484375,
+          16.203453063964844,
+          235.9456329345703
+        ],
+        "target": [
+          725.1942749023438,
+          14.725848197937012,
+          233.94253540039062
+        ],
+        "fov_y": 58.0
+      },
+      "digest": "d458bd1ae6987c26364e27dfa6a0a8682829574d1141a7578017c71be1bc62da",
+      "rng_unchanged": true,
+      "after": {
+        "file": "desert-215.png",
+        "sha256": "3d042da0a183569a1b2239f4fd8484b71ffa02d61cefc8dd98386a7c0af2f0b1",
+        "layout_version": 3,
+        "pieces": 2223,
+        "visible": {
+          "pieces": 193,
+          "elements": 216,
+          "ground_patches": 554
+        }
+      },
+      "before": {
+        "file": "desert-215-before.png",
+        "sha256": "a45a58a357a10cec0d51b654dbb7aba57334cd1c687f8ac3fd7279a741bceba4",
+        "layout_version": 2,
+        "pieces": 1053,
+        "visible": {
+          "pieces": 86,
+          "elements": 236
+        }
+      }
+    },
+    "desert-392": {
+      "task": "desert",
+      "step": 392,
+      "camera": {
+        "eye": [
+          556.9575805664062,
+          20.82882308959961,
+          165.20388793945312
+        ],
+        "target": [
+          554.9644165039062,
+          19.351221084594727,
+          160.8629150390625
+        ],
+        "fov_y": 58.0
+      },
+      "digest": "ea4766af8120fe92bf3b225255026d7406990aa0563e2df451d2b74907acb8cc",
+      "rng_unchanged": true,
+      "after": {
+        "file": "desert-392.png",
+        "sha256": "51398e6f0c5a86d55729c8295be8d2d02bf746e01b08426c813858d4c600cf4d",
+        "layout_version": 3,
+        "pieces": 2223,
+        "visible": {
+          "pieces": 212,
+          "elements": 471,
+          "ground_patches": 551
+        }
+      },
+      "before": {
+        "file": "desert-392-before.png",
+        "sha256": "25439e95138bc2087ba7fad6ef8af9ead61885c0ba5d3d531460274da95821e2",
+        "layout_version": 2,
+        "pieces": 1053,
+        "visible": {
+          "pieces": 102,
+          "elements": 304
+        }
+      }
+    }
+  },
+  "validation": [
+    {
+      "task": "cleansing",
+      "seed": 19,
+      "reverse": true,
+      "geography_scale": 0.5,
+      "actions": 1469,
+      "min_footprint_clearance_metres": 1.292
+    },
+    {
+      "task": "desert",
+      "seed": 19,
+      "reverse": true,
+      "geography_scale": 0.5,
+      "actions": 3088,
+      "min_footprint_clearance_metres": 2.766
+    },
+    {
+      "task": "summit",
+      "seed": 19,
+      "reverse": true,
+      "geography_scale": 0.5,
+      "actions": 938,
+      "min_footprint_clearance_metres": 4.934
+    },
+    {
+      "task": "cleansing",
+      "seed": 7,
+      "reverse": false,
+      "geography_scale": 0.5,
+      "actions": 1329,
+      "min_footprint_clearance_metres": 2.745
+    },
+    {
+      "task": "desert",
+      "seed": 7,
+      "reverse": false,
+      "geography_scale": 0.5,
+      "actions": 3022,
+      "min_footprint_clearance_metres": 4.633
+    },
+    {
+      "task": "summit",
+      "seed": 7,
+      "reverse": false,
+      "geography_scale": 0.5,
+      "actions": 966,
+      "min_footprint_clearance_metres": 4.794
+    },
+    {
+      "task": "cleansing",
+      "seed": 7,
+      "reverse": false,
+      "geography_scale": 2.0,
+      "actions": 3160,
+      "min_footprint_clearance_metres": 2.816
+    },
+    {
+      "task": "desert",
+      "seed": 7,
+      "reverse": false,
+      "geography_scale": 2.0,
+      "actions": 10083,
+      "min_footprint_clearance_metres": 4.102
+    },
+    {
+      "task": "summit",
+      "seed": 7,
+      "reverse": false,
+      "geography_scale": 2.0,
+      "actions": 2599,
+      "min_footprint_clearance_metres": 3.118
+    }
+  ]
+}

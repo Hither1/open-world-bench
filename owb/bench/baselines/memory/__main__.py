@@ -7,8 +7,7 @@ Supports all published methods (``none``, ``dc``, ``ace``, ``rbank``, ``amem``, 
 ``sash``, ``mirix``, ``prolong``, ``vista``) across Redpine Patrol (``redpine``),
 Rivetcliff Freight (``rivetcliff``), Sparshoal Survey (``sparshoal``), RoboCasa Lemon Tart
 (``middle``/``skills``/``low_level``), and RoboCasa Guest Dessert
-(``middle``/``skills``/``low_level``) with one uniform core method per baseline. Legacy
-backend world keys (``wildlands``, ``skylands``, ``teyvat``) remain accepted aliases.
+(``middle``/``skills``/``low_level``) with one uniform core method per baseline.
 """
 from __future__ import annotations
 
@@ -20,21 +19,21 @@ from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
-from owb.bench.tasks import SURVEY_TASKS, WORLD_KEYS, backend_key
+from owb.bench.tasks import SURVEY_TASKS
 from . import HARNESSES, METHODS, get
 from .policy import native_policy
 from .shim import CodexChat, MultiImageClient, RetryingClient, Shim
 
-SCORED_MILESTONES = {("skylands", "a"): 5}
+SCORED_MILESTONES = {("rivetcliff", "a"): 5}
 
 WORLD_TASKS = {
-    "wildlands": ("a", "b"),
-    "skylands": ("a", "b"),
-    "teyvat": ("cleansing", "desert"),
+    "redpine": ("a", "b"),
+    "rivetcliff": ("a", "b"),
+    "sparshoal": ("cleansing", "desert"),
     "lemon_tart": ("lemon_tart",),
     "guest_dessert": ("guest_dessert",),
 }
-WORLD_CHOICES = tuple(WORLD_KEYS) + tuple(WORLD_TASKS)
+WORLD_CHOICES = tuple(WORLD_TASKS)
 
 
 def _commit(path: Path) -> str | None:
@@ -97,33 +96,31 @@ def main(argv: list[str] | None = None) -> dict:
                    help="prolong: entries per PRO-LONG plan (default 20)")
     a = p.parse_args(argv)
 
-    public_world = a.world
-    a.world = backend_key(a.world)
-    if a.world == "teyvat" and a.task in SURVEY_TASKS:
+    if a.world == "sparshoal" and a.task in SURVEY_TASKS:
         a.task = SURVEY_TASKS[a.task]
     if a.task is None:
         a.task = WORLD_TASKS[a.world][0]
     if a.task not in WORLD_TASKS[a.world]:
-        p.error(f"invalid --task {a.task!r} for --world {public_world!r}; expected {WORLD_TASKS[a.world]}")
+        p.error(f"invalid --task {a.task!r} for --world {a.world!r}; expected {WORLD_TASKS[a.world]}")
 
     from owb.bench import campaign_runner as cr
     from owb.bench.baselines.codex_policy import CodexClient
 
-    is_teyvat = a.world == "teyvat"
+    is_sparshoal = a.world == "sparshoal"
     is_kitchen = a.world in ("lemon_tart", "guest_dessert")
-    if (is_teyvat or is_kitchen) and a.start_milestone:
+    if (is_sparshoal or is_kitchen) and a.start_milestone:
         p.error("checkpoint starts are not available on Sparshoal Survey or RoboCasa runners yet")
-    if is_teyvat and a.stop_after_milestones:
+    if is_sparshoal and a.stop_after_milestones:
         p.error("--stop-after-milestones is not available on Sparshoal Survey")
     if a.stop_after_milestones is None and not a.start_milestone:
         a.stop_after_milestones = SCORED_MILESTONES.get((a.world, a.task))
     a.stop_after_milestones = a.stop_after_milestones or None
 
     course = None
-    if a.world == "wildlands":
-        course = cr.WILDLANDS
-    elif a.world == "skylands":
-        from owb.scripts.skylands_model import SKYLANDS as course
+    if a.world == "redpine":
+        course = cr.REDPINE
+    elif a.world == "rivetcliff":
+        from owb.scripts.rivetcliff_model import RIVETCLIFF as course
 
     episode = cr.episode_name(a.task, a.seed, a.start_milestone)
     if (a.output / episode).exists():
@@ -194,9 +191,9 @@ def main(argv: list[str] | None = None) -> dict:
             a.account_home, executable=a.codex_executable, timeout=a.timeout)),
             ndir / "retries.jsonl")
 
-        if is_teyvat:
-            from .. import teyvat_model as ty
-            policy = build_policy(ty.TeyvatPolicy, method)
+        if is_sparshoal:
+            from .. import sparshoal_model as ty
+            policy = build_policy(ty.SparshoalPolicy, method)
             summary = ty.run(a.task, a.output / episode, client, policy_cls=policy, seed=a.seed,
                              model=a.model, effort=a.effort, max_calls=a.max_calls,
                              max_actions=a.max_actions, wall_seconds=a.wall_seconds,

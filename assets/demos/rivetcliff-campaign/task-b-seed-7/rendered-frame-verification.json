@@ -1,0 +1,154 @@
+{
+  "complete": true,
+  "checked_states": 2089,
+  "trace_sha256": "a586fdccfa4a1df76630949313796d221b14e8e098a50daef0e1178817dc0c15",
+  "renderer_report": {
+    "blender_version": "4.5.4 LTS",
+    "accelerators": [
+      "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+    ],
+    "device": "OPTIX GPU",
+    "samples": 64,
+    "width": 1280,
+    "height": 720,
+    "denoising": true,
+    "max_bounces": 6,
+    "render_sources": {
+      "blender_campaign.py": "0a519dce733093adda501e034d898fe0108f039c463d8a76ac9b42d7a8665b15",
+      "blender_scene.py": "21b7005c472212674df59c035985af297056060c3c599d8acd6c0ec21ab2517a",
+      "blender_campaign_baked.py": "9f9494b6a3e06b9d85aed3ec2ebce3669620c789d921b4f586677d7c71b4e298"
+    },
+    "ground_cover": {
+      "method": "fixed native meshes in one collection instance",
+      "source_instances": 4534180,
+      "triangles": 96533516,
+      "vertices": 193067032,
+      "stored_faces": 48266758,
+      "prototype_triangulation_verified": true,
+      "full_geometry": true,
+      "distance_culling": false
+    },
+    "chunks": [
+      {
+        "directory": ".cache/rivetcliff-campaign/final-frames-b-2",
+        "renderer": {
+          "blender_version": "4.5.4 LTS",
+          "accelerators": [
+            "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+          ],
+          "device": "OPTIX GPU",
+          "samples": 64,
+          "width": 1280,
+          "height": 720,
+          "denoising": true,
+          "max_bounces": 6,
+          "render_sources": {
+            "blender_campaign.py": "0a519dce733093adda501e034d898fe0108f039c463d8a76ac9b42d7a8665b15",
+            "blender_scene.py": "21b7005c472212674df59c035985af297056060c3c599d8acd6c0ec21ab2517a",
+            "blender_campaign_baked.py": "9f9494b6a3e06b9d85aed3ec2ebce3669620c789d921b4f586677d7c71b4e298"
+          },
+          "ground_cover": {
+            "method": "fixed native meshes in one collection instance",
+            "source_instances": 4534180,
+            "triangles": 96533516,
+            "vertices": 193067032,
+            "stored_faces": 48266758,
+            "prototype_triangulation_verified": true,
+            "full_geometry": true,
+            "distance_culling": false
+          }
+        }
+      },
+      {
+        "directory": ".cache/rivetcliff-campaign/final-frames-b-5",
+        "renderer": {
+          "blender_version": "4.5.4 LTS",
+          "accelerators": [
+            "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+          ],
+          "device": "OPTIX GPU",
+          "samples": 64,
+          "width": 1280,
+          "height": 720,
+          "denoising": true,
+          "max_bounces": 6,
+          "render_sources": {
+            "blender_campaign.py": "0a519dce733093adda501e034d898fe0108f039c463d8a76ac9b42d7a8665b15",
+            "blender_scene.py": "21b7005c472212674df59c035985af297056060c3c599d8acd6c0ec21ab2517a",
+            "blender_campaign_baked.py": "9f9494b6a3e06b9d85aed3ec2ebce3669620c789d921b4f586677d7c71b4e298"
+          },
+          "ground_cover": {
+            "method": "fixed native meshes in one collection instance",
+            "source_instances": 4534180,
+            "triangles": 96533516,
+            "vertices": 193067032,
+            "stored_faces": 48266758,
+            "prototype_triangulation_verified": true,
+            "full_geometry": true,
+            "distance_culling": false
+          }
+        }
+      },
+      {
+        "directory": ".cache/rivetcliff-campaign/final-frames-b-3",
+        "renderer": {
+          "blender_version": "4.5.4 LTS",
+          "accelerators": [
+            "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+          ],
+          "device": "OPTIX GPU",
+          "samples": 64,
+          "width": 1280,
+          "height": 720,
+          "denoising": true,
+          "max_bounces": 6,
+          "render_sources": {
+            "blender_campaign.py": "0a519dce733093adda501e034d898fe0108f039c463d8a76ac9b42d7a8665b15",
+            "blender_scene.py": "21b7005c472212674df59c035985af297056060c3c599d8acd6c0ec21ab2517a",
+            "blender_campaign_baked.py": "9f9494b6a3e06b9d85aed3ec2ebce3669620c789d921b4f586677d7c71b4e298"
+          },
+          "ground_cover": {
+            "method": "fixed native meshes in one collection instance",
+            "source_instances": 4534180,
+            "triangles": 96533516,
+            "vertices": 193067032,
+            "stored_faces": 48266758,
+            "prototype_triangulation_verified": true,
+            "full_geometry": true,
+            "distance_culling": false
+          }
+        }
+      },
+      {
+        "directory": ".cache/rivetcliff-campaign/final-frames-b-4",
+        "renderer": {
+          "blender_version": "4.5.4 LTS",
+          "accelerators": [
+            "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+          ],
+          "device": "OPTIX GPU",
+          "samples": 64,
+          "width": 1280,
+          "height": 720,
+          "denoising": true,
+          "max_bounces": 6,
+          "render_sources": {
+            "blender_campaign.py": "0a519dce733093adda501e034d898fe0108f039c463d8a76ac9b42d7a8665b15",
+            "blender_scene.py": "21b7005c472212674df59c035985af297056060c3c599d8acd6c0ec21ab2517a",
+            "blender_campaign_baked.py": "9f9494b6a3e06b9d85aed3ec2ebce3669620c789d921b4f586677d7c71b4e298"
+          },
+          "ground_cover": {
+            "method": "fixed native meshes in one collection instance",
+            "source_instances": 4534180,
+            "triangles": 96533516,
+            "vertices": 193067032,
+            "stored_faces": 48266758,
+            "prototype_triangulation_verified": true,
+            "full_geometry": true,
+            "distance_culling": false
+          }
+        }
+      }
+    ]
+  }
+}

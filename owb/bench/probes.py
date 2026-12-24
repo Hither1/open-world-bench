@@ -3,7 +3,7 @@
 This module is environment-independent. It names each family's memory dimension,
 its difficulty knobs (default and calibrated levels), its primary score and the
 rule that keeps a probe inside its dimension. Environments build the fixtures and
-the guided exposure; see ``owb.env.wildlands_probes`` for the Wildlands version.
+the guided exposure; see ``owb.env.redpine_probes`` for the Redpine version.
 """
 from __future__ import annotations
 

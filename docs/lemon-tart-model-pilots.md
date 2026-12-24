@@ -2,7 +2,7 @@
 
 A model runner for the 21-milestone lemon tart ([task](mobile-manipulation-tasks.md)).
 It evaluates model actions, not the scripted controllers in `owb/scripts/lemon_tart_*.py`.
-The protocol follows the [Redpine Patrol model pilots](wildlands-model-pilots.md). There are three
+The protocol follows the [Redpine Patrol model pilots](redpine-model-pilots.md). There are three
 action interfaces, and their results are reported separately.
 
 | `--interface` | Condition | What the model controls |
@@ -126,8 +126,8 @@ budget. A failure before any action sets `score_available=false`.
 
 ## First-N pilots
 
-The model pilots of the other worlds ([Redpine Patrol](wildlands-model-pilots.md),
-[Rivetcliff Freight](skylands-model-pilots.md)) are first-N pilots: seed 7, 200 model calls, 6,000
+The model pilots of the other worlds ([Redpine Patrol](redpine-model-pilots.md),
+[Rivetcliff Freight](rivetcliff-model-pilots.md)) are first-N pilots: seed 7, 200 model calls, 6,000
 primitive actions, one wall-clock hour, a 90 s timeout, 6,000 memory characters and
 `--stop-after-milestones 3`, which ends the episode with `milestone_target_reached` after
 three milestones (the scope in `config.json` says so). The lemon tart runner takes the same
@@ -193,7 +193,7 @@ to twice as a model could) reaches 21/21 from reset on seeds 1, 7, 19 and 23, an
 those traces replay-verifies: the logged native actions alone reach the same state digest
 after every skill and 21/21 (they are the checkpoint banks in
 [`assets/evaluation/lemon-tart-v1/`](../assets/evaluation/lemon-tart-v1/README.md); see
-[lemon-tart-status.md](lemon-tart-status.md)). These traces show that the skills can do the
+[status-2026-12-12.md](status-2026-12-12.md)). These traces show that the skills can do the
 whole task; they say nothing about a model. The earlier 19/21 (`runs/dev/skill-oracle-05.log`)
 missed `tools_washed` and `tools_restored` because the scripted controller could not pick the
 bowl off the counter or the whisk and saucepan off the rack; that is fixed. Whether an item is

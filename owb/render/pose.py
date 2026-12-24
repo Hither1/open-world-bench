@@ -88,22 +88,22 @@ def of(env):
     return dict(kind=kind, pitch=float(agent.pitch), t=float(env.elapsed) * 6.0)
 
 
-# ---------------------------------------------------------------- Teyvat
-#: Action buttons a Teyvat figure is drawn doing, strongest first
+# ---------------------------------------------------------------- Sparshoal
+#: Action buttons a Sparshoal figure is drawn doing, strongest first
 #: (open_world_bench.render.meshes._humanoid).
-TEYVAT_GESTURES = ("burst", "skill", "attack", "interact")
+SPARSHOAL_GESTURES = ("burst", "skill", "attack", "interact")
 
 
-def note_teyvat(env, buttons):
+def note_sparshoal(env, buttons):
     """Record the buttons a replay has just applied (the action's ``buttons``
     vector, in open_world_bench.env.PARTY_BUTTONS order)."""
     from open_world_bench.env import PARTY_BUTTONS
     pressed = {name for name, on in zip(PARTY_BUTTONS, buttons) if on}
-    name = next((g for g in TEYVAT_GESTURES if g in pressed), None)
+    name = next((g for g in SPARSHOAL_GESTURES if g in pressed), None)
     env.presentation_command = (name, int(env.steps))
 
 
-def teyvat_gesture(env):
+def sparshoal_gesture(env):
     """The gesture of the action applied on this very step, if any."""
     name, step = getattr(env, "presentation_command", (None, -1))
     return name if step == int(env.steps) else None

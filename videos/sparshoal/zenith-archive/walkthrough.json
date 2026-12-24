@@ -1,0 +1,279 @@
+{
+  "task": "desert",
+  "title": "Zenith Archive",
+  "goal": "Recover the lost star atlas from the sealed Zenith Archive.",
+  "suite_version": "sparshoal-campaign-v2",
+  "seed": 7,
+  "geography_scale": 2.0,
+  "trace": "assets/evaluation/sparshoal-campaign-v2/full-seed7/desert-seed-7-forward",
+  "trace_actions_sha256": "3cacf59fb31b4286dc6350112ea117bb031feb5a60697d7dd85a27d66ee450a5",
+  "final_state_digest": "a0ecf2888fff9e047a9e87612592774ec2d3018cffe7b0f67bb9ae46207b5bdf",
+  "replay_verified": "position, events and state digest at every action",
+  "renderer": {
+    "engine": "CYCLES",
+    "backend": "cycles",
+    "width": 1280,
+    "height": 720,
+    "view": "chase",
+    "samples": 64,
+    "device": "OPTIX",
+    "process": "persistent",
+    "blender": "Blender 4.5.4 LTS",
+    "denoiser": "OPENIMAGEDENOISE",
+    "resolution": [
+      1280,
+      720
+    ],
+    "upscaled": false
+  },
+  "camera": {
+    "view": "chase",
+    "description": "policy orbit camera direction and pivot, boom shortened from 7 m to 5.0 m; presentation only, policy observations unchanged",
+    "boom_metres": 5.0,
+    "fov_y": 58.0
+  },
+  "video": {
+    "file": "walkthrough.mp4",
+    "fps": 10,
+    "frames": 1438,
+    "seconds": 143.8,
+    "rendered_states": 1050,
+    "action_stride": 5,
+    "time_lapse": 10.0,
+    "holds_seconds": {
+      "start": 1.0,
+      "milestone": 1.5,
+      "action": 0.4,
+      "end": 2.5
+    }
+  },
+  "chapters": [
+    {
+      "milestone": "slate",
+      "title": "Recover the permission slate",
+      "action": 61,
+      "simulated_seconds": 12.2,
+      "video_seconds": 2.2
+    },
+    {
+      "milestone": "temple_0_puzzle",
+      "title": "Restore temple 1 circuit",
+      "action": 467,
+      "simulated_seconds": 93.4,
+      "video_seconds": 13.7
+    },
+    {
+      "milestone": "temple_0",
+      "title": "Attune temple 1 permission",
+      "action": 504,
+      "simulated_seconds": 100.8,
+      "video_seconds": 18.6
+    },
+    {
+      "milestone": "temple_1_puzzle",
+      "title": "Restore temple 2 circuit",
+      "action": 1107,
+      "simulated_seconds": 221.4,
+      "video_seconds": 34.1
+    },
+    {
+      "milestone": "temple_1",
+      "title": "Attune temple 2 permission",
+      "action": 1155,
+      "simulated_seconds": 231.0,
+      "video_seconds": 40.3
+    },
+    {
+      "milestone": "temple_2_puzzle",
+      "title": "Restore temple 3 circuit",
+      "action": 1626,
+      "simulated_seconds": 325.2,
+      "video_seconds": 53.0
+    },
+    {
+      "milestone": "temple_2",
+      "title": "Attune temple 3 permission",
+      "action": 1667,
+      "simulated_seconds": 333.4,
+      "video_seconds": 58.3
+    },
+    {
+      "milestone": "rank_two",
+      "title": "Upgrade slate clearance",
+      "action": 2073,
+      "simulated_seconds": 414.6,
+      "video_seconds": 67.9
+    },
+    {
+      "milestone": "temple_0_record",
+      "title": "Recover temple 1 star chart",
+      "action": 2615,
+      "simulated_seconds": 523.0,
+      "video_seconds": 80.5
+    },
+    {
+      "milestone": "temple_1_record",
+      "title": "Recover temple 2 star chart",
+      "action": 3145,
+      "simulated_seconds": 629.0,
+      "video_seconds": 92.5
+    },
+    {
+      "milestone": "temple_2_record",
+      "title": "Recover temple 3 star chart",
+      "action": 3572,
+      "simulated_seconds": 714.4,
+      "video_seconds": 102.5
+    },
+    {
+      "milestone": "atlas_key",
+      "title": "Assemble the archive cipher",
+      "action": 4143,
+      "simulated_seconds": 828.6,
+      "video_seconds": 115.4
+    },
+    {
+      "milestone": "zenith_puzzle",
+      "title": "Power the Zenith lock",
+      "action": 4928,
+      "simulated_seconds": 985.6,
+      "video_seconds": 134.3
+    },
+    {
+      "milestone": "zenith",
+      "title": "Defeat the archive custodian",
+      "action": 4965,
+      "simulated_seconds": 993.0,
+      "video_seconds": 139.2
+    },
+    {
+      "milestone": "final",
+      "title": "Recover the star atlas",
+      "action": 4999,
+      "simulated_seconds": 999.8,
+      "video_seconds": 141.3
+    }
+  ],
+  "chunks": [
+    {
+      "chunk": 0,
+      "steps": [
+        0,
+        420
+      ],
+      "rendered": 87,
+      "wall_seconds": 428.8
+    },
+    {
+      "chunk": 1,
+      "steps": [
+        425,
+        805
+      ],
+      "rendered": 88,
+      "wall_seconds": 448.9
+    },
+    {
+      "chunk": 2,
+      "steps": [
+        810,
+        1175
+      ],
+      "rendered": 87,
+      "wall_seconds": 379.3
+    },
+    {
+      "chunk": 3,
+      "steps": [
+        1180,
+        1605
+      ],
+      "rendered": 88,
+      "wall_seconds": 385.4
+    },
+    {
+      "chunk": 4,
+      "steps": [
+        1610,
+        1995
+      ],
+      "rendered": 87,
+      "wall_seconds": 421.5
+    },
+    {
+      "chunk": 5,
+      "steps": [
+        2000,
+        2430
+      ],
+      "rendered": 88,
+      "wall_seconds": 413.8
+    },
+    {
+      "chunk": 6,
+      "steps": [
+        2435,
+        2865
+      ],
+      "rendered": 87,
+      "wall_seconds": 438.3
+    },
+    {
+      "chunk": 7,
+      "steps": [
+        2870,
+        3305
+      ],
+      "rendered": 88,
+      "wall_seconds": 410.0
+    },
+    {
+      "chunk": 8,
+      "steps": [
+        3310,
+        3735
+      ],
+      "rendered": 87,
+      "wall_seconds": 401.8
+    },
+    {
+      "chunk": 9,
+      "steps": [
+        3740,
+        4170
+      ],
+      "rendered": 88,
+      "wall_seconds": 429.9
+    },
+    {
+      "chunk": 10,
+      "steps": [
+        4175,
+        4605
+      ],
+      "rendered": 87,
+      "wall_seconds": 392.9
+    },
+    {
+      "chunk": 11,
+      "steps": [
+        4610,
+        4999
+      ],
+      "rendered": 88,
+      "wall_seconds": 444.6
+    }
+  ],
+  "sources": {
+    "owb/scripts/sparshoal_walkthrough.py": "44c3ed09b7dcb4da3ab0bf5f43602d0fe61ff241d020661bead2056d3af5bfbd",
+    "owb/render/scene_export.py": "77825b9ca364e01614dfc977b2da980aab533fbaeee9ea442be7717405745683",
+    "owb/render/blender_scene.py": "21b7005c472212674df59c035985af297056060c3c599d8acd6c0ec21ab2517a",
+    "owb/render/cycles_batch.py": "cbad2360348f5b7092cf25398a8cb7936a6827c1b36a29f37264eaf135f02791",
+    "owb/render/blender_batch.py": "b8e59f0aefc98c0f9a0b2567a482cb3a727a2f232fc3fc3d7fdf18e1731a2f95",
+    "owb/render/pose.py": "9d149cde3bedba9feace571b18b08c8f592d3f991483f6c9d9268b379e9f4496",
+    "open_world_bench/render/meshes.py": "a7d4050e25669a5cf3e61a08624e9c9709b6bca53c57633ac905e8fa10527409",
+    "open_world_bench/campaign_env.py": "788b9478041d2d2fd1ff05c3ac7eb0ff69040ca47e60241044becdb2f29ccaca",
+    "open_world_bench/campaign_world.py": "4f8985f8a3be107030ebb4e3c6dbeab1df89131b58030c151d9041c51a7c0cc8",
+    "open_world_bench/campaign_tasks.py": "ea830613fc3215af79c86c66a1f4831b1d6d87ded1d599e33a4df4d01ec42eda"
+  }
+}

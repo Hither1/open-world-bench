@@ -23,8 +23,8 @@ import re
 import numpy as np
 
 from ..core.working_memory import probe_rng
-from ..env.wildlands_probes import EFFECTS, ORDINALS, REQUESTS
-from ..env.wildlands_reference import COMMANDS, Y
+from ..env.redpine_probes import EFFECTS, ORDINALS, REQUESTS
+from ..env.redpine_reference import COMMANDS, Y
 
 NEARBY = re.compile(r'(\d+):(.+?)(?=, \d+:|$)')
 CODE = re.compile(r'Dispatch board: the keypad code is ([\d ]+)\. Key it in')
@@ -81,7 +81,7 @@ class MemoryAgent:
         return handler(text)
 
     def _none(self):
-        from .baselines.wildlands_reference import neutral
+        from .baselines.redpine_reference import neutral
         return neutral()
 
     def _command(self, name, tid):
@@ -157,8 +157,8 @@ class MemoryAgent:
                 pads = [np.array((x + .5, Y, z + .5)) for x, z in self.env.layout['pads']]
                 goal = self._choice(seen) if seen else self._choice(pads)
             self.state['goal'] = goal
-            from .baselines.wildlands_reference import WildlandsReferencePolicy
-            self.state['nav'] = WildlandsReferencePolicy(self.env)
+            from .baselines.redpine_reference import RedpineReferencePolicy
+            self.state['nav'] = RedpineReferencePolicy(self.env)
         here = self.env.agent.pos
         goal = self.state['goal']
         gap = np.linalg.norm((here - goal)[[0, 2]])

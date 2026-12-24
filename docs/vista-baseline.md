@@ -15,12 +15,10 @@ OWB uses VISTA unmodified, vendored at commit `30542e9`, and adds only a task ad
   `TaskSession` over any model `Course` (Redpine Patrol and Rivetcliff Freight, observation-only or the
   labelled privileged condition).
 - [`owb/scripts/vista_model.py`](../owb/scripts/vista_model.py): the runner.
-- [`tests/test_vista_course.py`](../tests/test_vista_course.py): drives the real VISTA
-  runtime with a scripted backend. It makes no model calls and needs no container.
 
 ## Protocol
 
-The protocol is the same as [Redpine Patrol model pilots](wildlands-model-pilots.md) except
+The protocol is the same as [Redpine Patrol model pilots](redpine-model-pilots.md) except
 where stated.
 
 - **Shared with the pilots**
@@ -76,12 +74,12 @@ of installing VISTA, whose pins include numpy 2.5.1.
 Codex:
 
 ```bash
-python -u -B -m owb.scripts.vista_model --world wildlands --task a --seed 7 \
+python -u -B -m owb.scripts.vista_model --world redpine --task a --seed 7 \
   --backend codex --auth-file ~/.codex-roboharness04/auth.json \
   --binary .cache/vista-runtime/codex-0.145.0/node_modules/@openai/codex-linux-x64/vendor/x86_64-unknown-linux-musl/bin/codex \
   --model gpt-5.6-sol --effort medium \
   --max-calls 200 --max-actions 6000 --wall-seconds 3600 --task-timeout 3600 \
-  --output runs/vista-wildlands-pilot
+  --output runs/vista-redpine-pilot
 ```
 
 `--binary` must point to the *native* Codex binary. VISTA mounts its vendor directory,
@@ -93,7 +91,7 @@ This needs `CLAUDE_CODE_OAUTH_TOKEN`, created interactively with
 
 Other options:
 
-- `--world skylands` runs the Rivetcliff Freight full-scale tasks.
+- `--world rivetcliff` runs the Rivetcliff Freight full-scale tasks.
 - `--privileged` runs the labelled upper-bound condition.
 - `--tool-calls` bounds every tool, including `inspect` and `history`.
 
@@ -111,7 +109,7 @@ VISTA sandbox flags are unchanged (read-only root, `--cap-drop ALL`,
 
 - **Player user.** VISTA's `--user <uid>:<gid>` cannot write the run directory, so it
   becomes `--user 0:0`. Container root is the invoking user under rootless Podman.
-- **Group access.** `--group-add keep-groups` is added, because `sham_lab` lab storage
+- **Group access.** `--group-add keep-groups` is added, because shared lab storage
   is reachable only through the group.
 - **Temp directory.** `TMPDIR=/tmp` keeps VISTA's AF_UNIX socket paths under the
   108-byte limit.

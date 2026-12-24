@@ -1,6 +1,6 @@
 """A finer humanoid for presentation renders: smooth, slender, with a face and hands.
 
-The Teyvat adventurer (``meshes._humanoid``) and the Wildlands / Skylands
+The Sparshoal adventurer (``meshes._humanoid``) and the Redpine / Rivetcliff
 traveler (``owb.render.models.traveler``) keep their own skeletons, poses and
 accessories. When their batch is a presentation batch they hand the posed
 joints to :func:`draw`, which builds the body in place of the coarse

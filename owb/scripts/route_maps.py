@@ -6,7 +6,7 @@ replay verification. The world is reset and checked against the trace's initial
 digest; it is never stepped. Output goes next to the trace:
 
   python -B -m owb.scripts.route_maps                  # all four
-  python -B -m owb.scripts.route_maps wildlands-a skylands-b
+  python -B -m owb.scripts.route_maps redpine-a rivetcliff-b
 """
 from __future__ import annotations
 
@@ -17,13 +17,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 TRACES = {
-    "wildlands-a": ("wildlands", ROOT / "assets/demos/wildlands-reference/task-a-seed-7"),
-    "wildlands-b": ("wildlands", ROOT / "assets/demos/wildlands-reference/task-b-seed-7"),
-    "skylands-a": ("skylands", ROOT / "assets/demos/skylands-campaign/task-a-seed-7"),
-    "skylands-b": ("skylands", ROOT / "assets/demos/skylands-campaign/task-b-seed-7"),
+    "redpine-a": ("redpine", ROOT / "assets/demos/redpine-reference/task-a-seed-7"),
+    "redpine-b": ("redpine", ROOT / "assets/demos/redpine-reference/task-b-seed-7"),
+    "rivetcliff-a": ("rivetcliff", ROOT / "assets/demos/rivetcliff-campaign/task-a-seed-7"),
+    "rivetcliff-b": ("rivetcliff", ROOT / "assets/demos/rivetcliff-campaign/task-b-seed-7"),
 }
-TITLES = {("wildlands", "a"): "Redpine Patrol · Task A", ("wildlands", "b"): "Redpine Patrol · Task B",
-          ("skylands", "a"): "Rivetcliff Freight · Task A", ("skylands", "b"): "Rivetcliff Freight · Task B"}
+TITLES = {("redpine", "a"): "Redpine Patrol · Task A", ("redpine", "b"): "Redpine Patrol · Task B",
+          ("rivetcliff", "a"): "Rivetcliff Freight · Task A", ("rivetcliff", "b"): "Rivetcliff Freight · Task B"}
 SOURCES = ("owb/render/route_map.py", "owb/scripts/route_maps.py", "owb/sim/world_map.py")
 
 
@@ -32,10 +32,10 @@ def sha(path):
 
 
 def reset_env(world, manifest):
-    if world == "wildlands":
-        from owb.env.wildlands_reference import WildlandsReferenceEnv as Env
+    if world == "redpine":
+        from owb.env.redpine_reference import RedpineReferenceEnv as Env
     else:
-        from owb.env.skylands_campaign import SkylandsCampaignEnv as Env
+        from owb.env.rivetcliff_campaign import RivetcliffCampaignEnv as Env
     env = Env(manifest["task"], manifest["seed"])
     env.reset(seed=manifest["seed"])
     if env.state_digest() != manifest["initial_digest"]:

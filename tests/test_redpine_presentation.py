@@ -4,14 +4,14 @@ import pickle
 import numpy as np
 import pytest
 
-from owb.env.wildlands_reference import WildlandsReferenceEnv
+from owb.env.redpine_reference import RedpineReferenceEnv
 from owb.render import creatures, dressing, fixtures, models
 from owb.render.scene_export import SceneSnapshot, _add_batch, _presentation_batch
 
 
 @pytest.mark.parametrize("task", ["a", "b"])
 def test_start_court_signals_leave_traveler_clear(task):
-    with WildlandsReferenceEnv(task, 7, render_enabled=False) as env:
+    with RedpineReferenceEnv(task, 7, render_enabled=False) as env:
         env.reset(seed=7)
         before = env.state_digest()
         rng = pickle.dumps(env.np_random.bit_generator.state)

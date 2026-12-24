@@ -7,9 +7,9 @@ JUDGE REPORT: a middle-level robot interface (read-only; nothing in either repo 
 ## 1. Spot-checks on vector (lt-align @ 8df4a5f, guest-dessert @ a2d604a)
 
 **Confirmed**
-- Redpine Patrol lists controls only if they are reachable (`wildlands_reference.py:1322-1325`).
+- Redpine Patrol lists controls only if they are reachable (`redpine_reference.py:1322-1325`).
   - `_reachable` is 3.2 m from the eye, with a raycast that stops 0.35 m short of the target (`:862-866`).
-  - Only `none` and `drag` may repeat (`wildlands_model.py:53-55, 148-149`).
+  - Only `none` and `drag` may repeat (`redpine_model.py:53-55, 148-149`).
 - `Targets.visible`: VIEW_RANGE is 3.2 m from the base centre, plus an `mj_ray` from any of the three cameras with a 0.08 m margin (`lemon_tart_skills.py:38, 211-229`).
   - IDs come from fixed key lists (items, halves, fixtures, knobs, drawers, cabinets), so they are stable and do not encode homes.
 - `KnobOrder.free`, `free_down` and `trip` exist (`lemon_tart_lock.py:151, 156, 264`).

@@ -7,7 +7,7 @@ memory note. The model returns one validated action and a replacement memory not
 The simulator advances, and the policy observes the result before choosing again.
 
 For the separate 12/24-milestone Redpine Patrol courses, see the
-[GPT-6.1 Sol pilot runner and observation protocol](wildlands-model-pilots.md).
+[GPT-6.1 Sol pilot runner and observation protocol](redpine-model-pilots.md).
 
 ## Use your Google account with Gemini 4 Argon
 
@@ -45,14 +45,14 @@ offline adapter tests alone do not establish account access or live model behavi
 
 ### Long tasks and memory probes
 
-The campaign runners (`owb.scripts.wildlands_model`, `owb.scripts.skylands_model`)
+The campaign runners (`owb.scripts.redpine_model`, `owb.scripts.rivetcliff_model`)
 and `owb.bench.probe_runner` take `--transport gemini` with the same adapter. Here
 `--account-home` is the `.gemini` directory:
 
 ```bash
-python -B -m owb.scripts.skylands_model --task a --seed 7 \
+python -B -m owb.scripts.rivetcliff_model --task a --seed 7 \
   --transport gemini --account-home ~/.gemini --gemini-account-email you@gmail.com \
-  --model gemini-4-argon --effort medium --max-calls 20 --output runs/gemini-skylands-pilot
+  --model gemini-4-argon --effort medium --max-calls 20 --output runs/gemini-rivetcliff-pilot
 ```
 
 Before any episode starts, the runner checks the model prefix (`gemini-`), the
@@ -224,7 +224,7 @@ from owb.bench.baselines import OpenAIPolicy, OpenAIPolicyConfig
 policy = OpenAIPolicy(OpenAIPolicyConfig(model="gpt-6-astra", max_calls=30))
 with make_env("rivetcliff", max_steps=30, image_size=(320, 240)) as env:
     summary = run_episode(env, policy, seed=7,
-                          output_dir="runs/astra-python/skylands-7", video="gif")
+                          output_dir="runs/astra-python/rivetcliff-7", video="gif")
 ```
 
 When changing `decision_seconds` in Python, pass the same value to the environment
@@ -235,9 +235,3 @@ constructed.
 The implementation uses [image input and structured output supported by
 GPT-6-Astra](https://developers.openai.com/api/docs/models/gpt-6-astra) and the
 [Responses structured-output format](https://developers.openai.com/api/docs/guides/structured-outputs).
-
-```bash
-PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider \
-  tests/test_openai_policy.py tests/test_codex_policy.py tests/test_claude_policy.py \
-  tests/test_gemini_policy.py tests/test_framework.py
-```

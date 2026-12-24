@@ -85,7 +85,7 @@ def row(folder, config, summary):
     )
     m_summary = (mdata.get('summary') if mdata else summary.get('milestone_efficiency')) or {}
     first_ms = (m_entries[0]['cumulative'] if m_entries else None)
-    return dict(folder=str(folder), world=config.get('world', 'wildlands'), task=config['task'], seed=config['seed'],
+    return dict(folder=str(folder), world=config.get('world', 'redpine'), task=config['task'], seed=config['seed'],
                 model=config['model'], condition=config.get('information_condition', 'observation_only'),
                 memory=checkpoint.get('memory', 'own') if start else 'own', start=start,
                 handed=checkpoint.get('next_milestone'), target=target, gained=gained, next=gained >= 1,

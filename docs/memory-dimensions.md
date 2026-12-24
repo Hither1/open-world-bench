@@ -26,7 +26,7 @@ The two tiers are reported separately and never pooled.
 
 ## Tier 1: what the integrated tasks already probe
 
-Milestone roles from the Redpine Patrol task designs ([wildlands-long-horizon-tasks.md](wildlands-long-horizon-tasks.md)):
+Milestone roles from the Redpine Patrol task designs ([redpine-long-horizon-tasks.md](redpine-long-horizon-tasks.md)):
 
 | Dimension | Redpine Patrol A (12 milestones) | Redpine Patrol B (24 milestones) |
 | --- | --- | --- |
@@ -60,9 +60,9 @@ per-dimension readings are supporting evidence, not the dimension scores.
 
 ## Tier 2: the probe protocol
 
-Implementation: [`owb/env/wildlands_probes.py`](../owb/env/wildlands_probes.py)
+Implementation: [`owb/env/redpine_probes.py`](../owb/env/redpine_probes.py)
 (environment), [`owb/bench/probes.py`](../owb/bench/probes.py) (families, knobs,
-validity rule). Tasks: `wildlands/probe-{working,episodic,spatial,semantic,procedural}-v1`.
+validity rule). Tasks: `redpine/probe-{working,episodic,spatial,semantic,procedural}-v1`.
 
 1. **Same world as the tasks.** Every probe runs in the Redpine Patrol task world (world
    seed 7): the same terrain, roads and facility architecture. Probe fixtures (notice
@@ -255,7 +255,7 @@ owb evaluate --suite memory-v1 --agent examples.random_agent:Agent --output runs
 `probe_runner` supports four ways to evaluate memory architectures under the same
 acting model, observation allowlist, action validation, and replay check:
 
-- `--memory-method none` (default): memory-free `WildlandsPolicy` with only the
+- `--memory-method none` (default): memory-free `RedpinePolicy` with only the
   current frame, allowlisted sensors, and recent history (`--history-steps`, default 6).
 - `--memory-method <baseline>`: runs any hook-based published baseline from
   [`owb/bench/baselines/memory/`](../owb/bench/baselines/memory/) (`dc`, `ace`, `rbank`,

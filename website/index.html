@@ -8,7 +8,7 @@
   <meta property="og:title" content="Open-World Bench">
   <meta property="og:description" content="Benchmarking memory in long-horizon embodied agents.">
   <meta property="og:type" content="website">
-  <meta property="og:image" content="https://hither1.github.io/open-world-bench/media/img/teyvat-cover.png">
+  <meta property="og:image" content="https://hither1.github.io/open-world-bench/media/img/sparshoal-cover.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23b5562b'/%3E%3Cpath d='M6 19c4-5 7-5 10-2s6 3 10-2' stroke='%23f6f1e7' stroke-width='2.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -92,7 +92,7 @@
       </figure>
     </div>
     <div class="wrap">
-      <h3 class="kicker">Five memory axes, shared across every world</h3>
+      <h3 class="kicker">What the agent needs to remember</h3>
       <ul class="axes">
         <li><h4>Spatial</h4><p>Recall where a place, resource or object was, and get back to it.</p></li>
         <li><h4>Episodic</h4><p>Recall what happened: who said what, which door was opened, what a failed attempt already ruled out.</p></li>
@@ -100,7 +100,7 @@
         <li><h4>Interference &amp; staleness</h4><p>Notice when the world has changed and a memory is no longer true.</p></li>
         <li><h4>Cross-session</h4><p>Resume a paused episode, or carry knowledge across several episodes in the same world seed.</p></li>
       </ul>
-      <p class="note">Tasks are scored on success and on targeted memory probes, such as detours and queries that only the right recollection can solve, not on reward alone.</p>
+      <p class="note">We track task success separately from short probes of working, episodic, spatial, semantic and procedural memory. <a href="blog/memory-pilots/#measure">Read how the probes work</a>.</p>
     </div>
   </section>
 
@@ -110,27 +110,27 @@
       <div id="environment-overview">
         <p class="eyebrow">Explore the benchmark</p>
         <h2 id="explorer-heading" tabindex="-1">Five worlds. Long-horizon tasks.</h2>
-        <p class="section-lede">Choose a world and follow its task branches. Landscape covers for the three OWB simulators are archived Cycles views from before the redesign.</p>
+        <p class="section-lede">Choose a world to explore its two tasks. Follow the branches to see where an agent picks up a clue and when it needs that clue again.</p>
         <div class="env-grid">
-        <a class="env-card" href="https://github.com/Hither1/open-world-bench/blob/main/docs/teyvat-long-horizon-tasks.md" data-environment="teyvat">
-          <picture><source srcset="media/img/teyvat-cover.webp" type="image/webp"><img src="media/img/teyvat-cover.png" alt="Island landscape with grassy slopes, flowering trees and distant mountains." width="1920" height="1080"></picture>
-          <div class="env-card-body"><span class="env-count">2 task designs</span><h3>Sparshoal Survey</h3><p>Read coastal instruments and warn the fleet.</p><span class="env-open">Explore tasks</span></div>
+        <a class="env-card" href="https://github.com/Hither1/open-world-bench/blob/main/docs/sparshoal-long-horizon-tasks.md" data-environment="sparshoal">
+          <picture><source srcset="media/img/sparshoal-cover.webp" type="image/webp"><img src="media/img/sparshoal-cover.png" alt="Island landscape with grassy slopes, flowering trees and distant mountains." width="1920" height="1080"></picture>
+          <div class="env-card-body"><span class="env-count">2 tasks</span><h3>Sparshoal Survey</h3><p>Read coastal instruments and warn the fleet.</p><span class="env-open">Explore tasks</span></div>
         </a>
-        <a class="env-card" href="https://github.com/Hither1/open-world-bench/blob/main/docs/wildlands-long-horizon-tasks.md" data-environment="wildlands">
-          <picture><source srcset="media/img/wildlands-cover.webp" type="image/webp"><img src="media/img/wildlands-cover.png" alt="Forested cliffs, mountain landmarks and turquoise water." width="1920" height="1080"></picture>
-          <div class="env-card-body"><span class="env-count">2 task designs</span><h3>Redpine Patrol</h3><p>Restore floodworks and reopen evacuation roads.</p><span class="env-open">Explore tasks</span></div>
+        <a class="env-card" href="https://github.com/Hither1/open-world-bench/blob/main/docs/redpine-long-horizon-tasks.md" data-environment="redpine">
+          <picture><source srcset="media/img/redpine-cover.webp" type="image/webp"><img src="media/img/redpine-cover.png" alt="Forested cliffs, mountain landmarks and turquoise water." width="1920" height="1080"></picture>
+          <div class="env-card-body"><span class="env-count">2 tasks</span><h3>Redpine Patrol</h3><p>Restore floodworks and reopen evacuation roads.</p><span class="env-open">Explore tasks</span></div>
         </a>
-        <a class="env-card" href="https://github.com/Hither1/open-world-bench/blob/main/docs/skylands-long-horizon-tasks.md" data-environment="skylands">
-          <picture><source srcset="media/img/skylands-cover.webp" type="image/webp"><img src="media/img/skylands-cover.png" alt="Golden trees and a ruined arch around a floating-island construction gap." width="1920" height="1080"></picture>
-          <div class="env-card-body"><span class="env-count">2 task designs</span><h3>Rivetcliff Freight</h3><p>Build barges and operate a vertical freight line.</p><span class="env-open">Explore tasks</span></div>
+        <a class="env-card" href="https://github.com/Hither1/open-world-bench/blob/main/docs/rivetcliff-long-horizon-tasks.md" data-environment="rivetcliff">
+          <picture><source srcset="media/img/rivetcliff-cover.webp" type="image/webp"><img src="media/img/rivetcliff-cover.png" alt="Golden trees and a ruined arch around a floating-island construction gap." width="1920" height="1080"></picture>
+          <div class="env-card-body"><span class="env-count">2 tasks</span><h3>Rivetcliff Freight</h3><p>Build barges and operate a vertical freight line.</p><span class="env-open">Explore tasks</span></div>
         </a>
         <a class="env-card" href="https://github.com/Hither1/open-world-bench/blob/main/docs/minecraft-long-horizon-tasks.md" data-environment="minecraft">
           <picture><source srcset="media/img/minecraft-cover.webp" type="image/webp"><img src="media/img/minecraft-cover.png" alt="Native first-person view of a Minecraft forest and survival inventory." width="640" height="360"></picture>
-          <div class="env-card-body"><span class="env-count">2 task designs</span><h3>Minecraft</h3><p>From your first tools to diamonds and the Ender Dragon.</p><span class="env-open">Explore tasks</span></div>
+          <div class="env-card-body"><span class="env-count">2 tasks</span><h3>Minecraft</h3><p>From your first tools to diamonds and the Ender Dragon.</p><span class="env-open">Explore tasks</span></div>
         </a>
         <a class="env-card" href="https://github.com/Hither1/open-world-bench/blob/main/docs/mobile-manipulation-tasks.md" data-environment="mobile-manipulation">
           <picture><source srcset="media/img/mobile-manipulation-cover.webp" type="image/webp"><img src="media/img/mobile-manipulation-cover.png" alt="PandaOmron robot working beside a countertop oven and lemon tart." width="1152" height="648"></picture>
-          <div class="env-card-body"><span class="env-count">2 task designs</span><h3>Mobile manipulation</h3><p>Recipes, object locations and a kitchen to restore.</p><span class="env-open">Explore tasks</span></div>
+          <div class="env-card-body"><span class="env-count">2 tasks</span><h3>Mobile manipulation</h3><p>Recipes, object locations and a kitchen to restore.</p><span class="env-open">Explore tasks</span></div>
         </a>
         </div>
         <details class="cover-provenance"><summary>About the environment images</summary><p>Sparshoal Survey, Redpine Patrol and Rivetcliff Freight: seed 7, Blender Cycles, OptiX GPU, native 1920 × 1080, 128 samples. These three landscapes come from earlier builds. The freight cover shows the introductory Aster Reach course. Minecraft: native 640 × 360 game capture. Mobile manipulation: a 1152 × 648 crop from the MuJoCo run. These two environments have no Cycles exporter. Covers introduce the environments; they are not task-specific replay frames.</p></details>
@@ -179,9 +179,9 @@
   <section class="stats" aria-label="Scale at a glance">
     <div class="wrap stats-grid">
       <div><b>5</b><span>open worlds, from voxel crafting to a robot kitchen</span></div>
-      <div><b>124.4<small> min</small></b><span>longest archived journey (Rivetcliff Freight Task B)</span></div>
-      <div><b>37,321</b><span>actions in that independently replayed solution</span></div>
-      <div><b>24</b><span>milestones in the longest task chains</span></div>
+      <div><b>10</b><span>task designs across the five environments</span></div>
+      <div><b>3</b><span>native simulators with a shared agent interface</span></div>
+      <div><b>30</b><span>milestones in Guest dessert, the longest task by milestone count</span></div>
     </div>
   </section>
 
@@ -247,42 +247,42 @@
   <section id="demos" class="section alt">
     <div class="wrap">
       <h2>Inside the environments</h2>
-      <p class="section-lede">The three OWB simulators test different kinds of memory. Their earlier recordings document previous versions. <a href="#worlds">Explore the current tasks</a> for each environment.</p>
+      <p class="section-lede">The landscape images show earlier builds of the three OWB simulators. <a href="#worlds">Explore the current tasks</a> or see the <a href="blog/memory-pilots/#pilot">original single-seed pilots</a>.</p>
 
       <div class="worlds">
         <article class="world">
           <div class="player archive-landscape">
-            <picture><source srcset="media/img/teyvat-cover.webp" type="image/webp"><img src="media/img/teyvat-cover.png" loading="lazy" alt="Archived landscape for Sparshoal Survey" width="1920" height="1080"></picture>
+            <picture><source srcset="media/img/sparshoal-cover.webp" type="image/webp"><img src="media/img/sparshoal-cover.png" loading="lazy" alt="Archived landscape for Sparshoal Survey" width="1920" height="1080"></picture>
           </div>
           <div class="world-body">
             <header><h3>Sparshoal Survey</h3><span class="tag">Coastal signals</span></header>
             <p>A gale is closing in on the fleet. Read the tide gauges at the inlet and jetty, tune two wind stations and combine their readings at the forecast desk. Carry the warning back to the coast radio.</p>
-            <p class="meta">Earlier landscape · Blender Cycles · OptiX · 1920×1080 · 128 samples. <a href="https://github.com/Hither1/open-world-bench/tree/main/videos/teyvat">Archived recordings</a></p>
-            <a class="more" href="https://github.com/Hither1/open-world-bench/blob/main/docs/teyvat-long-horizon-tasks.md">Task design →</a>
+            <p class="meta">Earlier landscape · Blender Cycles · OptiX · 1920×1080 · 128 samples. <a href="https://github.com/Hither1/open-world-bench/tree/main/videos/sparshoal">Archived recordings</a></p>
+            <a class="more" href="https://github.com/Hither1/open-world-bench/blob/main/docs/sparshoal-long-horizon-tasks.md">Task design →</a>
           </div>
         </article>
 
         <article class="world">
           <div class="player archive-landscape">
-            <picture><source srcset="media/img/skylands-cover.webp" type="image/webp"><img src="media/img/skylands-cover.png" loading="lazy" alt="Archived landscape for Rivetcliff Freight" width="1920" height="1080"></picture>
+            <picture><source srcset="media/img/rivetcliff-cover.webp" type="image/webp"><img src="media/img/rivetcliff-cover.png" loading="lazy" alt="Archived landscape for Rivetcliff Freight" width="1920" height="1080"></picture>
           </div>
           <div class="world-body">
             <header><h3>Rivetcliff Freight</h3><span class="tag">Industrial logistics</span></header>
             <p>The freight network has failed. Rig a barge, send a cable car across a broken span and get the right cargo to a refuge three levels away.</p>
-            <p class="meta">Earlier landscape · Blender Cycles · OptiX · 1920×1080 · 128 samples. <a href="https://github.com/Hither1/open-world-bench/tree/main/videos/skylands">Archived recordings</a></p>
-            <a class="more" href="https://github.com/Hither1/open-world-bench/blob/main/docs/skylands-long-horizon-tasks.md">Task design →</a>
+            <p class="meta">Earlier landscape · Blender Cycles · OptiX · 1920×1080 · 128 samples. <a href="https://github.com/Hither1/open-world-bench/tree/main/videos/rivetcliff">Archived trace records</a></p>
+            <a class="more" href="https://github.com/Hither1/open-world-bench/blob/main/docs/rivetcliff-long-horizon-tasks.md">Task design →</a>
           </div>
         </article>
 
         <article class="world">
           <div class="player archive-landscape">
-            <picture><source srcset="media/img/wildlands-cover.webp" type="image/webp"><img src="media/img/wildlands-cover.png" loading="lazy" alt="Archived landscape for Redpine Patrol" width="1920" height="1080"></picture>
+            <picture><source srcset="media/img/redpine-cover.webp" type="image/webp"><img src="media/img/redpine-cover.png" loading="lazy" alt="Archived landscape for Redpine Patrol" width="1920" height="1080"></picture>
           </div>
           <div class="world-body">
             <header><h3>Redpine Patrol</h3><span class="tag">Mountain rescue</span></header>
             <p>A landslide has cut the road to Reedbank. Ride to the mountain intake, learn how to run its machinery and reopen the evacuation route before the valley floods.</p>
-            <p class="meta">Earlier landscape · Blender Cycles · OptiX · 1920×1080 · 128 samples. <a href="https://github.com/Hither1/open-world-bench/tree/main/videos/wildlands">Archived recordings</a></p>
-            <a class="more" href="https://github.com/Hither1/open-world-bench/blob/main/docs/wildlands-long-horizon-tasks.md">Task design →</a>
+            <p class="meta">Earlier landscape · Blender Cycles · OptiX · 1920×1080 · 128 samples. <a href="https://github.com/Hither1/open-world-bench/tree/main/videos/redpine">Archived trace records</a></p>
+            <a class="more" href="https://github.com/Hither1/open-world-bench/blob/main/docs/redpine-long-horizon-tasks.md">Task design →</a>
           </div>
         </article>
 
@@ -305,7 +305,7 @@
           </div>
           <div class="world-body">
             <header><h3>Mobile manipulation</h3><span class="tag">RoboCasa · PandaOmron</span></header>
-            <p>Navigate a kitchen, handle ingredients and tools, and carry out cooking tasks. Remember object locations, recipe instructions, and appliance controls through cleanup.</p>
+            <p>Bake a lemon tart and return each tool to its place. In <a href="#explore/mobile-manipulation/guest-dessert">Guest dessert</a>, remember four fruit orders through a break and serve each guest at the right seat.</p>
             <p class="meta">Cover: lemon-tart run at 5:20. MuJoCo, 1152×648 caption-free crop; no Cycles exporter.</p>
             <p class="meta">Video: one continuous run at 6×, 7 min 41 s, 20 of 21 milestones; it fails after 6:41. MuJoCo native renderer (no Cycles exporter).</p>
             <a class="more" href="https://github.com/Hither1/open-world-bench/blob/main/docs/mobile-manipulation-tasks.md">Task design →</a>
@@ -316,7 +316,7 @@
       <h3 class="kicker" id="renders">Archived Blender Cycles view</h3>
       <p class="section-lede">Presentation renders use the live simulator state and are kept separate from the agent's observations, which use their own configured sensor renderer.</p>
       <div class="gallery">
-        <figure><img src="media/img/wildlands-blender.png" loading="lazy" alt="Archived mountain terrain rendered in Blender"><figcaption>Archived mountain pass, seed 7. Indirect light, cast shadows and reflective water. Blender Cycles, 960×540.</figcaption></figure>
+        <figure><img src="media/img/redpine-blender.png" loading="lazy" alt="Archived mountain terrain rendered in Blender"><figcaption>Archived mountain pass, seed 7. Indirect light, cast shadows and reflective water. Blender Cycles, 960×540.</figcaption></figure>
       </div>
     </div>
   </section>
@@ -325,21 +325,21 @@
   <section id="tasks" class="section">
     <div class="wrap">
       <h2>Long-horizon task suites</h2>
-      <p class="section-lede">Each task is a chain of milestones. Later milestones depend on things learned, seen or built in earlier ones, so a task cannot be solved by looking only at the current screen.</p>
+      <p class="section-lede">Select a task to open its milestone diagram. Some tasks branch, so an agent can choose which clues to gather first.</p>
       <div class="table-scroll">
         <table class="tasks">
           <thead><tr><th>World</th><th>Task</th><th class="num">Milestones</th><th>What it asks for</th></tr></thead>
           <tbody>
-            <tr class="group"><td class="wcell" rowspan="2">Sparshoal Survey</td><td class="task"><a href="#explore/teyvat/sound-the-gale">Sound the Gale</a></td><td class="num">17</td><td class="desc">Combine instrument readings from separate coast stations to warn the fleet.</td></tr>
-            <tr><td class="task"><a href="#explore/teyvat/meridian">Meridian Chart House</a></td><td class="num">24</td><td class="desc">Cross-reference five navigation charts and tune three relay stations.</td></tr>
-            <tr class="group"><td class="wcell" rowspan="2">Redpine Patrol</td><td class="task"><a href="#explore/wildlands/frostbound-pass">The Frostbound Pass</a></td><td class="num">12</td><td class="desc">Experience, then unassisted practice, then retrieval and transfer of a learned skill.</td></tr>
-            <tr><td class="task"><a href="#explore/wildlands/valley-before-storm">The Valley Before the Storm</a></td><td class="num">24</td><td class="desc">Build a skill repertoire, leave it unused, then recognize its uses across three regions, where similar-looking mechanisms can differ.</td></tr>
-            <tr class="group"><td class="wcell" rowspan="2">Rivetcliff Freight</td><td class="task"><a href="#explore/skylands/fallen-observatory">The Fallen Observatory</a></td><td class="num">15</td><td class="desc">Ferry a navigation core from the depths and raise it to the observatory.</td></tr>
-            <tr><td class="task"><a href="#explore/skylands/three-layer-lifeline">The Three-Layer Lifeline</a></td><td class="num">24</td><td class="desc">Repair three freight stations and use the reopened lock to deliver relief cargo.</td></tr>
+            <tr class="group"><td class="wcell" rowspan="2">Sparshoal Survey</td><td class="task"><a href="#explore/sparshoal/sound-the-gale">Sound the Gale</a></td><td class="num">17</td><td class="desc">Combine instrument readings from separate coast stations to warn the fleet.</td></tr>
+            <tr><td class="task"><a href="#explore/sparshoal/meridian">Meridian Chart House</a></td><td class="num">24</td><td class="desc">Cross-reference five navigation charts and tune three relay stations.</td></tr>
+            <tr class="group"><td class="wcell" rowspan="2">Redpine Patrol</td><td class="task"><a href="#explore/redpine/frostbound-pass">The Frostbound Pass</a></td><td class="num">12</td><td class="desc">Learn how to repair the intake, drain the pass and reopen the road to Reedbank.</td></tr>
+            <tr><td class="task"><a href="#explore/redpine/valley-before-storm">The Valley Before the Storm</a></td><td class="num">24</td><td class="desc">Restore the floodworks and divert water away from the assigned refuge.</td></tr>
+            <tr class="group"><td class="wcell" rowspan="2">Rivetcliff Freight</td><td class="task"><a href="#explore/rivetcliff/fallen-observatory">The Fallen Observatory</a></td><td class="num">15</td><td class="desc">Ferry a navigation core from the depths and raise it to the observatory.</td></tr>
+            <tr><td class="task"><a href="#explore/rivetcliff/three-layer-lifeline">The Three-Layer Lifeline</a></td><td class="num">24</td><td class="desc">Repair three freight stations and use the reopened lock to deliver relief cargo.</td></tr>
             <tr class="group"><td class="wcell" rowspan="2">Minecraft</td><td class="task"><a href="#explore/minecraft/mine-diamond">Mine Diamond from Scratch</a></td><td class="num">10</td><td class="desc">The tech tree from nothing, all crafting done by hand. 12,000 steps per life.</td></tr>
             <tr><td class="task"><a href="#explore/minecraft/ender-dragon">Ender Dragon</a></td><td class="num">24</td><td class="desc">The whole game, through the Nether and a stronghold to The End. 36,000 steps per life.</td></tr>
-            <tr class="group"><td class="wcell" rowspan="2">Mobile manip.</td><td class="task"><a href="#explore/mobile-manipulation/lemon-tart">Lemon tart</a></td><td class="num">21</td><td class="desc">One kitchen procedure, with spatial and procedural recall.</td></tr>
-            <tr><td class="task"><a href="#explore/mobile-manipulation/guest-dessert">The guest's dessert</a></td><td class="num">—</td><td class="desc">The same skill later, in another room, after a rule change.</td></tr>
+            <tr class="group"><td class="wcell" rowspan="2">Mobile manipulation</td><td class="task"><a href="#explore/mobile-manipulation/lemon-tart">Lemon tart</a></td><td class="num">21</td><td class="desc">One kitchen procedure, with spatial and procedural recall.</td></tr>
+            <tr><td class="task"><a href="#explore/mobile-manipulation/guest-dessert">Guest dessert</a></td><td class="num">30</td><td class="desc">Remember four fruit orders and seats across a break, then serve the tarts.</td></tr>
           </tbody>
         </table>
       </div>
@@ -374,30 +374,31 @@
   <section id="start" class="section">
     <div class="wrap narrow">
       <h2>Get started</h2>
-      <p>Python 3.10+. Every world is available through one shared Gymnasium-style interface.</p>
+      <p>Use Python 3.10 or newer. The three native simulators share the OWB API. Minecraft and the RoboCasa kitchen require separate installations.</p>
       <div class="code">
         <button class="copy" type="button" data-copy="install">Copy</button>
 <pre id="install"><code>git clone https://github.com/Hither1/open-world-bench
 cd open-world-bench
-pip install -e ".[gl,video,dev]"</code></pre>
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+owb list</code></pre>
       </div>
+      <p>Open <a href="#explore/sparshoal/sound-the-gale">Sound the Gale</a> in the compact island environment.</p>
       <div class="code">
         <button class="copy" type="button" data-copy="usage">Copy</button>
 <pre id="usage"><code>import owb
 
-env = owb.make_env("sparshoal", task="gale", variant="full", max_steps=40_000)
-obs, info = env.reset(seed=7)</code></pre>
+with owb.make_env("sparshoal", task="gale", variant="small") as env:
+    obs, info = env.reset(seed=7)</code></pre>
       </div>
-      <p>To run a model agent with video, action logs, memory notes and token usage:</p>
+      <p>Run the scripted Rivetcliff bridge demo and inspect the replay report. Allow about 12 GB of RAM and choose a fresh output directory.</p>
       <div class="code">
         <button class="copy" type="button" data-copy="agent">Copy</button>
-<pre id="agent"><code>pip install -e ".[agent,video]"
-python -B -m owb.scripts.benchmark --env rivetcliff sparshoal redpine \
-  --seed 7 --steps 12 --size 320 240 \
-  --policy claude --claude-account-home ~/.claude --model claude-opus-5-5 \
-  --video gif --output runs/trial</code></pre>
+<pre id="agent"><code>owb run --task rivetcliff/bridge-v1 --policy demo --max-steps 45 --output runs/first-run
+owb report runs/first-run</code></pre>
       </div>
-      <p class="note">The API also accepts <code>redpine</code> and <code>rivetcliff</code>. Run logs retain the original backend keys. APIs will change without notice until a tagged release. See the <a href="https://github.com/Hither1/open-world-bench/blob/main/docs/framework.md">shared framework guide</a> and the <a href="https://github.com/Hither1/open-world-bench/blob/main/docs/embodied-agent.md">embodied agent guide</a>.</p>
+      <p class="note">Use <code>sparshoal</code>, <code>redpine</code> and <code>rivetcliff</code> in the API and recorded task IDs. See the <a href="https://github.com/Hither1/open-world-bench/blob/main/docs/world-identities.md">world and task guide</a> and <a href="https://github.com/Hither1/open-world-bench/blob/main/docs/release.md">installation and replay instructions</a>.</p>
     </div>
   </section>
 
@@ -409,7 +410,7 @@ python -B -m owb.scripts.benchmark --env rivetcliff sparshoal redpine \
         <button class="copy" type="button" data-copy="bibtex">Copy</button>
 <pre id="bibtex"><code>@misc{openworldbench2026,
   title        = {Open-World Bench: Benchmarking Memory in Long-Horizon Embodied Agents},
-  author       = {Su, Chloe and Du, Yilun},
+  author       = {Su, Chloe and Tao, Yiran and Wu, Feiyang and Du, Yilun},
   year         = {2026},
   howpublished = {\url{https://github.com/Hither1/open-world-bench}}
 }</code></pre>
@@ -420,7 +421,7 @@ python -B -m owb.scripts.benchmark --env rivetcliff sparshoal redpine \
 
 <footer class="footer">
   <div class="wrap">
-    <p>Open-World Bench is an independent research project without affiliation with or endorsement by HoYoverse or Nintendo. The MIT license for OWB code grants no rights to third-party game content or trademarks.</p>
+    <p>Open-World Bench is an independent research project. The MIT license for OWB code grants no rights to third-party game content or trademarks.</p>
   </div>
 </footer>
 

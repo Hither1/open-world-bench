@@ -1,4 +1,4 @@
-"""open-world-bench Teyvat: one anime-styled 3D island and its branching long-horizon tasks."""
+"""open-world-bench Sparshoal: one anime-styled 3D island and its branching long-horizon tasks."""
 from __future__ import annotations
 
 __version__ = "0.1.0"
@@ -26,21 +26,14 @@ __all__ = [
 
 
 def register_envs() -> None:
-    """Register the gymnasium ids OpenWorldBench/Teyvat-{Summit,Cleansing,Desert}-v1."""
+    """Register the gymnasium ids OpenWorldBench/Sparshoal-{Summit,Cleansing,Desert}-v1."""
     from gymnasium.envs.registration import register, registry
 
     for task in ("summit", "cleansing", "desert"):
-        campaign_id = f"OpenWorldBench/Teyvat-{task.title()}-v1"
+        campaign_id = f"OpenWorldBench/Sparshoal-{task.title()}-v1"
         if campaign_id not in registry:
-            register(id=campaign_id, entry_point="open_world_bench.campaign_env:TeyvatCampaignEnv",
+            register(id=campaign_id, entry_point="open_world_bench.campaign_env:SparshoalCampaignEnv",
                      kwargs={"task": task}, max_episode_steps=None)
 
 
-def _unused() -> None:  # pragma: no cover
-    pass
-
-
-try:  # registering on import keeps `gym.make` working without ceremony
-    register_envs()
-except Exception:  # pragma: no cover - gymnasium missing or already registered
-    pass
+register_envs()

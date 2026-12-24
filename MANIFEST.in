@@ -1,5 +1,14 @@
-include LICENSE README.md
+# Keep source distributions small even when a VCS file finder is installed.
+prune assets
+prune videos
+prune website
+prune runs
+prune .github
+include LICENSE README.md CITATION.cff
 recursive-include docs *.md
 recursive-include examples *.py
 recursive-include tests *.py
 recursive-include tools *.py *.md *.sh *.slurm
+# Spatial regression tests use these archived approach paths.
+recursive-include assets/evaluation/sparshoal-campaign-v2/full-seed7 actions.jsonl
+recursive-include assets/evaluation/sparshoal-campaign-v2/alternate-seed19 actions.jsonl

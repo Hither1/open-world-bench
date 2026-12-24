@@ -73,7 +73,7 @@ def main():
     accum_path = args.accum_json or DEFAULT_ACCUM_JSON
     outputs.append(("Fig 6 (Accumulation)", *plot_fig6(load_accumulation_json(accum_path), out / "fig6_accumulation.pdf")))
 
-    # Fig 7 (Bonus Sec 5.3): Tier-1 Progress vs. Cost Trade-Off (REAL Wildlands seed-7 pilot or custom JSON)
+    # Fig 7 (Bonus Sec 5.3): Tier-1 Progress vs. Cost Trade-Off (REAL Redpine seed-7 pilot or custom JSON)
     tier1_path = args.tier1_json or DEFAULT_TIER1_JSON
     outputs.append(("Fig 7 (Cost Trade-off)", *plot_fig7(load_tier1_summary_json(tier1_path), out / "fig7_cost_tradeoff.pdf")))
 

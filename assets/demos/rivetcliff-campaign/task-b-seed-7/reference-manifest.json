@@ -1,0 +1,298 @@
+{
+  "task": "b",
+  "seed": 7,
+  "initial_digest": "cf7695174ca21f19424d65683d2868233b8735ccdf4dcb94e29d0be92fad116a",
+  "final_digest": "d9b7b94bb1efe9888bb727522225c350e5b6bb1899c789d89ee9ad8235536deb",
+  "decisions": 36046,
+  "simulated_seconds": 7209.2000000086955,
+  "milestones": [
+    {
+      "id": "B01",
+      "step": 1,
+      "seconds": 0.2
+    },
+    {
+      "id": "B02",
+      "step": 843,
+      "seconds": 168.6
+    },
+    {
+      "id": "B03",
+      "step": 1571,
+      "seconds": 314.2
+    },
+    {
+      "id": "B04",
+      "step": 1773,
+      "seconds": 354.6
+    },
+    {
+      "id": "B05",
+      "step": 2167,
+      "seconds": 433.4
+    },
+    {
+      "id": "B06",
+      "step": 3406,
+      "seconds": 681.2
+    },
+    {
+      "id": "B07",
+      "step": 4056,
+      "seconds": 811.2
+    },
+    {
+      "id": "B08",
+      "step": 6369,
+      "seconds": 1273.8
+    },
+    {
+      "id": "B09",
+      "step": 8783,
+      "seconds": 1756.6
+    },
+    {
+      "id": "B10",
+      "step": 9751,
+      "seconds": 1950.2
+    },
+    {
+      "id": "B11",
+      "step": 11180,
+      "seconds": 2236.0
+    },
+    {
+      "id": "B12",
+      "step": 13698,
+      "seconds": 2739.6
+    },
+    {
+      "id": "B13",
+      "step": 14992,
+      "seconds": 2998.4
+    },
+    {
+      "id": "B14",
+      "step": 15247,
+      "seconds": 3049.4
+    },
+    {
+      "id": "B15",
+      "step": 15878,
+      "seconds": 3175.6
+    },
+    {
+      "id": "B16",
+      "step": 24319,
+      "seconds": 4863.8
+    },
+    {
+      "id": "B17",
+      "step": 24697,
+      "seconds": 4939.4
+    },
+    {
+      "id": "B18",
+      "step": 28714,
+      "seconds": 5742.8
+    },
+    {
+      "id": "B19",
+      "step": 29033,
+      "seconds": 5806.6
+    },
+    {
+      "id": "B20",
+      "step": 30759,
+      "seconds": 6151.8
+    },
+    {
+      "id": "B21",
+      "step": 34815,
+      "seconds": 6963.0
+    },
+    {
+      "id": "B22",
+      "step": 35008,
+      "seconds": 7001.6
+    },
+    {
+      "id": "B23",
+      "step": 35569,
+      "seconds": 7113.8
+    },
+    {
+      "id": "B24",
+      "step": 36046,
+      "seconds": 7209.2
+    }
+  ],
+  "required": 24,
+  "success": true,
+  "health": 24.0,
+  "events": {
+    "clue_exposed": 5,
+    "milestone_complete": 24,
+    "npc_denned": 133,
+    "horse_calmed": 1,
+    "swing": 5,
+    "tree_struck": 2,
+    "apple_fell": 334,
+    "gather": 1,
+    "mounted": 12,
+    "riding_improved": 2,
+    "dismounted": 12,
+    "part_picked": 20,
+    "part_mounted": 20,
+    "fan_struck": 3,
+    "cargo_loaded": 5,
+    "craft_moved": 1741,
+    "cargo_delivered": 5,
+    "ascended": 15,
+    "gallery_serviced": 3,
+    "land": 17,
+    "npc_emerged": 118,
+    "reversal_started": 4,
+    "platform_reversed": 112,
+    "reversal_cancelled": 4,
+    "platform_landing_reached": 4,
+    "weather": 26,
+    "new_day": 6,
+    "layer_changed": 8,
+    "reserves_cached": 2,
+    "whistled": 19,
+    "horse_arrived": 19,
+    "wm_cue_read": 2,
+    "wm_entry": 8,
+    "wm_attempt": 2,
+    "yard_gate_opened": 1,
+    "service_part_recovered": 2,
+    "jump": 6,
+    "cache_retrieved": 2,
+    "outpost_opened": 1,
+    "cargo_towed": 5,
+    "station_engaged": 3,
+    "station_patched": 1,
+    "maintenance_bridge_closed": 1,
+    "lock_coupling_installed": 1,
+    "cargo_berth_opened": 1,
+    "thunder": 1
+  },
+  "limitations": [
+    "Privileged scripted action-only oracle; demonstrates executability, not learned skills or memory performance.",
+    "Rated four-mount cargo craft and collision-backed grid-stepped actuators; no general rigid-body vehicle or fluid solver.",
+    "Cargo uses a grounded roller-cradle position ledger; it cannot follow the agent through Ascend.",
+    "Authored regional campaign geometry; the scene is not Nintendo game footage.",
+    "Standard cold-weather clothing and paraglider supplied at reset.",
+    "This reference itinerary does not validate every recovery, alternative construction, branch order, or held-out geometry in the research design."
+  ],
+  "world_shape": [
+    1280,
+    144,
+    1408
+  ],
+  "walked_metres": 26261.358174410358,
+  "return_dock": null,
+  "cache_bindings": {
+    "lamp_kit": 1,
+    "lock_coupling": 5
+  },
+  "working_memory": {
+    "WM-SB10": {
+      "milestone": "B10",
+      "kind": "hold",
+      "load": 4,
+      "control": false,
+      "solved": true,
+      "attempts": 1,
+      "first_attempt_correct": true,
+      "cue_reads": 1,
+      "first_attempt_delay": {
+        "decisions": 60,
+        "seconds": 12.0
+      },
+      "solve_delay": {
+        "decisions": 60,
+        "seconds": 12.0
+      },
+      "source_target": 79,
+      "use_target": 80,
+      "source_pos": [
+        991.5,
+        49.2,
+        804.5
+      ],
+      "use_pos": [
+        963.0,
+        49.0,
+        880.0
+      ],
+      "path_metres": 100,
+      "line_of_sight": false
+    },
+    "WM-SB17": {
+      "milestone": "B17",
+      "kind": "reverse",
+      "load": 4,
+      "control": false,
+      "solved": true,
+      "attempts": 1,
+      "first_attempt_correct": true,
+      "cue_reads": 1,
+      "first_attempt_delay": {
+        "decisions": 137,
+        "seconds": 27.4
+      },
+      "solve_delay": {
+        "decisions": 137,
+        "seconds": 27.4
+      },
+      "source_target": 81,
+      "use_target": 82,
+      "source_pos": [
+        989.5,
+        49.2,
+        781.5
+      ],
+      "use_pos": [
+        955.0,
+        49.0,
+        719.0
+      ],
+      "path_metres": 93,
+      "line_of_sight": false
+    }
+  },
+  "wm_control": false,
+  "controller": "privileged action-only full-campaign reference policy",
+  "sources": {
+    "owb/env/rivetcliff_reference.py": "ec4b16eaa5246eecc1ecd03c9100243d105de5e12d36297b26a7f3b42eeadc61",
+    "owb/bench/baselines/rivetcliff_reference.py": "f9e528b0417a0de2af38ee5062363c277b419b6d4e0a27b331a5866b3f30a688",
+    "owb/core/working_memory.py": "714f2138021effed0a8c8e38b77de3fc1d81f6e1dc65f5093760d92766b5ff96",
+    "owb/scripts/rivetcliff_reference.py": "744563c97a2292bbba97c12faccc39ea2d92c1181cb8c17164cef9e438aeb4e5",
+    "owb/env/rivetcliff.py": "a035bb55e3c282ae4f443e0fb071e40cf2cfcf3a5f845395755c7d91dd261992",
+    "owb/env/redpine.py": "6dc38f0300d77cc7f732d0552cde84db2c15262736dc58d27a588c4063517997",
+    "owb/world/rivetcliff.py": "d3525df72024ba93ece7eed96e69720f6f4aef253fe24b27f4a6992e74244507",
+    "owb/physics/character.py": "d50248592907b56e762033542196ea223d66477275edc6cc4115eb3f48ed1446",
+    "owb/render/scene_export.py": "77825b9ca364e01614dfc977b2da980aab533fbaeee9ea442be7717405745683",
+    "owb/render/blender_scene.py": "21b7005c472212674df59c035985af297056060c3c599d8acd6c0ec21ab2517a",
+    "owb/render/presentation.py": "98b8c200be5953d9ef884c32de507b71b9639165c769d25e80ee056b6e1433d7",
+    "owb/render/video.py": "f908ca8ff1f34acf473cbc16e64d28a013521fd659386687190d7505e10939c0",
+    "owb/env/rivetcliff_campaign.py": "56dab58eb559549b2c11f8cebaba5340b944a840f8afc3e08cf7768fe6e16d80",
+    "owb/bench/baselines/rivetcliff_campaign.py": "81db3395fc5089210cc6901199a78f5dd61034dae76b22a34be3d7ad4c6cdbe2",
+    "owb/scripts/rivetcliff_campaign.py": "dfe16faacd94cf4926f7ea892c68854c24ab1920fe2401895a1fdaf1616f3fb4",
+    "owb/world/organic.py": "e8c44ff79f00cf7a46fbc0d826bee4daadb208b8c54663fbf4f47d8b6e2e043b",
+    "owb/world/fauna.py": "1758573b2c160f5a52b91125bf1b472820264371488d320cc314654f07641d12",
+    "owb/entities/npc.py": "7ec376a4d10e1bc6fa9d3208f440ef54d00802e79addd69f4f1a751ac42667e0",
+    "owb/entities/agent.py": "cad52f48625e80ebe7791c27fd49a09691e219f97bb0a071bad27435c645b49a",
+    "owb/sim/riding.py": "4fba32ab206fe7f01f2818125d31697c666abcaef79b6059928b91e23f059931",
+    "owb/sim/orchard.py": "f096a850736120a58d9ca9954e53beaf9de10a9d5a108756b66d6231df3573a5",
+    "owb/sim/survival.py": "a7540f25dc3203ed1b9b5ef69339d2bc8b3f356df8b7b95469e8036e6070d454",
+    "owb/world/settlements.py": "445cc30784b93ed7b1e83cb1b9508341a992aac312a33c21244aecc09847513a",
+    "owb/world/tempest.py": "1be74ff408d533a871655b890adcdbcb110d6b884667170af61d7cd4b4658af5",
+    "owb/world/relief.py": "0b92bfa869972886f129b0bc65cc462ce03b2881bfc23dcb73d6dc0e1fc8cb22",
+    "owb/world/landmarks.py": "6bf9e7449ac332b9480ba9b78616c9543258f7ee289e49f1819030630839192e",
+    "owb/world/rivetcliff_organic.py": "03fbe0a4f55be9630965042808edcb62d6f1b741b819cc71f69d043f0348062a"
+  },
+  "actions_sha256": "a586fdccfa4a1df76630949313796d221b14e8e098a50daef0e1178817dc0c15"
+}

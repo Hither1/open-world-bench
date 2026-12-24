@@ -1,4 +1,4 @@
-"""Painterly Wildlands renderer: continuous terrain and procedural mesh foliage.
+"""Painterly Redpine renderer: continuous terrain and procedural mesh foliage.
 
 The natural surface is the 0.5 isosurface of interpolated voxel occupancy, so
 caves, overhangs and edits remain visible. Collision still uses the voxel grid;
@@ -94,7 +94,7 @@ class LandscapeRenderer(VoxelRenderer):
                 self._detail.vox[x, y, z] = B.LOG
                 continue
             kind = BIOMES[int(world.biome[x, z])].tree_kind
-            if world.meta.get("theme") == "skylands" and y > world.meta["layer_heights"][1] + 6:
+            if world.meta.get("theme") == "rivetcliff" and y > world.meta["layer_heights"][1] + 6:
                 kind = "golden"
             leaves = world.vox[max(0, x - 3):x + 4, max(y, top - 4):top + 4,
                                max(0, z - 3):z + 4] == B.LEAVES
@@ -279,7 +279,7 @@ class LandscapeRenderer(VoxelRenderer):
                 rock = np.tile((0.47, 0.46, 0.39), (len(q), 1))
                 rock[bio == 10] = (0.28, 0.31, 0.32)
                 rock[bio == 11] = (0.65, 0.43, 0.29)
-                if world.meta.get("theme") == "skylands":
+                if world.meta.get("theme") == "rivetcliff":
                     high = q[:, 1] > world.meta["layer_heights"][1] + 6
                     meadow[high] = (0.63, 0.66, 0.34)
                     rock[high] = (0.61, 0.59, 0.48)
@@ -396,7 +396,7 @@ class LandscapeRenderer(VoxelRenderer):
         if weather in ("clear", "cloud") and sky["sun"]["elevation"] > 0.15:
             sky["zenith"] = np.array((0.28, 0.60, 0.76), np.float32)
             sky["horizon"] = np.array((0.76, 0.83, 0.78), np.float32)
-        if world.meta.get("theme") == "skylands" and cam.pos[1] < world.meta["layer_heights"][1] - 2:
+        if world.meta.get("theme") == "rivetcliff" and cam.pos[1] < world.meta["layer_heights"][1] - 2:
             sky["zenith"] = np.array((0.025, 0.045, 0.065), np.float32)
             sky["horizon"] = np.array((0.05, 0.11, 0.12), np.float32)
             sky["sun"] = dict(sky["sun"], intensity=0.18, ambient=0.45,

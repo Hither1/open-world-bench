@@ -1,7 +1,7 @@
-"""Run the PRO-LONG coding-agent baseline on the Wildlands / Skylands milestone courses.
+"""Run the PRO-LONG coding-agent baseline on the Redpine / Rivetcliff milestone courses.
 
 Same courses, observation allowlist, action interface, budgets and outputs as
-``owb.scripts.wildlands_model``; the policy is PRO-LONG's log-plus-coding-agent
+``owb.scripts.redpine_model``; the policy is PRO-LONG's log-plus-coding-agent
 harness instead of one schema-constrained model response per decision. See
 docs/prolong-baseline.md.
 """
@@ -16,12 +16,12 @@ from owb.bench import checkpoints
 from owb.bench.baselines.prolong import ClaudeCodeBackend, CodexBackend, ProLongError, ProLongPolicy
 from owb.bench.local_eval import LocalActionEvaluator, env_health
 from owb.bench.milestones import MilestoneTracker, extract_usage, reference_segments_from_bank
-from owb.env.wildlands_reference import plain
-from owb.scripts.skylands_model import SKYLANDS
-from owb.scripts.wildlands_model import WILDLANDS, save, verify_run
-from owb.scripts.wildlands_reference import ROOT, sha
+from owb.env.redpine_reference import plain
+from owb.scripts.rivetcliff_model import RIVETCLIFF
+from owb.scripts.redpine_model import REDPINE, save, verify_run
+from owb.scripts.redpine_reference import ROOT, sha
 
-COURSES = {"wildlands": WILDLANDS, "skylands": SKYLANDS}
+COURSES = {"redpine": REDPINE, "rivetcliff": RIVETCLIFF}
 EXTRA_SOURCES = ("owb/bench/baselines/prolong.py", "owb/scripts/prolong_model.py",
                  "owb/bench/milestones.py", "owb/bench/local_eval.py")
 TRANSIENT = ("timeout", "agent_call_failed")
@@ -178,7 +178,7 @@ def run(task, directory, backend, *, course, seed=7, max_calls=200, max_actions=
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--world", choices=sorted(COURSES), default="wildlands")
+    p.add_argument("--world", choices=sorted(COURSES), default="redpine")
     p.add_argument("--task", nargs="+", choices=("a", "b"), default=["a"])
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--seed", type=int, default=7)

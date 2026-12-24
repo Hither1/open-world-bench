@@ -100,7 +100,8 @@
     $("reference-scope").textContent = recording.scope;
     $("reference-provenance").href = recording.provenance;
     $("reference-message").textContent = "";
-    video.poster = recording.poster;
+    if (recording.poster) video.poster = recording.poster;
+    else video.removeAttribute("poster");
     video.setAttribute("aria-label", `${task.title}: ${recording.label}`);
     $("reference-part-label").hidden = recording.parts.length === 1;
     $("reference-part").replaceChildren(...recording.parts.map((part, i) => option(i, `Part ${i + 1} of ${recording.parts.length} · ${time(part.start)}–${time(part.end)}`)));

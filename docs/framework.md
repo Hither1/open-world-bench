@@ -18,7 +18,7 @@ env = owb.make_task("redpine/task-a-v1")       # the same env, at the task's rec
 | `sparshoal` | `gale`, `meridian` |
 | `redpine` | `survival` (open world), `task-a`, `task-b`, `probe-working`, `probe-episodic`, `probe-spatial`, `probe-semantic`, `probe-procedural` |
 | `rivetcliff` | `bridge` (construction trial), `task-a`, `task-b` |
-| `mobile_manipulation` | `lemon-tart` (RoboCasa PandaOmron; needs robosuite and robocasa) |
+| `mobile_manipulation` | `lemon-tart`, `guest-dessert` (RoboCasa PandaOmron; needs robosuite and robocasa) |
 
 `owb list` shows public IDs and scopes. `owb list --json` includes budgets, stored keys and world revisions. See the [migration guide](world-identities.md). Without `max_steps`, an
 env runs for its task's budget (for example 14,000 decisions for Redpine Patrol
@@ -190,7 +190,7 @@ the native `world_map=False` option.
 | `rgb` | uint8 `(height, width, 3)`. |
 | `proprio` | `(12,)`: forward/right/up velocity in m/s, health/stamina fractions, grounded/airborne/swimming/climbing/gliding flags, time-of-day sine/cosine. |
 | `instruction` | Up to 1024 printable characters: quest or local survival description. |
-| `party` | `(30,)` Sparshoal Survey party state; see the [party layout](teyvat-combat.md). |
+| `party` | `(30,)` Sparshoal Survey party state; see the [party layout](sparshoal-combat.md). |
 | `inventory` | `(32, 16)` Redpine Patrol stacks; `owb.env.INVENTORY_COLUMNS` and `ITEM_IDS` define the vocabulary. |
 | `survival` | `(8,)` Redpine Patrol weather/time state; names in `owb.env.SURVIVAL_NAMES`. |
 | `minimap` | `(32, 32)` Redpine Patrol visited-cell map. |
@@ -268,7 +268,7 @@ Code login; select `--policy claude --model claude-opus-5-5` and pass
 
 ## Recorded demos
 
-Example artifact: [shared pipeline recording](../assets/demos/shared-framework.gif).
+See the [recording gallery](demos.md) for examples and renderer settings.
 
 ```bash
 pip install -e ".[dev,video]"

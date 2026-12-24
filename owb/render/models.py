@@ -1,4 +1,4 @@
-"""Original procedural foliage, camp props and traveler meshes for Wildlands."""
+"""Original procedural foliage, camp props and traveler meshes for Redpine."""
 from __future__ import annotations
 
 import numpy as np

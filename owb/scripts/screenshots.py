@@ -12,8 +12,8 @@ import imageio.v3 as iio
 import numpy as np
 
 from ..core.config import EnvConfig, RenderConfig
-from ..env.wildlands import WildlandsEnv
-from ..env.skylands import SkylandsEnv, default_config as skylands_config
+from ..env.redpine import RedpineEnv
+from ..env.rivetcliff import RivetcliffEnv, default_config as rivetcliff_config
 from ..render.presentation import PresentationRenderer, add_render_arguments
 
 
@@ -21,8 +21,8 @@ SEED = 7
 WIDTH, HEIGHT = 960, 540
 
 
-def capture_wildlands(style="landscape", quality="high", view="overlook", **rendering):
-    env = WildlandsEnv(EnvConfig(
+def capture_redpine(style="landscape", quality="high", view="overlook", **rendering):
+    env = RedpineEnv(EnvConfig(
         obs_rgb=False,
         render_cfg=RenderConfig(width=WIDTH, height=HEIGHT, max_dist=200 if view == "overlook" else 112,
                                 style=style, quality=quality, supersample=2 if quality == "high" else 1,
@@ -55,9 +55,9 @@ def capture_wildlands(style="landscape", quality="high", view="overlook", **rend
         env.close()
 
 
-def capture_teyvat(**rendering):
-    from open_world_bench.campaign_env import TeyvatCampaignEnv
-    env = TeyvatCampaignEnv("summit", SEED, width=64, height=36)
+def capture_sparshoal(**rendering):
+    from open_world_bench.campaign_env import SparshoalCampaignEnv
+    env = SparshoalCampaignEnv("summit", SEED, width=64, height=36)
     try:
         env.reset(seed=SEED)
         # The summit expedition camp on the shared island, looking north up the massif.
@@ -69,13 +69,13 @@ def capture_teyvat(**rendering):
         env.close()
 
 
-def capture_skylands(layer="sky", quality="balanced"):
-    cfg = skylands_config()
+def capture_rivetcliff(layer="sky", quality="balanced"):
+    cfg = rivetcliff_config()
     cfg.obs_rgb = False
     cfg.render_cfg = RenderConfig(width=WIDTH, height=HEIGHT, max_dist=150,
                                   third_person=True, cam_distance=5, cam_pitch_offset=-0.10, hud=True,
                                   quality=quality)
-    with SkylandsEnv(cfg) as env:
+    with RivetcliffEnv(cfg) as env:
         env.reset(seed=SEED)
         edge, sky, z, _ = env.world.meta["bridge"]
         surface = env.world.meta["layer_heights"][1]
@@ -98,14 +98,14 @@ def main():
     global WIDTH, HEIGHT
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, default=Path("assets/screenshots"))
-    parser.add_argument("--environment", choices=("all", "wildlands", "teyvat", "skylands"), default="all")
-    parser.add_argument("--skylands-layer", choices=("sky", "surface", "depths"), default="sky")
-    parser.add_argument("--wildlands-view", choices=("overlook", "camp", "woodland"), default="overlook")
+    parser.add_argument("--environment", choices=("all", "redpine", "sparshoal", "rivetcliff"), default="all")
+    parser.add_argument("--rivetcliff-layer", choices=("sky", "surface", "depths"), default="sky")
+    parser.add_argument("--redpine-view", choices=("overlook", "camp", "woodland"), default="overlook")
     parser.add_argument("--quality", choices=("fast", "balanced", "high"), default="high",
                         help="Redpine Patrol presentation tier; high uses 2x supersampling")
     parser.add_argument("--size", type=int, nargs=2, default=(WIDTH, HEIGHT), metavar=("WIDTH", "HEIGHT"))
-    parser.add_argument("--skylands-quality", choices=("fast", "balanced", "high"), default="balanced")
-    parser.add_argument("--compare-wildlands", action="store_true", help="also capture the voxel backend from the same camera")
+    parser.add_argument("--rivetcliff-quality", choices=("fast", "balanced", "high"), default="balanced")
+    parser.add_argument("--compare-redpine", action="store_true", help="also capture the voxel backend from the same camera")
     add_render_arguments(parser)
     args = parser.parse_args()
     if min(*args.size, args.samples, args.threads) <= 0:
@@ -113,20 +113,20 @@ def main():
     WIDTH, HEIGHT = args.size
     rendering=dict(backend=args.renderer,blender=args.blender,samples=args.samples,threads=args.threads)
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    for name, capture in (("wildlands", lambda: capture_wildlands(quality=args.quality, view=args.wildlands_view, **rendering)), ("teyvat", lambda: capture_teyvat(**rendering)),
-                          ("skylands", lambda: capture_skylands(args.skylands_layer, args.skylands_quality))):
+    for name, capture in (("redpine", lambda: capture_redpine(quality=args.quality, view=args.redpine_view, **rendering)), ("sparshoal", lambda: capture_sparshoal(**rendering)),
+                          ("rivetcliff", lambda: capture_rivetcliff(args.rivetcliff_layer, args.rivetcliff_quality))):
         if args.environment not in ("all", name):
             continue
-        suffix = f"-{args.skylands_layer}" if name == "skylands" and args.skylands_layer != "sky" else ""
-        if name == "wildlands" and args.wildlands_view != "overlook":
-            suffix = f"-{args.wildlands_view}"
+        suffix = f"-{args.rivetcliff_layer}" if name == "rivetcliff" and args.rivetcliff_layer != "sky" else ""
+        if name == "redpine" and args.redpine_view != "overlook":
+            suffix = f"-{args.redpine_view}"
         path = args.output_dir / f"{name}{suffix}.png"
         iio.imwrite(path, capture())
         print(f"Saved {path} ({WIDTH} x {HEIGHT}, seed {SEED})", flush=True)
-    if args.compare_wildlands:
-        suffix = f"-{args.wildlands_view}" if args.wildlands_view != "overlook" else ""
-        path = args.output_dir / f"wildlands{suffix}-voxel.png"
-        iio.imwrite(path, capture_wildlands(style="voxel", quality=args.quality, view=args.wildlands_view, backend="cpu"))
+    if args.compare_redpine:
+        suffix = f"-{args.redpine_view}" if args.redpine_view != "overlook" else ""
+        path = args.output_dir / f"redpine{suffix}-voxel.png"
+        iio.imwrite(path, capture_redpine(style="voxel", quality=args.quality, view=args.redpine_view, backend="cpu"))
         print(f"Saved {path} (same seed, camera, time, and HUD)", flush=True)
 
 

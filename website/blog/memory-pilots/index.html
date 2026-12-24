@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>What should memory buy an embodied agent?</title>
 <meta name="description" content="Open-World Bench is a long-horizon multimodal benchmark and agentic RL environment built to test and train embodied agents to remember what they saw hours earlier and learn and improve from their memory. This post walks through the gaps OWB fills, how we isolate memory from perception and exploration, and what our first pilots show.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23b5562b'/%3E%3Cpath d='M6 19c4-5 7-5 10-2s6 3 10-2' stroke='%23f6f1e7' stroke-width='2.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="canonical" href="https://hither1.github.io/open-world-bench/blog/memory-pilots/">
 <!-- Google Scholar (Highwire Press) tags. The title matches the BibTeX in the
      Citation section and the future benchmark paper, so citations collect under one record. -->
@@ -73,7 +74,7 @@ main p{color:var(--ink-2);margin:0 0 20px}
 main ul,main ol{color:var(--ink-2);padding-left:1.3em;margin:0 0 20px}main li{margin-bottom:6px}main li::marker{color:var(--ink-3)}
 main h2{font-weight:600;font-size:clamp(25px,2.4vw,30px);line-height:1.25;letter-spacing:-.01em;margin:64px 0 16px;text-wrap:balance}
 main h3{font-weight:600;font-size:21px;line-height:1.35;letter-spacing:-.005em;margin:44px 0 12px;text-wrap:balance}
-main a{border-bottom:1px solid var(--link-line);transition:color .15s,border-color .15s}
+.tcap a,main a{border-bottom:1px solid var(--link-line);transition:color .15s,border-color .15s}
 main a:hover{color:var(--accent);border-bottom-color:var(--accent)}
 strong{font-weight:600;color:var(--ink)}
 code{font-family:var(--mono);font-size:.86em;background:var(--paper-3);border-radius:4px;padding:1px 5px;overflow-wrap:anywhere}
@@ -122,13 +123,13 @@ pre .c{color:var(--ink-3);font-style:italic}
 
 <header id="top">
   <div class="crumb"><b><a href="../../">Open-World Bench</a></b><span>›</span><span><span lang="en">Blog</span><span lang="zh">博客</span></span></div>
-  <div class="eyebrow"><span><span lang="en">Dec 2, 2026</span><span lang="zh">2026 年 12 月 2 日</span></span>
+  <div class="eyebrow"><span><span lang="en">Dec 2, 2026 · Updated Dec 23</span><span lang="zh">2026 年 12 月 2 日 · 12 月 23 日更新</span></span>
     <div class="lang" role="group" aria-label="Language"><button type="button" data-lang="en" aria-pressed="true">EN</button><button type="button" data-lang="zh" aria-pressed="false">中文</button></div>
   </div>
   <h1><span lang="en">What should memory buy an embodied agent?</span><span lang="zh">记忆应当为具身智能体带来什么？<span class="en-sub">What should memory buy an embodied agent?</span></span></h1>
   <p class="standfirst" lang="en">Open-World Bench is a long-horizon multimodal benchmark and agentic RL environment built to test—and train—embodied agents to remember what they saw hours earlier and learn and improve from their memory. This post walks through the gaps OWB is designed to fill, how we isolate memory from perception and exploration, and what our first pilots show.</p>
   <p class="standfirst" lang="zh">Open-World Bench 是一个长时程多模态基准与智能体强化学习（RL）环境，旨在检验并训练具身智能体记住数小时前见过的内容，并从自身记忆中持续学习与改进。本文介绍 OWB 旨在填补的评测缺口、如何把记忆从感知与探索中分离出来，以及首轮试点的初步发现。</p>
-  <p class="tcap"><span lang="en">These pilot runs used earlier builds. The world names below follow the current catalogue.</span><span lang="zh">这些试验使用的是早期版本。下文的世界名称已更新为当前目录中的名称。</span></p>
+  <p class="tcap"><span lang="en">The <a href="#catalogue">task catalogue</a> reflects the current release. The <a href="#pilot">pilot results</a> come from earlier builds and retain their original milestone counts.</span><span lang="zh"><a href="#catalogue">任务目录</a>已更新至当前版本。<a href="#pilot">试点结果</a>来自早期版本，保留了当时的里程碑数量。</span></p>
   <div class="authors"><span lang="en">By <a href="https://hither1.github.io/" target="_blank" rel="noopener">Chloe Su</a>, <a href="https://yirantao1000.github.io/" target="_blank" rel="noopener">Yiran Tao</a>, <a href="https://raventhatfly.github.io/academic-cv/" target="_blank" rel="noopener">Feiyang Wu</a>, <a href="https://yuejiangliu.github.io/" target="_blank" rel="noopener">Yuejiang Liu</a> and <a href="https://yilundu.github.io/" target="_blank" rel="noopener">Yilun Du</a></span><span lang="zh">作者：<a href="https://hither1.github.io/" target="_blank" rel="noopener">Chloe Su</a>、<a href="https://yirantao1000.github.io/" target="_blank" rel="noopener">Yiran Tao</a>、<a href="https://raventhatfly.github.io/academic-cv/" target="_blank" rel="noopener">Feiyang Wu</a>、<a href="https://yuejiangliu.github.io/" target="_blank" rel="noopener">Yuejiang Liu</a>、<a href="https://yilundu.github.io/" target="_blank" rel="noopener">Yilun Du</a></span></div>
 </header>
 
@@ -148,13 +149,13 @@ pre .c{color:var(--ink-3);font-style:italic}
 
 <figure id="hero">
   <div class="worlds">
-    <div><img src="media/teyvat-cover.webp" alt="Sparshoal Survey: an island with quests, shrines and a snowy summit"><b>Sparshoal Survey</b></div>
-    <div><img src="media/wildlands-cover.webp" alt="Redpine Patrol: forested cliffs, mountain landmarks and turquoise water"><b>Redpine Patrol</b></div>
-    <div><img src="media/skylands-cover.webp" alt="Rivetcliff Freight: floating islands, golden trees and a ruined arch across a gap"><b>Rivetcliff Freight</b></div>
+    <div><img src="media/sparshoal-cover.webp" alt="Sparshoal Survey island with grassy slopes, flowering trees and mountains"><b>Sparshoal Survey</b></div>
+    <div><img src="media/redpine-cover.webp" alt="Redpine Patrol: forested cliffs, mountain landmarks and turquoise water"><b>Redpine Patrol</b></div>
+    <div><img src="media/rivetcliff-cover.webp" alt="Rivetcliff Freight: floating islands, golden trees and a ruined arch across a gap"><b>Rivetcliff Freight</b></div>
     <div><img src="media/minecraft-cover.webp" alt="Minecraft: a forest and a survival inventory"><b>Minecraft</b></div>
     <div><img src="media/mobile-manipulation-cover.webp" alt="A PandaOmron mobile robot working in a kitchen"><b><span lang="en">Mobile manipulation</span><span lang="zh">移动操作</span></b></div>
   </div>
-  <figcaption><span lang="en">Figure 1. The five OWB environments. Sparshoal Survey, Redpine Patrol and Rivetcliff Freight are new simulators. Minecraft is a game capture; the kitchen is a crop of the MuJoCo recording. The agents themselves see a 320 × 180 policy render, not these presentation images.</span><span lang="zh">图 1. OWB 的五个环境。Sparshoal Survey、Redpine Patrol 和 Rivetcliff Freight 是新的模拟器；Minecraft 为游戏画面；厨房为 MuJoCo 录像的裁切。智能体实际看到的是 320 × 180 的策略渲染画面，而不是这些展示图像。</span></figcaption>
+  <figcaption><span lang="en">Figure 1. The top three images show earlier builds of the OWB simulators, rendered in Blender Cycles on OptiX at 1920 × 1080 and 128 samples with seed 7. The other two show a Minecraft capture and a crop from the MuJoCo kitchen recording. The simulators render policy observations separately.</span><span lang="zh">图 1. 前三张图展示 OWB 模拟器的早期版本，使用种子 7，以 Blender Cycles 和 OptiX 在 1920 × 1080 分辨率下渲染，每像素采样 128 次。其余两张分别是 Minecraft 游戏截图和 MuJoCo 厨房录像的裁切画面。策略观测由模拟器单独渲染。</span></figcaption>
 </figure>
 
 <h2 id="why"><span lang="en">Long-horizon multimodal tasks are where memory should matter</span><span lang="zh">长时程多模态任务正是记忆应当发挥作用的地方</span></h2>
@@ -170,20 +171,45 @@ pre .c{color:var(--ink-3);font-style:italic}
 <h3 id="multimodal"><span lang="en">Five persistent worlds, one multimodal loop</span><span lang="zh">五个持久世界，一套多模态交互闭环</span></h3>
 <p lang="en">Embodied memory is inherently multimodal: clues arrive in visual scenes, signs, gauges, and spatial layouts, while decisions require grounded movement and manipulation. At each decision in our 3D simulators, the agent receives an RGB image (320 × 180), proprioception and survival or inventory sensors, diegetic local text, and access to an interactive fog-of-war world map. It acts through one shared embodied control interface—moving, looking, traversing, interacting with nearby objects, building, or opening the map—while presentation renders stay strictly separate from policy observations.</p>
 <p lang="zh">具身记忆天然是多模态的：线索分布在视觉画面、告示牌、仪表盘和空间布局中，而决策需要落到具体的移动与操作上。在我们的三个 3D 模拟器中，智能体每次决策都会接收一张 RGB 图像（320 × 180）、本体感知与生存/背包传感器、世界内的局部文本，以及一张可交互的战争迷雾世界地图。它通过一套统一的具身控制接口行动——移动、转向、翻越、与附近物件交互、建造或打开地图——同时高保真展示渲染与策略观测严格分离。</p>
-<p lang="en">Each environment is a single persistent map shared across all its tasks and seeds; only creatures and seeded task content vary. Redpine Patrol and the Rivetcliff Freight surface even share one mainland plan, making cross-world transfer testable. Reference journeys span 9 to 24 milestones—from roughly 40 simulated minutes in the kitchen to one or two simulated hours (over 20,000 to 35,000 reference actions) in Rivetcliff Freight.</p>
-<p lang="zh">每个环境都是一张持久的固定地图，由其所有任务和种子共用，只有生物和按种子生成的任务内容会变化。Redpine Patrol 与 Rivetcliff Freight 的地表甚至共用同一张大陆规划，使得跨世界迁移成为可测问题。参考流程涵盖 9 到 24 个里程碑——从厨房中约 40 分钟的模拟时间，到 Rivetcliff Freight 中约一至两小时的模拟时间（超过 20,000 至 35,000 个参考动作）。</p>
+<p lang="en">In Sparshoal Survey, the crew can visit the inlet or the jetty first. At the forecast desk it needs readings from both branches to warn the fleet. Redpine Patrol and Rivetcliff Freight share a mainland plan, so we can also ask whether a route learned on patrol helps with a later delivery.</p>
+<p lang="zh">在 Sparshoal Survey 中，调查队可以先去入海口，也可以先去码头。回到预报台后，队员需要综合两条路线上的读数，才能向船队发出警报。Redpine Patrol 和 Rivetcliff Freight 共用同一份大陆地形规划，因此我们也能研究巡逻时学到的路线能否帮助之后的运输。</p>
 
-<div class="tw">
-  <h4><span lang="en">The five OWB environments</span><span lang="zh">OWB 的五个环境</span></h4>
-  <p class="dek"><span lang="en">Three new simulators built from scratch, paired with real Minecraft and a continuous-control robot kitchen.</span><span lang="zh">三个从零构建的新模拟器，搭配真实的 Minecraft 与连续控制的机器人厨房。</span></p>
+<div class="tw" id="catalogue">
+  <h4><span lang="en">Current tasks in the five environments</span><span lang="zh">五个环境的当前任务</span></h4>
+  <p class="dek"><span lang="en">Each link opens a task diagram. The number in parentheses counts milestones.</span><span lang="zh">点击任务名称可查看流程图。括号内为里程碑数量。</span></p>
   <table class="stack">
-    <thead><tr><th><span lang="en">Environment</span><span lang="zh">环境</span></th><th><span lang="en">Scale</span><span lang="zh">规模</span></th><th><span lang="en">Multimodal &amp; control setup</span><span lang="zh">多模态与控制设置</span></th><th><span lang="en">Core memory stress</span><span lang="zh">核心记忆考验</span></th></tr></thead>
+    <thead><tr><th><span lang="en">Environment</span><span lang="zh">环境</span></th><th><span lang="en">Tasks</span><span lang="zh">任务</span></th><th><span lang="en">What to remember</span><span lang="zh">需要记住的内容</span></th></tr></thead>
     <tbody>
-      <tr><td class="k">Sparshoal Survey</td><td><span lang="en">9–17 milestones</span><span lang="zh">9–17 个里程碑</span></td><td><span lang="en">3D island, RGB + sensors + map + party &amp; elemental actions</span><span lang="zh">3D 岛屿，RGB + 传感器 + 地图 + 队伍与元素动作</span></td><td><span lang="en">Local clues, branching prerequisites, delayed rule reuse</span><span lang="zh">局部线索、分支前置条件、延迟的规则复用</span></td></tr>
-      <tr><td class="k">Redpine Patrol</td><td><span lang="en">12–24 milestones</span><span lang="zh">12–24 个里程碑</span></td><td><span lang="en">3D wilderness, RGB + survival sensors + map + targeted object controls</span><span lang="zh">3D 荒野，RGB + 生存传感器 + 地图 + 目标物件控制</span></td><td><span lang="en">Learned skills, changing mechanisms, plus isolated Tier 2 probes</span><span lang="zh">技能学习、机关变化，并承载第二层隔离探针</span></td></tr>
-      <tr><td class="k">Rivetcliff Freight</td><td><span lang="en">15–24 milestones (1–2 h)</span><span lang="zh">15–24 个里程碑（1–2 小时）</span></td><td><span lang="en">3-layer world (sky, surface, depths), RGB + layered map + construction</span><span lang="zh">三层世界（天空、地表、地底），RGB + 分层地图 + 建造</span></td><td><span lang="en">Very long horizons, multi-layer routing, early build recipes reused late</span><span lang="zh">超长跨度、跨层导航、早期建造方案的后期复用</span></td></tr>
-      <tr><td class="k">Minecraft<sup><a href="#r9">9</a></sup></td><td><span lang="en">10–24 milestones</span><span lang="zh">10–24 个里程碑</span></td><td><span lang="en">Real game via MineStudio, first-person RGB + survival inventory</span><span lang="zh">经由 MineStudio 运行真实游戏，第一人称 RGB + 生存背包</span></td><td><span lang="en">Deep tech tree, resource bookkeeping, base and route recall</span><span lang="zh">深层科技树、资源记账、基地与路线回忆</span></td></tr>
-      <tr><td class="k"><span lang="en">Mobile manipulation</span><span lang="zh">移动操作</span><sup><a href="#r10">10</a></sup></td><td><span lang="en">21 milestones (~40 min)</span><span lang="zh">21 个里程碑（约 40 分钟）</span></td><td><span lang="en">RoboCasa PandaOmron kitchen, RGB + continuous 12-DoF actions</span><span lang="zh">RoboCasa PandaOmron 厨房，RGB + 连续 12 维动作</span></td><td><span lang="en">Hidden object locations, randomized appliance sequences, full cleanup</span><span lang="zh">隐藏物品位置、随机电器顺序、完整复位清理</span></td></tr>
+      <tr>
+        <td class="k">Sparshoal Survey</td>
+        <td><a href="../../#explore/sparshoal/sound-the-gale">Sound the Gale (17)</a><br>
+            <a href="../../#explore/sparshoal/meridian">Meridian Chart House (24)</a></td>
+        <td><span lang="en">Combine coastal readings and recall which chart tunes each relay.</span><span lang="zh">综合沿海各站的读数，记住每座中继站对应的海图。</span></td>
+      </tr>
+      <tr>
+        <td class="k">Redpine Patrol</td>
+        <td><a href="../../#explore/redpine/frostbound-pass">The Frostbound Pass (12)</a><br>
+            <a href="../../#explore/redpine/valley-before-storm">The Valley Before the Storm (24)</a></td>
+        <td><span lang="en">Reuse a repair procedure when the pass floods and the evacuation route changes.</span><span lang="zh">山口被淹、疏散路线改变后，重新运用之前学到的维修步骤。</span></td>
+      </tr>
+      <tr>
+        <td class="k">Rivetcliff Freight</td>
+        <td><a href="../../#explore/rivetcliff/fallen-observatory">The Fallen Observatory (15)</a><br>
+            <a href="../../#explore/rivetcliff/three-layer-lifeline">The Three-Layer Lifeline (24)</a></td>
+        <td><span lang="en">Track cargo across three levels. Recall where to board, dispatch and brake the cable car.</span><span lang="zh">追踪跨越三层的货物，记住在哪里登车、发车及制动。</span></td>
+      </tr>
+      <tr>
+        <td class="k">Minecraft<sup><a href="#r9">9</a></sup></td>
+        <td><a href="../../#explore/minecraft/mine-diamond">Mine Diamond from Scratch (10)</a><br>
+            <a href="../../#explore/minecraft/ender-dragon">Ender Dragon (24)</a></td>
+        <td><span lang="en">Remember crafting recipes, where supplies were stored and how to return to base.</span><span lang="zh">记住合成配方、物资存放位置和返回基地的路线。</span></td>
+      </tr>
+      <tr>
+        <td class="k"><span lang="en">Mobile manipulation</span><span lang="zh">移动操作</span><sup><a href="#r10">10</a></sup></td>
+        <td><a href="../../#explore/mobile-manipulation/lemon-tart">Lemon tart (21)</a><br>
+            <a href="../../#explore/mobile-manipulation/guest-dessert">Guest dessert (30)</a></td>
+        <td><span lang="en">Repeat a hidden oven sequence and match four fruit tarts to seats after a break.</span><span lang="zh">复现烤箱旋钮的隐藏顺序，并在休息后把四份水果挞送到对应座位。</span></td>
+      </tr>
     </tbody>
   </table>
 </div>
@@ -202,7 +228,7 @@ pre .c{color:var(--ink-3);font-style:italic}
     <thead><tr><th><span lang="en">Environment</span><span lang="zh">环境</span></th><th><span lang="en">Public knowledge a model may have seen</span><span lang="zh">模型可能见过的公开知识</span></th><th><span lang="en">What it cannot know in advance</span><span lang="zh">无法预先知道的内容</span></th></tr></thead>
     <tbody>
       <tr><td class="k">Minecraft</td><td><span lang="en">Recipes, mobs, biomes, tech-tree order and strategies from wikis and videos</span><span lang="zh">来自维基和视频的配方、生物、生物群系、科技树顺序和策略</span></td><td><span lang="en">This seed's terrain and where the agent left things</span><span lang="zh">本种子的地形，以及智能体把东西留在了哪里</span></td></tr>
-      <tr><td class="k">Sparshoal Survey, Redpine Patrol, Rivetcliff Freight</td><td><span lang="en">Familiar quest structures and mechanics such as gliding</span><span lang="zh">熟悉的任务结构和滑翔等游戏机制</span></td><td><span lang="en">Seed-specific codes and clues, mechanism states and earlier actions</span><span lang="zh">随种子变化的密码和线索、机关状态和先前的操作</span></td></tr>
+      <tr><td class="k">Sparshoal Survey, Redpine Patrol, Rivetcliff Freight</td><td><span lang="en">Common navigation and construction skills</span><span lang="zh">常见的导航与建造技能</span></td><td><span lang="en">Seed-specific codes and clues, mechanism states and earlier actions</span><span lang="zh">随种子变化的密码和线索、机关状态和先前的操作</span></td></tr>
       <tr><td class="k"><span lang="en">Kitchen</span><span lang="zh">厨房</span></td><td><span lang="en">How a lemon tart is made and how kitchen appliances usually work</span><span lang="zh">柠檬挞的做法，以及厨房电器通常如何使用</span></td><td><span lang="en">Where ingredients, tools and the recipe card start, and the oven's knob order</span><span lang="zh">食材、工具和食谱卡的初始位置，以及烤箱旋钮的顺序</span></td></tr>
     </tbody>
   </table>
@@ -394,6 +420,8 @@ pre .c{color:var(--ink-3);font-style:italic}
 </figure>
 
 <h2 id="pilot"><span lang="en">First pilots: gains in Sparshoal Survey, almost none in Redpine Patrol</span><span lang="zh">首轮试点：Sparshoal Survey 有提升，Redpine Patrol 几乎没有</span></h2>
+<p lang="en">We use today’s world names to identify the earlier builds. The nine-milestone summit task in the pilot has since been retired. Its results describe that course alone. The <a href="../../#leaderboard">leaderboard</a> reports current evaluations separately.</p>
+<p lang="zh">下表用当前的世界名称标注早期版本。试点中的九个里程碑登顶任务现已停用，其结果仅适用于当时的任务。当前版本的评测将单独列在<a href="../../#leaderboard">排行榜</a>中。</p>
 <p lang="en">To stress-test the benchmark and see how existing agentic memory systems behave in long multimodal episodes, we ran a first single-seed pilot (seed 7) with each published memory method <strong>as released</strong>—keeping its own code, store, embeddings, prompt placement, and update timing. All arms shared one acting agent (GPT-6.1 Sol, high effort via Codex) seeing the current RGB frame, allowlisted sensors, and six recent steps, with OWB's built-in note removed so each method supplied the only memory. Budgets were 400 decisions, 6,000 primitive actions, and 10 hours of wall time, with three continues after death; every action log was replay-verified.</p>
 <p lang="zh">为了对基准进行压力测试，并观察现有智能体记忆方法在长时程多模态回合中的表现，我们做了首轮单种子试点（种子 7）：每种已发表的记忆方法都按<strong>原始发布形式</strong>运行，保留各自的代码、存储、嵌入、提示位置和更新时机。所有对照组共用同一个执行智能体（GPT-6.1 Sol，高推理强度，经由 Codex 运行），输入为当前 RGB 帧、允许的传感器和最近六步，并移除 OWB 自带笔记，使方法自身成为唯一记忆。预算为 400 次决策、6,000 个原始动作和 10 小时墙钟时间，死亡后可继续三次；每条动作日志都经过重放验证。</p>
 
@@ -401,7 +429,7 @@ pre .c{color:var(--ink-3);font-style:italic}
   <h4><span lang="en">Milestones reached</span><span lang="zh">达成的里程碑</span></h4>
   <p class="dek"><span lang="en">Four methods get further than no memory in Sparshoal Survey. In Redpine Patrol only PRO-LONG does, by one milestone.</span><span lang="zh">在 Sparshoal Survey，有四种方法比无记忆走得更远；在 Redpine Patrol 只有 PRO-LONG 如此，且只多一个里程碑。</span></p>
   <div class="scroll"><table>
-    <thead><tr><th><span lang="en">Method</span><span lang="zh">方法</span></th><th class="n">Redpine Patrol A (12)</th><th class="n">Rivetcliff Freight A (15)</th><th class="n">Sparshoal Survey Summit (9)</th></tr></thead>
+    <thead><tr><th><span lang="en">Method</span><span lang="zh">方法</span></th><th class="n">Redpine Patrol A (12)</th><th class="n">Rivetcliff Freight A (15)</th><th class="n">Sparshoal Survey<br><span lang="en">Retired summit task (9)</span><span lang="zh">旧版登顶任务（9）</span></th></tr></thead>
     <tbody>
       <tr class="hl"><td><span lang="en">No memory</span><span lang="zh">无记忆</span></td><td class="n">3</td><td class="n">1</td><td class="n">0*</td></tr>
       <tr><td>Dynamic Cheatsheet<sup><a href="#r1">1</a></sup></td><td class="n">3</td><td class="n">1</td><td class="n">2</td></tr>

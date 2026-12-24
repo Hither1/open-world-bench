@@ -46,8 +46,7 @@ calls 2 x 893 = 1,786; decisions 2 x 1,638 = 3,276 (also the task's `max_steps` 
 `make_env`: `owb/bench/tasks.py` and `core-v1.json`); control steps 2 x 8,849 = 17,698.
 The model runner's wall-clock cap is 12 h (`BUDGET["wall_seconds"]`). The oracle's wall time
 is 0.64-0.73 s per call (553-639 s a run, four in parallel), so the cap allows about 22 s
-per call for the model. `tests/test_lemon_tart_middle.py` checks these budgets against the
-summaries here.
+per call for the model.
 
 Each directory holds:
 

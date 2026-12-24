@@ -1,4 +1,4 @@
-"""Run inside Blender: standard Cycles scene with a recorded cover exposure."""
+"""Run inside Blender: standard Cycles scene with recorded renderer report."""
 import json
 from pathlib import Path
 import sys
@@ -9,17 +9,6 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "owb/render"))
 import blender_scene
 
-standard_setup = blender_scene.setup_scene
-
-
-def setup_cover(*args, **kwargs):
-    scene = standard_setup(*args, **kwargs)
-    # Display exposure only: preserve all scene lights, materials and geometry.
-    scene.view_settings.exposure = 0.65
-    return scene
-
-
-blender_scene.setup_scene = setup_cover
 blender_scene.main()
 scene = bpy.context.scene
 output = Path(sys.argv[sys.argv.index("--output") + 1])

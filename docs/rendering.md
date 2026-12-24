@@ -44,7 +44,7 @@ geometry collides or appears in policy RGB observations.
 Set pieces stay outside protected corridors: every straight route between task
 entities (the same corridors architecture placement keeps clear), entity
 positions, buildings, courtyards, and roads.
-[`tests/test_presentation_landscape.py`](../tests/test_presentation_landscape.py)
+[`tests/test_sparshoal_scenery.py`](../tests/test_sparshoal_scenery.py)
 checks that committed reference traces stay more than 1 m from every set-piece
 footprint.
 
@@ -86,8 +86,8 @@ the persistent full-scale renderer apply it through `blender_scene.apply_weather
 
 Matched before/after Cycles renders of the committed traces, with their
 settings, are in [`assets/design/landscape-refresh`](../assets/design/landscape-refresh/):
-[Redpine Patrol A04](../assets/design/landscape-refresh/wildlands-a04-compare.png), and
-[Rivetcliff Freight](../assets/design/landscape-refresh/skylands-a-step1500-compare.png).
+[Redpine Patrol A04](../assets/design/landscape-refresh/redpine-a04-compare.png), and
+[Rivetcliff Freight](../assets/design/landscape-refresh/rivetcliff-a-step1500-compare.png).
 The Rivetcliff Freight full-scale camera looks steeply down at the traveler, so most of its
 change (ridges and set pieces) is visible only in wider views.
 
@@ -117,7 +117,7 @@ into Blender's Python environment.
 ```bash
 pip install -e .
 python -B -m owb.scripts.render_blender \
-  --env teyvat wildlands --seed 7 --view showcase \
+  --env sparshoal redpine --seed 7 --view showcase \
   --size 960 540 --samples 48 --threads 8 \
   --blender /path/to/blender --output /tmp/owb-blender-demo
 ```
@@ -160,7 +160,7 @@ from owb.render.scene_export import export_scene
 with make_env("sparshoal", seed=7) as env:  # also accepts "redpine"
     obs, info = env.reset(seed=7)
     obs, reward, terminated, truncated, info = env.step(neutral_action())
-    export_scene(env, "/tmp/teyvat-step-1.npz", width=960, height=540)
+    export_scene(env, "/tmp/sparshoal-step-1.npz", width=960, height=540)
 ```
 
 Exporting reads the current state without advancing simulation or consuming its
@@ -173,8 +173,8 @@ render a snapshot on another machine with the standalone script from this repo:
 ```bash
 blender --background --factory-startup --python-exit-code 1 \
   --python owb/render/blender_scene.py -- \
-  --scene /tmp/teyvat-step-1.npz --output /tmp/teyvat-step-1.png \
-  --blend /tmp/teyvat-step-1.blend --glb /tmp/teyvat-step-1.glb \
+  --scene /tmp/sparshoal-step-1.npz --output /tmp/sparshoal-step-1.png \
+  --blend /tmp/sparshoal-step-1.blend --glb /tmp/sparshoal-step-1.glb \
   --samples 48 --threads 8
 ```
 
@@ -192,7 +192,7 @@ The shared episode recorder defaults to Cycles for Sparshoal Survey and Redpine 
 
 ```bash
 python -B -m owb.scripts.benchmark --env sparshoal --variant full \
-  --seed 7 --steps 20 --video mp4 --output /tmp/teyvat-cycles-recording
+  --seed 7 --steps 20 --video mp4 --output /tmp/sparshoal-cycles-recording
 ```
 
 The default presentation size is 960×540 with 48 samples per pixel. Set

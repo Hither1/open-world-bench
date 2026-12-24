@@ -9,7 +9,7 @@ control and execution given full task knowledge, not discovery or memory.
 """
 import numpy as np
 
-from ...env.wildlands_reference import Y as WILD_GROUND, plain
+from ...env.redpine_reference import Y as WILD_GROUND, plain
 
 NOISE = {'land', 'jump', 'apple_fell', 'npc_denned', 'npc_emerged', 'magnetic_move', 'craft_moved',
          'horse_spooked', 'swing'}
@@ -34,7 +34,7 @@ def feedback(events, limit=15):
     return out
 
 
-WILDLANDS_RULES = {
+REDPINE_RULES = {
     'clue': 'inspect the milestone inspect control (and inspect_west on A06) within 3.2m and visible.',
     'balance': ('5 controls (bleed, brake, trim, pin, release) and alloy slabs (iron/copper/lead/tin/bronze, permutation '
                 'of 90/140/190/240/290 kg; A02/A04 spawn 3-slab subsets with a 2-slab scale minimum and A04 states the '
@@ -72,7 +72,7 @@ WILDLANDS_RULES = {
 }
 
 
-def wildlands(env, events):
+def redpine(env, events):
     m = env.current
     if m is None:
         return dict(objective=None, feedback=feedback(events))
@@ -91,7 +91,7 @@ def wildlands(env, events):
                               prerequisites=list(m.prereqs), prerequisites_met=bool(env.eligible(m)),
                               consumes=list(m.consumes), gives=list(m.gives)),
                clue=clue_text, state=plain({k: v for k, v in s.items() if k != 'bodies'}),
-               controls=controls, rule=WILDLANDS_RULES.get(m.kind, ''), satchel=dict(env.satchel),
+               controls=controls, rule=REDPINE_RULES.get(m.kind, ''), satchel=dict(env.satchel),
                holding_body=env.held is not None, feedback=feedback(events))
     if m.kind == 'balance':
         out['support_zone'] = dict(x=[x+2.4, x+4.7], z=[z+.5, z+4.7], ground_y=WILD_GROUND,
@@ -105,7 +105,7 @@ def wildlands(env, events):
     return out
 
 
-SKYLANDS_RULES = {
+RIVETCLIFF_RULES = {
     'clue': 'inspect the milestone control.',
     'raft': ('pick each loose part of this craft and mount(target=raft, option=slot): slots 0 and 1 take pontoons, '
              'slot 2 the fan (orientation turn must be 0), slot 3 the cell. Supported when pontoon capacity >= 160 kg + '
@@ -129,17 +129,17 @@ SKYLANDS_RULES = {
 }
 
 
-def skylands_owners(env, m):
+def rivetcliff_owners(env, m):
     """The milestone's craft (if any) and the target owners that belong to it."""
     s = m.state; rid = s.get('raft') if isinstance(s.get('raft'), str) else (m.id if m.id in env.rafts else None)
     return rid, {m.id, f'{m.id}_ballast'} | ({rid, f'{rid}_ballast'} if rid else set())
 
 
-def skylands(env, events):
+def rivetcliff(env, events):
     m = env.current
     if m is None:
         return dict(objective=None, feedback=feedback(events))
-    s = m.state; rid, owners = skylands_owners(env, m)
+    s = m.state; rid, owners = rivetcliff_owners(env, m)
     targets = []
     for tid, obj in sorted(env.targets.items()):
         near = np.linalg.norm(obj['pos']-env.agent.pos) < 40
@@ -155,7 +155,7 @@ def skylands(env, events):
             c = env.cargo[obj['owner']]; entry.update(mass=c['mass'], parent=c['parent'], anchored=c['anchored'], pos=_r(c['pos']))
         targets.append(entry)
     out = dict(objective=dict(id=m.id, title=m.title, kind=m.kind, layer=m.layer, pos=_r(m.pos)),
-               clue=env.clue(m), state=plain(s), targets=targets, rule=SKYLANDS_RULES.get(m.kind, ''),
+               clue=env.clue(m), state=plain(s), targets=targets, rule=RIVETCLIFF_RULES.get(m.kind, ''),
                satchel=dict(env.satchel), held_part=(env.parts[env.held_part]['kind'] if env.held_part else None),
                towing=env.hauling, feedback=feedback(events))
     if rid and rid in env.rafts:

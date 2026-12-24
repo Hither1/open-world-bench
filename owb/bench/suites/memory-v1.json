@@ -14,10 +14,10 @@
   "scoring": "Per family, the primary probe score in info['probe'] (working, procedural: first_attempt_correct; episodic: correct; spatial: first_cache_correct; semantic: query_accuracy), reported per family and knob level with the measured delay and its validity flag. Episodes whose delay leaves the family's memory dimension (validity.valid false) are reported separately. Never pooled across families or with tier 1.",
   "calibration": "assets/evaluation/memory-probes/calibration-v1 (controlled-memory scripted agents; no model calls).",
   "tasks": [
-    {"task": "wildlands/probe-working-v1", "max_steps": 6000},
-    {"task": "wildlands/probe-episodic-v1", "max_steps": 6000},
-    {"task": "wildlands/probe-spatial-v1", "max_steps": 6000},
-    {"task": "wildlands/probe-semantic-v1", "max_steps": 6000},
-    {"task": "wildlands/probe-procedural-v1", "max_steps": 6000}
+    {"task": "redpine/probe-working-v1", "max_steps": 6000},
+    {"task": "redpine/probe-episodic-v1", "max_steps": 6000},
+    {"task": "redpine/probe-spatial-v1", "max_steps": 6000},
+    {"task": "redpine/probe-semantic-v1", "max_steps": 6000},
+    {"task": "redpine/probe-procedural-v1", "max_steps": 6000}
   ]
 }

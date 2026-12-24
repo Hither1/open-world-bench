@@ -2,7 +2,7 @@
 
 Released code: github.com/ace-agent/ace @ 82709de, whose agent experiments are the
 `ace-appworld` submodule @ 9f3e921 (`$MDB_ACE_APPWORLD`, default
-`/n/netscratch/sham_lab/Lab/chloe00/mdb-vendor/ace-appworld`). The paper's online agent
+`$OWB_BASELINES/ace-appworld`). The paper's online agent
 configuration is `experiments/configs/ACE_online_no_GT.jsonnet`: agent `ace_adaptation_react`,
 `max_steps` 40, the no-GT reflector. Followed as released (`experiments/code/ace/`):
     generator   the playbook is shown in the task's first user turn under the generator
@@ -41,9 +41,9 @@ from pathlib import Path
 from typing import Any
 
 from .policy import Method, Task
+from .vendor import VENDOR
 
-APPWORLD = Path(os.environ.get("MDB_ACE_APPWORLD",
-                               "/n/netscratch/sham_lab/Lab/chloe00/mdb-vendor/ace-appworld"))
+APPWORLD = Path(os.environ.get("MDB_ACE_APPWORLD", VENDOR / "ace-appworld"))
 PKG = "_ace_appworld_9f3e921"
 ALLOWED = {"strategies_and_hard_rules", "apis_to_use_for_specific_information",
            "useful_code_snippets_and_templates", "common_mistakes_and_correct_strategies",

@@ -8,7 +8,7 @@ Three action interfaces, each its own information condition (report them apart):
 - `skills` (`assisted_skills`): object-level skills that run the scripted
   controllers, which read simulator state.
 
-Same protocol as the Wildlands/Skylands/Teyvat model pilots: allowlisted
+Same protocol as the Redpine/Rivetcliff/Sparshoal model pilots: allowlisted
 observations, model-authored memory, six recent records, decision/action/wall
 budgets, every native action logged, and an independent replay from reset.
 See docs/lemon-tart-model-pilots.md.
@@ -479,7 +479,7 @@ def run(directory, client, *, seed=1, model="claude-fable-5-2", effort="medium",
                     feedback = []
                     if middle:
                         # repeat (for "none" only) stops on a milestone, the episode's end or the
-                        # budget, not on feedback (Wildlands parity)
+                        # budget, not on feedback (Redpine parity)
                         for _ in range(min(repeat, max_actions - counts["primitives"])):
                             before = done_count()
                             heard = ui.step(action)

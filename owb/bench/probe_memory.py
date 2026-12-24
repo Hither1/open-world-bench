@@ -32,15 +32,15 @@ import time
 
 import numpy as np
 
-from .baselines.wildlands_model import (
+from .baselines.redpine_model import (
     GUIDE,
     INTERFACE,
-    WildlandsPolicy,
-    decode as decode_wildlands,
+    RedpinePolicy,
+    decode as decode_redpine,
     describe,
-    schema as schema_wildlands,
+    schema as schema_redpine,
 )
-from ..env.wildlands_reference import COMMANDS, plain
+from ..env.redpine_reference import COMMANDS, plain
 
 NO_MEMORY_PROBE_NOTE = """
 MEMORY PROBE (NO MEMORY): this episode starts with a guided tour. While the text begins "Guided tour",
@@ -59,17 +59,17 @@ When the text says "Your turn:", act on the instruction. Scores are not shown to
 
 
 def action_schema() -> dict:
-    """Memory-free Wildlands model action JSON schema."""
-    return deepcopy(schema_wildlands())
+    """Memory-free Redpine model action JSON schema."""
+    return deepcopy(schema_redpine())
 
 
 def decode_action(payload: dict):
-    """Validate and decode a memory-free Wildlands model JSON reply."""
-    return decode_wildlands(payload)
+    """Validate and decode a memory-free Redpine model JSON reply."""
+    return decode_redpine(payload)
 
 
 def _probe_guide(history_steps: int, *, external_memory: bool) -> str:
-    """Build the Wildlands probe system prompt directly from the neutral interface."""
+    """Build the Redpine probe system prompt directly from the neutral interface."""
     memory_line = (
         'Long-term memory is maintained externally and supplied in the payload "memory" field\n'
         f'when available. Older images are unavailable; {history_steps} recent observations persist.'
@@ -149,7 +149,7 @@ def _instantiate(factory, **context):
 
 
 def readable_action(action: dict, repeat: int = 1) -> dict:
-    """Convert a native Wildlands action dict into a JSON-serializable summary for memory updates."""
+    """Convert a native Redpine action dict into a JSON-serializable summary for memory updates."""
     out = plain(action)
     cmd = out.get('command')
     if isinstance(cmd, int) and 0 <= cmd < len(COMMANDS):
@@ -207,11 +207,11 @@ def _json_safe(value):
     return json.loads(encoded)
 
 
-class NoMemoryProbePolicy(WildlandsPolicy):
-    """Memory-free Wildlands acting model for Tier-2 probes."""
+class NoMemoryProbePolicy(RedpinePolicy):
+    """Memory-free Redpine acting model for Tier-2 probes."""
 
-    schema_name = 'wildlands_action_no_memory'
-    policy_name = 'wildlands_no_memory'
+    schema_name = 'redpine_action_no_memory'
+    policy_name = 'redpine_no_memory'
 
     def __init__(self, client, *, model='gpt-6.1-sol', effort='medium', history_steps=6, max_calls=300):
         super().__init__(client, model=model, effort=effort,
@@ -222,11 +222,11 @@ class NoMemoryProbePolicy(WildlandsPolicy):
         return super().decide(observation, mission)
 
 
-class ExternalMemoryProbePolicy(WildlandsPolicy):
-    """Memory-free Wildlands acting model paired with a pluggable :class:`ProbeMemory`."""
+class ExternalMemoryProbePolicy(RedpinePolicy):
+    """Memory-free Redpine acting model paired with a pluggable :class:`ProbeMemory`."""
 
-    schema_name = 'wildlands_action_external_memory'
-    policy_name = 'wildlands_external_memory'
+    schema_name = 'redpine_action_external_memory'
+    policy_name = 'redpine_external_memory'
 
     def __init__(self, client, memory_adapter, *, model='gpt-6.1-sol', effort='medium',
                  history_steps=6, max_calls=300):
@@ -501,7 +501,7 @@ def summarize_probe_runs(roots) -> dict:
                 control=bool(config.get('control', False)),
                 model=config.get('model'),
                 memory_method=config.get('memory_method') or 'note',
-                policy=config.get('policy') or 'wildlands_no_memory',
+                policy=config.get('policy') or 'redpine_no_memory',
                 history_steps=config.get('history_steps', 6),
                 carry_memory=bool(config.get('carry_memory', False)),
             )

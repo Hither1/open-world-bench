@@ -1,5 +1,5 @@
 {
-  "teyvat": {
+  "sparshoal": {
     "name": "Sparshoal Survey",
     "tagline": "Explore. Solve. Remember.",
     "description": "A gale is closing in on the fleet. Read the tide gauges at the inlet and jetty, tune two wind stations and combine their readings at the forecast desk. Carry the warning back to the coast radio.",
@@ -20,14 +20,14 @@
     "scope": "Cover: PandaOmron lemon-tart run at 05:20; MuJoCo capture cropped to 1152×648.",
     "alt": "Mobile manipulation: a PandaOmron robot reaches toward a countertop oven beside cookware and a lemon tart."
   },
-  "wildlands": {
+  "redpine": {
     "name": "Redpine Patrol",
     "tagline": "Explore. Survive. Remember.",
     "description": "A landslide has cut the road to Reedbank. Ride to the mountain intake, learn how to run its machinery and reopen the evacuation route before the valley floods.",
     "scope": "Archived landscape from the previous build. Cover: full-size procedural sandbox, seed 7.",
     "alt": "Archive · Redpine Patrol: forested cliffs, mountain landmarks, and turquoise water viewed from above the valley."
   },
-  "skylands": {
+  "rivetcliff": {
     "name": "Rivetcliff Freight",
     "tagline": "Build. Traverse. Remember.",
     "description": "The freight network has failed. Rig a barge, send a cable car across a broken span and get the right cargo to a refuge three levels away.",

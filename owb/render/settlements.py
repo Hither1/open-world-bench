@@ -308,7 +308,7 @@ def _camp(record):
 
 
 def settlement_meshes(records, batch):
-    from . import skylands_arch as SA
+    from . import rivetcliff_arch as SA
     for record in records:
         kind = record["kind"]
         layer = int(record.get("layer", 1))

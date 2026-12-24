@@ -1,10 +1,10 @@
 """Collect, verify and index milestone checkpoint banks on the current simulator code.
 
-    python -B -m owb.scripts.checkpoint_bank collect --world wildlands --task a --seed 7
-    python -B -m owb.scripts.checkpoint_bank index   --world skylands_campaign --task b --seed 7
+    python -B -m owb.scripts.checkpoint_bank collect --world redpine --task a --seed 7
+    python -B -m owb.scripts.checkpoint_bank index   --world rivetcliff_campaign --task b --seed 7
 
-Skylands campaign worlds use about 10 GB; collect them in a Slurm job
-(owb/scripts/checkpoint_bank.slurm), never on the login node.
+Rivetcliff campaign worlds use about 10 GB; collect them in a Slurm job
+(tools/slurm/checkpoint_bank.slurm), never on the login node.
 """
 import argparse
 from pathlib import Path
@@ -13,11 +13,11 @@ from owb.bench import checkpoints
 
 
 def collect(world, task, seed, directory):
-    if world == 'wildlands':
-        from owb.scripts.wildlands_reference import collect as run
+    if world == 'redpine':
+        from owb.scripts.redpine_reference import collect as run
         run(task, seed, directory)          # creates the directory, collects, verifies
-    elif world == 'skylands_campaign':
-        from owb.scripts.skylands_campaign import collect as run
+    elif world == 'rivetcliff_campaign':
+        from owb.scripts.rivetcliff_campaign import collect as run
         run(task, seed, directory)
     else:
         raise ValueError(world)
@@ -27,7 +27,7 @@ def collect(world, task, seed, directory):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('operation', choices=('collect', 'index'))
-    p.add_argument('--world', choices=('wildlands', 'skylands_campaign'), required=True)
+    p.add_argument('--world', choices=('redpine', 'rivetcliff_campaign'), required=True)
     p.add_argument('--task', choices=('a', 'b'), required=True)
     p.add_argument('--seed', type=int, default=7)
     p.add_argument('--directory', type=Path)

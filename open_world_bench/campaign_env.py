@@ -1,4 +1,4 @@
-"""Native-action, goal-first campaigns on one shared, fixed Tideglass island."""
+"""Native-action, goal-first campaigns on one shared, fixed Sparshoal island."""
 from __future__ import annotations
 
 from dataclasses import asdict, is_dataclass, replace
@@ -120,7 +120,7 @@ class CampaignWorld(World):
         return []
 
 
-class TeyvatCampaignEnv(OpenWorldEnv):
+class SparshoalCampaignEnv(OpenWorldEnv):
     """Three original campaign tiers; the policy gets one final goal and local cues."""
     def __init__(self, task='summit', seed=7, *, render_enabled=True, width=384, height=216,
                  geography_scale=2.0, max_steps=40000, presentation=False):

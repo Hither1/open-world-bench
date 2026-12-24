@@ -1,10 +1,10 @@
-"""Clickable world map with fog of war, shared by Teyvat, Wildlands and Skylands.
+"""Clickable world map with fog of war, shared by Sparshoal, Redpine and Rivetcliff.
 
 Every policy RGB frame carries a small map logo in its top-right corner. A
 ``click`` whose ``pointer`` lands on the logo opens a north-up map of the whole
 world in place of the 3-D view. Regions the agent has not explored are covered
 in shadow that shows no world content. Clicking the logo again closes the map;
-any other click does nothing. Layered worlds (Skylands) add tabs on the left
+any other click does nothing. Layered worlds (Rivetcliff) add tabs on the left
 edge of the open map that switch between the sky, surface and depths maps.
 
 While the map is open the simulation is paused: each decision still counts
@@ -12,7 +12,7 @@ toward the step budget, but no simulated time passes and other inputs are
 ignored. The step whose click closes the map simulates normally.
 
 Conventions: +x (east) points right and +z (south) points down, as in the
-Wildlands minimap. Pointer coordinates are normalised screen coordinates in
+Redpine minimap. Pointer coordinates are normalised screen coordinates in
 [0, 1], ``u`` to the right and ``v`` downward, so a click is independent of
 the observation resolution.
 

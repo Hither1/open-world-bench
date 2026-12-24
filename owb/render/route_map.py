@@ -1,5 +1,5 @@
-"""Route maps for the voxel worlds (Wildlands, Skylands), in the style of the
-Teyvat route-preview map.
+"""Route maps for the voxel worlds (Redpine, Rivetcliff), in the style of the
+Sparshoal route-preview map.
 
 The base is a north-up top-down map painted from the world's voxels by
 owb.sim.world_map.voxel_surface: block colour, hillshade and height tint. It is
@@ -8,7 +8,7 @@ it: the whole route faint, the part already travelled in gold, numbered
 milestone markers, and the agent. Positions come from a replay-verified trace;
 building a map reads the reset world and never steps it or reads its RNG.
 
-Layered worlds (Skylands) get one map per layer, and each part of the route is
+Layered worlds (Rivetcliff) get one map per layer, and each part of the route is
 drawn on the layer the agent was in, using the environment's own layer rule.
 Conventions follow the in-game map: +x (east) right, +z (south) down.
 """
@@ -238,11 +238,11 @@ class RouteMap:
 
 
 def voxel_layers(env):
-    """``(layers, layer_of)`` for a reset Wildlands-family env, from its own map layers."""
+    """``(layers, layer_of)`` for a reset Redpine-family env, from its own map layers."""
     from owb.sim.world_map import voxel_surface
     spec = env._map_layers()
     layers = [(name, voxel_surface(env.world, lo, hi), tuple(colour)) for name, lo, hi, colour in spec]
     if len(spec) == 1:
         return layers, lambda y: 0
-    _, surface, sky = env.world.meta["layer_heights"]     # the rule of SkylandsEnv._layer
+    _, surface, sky = env.world.meta["layer_heights"]     # the rule of RivetcliffEnv._layer
     return layers, lambda y: 2 if y >= sky - 4 else (1 if y >= surface - 2 else 0)

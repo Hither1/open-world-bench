@@ -1,4 +1,4 @@
-"""A minimal agent: owb run --task skylands/bridge-v1 --agent examples.random_agent:Agent --max-steps 8 --output runs/custom."""
+"""A minimal agent: owb run --task rivetcliff/bridge-v1 --agent examples.random_agent:Agent --max-steps 8 --output runs/custom."""
 
 
 class Agent:

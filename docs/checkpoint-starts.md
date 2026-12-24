@@ -43,7 +43,7 @@ position, distance, and bearing from the character's heading (positive = right):
 - **Redpine Patrol:** `post` or `plaque` with its painted colour, `movable block` with its size,
   `orange-staked ground plate` with its corners, and `creature` with its species.
   These are exactly the props the policy renderer draws
-  (`WildlandsReferenceEnv._extra_entities`).
+  (`RedpineReferenceEnv._extra_entities`).
 - **Rivetcliff Freight:** each target's coarse category (`control`, `part`, `raft`, `cargo`, `cache`…),
   the same vocabulary as `local_targets`, plus creatures. Part kinds,
   ratings and charge are still only available through `inspect`.
@@ -67,12 +67,14 @@ code**, together with `checkpoints.json`, an index of the replay prefix after
 each milestone:
 
 ```bash
-python -B -m owb.scripts.checkpoint_bank collect --world wildlands --task a --seed 7
-sbatch --export=ALL,TASK=a owb/scripts/checkpoint_bank.slurm   # Rivetcliff Freight full-scale task, ~10 GB
+python -B -m owb.scripts.checkpoint_bank collect --world redpine --task a --seed 7
+mkdir -p runs
+sbatch --export=ALL,TASK=a tools/slurm/checkpoint_bank.slurm   # Rivetcliff Freight full-scale task, ~10 GB
 ```
 
-Banks live in `assets/evaluation/checkpoint-bank/WORLD/task-T-seed-S/`. Each
-`checkpoints.json` entry records the number of reference actions to replay, the
+Banks live under `OWB_CHECKPOINT_ROOT` or the [data directory](release.md).
+The earlier banks are excluded from the release. Collect new ones before
+using checkpoint starts. Each `checkpoints.json` entry records the number of reference actions to replay, the
 milestone digest, the simulated time, and `segment_actions`, the number of
 actions the reference needed for the next milestone. Treat `segment_actions` as
 a yardstick for difficulty and budget, not an expected model length.
@@ -96,7 +98,7 @@ Banks for both environments were re-collected again on 2026-12-03 in the worlds
 built on the [shared mainland plan](mainland.md); the table shows those banks.
 Before that, banks for both environments were re-collected on 2026-12-02, after their roads,
 rivers and places stopped being straight lines and rectangles, each in its environment's one
-shared world ([Redpine Patrol](wildlands.md), [Rivetcliff Freight](skylands.md#one-world)), so a bank's geography is the same for every task
+shared world ([Redpine Patrol](redpine.md), [Rivetcliff Freight](rivetcliff.md#one-world)), so a bank's geography is the same for every task
 and seed; only creatures and seeded task content differ between seeds. Held-out
 Redpine Patrol banks are also committed for A seeds 1 and 11 (1,414 and 1,133 actions)
 and B seeds 4 and 8 (2,126 and 2,921 actions).
@@ -104,7 +106,7 @@ and B seeds 4 and 8 (2,126 and 2,921 actions).
 ## Running checkpoint starts
 
 ```bash
-python -u -B -m owb.scripts.wildlands_model --task a b \
+python -u -B -m owb.scripts.redpine_model --task a b \
   --start-milestone 0 3 6 9 --stop-after-milestones 3 \
   --condition perception_oracle --checkpoint-memory empty \
   --transport codex --account-home ~/.codex-roboharness04 \
@@ -112,8 +114,8 @@ python -u -B -m owb.scripts.wildlands_model --task a b \
   --model gpt-6.1-sol --effort medium --output runs/NAME
 ```
 
-The same flags work for `owb.scripts.skylands_model`.
-`owb/scripts/model_sweep.slurm` runs a sweep in Slurm and then writes the report.
+The same flags work for `owb.scripts.rivetcliff_model`.
+`tools/slurm/model_sweep.slurm` runs a sweep in Slurm and then writes the report.
 
 - `--start-milestone K [K ...]` runs one episode per K, concurrently, in
   `task-T-seed-S-from-KK[-clues]/`. Before any model call, the runner replays

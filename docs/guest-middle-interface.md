@@ -227,7 +227,7 @@ Measured on vector (2026-12-11, shared machine, several runs at once):
   (`lemon_tart_state.MODEL_KEYED`). Without it seed 23 K = 9 (the bowl in the hand at
   `crusts_in_pans`, its contacts off) rebuilt the cache from a held vessel and failed; the other
   starts had matched only because the id happened to coincide.
-- Tests: `tests/test_guest_dessert_middle_checkpoints.py` (the committed index is the trace's for
+- Historical checkpoint checks (the committed index is the trace's for
   each seed; one module for both tasks; a snapshot taken at K = 2 and restored through `make_env`, by
   state and by replay, goes on 40 calls as the trace, with the trace's decision count; a bank refuses
   another seed and needs its index; saved-state starts at seed 1 K = 20, seed 7 K = 27 and seed 23

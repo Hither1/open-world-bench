@@ -29,14 +29,14 @@ import numpy as np
 from .probes import FAMILIES, knobs_for
 # Imported before any worker forks, so a run uses one consistent copy of the code
 # even if the working tree changes while it runs (sources are hashed into the output).
-from ..env import wildlands_probes as _env  # noqa: F401
+from ..env import redpine_probes as _env  # noqa: F401
 from . import probe_agents as _agents  # noqa: F401
-from .baselines import wildlands_reference as _reference  # noqa: F401
+from .baselines import redpine_reference as _reference  # noqa: F401
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCES = ('owb/bench/probes.py', 'owb/bench/probe_agents.py', 'owb/bench/probe_calibration.py',
-           'owb/env/wildlands_probes.py', 'owb/env/wildlands_reference.py', 'owb/env/wildlands.py',
-           'owb/core/working_memory.py', 'owb/bench/baselines/wildlands_reference.py')
+           'owb/env/redpine_probes.py', 'owb/env/redpine_reference.py', 'owb/env/redpine.py',
+           'owb/core/working_memory.py', 'owb/bench/baselines/redpine_reference.py')
 
 AGENTS = ('perfect', 'none', 'window:6', 'window:24', 'span:3')
 
@@ -59,12 +59,12 @@ def configs(families=None):
 
 def run_episode(job):
     """One guided exposure, then each agent's test from a snapshot. Returns rows."""
-    from ..env.wildlands_probes import WildlandsProbeEnv
-    from .baselines.wildlands_reference import neutral
+    from ..env.redpine_probes import RedpineProbeEnv
+    from .baselines.redpine_reference import neutral
     from .probe_agents import MemoryAgent
     family, knobs, instance, agents = job['family'], job['knobs'], job['instance'], job['agents']
     started = time.time()
-    env = WildlandsProbeEnv(family, instance, knobs=knobs)
+    env = RedpineProbeEnv(family, instance, knobs=knobs)
     obs, _ = env.reset(seed=instance)
     seen = [obs]
     while env.phase == 'guided':

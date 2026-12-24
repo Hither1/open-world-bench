@@ -42,7 +42,7 @@ MUJOCO_GL=egl python -u -B -m owb.scripts.guest_dessert_model --interface middle
 ## First-N pilots
 
 The first-N protocol of the Redpine Patrol and Rivetcliff Freight model pilots
-([Redpine Patrol](wildlands-model-pilots.md), [Rivetcliff Freight](skylands-model-pilots.md)): seed 7, 200
+([Redpine Patrol](redpine-model-pilots.md), [Rivetcliff Freight](rivetcliff-model-pilots.md)): seed 7, 200
 model calls, 6,000 primitive actions, one wall-clock hour, a 90 s timeout, 6,000 memory
 characters, `--stop-after-milestones 3`. The episode ends with `milestone_target_reached`
 after three milestones, and `config.json`'s scope says it was scored on the first three only.
@@ -80,8 +80,7 @@ final digest, the milestones and the milestone trace; it writes `milestones_sha2
 
 ## Status
 
-No model pilot has been run on the guest dessert (no paid model calls). The runner is tested
-with fake and scripted clients only (`tests/test_guest_dessert_model_runner.py`,
-`tests/test_kitchen_milestone_efficiency.py`: a client that replays the middle oracle's first
+No model pilot has been run on the guest dessert (no paid model calls). The runner was checked
+with fake and scripted clients. A client that replays the middle oracle’s first
 18 calls latches `living_room_found` at the oracle's control step 124, step ratio 1.0, and
-stops with `milestone_target_reached`).
+stops with `milestone_target_reached`.

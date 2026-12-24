@@ -190,7 +190,7 @@ def _isosurface(density, level=0.5):
 
 
 def _presentation_density(renderer, native):
-    """Terrain density for the Cycles mesh of the one Wildlands world, and the
+    """Terrain density for the Cycles mesh of the one Redpine world, and the
     per-column weight of the change (``None`` when nothing changes).
 
     The policy renderer keeps voxel-sharp terraces. For presentation, hill and
@@ -207,7 +207,7 @@ def _presentation_density(renderer, native):
     from . import dressing
     from .landscape import _NATURAL
     from ..core import blocks as B
-    from ..env import wildlands_reference as W
+    from ..env import redpine_reference as W
     height, vox = renderer._height, native.world.vox
     slopes = ndimage.binary_propagation(height > 37, mask=height > 30)
     built = ((vox != B.AIR) & B.SOLID[vox] & ~_NATURAL[vox])[:, 28:].any(axis=1)
@@ -358,17 +358,17 @@ def _add_batch(scene, batch, faded=(), fade_triangles=None):
 
 VIEWS = ("presentation", "chase", "first_person")
 
-#: Teyvat ``chase`` view: the orbit camera's boom shortened to this length
+#: Sparshoal ``chase`` view: the orbit camera's boom shortened to this length
 #: (metres from the shoulder pivot; the policy's orbit camera sits at 7 m).
-TEYVAT_CHASE_DISTANCE = 5.0
+SPARSHOAL_CHASE_DISTANCE = 5.0
 
 
-def teyvat_camera(native, view="presentation"):
-    """Eye and target for a Teyvat presentation view; never changes the env.
+def sparshoal_camera(native, view="presentation"):
+    """Eye and target for a Sparshoal presentation view; never changes the env.
 
     ``presentation`` is the policy's own orbit camera. ``chase`` keeps that
     camera's direction and pivot but moves the eye in along the boom to
-    :data:`TEYVAT_CHASE_DISTANCE`, so the traveler reads larger in walkthroughs;
+    :data:`SPARSHOAL_CHASE_DISTANCE`, so the traveler reads larger in walkthroughs;
     the shorter boom lies on the orbit camera's already-cleared line of sight.
     ``first_person`` puts the eye at the active character's eye height, looking
     level along the character's heading (its facing, not the freely orbiting
@@ -380,7 +380,7 @@ def teyvat_camera(native, view="presentation"):
         pivot = np.asarray(native.cam.pivot, np.float32).copy()
         boom = np.asarray(native.cam.eye, np.float32) - pivot
         length = float(np.linalg.norm(boom))
-        scale = min(1.0, TEYVAT_CHASE_DISTANCE / length) if length > 1e-6 else 1.0
+        scale = min(1.0, SPARSHOAL_CHASE_DISTANCE / length) if length > 1e-6 else 1.0
         return (pivot + boom * scale).astype(np.float32), pivot
     if view == "first_person":
         from open_world_bench.math3d import yaw_pitch_to_dir
@@ -421,14 +421,14 @@ def _road_surface(island, terrain, step=2.0, lift=0.12):
     return triangles, color.astype(np.float32)
 
 
-def _teyvat(native, size, view="presentation"):
+def _sparshoal(native, size, view="presentation"):
     from open_world_bench.render.soft_renderer import SoftRenderer
     from open_world_bench.render.style import BIOME_ALBEDO, sky_keys_at
     from open_world_bench.terrain import MEADOW, FOREST, CLIFF, SNOW, BEACH
     from open_world_bench.math3d import smoothstep
 
     world, terrain = native.world, native.world.terrain
-    eye, target = teyvat_camera(native, view)
+    eye, target = sparshoal_camera(native, view)
     keys = sky_keys_at(world.time_of_day)
     lighting = dict(direction=world.sun_direction.tolist(), color=list(keys.sun),
                     strength=keys.sun_strength, sky=list(keys.zenith), horizon=list(keys.horizon))
@@ -440,7 +440,7 @@ def _teyvat(native, size, view="presentation"):
         moon = np.asarray(night.get("moon_direction", (.45, .62, -.64)), float)
         lighting = dict(direction=(moon / np.linalg.norm(moon)).tolist(), color=list(keys.sun),
                         strength=keys.sun_strength, sky=list(keys.zenith), horizon=list(keys.horizon))
-    scene = SceneSnapshot(dict(version=1, environment="teyvat", seed=native._episode_seed, view=view,
+    scene = SceneSnapshot(dict(version=1, environment="sparshoal", seed=native._episode_seed, view=view,
         time_of_day=float(world.time_of_day), coordinates="Y-up, metres", size=list(size),
         camera=dict(eye=eye.tolist(), target=target.tolist(), fov_y=native.cfg.camera.fov_y),
         lighting=lighting))
@@ -450,7 +450,7 @@ def _teyvat(native, size, view="presentation"):
                                              exposure=float(night.get("exposure", 1.6)))
         scene.metadata["night_sky"] = dict(stars=float(night.get("stars", 1.0)), seed=int(native._episode_seed))
     # Presentation-only coastal Cycles look (clouds, sunlit warmth, painterly fill).
-    style = getattr(native, "presentation_style", {"name": "tideglass"})
+    style = getattr(native, "presentation_style", {"name": "sparshoal"})
     if style is not None:
         scene.metadata["style"] = dict(style)
     # Regional presentation dressing (torii gates, stone lanterns, frost crags/ruins,
@@ -460,8 +460,8 @@ def _teyvat(native, size, view="presentation"):
     if layout is None and island is not None and not getattr(native, "disable_presentation_layout", False):
         from . import dressing
         from open_world_bench.campaign_world import WORLD_VERSION
-        key = ("teyvat-island", WORLD_VERSION, round(float(island.scale), 3), dressing.TEYVAT_LAYOUT_VERSION)
-        layout = dressing._cached(key, lambda: dressing.teyvat_island_layout(native))
+        key = ("sparshoal-island", WORLD_VERSION, round(float(island.scale), 3), dressing.SPARSHOAL_LAYOUT_VERSION)
+        layout = dressing._cached(key, lambda: dressing.sparshoal_island_layout(native))
     axis = np.linspace(-terrain.cfg.size / 2, terrain.cfg.size / 2, terrain.cfg.resolution)
     x, z = np.meshgrid(axis, axis, indexing="ij")
     triangles = _grid_triangles(np.stack((x, terrain.height, z), axis=-1))
@@ -489,7 +489,7 @@ def _teyvat(native, size, view="presentation"):
         sand = np.array((.84, .69, .44)) * (1 - weight) + np.array((.62, .45, .30)) * weight
         dry = sand_weight(p[:, 0], p[:, 2], native.geography_scale)[:, None]
         color = color * (1 - dry) + sand * dry
-    color = _tideglass_terrain(color, p, terrain.cfg.snow_line)
+    color = _sparshoal_terrain(color, p, terrain.cfg.snow_line)
     scene.add("Island terrain", triangles, color, smooth=True, material="terrain", blend=True)
     if layout is None and island is not None and getattr(island, "roads", ()):
         # Fallback when ground-detail dressing is disabled.
@@ -508,7 +508,7 @@ def _teyvat(native, size, view="presentation"):
         scene.add_texture("ground_detail", layout.mask_image, **layout.mask)
         prototypes = []
         for k in range(dressing.CARPET_VARIANTS):
-            vertices, colors, normals, _, _ = dressing.teyvat_carpet_template(k)
+            vertices, colors, normals, _, _ = dressing.sparshoal_carpet_template(k)
             name = f"Meadow grass prototype {k}"
             scene.add(name, vertices, colors, normals=normals, material="foliage")
             scene.meshes[-1]["prototype"] = True
@@ -521,7 +521,7 @@ def _teyvat(native, size, view="presentation"):
         scene.metadata["ground_cover"] = cover
     half = terrain.cfg.size / 2
     # Two-layer coastal mountain horizon (karst foothills + distant snow peaks).
-    _add_ridges(scene, ("teyvat-island-v2", int(world.cfg.seed)),
+    _add_ridges(scene, ("sparshoal-island-v2", int(world.cfg.seed)),
                 [dict(center=(0, 0), half_extent=half, inner_gap=half * .36, depth=half * .85, floor=-14,
                       peak=185, gaps=True, shoreline=terrain.cfg.sea_level + .4, snow=160),
                  dict(center=(0, 0), half_extent=half, inner_gap=half * 1.05, depth=half * 1.7, floor=-12,
@@ -538,7 +538,7 @@ def _teyvat(native, size, view="presentation"):
     from . import pose
     batch = SoftRenderer(settings)._build_meshes(
         world, native.char, eye, forward, batch=_presentation_batch(), full_detail=True,
-        character_gesture=pose.teyvat_gesture(native))     # the action just taken: presentation only
+        character_gesture=pose.sparshoal_gesture(native))     # the action just taken: presentation only
     faded = set()
     head = native.char.pos + np.array((0.0, 1.25, 0.0))
     third_person = view in ("presentation", "chase")
@@ -553,12 +553,12 @@ def _teyvat(native, size, view="presentation"):
             occludes = lambda xz, base, height, radius: _occludes(eye, head, xz, base, height, radius)
         scene.metadata["presentation_landscape"]["visible"] = dressing.emit_pieces(
             layout, batch, eye, forward, max_distance=380.0, near_detail=110.0, occludes=occludes)
-        if island is not None and layout.kit is dressing.TEYVAT_KIT:
-            from .teyvat_scenery import ground_patches
+        if island is not None and layout.kit is dressing.SPARSHOAL_KIT:
+            from .sparshoal_scenery import ground_patches
             scene.metadata["presentation_landscape"]["visible"]["ground_patches"] = ground_patches(
                 layout, island, batch, eye)
         faded.add(dressing.OBJ_FADED)
-    lights = _teyvat_point_lights(world, layout, eye)
+    lights = _sparshoal_point_lights(world, layout, eye)
     if lights:
         scene.metadata["point_lights"] = lights
     if faded:
@@ -567,7 +567,7 @@ def _teyvat(native, size, view="presentation"):
     return scene
 
 
-def _tideglass_terrain(color, points, snow_line):
+def _sparshoal_terrain(color, points, snow_line):
     """Vibrant painterly terrain variation: sunlit emerald meadows, crisp ice-white snow."""
     from .dressing import fbm
     broad = fbm(points[:, 0], points[:, 2], 62.0, 3, salt=91)[:, None]
@@ -586,7 +586,7 @@ def _tideglass_terrain(color, points, snow_line):
     return np.clip(out * (.95 + .10 * fine), 0.0, 1.0).astype(np.float32)
 
 
-def _teyvat_point_lights(world, layout, eye, max_distance=75.0):
+def _sparshoal_point_lights(world, layout, eye, max_distance=75.0):
     """Warm local Cycles lights on nearby campfires, glowing shrines, and lanterns."""
     eye = np.asarray(eye, float)
     lights = []
@@ -695,17 +695,17 @@ def _redpine_terrain_colors(color, triangles, world):
     return np.clip(out * (0.94 + 0.12 * fine), 0.0, 1.0).astype(np.float32)
 
 
-def _wildlands_presentation_meshes(renderer, world, eye, forward, entities, ticks):
-    """Build Wildlands presentation meshes using Redpine botanical trees & props.
+def _redpine_presentation_meshes(renderer, world, eye, forward, entities, ticks):
+    """Build Redpine presentation meshes using Redpine botanical trees & props.
 
     Policy observations keep ``renderer._meshes`` unchanged; Cycles replaces
     sphere-blob trees, cone campfires and sparse CPU grass with multi-branch
     botanical trees, realistic camp props and Geometry Nodes meadow grass."""
-    from . import fixtures, models, wildlands_assets as WA
+    from . import fixtures, models, redpine_assets as WA
     from ..core import blocks as B, noise as N
     from ..world import mainland
 
-    class _WildlandsPresentationBatch(models.ModelBatch):
+    class _RedpinePresentationBatch(models.ModelBatch):
         presentation_detail = True
         def ellipsoid(self, center, radii, color, yaw=0, obj_id=1, sides=8, rings=4):
             super().ellipsoid(center, radii, color, yaw, obj_id, max(sides, 18), max(rings, 8))
@@ -718,7 +718,7 @@ def _wildlands_presentation_meshes(renderer, world, eye, forward, entities, tick
                 return super().box(center, size, color, yaw, obj_id, emissive)
             fixtures.rounded_box(self, center, size, color, yaw, obj_id, emissive)
 
-    batch = _WildlandsPresentationBatch()
+    batch = _RedpinePresentationBatch()
     reach = min(renderer.cfg.max_dist, 135)
     reg_map = mainland.regions((world.size_x, world.size_z))
 
@@ -760,7 +760,7 @@ def _wildlands_presentation_meshes(renderer, world, eye, forward, entities, tick
     return batch
 
 
-def _wildlands(native, size):
+def _redpine(native, size):
     from .landscape import LandscapeRenderer, _NATURAL
     from .camera import Camera, resolve_third_person
     from . import palette as P
@@ -768,7 +768,7 @@ def _wildlands(native, size):
 
     world, cfg, agent = native.world, native.cfg, native.agent
     from .models import PATROL_COAT, FREIGHT_COAT
-    is_wildlands = world.meta.get("theme") != "skylands"
+    is_redpine = world.meta.get("theme") != "rivetcliff"
     settings = replace(cfg.render_cfg, width=size[0], height=size[1], quality="high")
     renderer = LandscapeRenderer(settings)
     renderer._prepare(world)
@@ -786,13 +786,13 @@ def _wildlands(native, size):
     forward = cam.basis()[0]
     keys = P.sky_colors(native.elements.climate.time, native.elements.climate.weather)
     fov_y = np.degrees(2 * np.arctan(np.tan(np.radians(cfg.render_cfg.fov) / 2) * size[1] / size[0]))
-    scene = SceneSnapshot(dict(version=1, environment="wildlands", seed=native._seed,
+    scene = SceneSnapshot(dict(version=1, environment="redpine", seed=native._seed,
         time_of_day=float(native.elements.climate.time), coordinates="Y-up, metres", size=list(size),
         camera=dict(eye=cam.pos.tolist(), target=(cam.pos + forward).tolist(), fov_y=float(fov_y)),
         lighting=dict(direction=keys["sun"]["dir"].tolist(), color=keys["sun"]["color"].tolist(),
                       strength=keys["sun"]["intensity"], sky=keys["zenith"].tolist(), horizon=keys["horizon"].tolist()),
         weather=weather_metadata(native)))
-    if is_wildlands:
+    if is_redpine:
         style = getattr(native, "presentation_style", {"name": "redpine"})
         if style is not None:
             scene.metadata["style"] = dict(style)
@@ -804,7 +804,7 @@ def _wildlands(native, size):
         from . import dressing
         density = density.copy()
         core = density[1:-1, 1:-1, 1:-1]
-        for lo, hi in dressing.wildlands_hidden_voxels(native):
+        for lo, hi in dressing.redpine_hidden_voxels(native):
             region = tuple(slice(a, b + 1) for a, b in zip(lo, hi))
             occupied[region] = False
             core[region] = 0
@@ -813,7 +813,7 @@ def _wildlands(native, size):
     if relaxed is not None:
         color = _slope_colors(color, triangles, relaxed, int(native.world_seed) & 0xFFFF)
         scene.metadata["relaxed_slopes"] = dict(columns=int((relaxed > 0).sum()), collision=False, observation=False)
-    if is_wildlands:
+    if is_redpine:
         color = _redpine_terrain_colors(color, triangles, world)
     scene.add("Terrain with caves", triangles, color, smooth=True, material="terrain", blend=True)
     triangles, block = _voxel_faces(renderer._detail.vox, occupied)
@@ -822,7 +822,7 @@ def _wildlands(native, size):
     # readable like Redpine moonlit rainstorms. Policy observations are unaffected.
     sun_elevation = float(P.sky_colors(native.elements.climate.time)["sun"]["elevation"])
     weather_kind = native.elements.climate.weather
-    if getattr(native, "presentation_kind", "") == "wildlands_reference":
+    if getattr(native, "presentation_kind", "") == "redpine_reference":
         if sun_elevation < 0.12 or weather_kind in ("rain", "storm"):
             k = float(np.clip((0.12 - sun_elevation) / 0.28, 0, 1))
             storm_lift = 0.45 if weather_kind == "storm" else (0.25 if weather_kind == "rain" else 0.0)
@@ -846,9 +846,9 @@ def _wildlands(native, size):
     loose = native.bodies.render_list()
     entities = ([e for e in living if e not in drawn] + loose
                 + [e for e in pickups if e.get("item") != "apple"])
-    if world.meta.get("theme") == "skylands":
+    if world.meta.get("theme") == "rivetcliff":
         entities += native._extra_entities()
-        scene.metadata["environment"] = "skylands"
+        scene.metadata["environment"] = "rivetcliff"
     if hasattr(native, "presentation_lights"):
         scene.metadata["point_lights"] = native.presentation_lights()
     riding = getattr(native, "riding", None)
@@ -857,7 +857,7 @@ def _wildlands(native, size):
         from . import pose          # action and movement poses: presentation only
         height = 1.75
         entities.append(dict(pos=tuple(agent.pos + (0, height / 2, 0)), radius=0.35, height=height,
-            color=(PATROL_COAT if is_wildlands else FREIGHT_COAT), semantic=B.SEM_SELF, yaw=agent.yaw,
+            color=(PATROL_COAT if is_redpine else FREIGHT_COAT), semantic=B.SEM_SELF, yaw=agent.yaw,
             gliding=agent.gliding, phase=agent.distance_travelled * 2.5, pose=pose.of(native)))
     # Human figures get the finer presentation body (open_world_bench.render.figure).
     entities = [dict(e, fine=True) if isinstance(e, dict) else e for e in entities]
@@ -866,8 +866,8 @@ def _wildlands(native, size):
     from . import fixtures
     boxes = [e for e in entities if fixtures.is_box(e)]
     non_boxes = [e for e in entities if not fixtures.is_box(e)]
-    if is_wildlands:
-        batch = _wildlands_presentation_meshes(renderer, world, cam.pos, forward, non_boxes, native.ticks)
+    if is_redpine:
+        batch = _redpine_presentation_meshes(renderer, world, cam.pos, forward, non_boxes, native.ticks)
     else:
         batch = renderer._meshes(world, cam.pos, forward, non_boxes, native.ticks)
     if settings.entity_impostors:
@@ -878,7 +878,7 @@ def _wildlands(native, size):
     night = bool(native.elements.climate.is_night)
     seat = creatures.emit(batch, drawn, float(native.elapsed), night=night)
     if mounted and seat is not None and cfg.render_cfg.third_person:
-        creatures.rider(batch, seat[0], seat[1], np.array((PATROL_COAT if is_wildlands else FREIGHT_COAT)) / 255, agent.distance_travelled, fine=True)
+        creatures.rider(batch, seat[0], seat[1], np.array((PATROL_COAT if is_redpine else FREIGHT_COAT)) / 255, agent.distance_travelled, fine=True)
     dens = {tuple(n.data["den"]) for n in native.npcs.npcs if n.alive and n.data.get("den")}
     for den in sorted(dens):
         if np.linalg.norm(np.asarray(den) - cam.pos) < 150:
@@ -890,7 +890,7 @@ def _wildlands(native, size):
                 creatures.apples_on_tree(batch, tree, tree["apples"])
     for e in apples:
         creatures.apple(batch, np.asarray(e["pos"]) - (0, 0.45, 0))
-    _wildlands_landscape(scene, native, batch, cam.pos, forward)
+    _redpine_landscape(scene, native, batch, cam.pos, forward)
     focus = agent.pos + np.array((0.0, 1.0, 0.0))
     fade = None
     if cfg.render_cfg.third_person or hasattr(native, "presentation_camera"):
@@ -913,15 +913,15 @@ def _wildlands(native, size):
     return scene
 
 
-def _wildlands_landscape(scene, native, batch, eye, forward):
+def _redpine_landscape(scene, native, batch, eye, forward):
     """Presentation landscape around voxel worlds; never collision or observation."""
-    from . import dressing, wildlands_assets as WA
+    from . import dressing, redpine_assets as WA
     world = native.world
     half = max(world.size_x, world.size_z) / 2
     center = (world.size_x / 2, world.size_z / 2)
     sea = float(world.sea_level)
-    # The one Wildlands world keeps one horizon for every task and run.
-    ridge_id = (("wildlands-world", int(native.world_seed)) if hasattr(native, "world_seed")
+    # The one Redpine world keeps one horizon for every task and run.
+    ridge_id = (("redpine-world", int(native.world_seed)) if hasattr(native, "world_seed")
                 else (type(native).__name__, int(native._seed)))
     _add_ridges(scene, ("voxel",) + ridge_id + (world.size_x, world.size_z),
                 [dict(center=center, half_extent=half, inner_gap=max(10, half * .12), depth=max(200, half * 2.5),
@@ -938,14 +938,14 @@ def _wildlands_landscape(scene, native, batch, eye, forward):
         plane = np.array([[[a, sea + .45, b], [a, sea + .45, d]], [[c, sea + .45, b], [c, sea + .45, d]]])
         scene.add("Open sea (presentation only)", _grid_triangles(plane), (0.16, 0.61, 0.66), water=True)
     scene.metadata["haze"] = dict(start=45.0, distance=max(520.0, half * 6), amount=.82)
-    if hasattr(native, "world_seed"):   # the one Wildlands world, with or without a course
-        key = ("wildlands-reference-redpine-v2", int(native.world_seed))
-        layout = dressing._cached(key, lambda: dressing.wildlands_reference_layout(native))
+    if hasattr(native, "world_seed"):   # the one Redpine world, with or without a course
+        key = ("redpine-reference-redpine-v2", int(native.world_seed))
+        layout = dressing._cached(key, lambda: dressing.redpine_reference_layout(native))
         scene.add_texture("ground_detail", layout.mask_image, **layout.mask)
         # Cycles Geometry Nodes windswept Foothill meadow grass & wildflowers (off roads & paving).
         prototypes = []
-        for k in range(WA.WILDLANDS_CARPET_VARIANTS):
-            vertices, colors, normals, _, _ = WA.wildlands_carpet_template(k)
+        for k in range(WA.REDPINE_CARPET_VARIANTS):
+            vertices, colors, normals, _, _ = WA.redpine_carpet_template(k)
             name = f"Foothill grass prototype {k}"
             scene.add(name, vertices, colors, normals=normals, material="foliage")
             scene.meshes[-1]["prototype"] = True
@@ -956,20 +956,20 @@ def _wildlands_landscape(scene, native, batch, eye, forward):
             max_height=40.5, clump_floor=0.38,
         )
         dressing.emit_pieces(layout, batch, eye, forward, max_distance=260, near_detail=65)
-        dressing.wildlands_course_trim(native, batch)
-        dressing.wildlands_structures(native, batch)
+        dressing.redpine_course_trim(native, batch)
+        dressing.redpine_structures(native, batch)
         summary = dressing.layout_summary(layout)
         scene.metadata["presentation_landscape"] = dict(scene.metadata.get("presentation_landscape", {}), **summary)
 
 
 def capture_scene(env, *, width=960, height=540, view="presentation"):
-    """Capture a reset Teyvat or Wildlands env, including a shared-framework env.
+    """Capture a reset Sparshoal or Redpine env, including a shared-framework env.
 
     This is a camera-specific presentation snapshot, not a complete savegame.
     It doesn't advance physics or replace the renderer used for observations.
     """
     from open_world_bench.env import OpenWorldEnv
-    from ..env.wildlands import WildlandsEnv
+    from ..env.redpine import RedpineEnv
 
     if not isinstance(width, int) or not isinstance(height, int) or min(width, height) <= 0:
         raise ValueError("width and height must be positive integers")
@@ -980,17 +980,17 @@ def capture_scene(env, *, width=960, height=540, view="presentation"):
     if view not in VIEWS:
         raise ValueError(f"view must be one of {VIEWS}")
     if isinstance(native, OpenWorldEnv):
-        return _teyvat(native, (width, height), view)
+        return _sparshoal(native, (width, height), view)
     if view != "presentation":
-        raise ValueError("chase and first-person scene export are implemented for Teyvat here; "
-                         "Skylands campaigns use owb.render.skylands_campaign")
+        raise ValueError("chase and first-person scene export are implemented for Sparshoal here; "
+                         "Rivetcliff campaigns use owb.render.rivetcliff_campaign")
     # Deliberately exclude subclasses with extra scene content until adapted.
-    from ..env.wildlands_reference import WildlandsReferenceEnv, WildlandsWorldEnv
-    from ..env.skylands import SkylandsEnv
-    from ..env.skylands_reference import SkylandsReferenceEnv
-    if type(native) in (WildlandsEnv, WildlandsWorldEnv, WildlandsReferenceEnv, SkylandsEnv, SkylandsReferenceEnv):
-        return _wildlands(native, (width, height))
-    raise ValueError("scene export currently supports teyvat, wildlands, and skylands")
+    from ..env.redpine_reference import RedpineReferenceEnv, RedpineWorldEnv
+    from ..env.rivetcliff import RivetcliffEnv
+    from ..env.rivetcliff_reference import RivetcliffReferenceEnv
+    if type(native) in (RedpineEnv, RedpineWorldEnv, RedpineReferenceEnv, RivetcliffEnv, RivetcliffReferenceEnv):
+        return _redpine(native, (width, height))
+    raise ValueError("scene export currently supports sparshoal, redpine, and rivetcliff")
 
 
 def export_scene(env, path, *, width=960, height=540, view="presentation"):

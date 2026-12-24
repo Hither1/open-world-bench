@@ -65,9 +65,10 @@ from pathlib import Path
 from typing import Any
 
 from .policy import Method, Step, Task
+from .vendor import VENDOR
 
-SCRATCH = Path("/n/netscratch/sham_lab/Lab/chloe00")
-REPO = Path(os.environ.get("MDB_MIRIX", SCRATCH / "mdb-vendor" / "mirix"))
+SCRATCH = VENDOR.parent
+REPO = Path(os.environ.get("MDB_MIRIX", VENDOR / "mirix"))
 PY = os.environ.get("MDB_MIRIX_PY", str(SCRATCH / "envs" / "mirix" / "bin" / "python"))
 PG_BIN = Path(os.environ.get("MDB_PG_BIN", SCRATCH / "envs" / "pg16" / "bin"))
 TIKTOKEN = os.environ.get("MDB_TIKTOKEN_CACHE", str(SCRATCH / "tiktoken-cache"))

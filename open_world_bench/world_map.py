@@ -1,4 +1,4 @@
-"""Top-down base map of a Teyvat island for the clickable fog-of-war map.
+"""Top-down base map of a Sparshoal island for the clickable fog-of-war map.
 
 The UI, fog of war and click handling live in :mod:`owb.sim.world_map`; this
 module only paints the ground truth that explored regions reveal: biome

@@ -10,15 +10,15 @@ import shutil
 import time
 from typing import Callable
 
-from owb.env.wildlands_reference import COMMANDS,WildlandsReferenceEnv,plain
-from owb.bench.baselines.wildlands_model import (GOAL_NOTE,RECALL_NOTE,WildlandsPolicy,
-    WildlandsPrivilegedPolicy,WildlandsPerceptionPolicy)
+from owb.env.redpine_reference import COMMANDS,RedpineReferenceEnv,plain
+from owb.bench.baselines.redpine_model import (GOAL_NOTE,RECALL_NOTE,RedpinePolicy,
+    RedpinePrivilegedPolicy,RedpinePerceptionPolicy)
 from owb.bench.baselines import privileged_view,perception_view
 from owb.bench import checkpoints,memory_ladder
 from owb.bench.local_eval import LocalActionEvaluator,env_health
 from owb.bench.milestones import (MilestoneTracker,extract_completed_milestones,extract_usage,
                                   reference_segments_from_bank,reference_segments_from_checkpoint)
-from owb.scripts.wildlands_reference import checked_step,sha,SOURCES,ROOT
+from owb.scripts.redpine_reference import checked_step,sha,SOURCES,ROOT
 
 MISSIONS={
  'a':'Repair the mountain intake, drain the flooded pass, and return to Reedbank with the road open.',
@@ -43,22 +43,22 @@ class Course:
     note: str = ''                                   # appended to the policy's guide
 
 
-WILDLANDS=Course('wildlands',lambda task,seed: WildlandsReferenceEnv(task,seed,render_enabled=False),
-                 WildlandsPolicy,MISSIONS,checked_step,
+REDPINE=Course('redpine',lambda task,seed: RedpineReferenceEnv(task,seed,render_enabled=False),
+                 RedpinePolicy,MISSIONS,checked_step,
                  SOURCES+('owb/bench/baselines/model_policy.py',
-                          'owb/bench/baselines/wildlands_model.py','owb/scripts/wildlands_model.py',
+                          'owb/bench/baselines/redpine_model.py','owb/scripts/redpine_model.py',
                           'owb/bench/campaign_runner.py',
                           'owb/bench/baselines/codex_policy.py','owb/bench/baselines/claude_policy.py',
                           # policy-view renderer: the frames the model actually sees
                           'owb/render/landscape.py','owb/render/models.py','owb/render/raycast.py'),
                  observe=lambda env,obs,events: dict(obs,holding_body=env.held is not None))
-WILDLANDS_PRIVILEGED=replace(WILDLANDS,policy=WildlandsPrivilegedPolicy,condition='privileged_state',
-    sources=WILDLANDS.sources+('owb/bench/baselines/privileged_view.py',),
-    observe=lambda env,obs,events: dict(WILDLANDS.observe(env,obs,events),privileged=privileged_view.wildlands(env,events)))
+REDPINE_PRIVILEGED=replace(REDPINE,policy=RedpinePrivilegedPolicy,condition='privileged_state',
+    sources=REDPINE.sources+('owb/bench/baselines/privileged_view.py',),
+    observe=lambda env,obs,events: dict(REDPINE.observe(env,obs,events),privileged=privileged_view.redpine(env,events)))
 # Between the two: a perfect detector on the current frame (visual categories and positions only).
-WILDLANDS_PERCEPTION=replace(WILDLANDS,policy=WildlandsPerceptionPolicy,condition='perception_oracle',
-    sources=WILDLANDS.sources+('owb/bench/baselines/perception_view.py',),
-    observe=lambda env,obs,events: dict(WILDLANDS.observe(env,obs,events),perceived=perception_view.wildlands(env)))
+REDPINE_PERCEPTION=replace(REDPINE,policy=RedpinePerceptionPolicy,condition='perception_oracle',
+    sources=REDPINE.sources+('owb/bench/baselines/perception_view.py',),
+    observe=lambda env,obs,events: dict(REDPINE.observe(env,obs,events),perceived=perception_view.redpine(env)))
 
 GEMINI_SOURCE='owb/bench/baselines/gemini_policy.py'
 TRANSPORT_FAILURES=('CodexPolicyError','ClaudePolicyError','GeminiPolicyError')
@@ -122,7 +122,7 @@ def save(path,data):
     temp.replace(path)
 
 
-def verify_run(directory,course=WILDLANDS):
+def verify_run(directory,course=REDPINE):
     manifest=json.loads((directory/'config.json').read_text())
     summary=json.loads((directory/'summary.json').read_text())
     if sha(directory/'actions.jsonl')!=summary['actions_sha256']:
@@ -177,7 +177,7 @@ def verify_run(directory,course=WILDLANDS):
 
 def run(task,directory,client,*,seed=7,model='gpt-6.1-sol',effort='medium',max_calls=200,
         max_actions=6000,wall_seconds=3600,transport='codex',resume_source=None,
-        course=WILDLANDS,stop_after=None,recovery='checkpoint',start_milestone=0,checkpoint_memory='empty',bank=None):
+        course=REDPINE,stop_after=None,recovery='checkpoint',start_milestone=0,checkpoint_memory='empty',bank=None):
     """One episode. With start_milestone=K>0 the world is restored from the verified checkpoint
     bank (reference prefix replayed and digest-checked) and the model plays from milestone K+1.
     Budgets, stop_after and the reported action count apply to the model's own actions only."""
@@ -247,7 +247,7 @@ def run(task,directory,client,*,seed=7,model='gpt-6.1-sol',effort='medium',max_c
         for key in ('task','seed','model','transport','reasoning_effort','max_model_decisions',
                     'max_primitive_actions','max_wall_seconds','history_steps'):
             if config[key]!=old[key]: raise ValueError(f'Resume protocol changed: {key}')
-        if (old.get('world','wildlands')!=course.world or old.get('stop_after_milestones')!=stop_after
+        if (old.get('world','redpine')!=course.world or old.get('stop_after_milestones')!=stop_after
                 or old.get('recovery','permadeath')!=recovery
                 or old.get('information_condition','observation_only')!=course.condition
                 or old.get('start_milestone',0)!=start_milestone
@@ -319,7 +319,7 @@ def run(task,directory,client,*,seed=7,model='gpt-6.1-sol',effort='medium',max_c
                     action,repeat=policy.decide(obs,course.missions[task])
                     transport_errors=0
                 except transport_failures as error:
-                    # Transient transport failures retry, as in the Teyvat pilots: each failed
+                    # Transient transport failures retry, as in the Sparshoal pilots: each failed
                     # call consumes the original decision budget; no state or memory reset.
                     transport_errors+=1
                     save(directory/'responses'/f'{call:04}-error.json',dict(type=type(error).__name__,reason=str(error)))
@@ -420,7 +420,7 @@ def gemini_client(args):
     return client
 
 
-def main(course=WILDLANDS,description=__doc__,privileged=WILDLANDS_PRIVILEGED,perception=WILDLANDS_PERCEPTION):
+def main(course=REDPINE,description=__doc__,privileged=REDPINE_PRIVILEGED,perception=REDPINE_PERCEPTION):
     p=argparse.ArgumentParser(description=description)
     p.add_argument('--task',nargs='+',choices=('a','b'),default=['a','b'])
     p.add_argument('--output',type=Path,required=True);p.add_argument('--seed',type=int,default=7)
@@ -438,8 +438,7 @@ def main(course=WILDLANDS,description=__doc__,privileged=WILDLANDS_PRIVILEGED,pe
     p.add_argument('--resume',type=Path,help='Prior task folder stopped by a Codex transport error; preserve state and budgets')
     p.add_argument('--stop-after-milestones',type=int,
                    help='End the episode once this many milestones are complete (counted from the start checkpoint)')
-    p.add_argument('--recovery',type=lambda name: 'checkpoint' if name == 'zelda' else name,
-                   choices=tuple(RECOVERY),default='checkpoint',
+    p.add_argument('--recovery',choices=tuple(RECOVERY),default='checkpoint',
                    help='checkpoint: void-out to safe ground (-1 heart) and 3 continues from the last milestone checkpoint')
     p.add_argument('--condition',choices=CONDITIONS,default='observation_only',
                    help='perception_oracle: perfect detector on the current frame (visual categories, positions); '

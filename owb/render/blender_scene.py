@@ -383,7 +383,7 @@ def _ground_detail(nodes, links, base, bump_normal, shader, image):
     shade = nodes.new("ShaderNodeSeparateColor"); links.new(cells.outputs["Color"], shade.inputs["Color"])
     mode = STYLE.get("mode") if STYLE is not None else None
     stone_tone = nodes.new("ShaderNodeValToRGB")
-    if mode == "tideglass":
+    if mode == "sparshoal":
         stone_tone.color_ramp.elements[0].color = (*linear(np.array((.58, .55, .49))), 1)
         stone_tone.color_ramp.elements[1].color = (*linear(np.array((.76, .73, .65))), 1)
     elif mode == "redpine":
@@ -394,14 +394,14 @@ def _ground_detail(nodes, links, base, bump_normal, shader, image):
         stone_tone.color_ramp.elements[1].color = (*linear(np.array((.50, .47, .41))), 1)
     links.new(shade.outputs[0], stone_tone.inputs["Fac"])
     grime = nodes.new("ShaderNodeMixRGB"); grime.blend_type = "MULTIPLY"
-    grime.inputs[0].default_value = .30 if mode == "tideglass" else (.36 if mode == "redpine" else .55)
+    grime.inputs[0].default_value = .30 if mode == "sparshoal" else (.36 if mode == "redpine" else .55)
     links.new(stone_tone.outputs["Color"], grime.inputs[1]); links.new(tone((.68, .68, .64), (1, 1, 1)), grime.inputs[2])
     seam = nodes.new("ShaderNodeMapRange")
     seam.inputs["From Min"].default_value = .010; seam.inputs["From Max"].default_value = .032
     links.new(joints.outputs["Distance"], seam.inputs["Value"])
     flag = nodes.new("ShaderNodeMixRGB")
     links.new(seam.outputs[0], flag.inputs[0])
-    seam_col = (.38, .40, .34) if mode == "tideglass" else ((.28, .38, .18) if mode == "redpine" else (.20, .24, .13))
+    seam_col = (.38, .40, .34) if mode == "sparshoal" else ((.28, .38, .18) if mode == "redpine" else (.20, .24, .13))
     flag.inputs[1].default_value = (*linear(np.array(seam_col)), 1)
     links.new(grime.outputs[0], flag.inputs[2])
     # The grass carpet uses this same world-space noise for its clumps; the
@@ -411,13 +411,13 @@ def _ground_detail(nodes, links, base, bump_normal, shader, image):
     links.new(coordinates.outputs["Object"], clumps.inputs["Vector"])
     under = nodes.new("ShaderNodeMapRange")
     under.inputs["From Min"].default_value = .45; under.inputs["From Max"].default_value = .7
-    under.inputs["To Max"].default_value = .28 if mode in ("tideglass", "redpine") else .55
+    under.inputs["To Max"].default_value = .28 if mode in ("sparshoal", "redpine") else .55
     links.new(clumps.outputs["Fac"], under.inputs["Value"])
     shaded = nodes.new("ShaderNodeMixRGB"); shaded.blend_type = "MULTIPLY"
     links.new(under.outputs[0], shaded.inputs[0]); links.new(base, shaded.inputs[1])
-    shaded.inputs[2].default_value = (*linear(np.array((.74, .82, .62) if mode in ("tideglass", "redpine") else (.62, .70, .50))), 1)
+    shaded.inputs[2].default_value = (*linear(np.array((.74, .82, .62) if mode in ("sparshoal", "redpine") else (.62, .70, .50))), 1)
     color = shaded.outputs[0]
-    if mode == "tideglass":
+    if mode == "sparshoal":
         layers = ((rock, tone((.46, .47, .50), (.66, .66, .64))),
                   (soil, tone((.42, .34, .24), (.58, .48, .35))),
                   (path, tone((.62, .52, .36), (.78, .68, .50))),
@@ -469,8 +469,8 @@ ANIME = dict(
 # Vibrant painterly coastal Cycles look: preserves biome vertex colors
 # (meadow, alpine snow, golden desert) and painted ground detail while bringing
 # sunlit azure skies, billowing cumulus clouds, warm sunlight, and soft toon fill.
-TIDEGLASS = dict(
-    mode="tideglass",
+SPARSHOAL = dict(
+    mode="sparshoal",
     view="AgX", look="AgX - Medium High Contrast", exposure=0.08,
     sun_scale=1.05, sun_color=(1.0, 0.95, 0.84), sky_strength=0.96,
     zenith=(0.13, 0.42, 0.88), mid_sky=(0.38, 0.69, 0.96), horizon=(0.76, 0.90, 0.98),
@@ -480,7 +480,7 @@ TIDEGLASS = dict(
     value=dict(terrain=1.12, foliage=1.16, cloth=1.10, stone=1.16, bark=1.20, metal=1.12, skin=1.06, surface=1.10),
     water=(0.09, 0.58, 0.74), clouds=0.52)
 
-# Painterly Redpine Patrol realism for Wildlands: preserves dynamic time-of-day
+# Painterly Redpine Patrol realism for Redpine: preserves dynamic time-of-day
 # and weather (daylight azure, golden sunset, moonlit storm) while adding billowing
 # cumulus clouds, crisp cliff strata, sunlit meadows, and gentle painterly fill.
 REDPINE = dict(
@@ -502,8 +502,8 @@ def style_settings(metadata):
     name = spec.get("name")
     if name == "anime":
         return dict(ANIME, **{k: v for k, v in spec.items() if k != "name"})
-    if name == "tideglass":
-        return dict(TIDEGLASS, **{k: v for k, v in spec.items() if k != "name"})
+    if name == "sparshoal":
+        return dict(SPARSHOAL, **{k: v for k, v in spec.items() if k != "name"})
     if name == "redpine":
         return dict(REDPINE, **{k: v for k, v in spec.items() if k != "name"})
     raise ValueError(f"unknown presentation style: {name}")
@@ -624,7 +624,7 @@ def _stylize(mat, kind, style, *, water=False, emission=False, terrain_color=Non
         for node in nodes:                       # foliage also feeds a translucent lobe
             if node.type == "BSDF_TRANSLUCENT":
                 links.new(source, node.inputs["Color"])
-    if STYLE is not None and STYLE.get("mode") in ("tideglass", "redpine"):
+    if STYLE is not None and STYLE.get("mode") in ("sparshoal", "redpine"):
         shader.inputs["Specular IOR Level"].default_value = .32 if kind == "metal" else .16
     else:
         shader.inputs["Specular IOR Level"].default_value = .12 if kind == "metal" else .02
@@ -642,7 +642,7 @@ def _stylize(mat, kind, style, *, water=False, emission=False, terrain_color=Non
     _route_output(mat, insert)
 
 
-def _tideglass_sky(nodes, links, background, style, sun_direction):
+def _sparshoal_sky(nodes, links, background, style, sun_direction):
     """Vibrant coastal azure sky with sunlit cumulus clouds and warm solar glow."""
     tex = nodes.new("ShaderNodeTexCoord")
     separate = nodes.new("ShaderNodeSeparateXYZ"); links.new(tex.outputs["Generated"], separate.inputs["Vector"])
@@ -867,7 +867,7 @@ def material(name, *, emission=False, water=False, kind="surface", ground=None, 
             links.new(translucent.outputs[0],mix.inputs[2])
             links.new(mix.outputs[0],nodes.get("Material Output").inputs["Surface"])
         if kind=="terrain":
-            if STYLE is not None and STYLE.get("mode") in ("tideglass", "redpine"):
+            if STYLE is not None and STYLE.get("mode") in ("sparshoal", "redpine"):
                 # Keep alpine snow pure white and meadows luminous: gentle tonal
                 # modulation instead of muddy brown earth patches across snowfields.
                 terrain_base = multiply.outputs[0]
@@ -1040,7 +1040,7 @@ def mesh_material(materials, spec):
 
 
 # Blender's bulk attribute transfer fails on very large arrays: the smooth
-# Skylands campaign terrain (60M triangles) needs 722M per-corner colour floats
+# Rivetcliff campaign terrain (60M triangles) needs 722M per-corner colour floats
 # and foreach_set raises "Array length mismatch". Exported colours are per
 # triangle, so larger meshes store them once per face instead (a third of the
 # floats) and read them through an Attribute node, as baked grass already does.
@@ -1335,7 +1335,7 @@ def setup_scene(metadata, samples, threads, device="CPU"):
                   weather_kind=weather_kind)
     elif STYLE is not None and not grade:
         background.inputs["Strength"].default_value = STYLE["sky_strength"]
-        sky_fn = _tideglass_sky if STYLE.get("mode") == "tideglass" else _anime_sky
+        sky_fn = _sparshoal_sky if STYLE.get("mode") == "sparshoal" else _anime_sky
         sky_fn(nodes, links, background, STYLE, -z_up(np.asarray(lighting["direction"], float)))
     if metadata.get("night_sky"):
         _star_field(nodes, links, background, metadata["night_sky"])

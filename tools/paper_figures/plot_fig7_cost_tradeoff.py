@@ -1,6 +1,6 @@
 """Bonus Figure (Sec. 5.3): Tier-1 Milestone Progress vs. Compute & Memory Overhead.
 
-Plots REAL replay-verified numbers from the Wildlands Task A seed-7 memory-baseline pilot
+Plots REAL replay-verified numbers from the Redpine Task A seed-7 memory-baseline pilot
 (GPT-6.1-Sol, 400 decisions / 10 h budget, documented in ``open-world-bench/README.md``),
 or any multi-seed Tier-1 summary JSON matching ``scripts/schemas/tier1_summary_example.json``.
 """

@@ -1,4 +1,4 @@
-"""VISTA harness adapter for the observation-only Wildlands/Skylands courses.
+"""VISTA harness adapter for the observation-only Redpine/Rivetcliff courses.
 
 VISTA (github.com/joshhhhhan/VISTA) runs Claude Code or Codex CLI as the player and
 gives it lossless visual memory: every returned frame stays retrievable through
@@ -6,7 +6,7 @@ gives it lossless visual memory: every returned frame stays retrievable through
 notes. This module supplies only the task side of that contract: one `play` tool
 whose arguments are the course's existing primitive action (without the pilot's
 `memory` field), the same allowlisted sensors, and the same host-side action log as
-`owb.scripts.wildlands_model`, so recorded runs replay through `verify_run`.
+`owb.scripts.redpine_model`, so recorded runs replay through `verify_run`.
 
 The model never receives evaluator events, milestone predicates or the simulator.
 Requires the `vista` package to be importable (see `owb.scripts.vista_model`).
@@ -28,7 +28,7 @@ from vista.core.prompts import vista_method
 
 from ..local_eval import env_health
 from ..milestones import extract_usage
-from ...env.wildlands_reference import plain
+from ...env.redpine_reference import plain
 
 VIEW = 'camera'
 PROTOCOL = 'owb-primitive-action-play/vista'
@@ -43,7 +43,7 @@ def vista_guide(guide):
     """Keep the environment's control interface verbatim; replace single-reply JSON framing.
 
     Accepts either a policy class/instance exposing ``interface`` (and optionally ``guide``)
-    or a raw guide string. Works identically across Wildlands, Skylands, Teyvat, and RoboCasa.
+    or a raw guide string. Works identically across Redpine, Rivetcliff, Sparshoal, and RoboCasa.
     """
     interface = getattr(guide, 'interface', None)
     raw_guide = getattr(guide, 'guide', guide) if not isinstance(guide, str) else guide

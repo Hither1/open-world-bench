@@ -1,4 +1,4 @@
-"""The mainland plan shared by the Wildlands world and the Skylands surface.
+"""The mainland plan shared by the Redpine world and the Rivetcliff surface.
 
 Both environments are set on the same land, as two visits to one country: the
 same coastline, the same low central heartland, and the same ring of regions
@@ -27,7 +27,7 @@ from ..core import blocks as B, noise as N
 REGIONS = ("downs", "heartland", "frostcrown", "shelf", "greywall", "reedmere", "westwood")
 HEART = (0.5, 0.48)          # centre of the heartland basin
 KEEP_HILL = (0.543, 0.385)   # the one hill inside it, flat-topped for a keep; clear of the
-                             # Skylands glide corridors, and beside the Wildlands kitchen
+                             # Rivetcliff glide corridors, and beside the Redpine kitchen
 KEEP_RISE = 18.0             # metres
 
 
@@ -172,7 +172,7 @@ def seal_sea_caves(world):
 
 
 def flood_coast(world, keep, *, level, ylo, yhi, margin=10.0, shore=4):
-    """Lay the plan's sea on a world that has none (the Skylands surface):
+    """Lay the plan's sea on a world that has none (the Rivetcliff surface):
     water up to ``level`` on a sand bed wherever the plan has sea, at least
     ``margin`` metres from ``keep``, held by a beach one block above the water.
     Columns are sealed below the bed, so nothing drains into caverns.

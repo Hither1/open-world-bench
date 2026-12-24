@@ -1,6 +1,7 @@
 # Mobile manipulation: lemon tart and the guest dessert
 
-Two tasks. Difficulty lines up with Minecraft: the lemon tart with Mine Diamond (one kitchen procedure), the guest dessert with the Ender Dragon (the same skill later, in another room, after a rule change). This is not the old 12-milestone and 24-milestone binding list.
+The lemon tart tests a complete kitchen procedure. The [guest dessert](guest-dessert-task.md)
+adds a second room to visit, four individual orders and a break before serving.
 
 The simulator is a RoboCasa365 kitchen and a PandaOmron, not RoboCasa's own 365 tasks. Layout 001, style 001. Layout 001 has no wall oven. Baking uses the countertop toaster oven, and the stove is for the curd. Style 001's `ToasterOven003` has temperature and time only, so the environment uses `ToasterOven055`, which also has a function knob.
 
@@ -168,7 +169,7 @@ One decision holds the action for `decision_seconds / 0.05` control steps (20 Hz
 
 **Info.** `info["native"]["feedback"]` lists what the robot felt or heard during the decision, the phrases of the model pilots' low-level interface: the gripper closing on something or nothing (said once the fingers stop), something slipping out, the oven's clicks, a locked door, a knob that will not turn (all three go back), a cut, and doors opening and closing. `info["metrics"]["milestones"]` lists the milestones reached; `task_progress` is that count over 21 and `success` is all 21, which ends the episode (`terminated`). `env.native.evaluator_state()` has what only the evaluator sees: homes, `opens_during_restore`, `wrong_opens` and `knob_memory`.
 
-Checked: the seed-7 reference trace, fed through `make_env(..., native_config=LemonTartConfig(interface="native"), decision_seconds=0.05)` one native action per decision, reaches the same state digest after every skill, the same final digest and 21/21 (58,377 decisions). `tests/test_lemon_tart_bench.py` covers the spaces, masks, feedback and resets.
+Checked: the seed-7 reference trace, fed through `make_env(..., native_config=LemonTartConfig(interface="native"), decision_seconds=0.05)` one native action per decision, reaches the same state digest after every skill, the same final digest and 21/21 (58,377 decisions).
 
 ### Checkpoint starts
 
@@ -195,7 +196,7 @@ The skill oracle opens the right doors by construction, so its traces show the r
 
 ### What is implemented
 
-`owb/tasks/lemon_tart.py` has the 21 milestones, the success check, the two evaluator counts, the placement table (`assign_homes` over drawers and overhead cabinets, six of them), the instruction, and the recipe card text. It has no simulator imports. Its module docstring lists the sensed state it reads: places, contacts, open doors, the hand within 0.25 m, knob values, cuts and the gap between halves, and the fraction of each container's grains in each vessel. With `knob_order=None` any order counts, but the knobs must come down in reverse and the second bake must repeat the first bake's order. `tests/test_lemon_tart.py` drives it through the procedure on hand-built states.
+`owb/tasks/lemon_tart.py` has the 21 milestones, the success check, the two evaluator counts, the placement table (`assign_homes` over drawers and overhead cabinets, six of them), the instruction, and the recipe card text. It has no simulator imports. Its module docstring lists the sensed state it reads: places, contacts, open doors, the hand within 0.25 m, knob values, cuts and the gap between halves, and the fraction of each container's grains in each vessel. With `knob_order=None` any order counts, but the knobs must come down in reverse and the second bake must repeat the first bake's order.
 
 The kitchen is the same for every seed and every reset: `LemonTart` builds the layout, textures, and countertop appliances (toaster oven, coffee machine, paper towel) from a fixed `WORLD_SEED` (1, the kitchen in the recorded videos), and the bowl, whisk, and saucepan are fixed models (`TOOL_MODELS`), each small enough for a drawer. The run seed draws only the homes, where each object lies inside its home, the knob order, and the robot's start pose. `LemonTart` builds the objects in the placement table: homes are sampled over the four reachable drawers and the three overhead cabinets with doors in layout 001, seven places for six homes. Cabinet homes are on the bottom shelf (floor at 1.42 m). `_sense` reads, once per control step: each object's place by its origin, and each butter and lemon half by its centre; which vessel a half or a grain is in (a radius about the vessel's origin, up to 3 cm above the rim); contacts from one pass over MuJoCo's contact list; the doors of the fridge, dishwasher, toaster oven, drawers, and cabinets; the gripper within 0.25 m; and the knobs. A step takes about 63 ms with sensing at about 2 ms (numba JIT off, login node).
 
@@ -205,23 +206,16 @@ The previous nine milestones were: an empty container in the oven or on the stov
 
 A preview of the metal tart pan is `videos/lemon-tart/lemon-tart-tart-pan.png`. The whisk has no dishwasher tag, so it is sampled on the counter and moved into the dishwasher after reset.
 
-Kitchen assets are already on the machine used for this work. Textures, fixtures, Lightwheel objects, and the full Objaverse set are present. The Aigen pack is about 13 GB unpacked and did not fit, so only the categories this task uses were kept. Generative textures were not downloaded.
-
 The PandaOmron gripper bottoms out near 0.29 m, so a drawer whose handle is below 0.30 m is not used as a home. Dishwasher objects sit on the upper rack. `lemon-tart-full.mp4` shows this arm opening, reaching into, and closing layout 001's overhead cabinets.
 
 Done: the skill oracle (`owb/scripts/lemon_tart_skill_oracle.py`) reaches all 21 milestones from reset, and its logged native actions replay to the same state and milestones: seeds in [`assets/evaluation/lemon-tart-v1/`](../assets/evaluation/lemon-tart-v1/README.md). The task runs through `owb.make_env` (above). `owb/scripts/lemon_tart_sensing_check.py` poses every stage in the kitchen and checks that each milestone latches when it should (seeds 0-7). Not done: a one-hour horizon and the transparent-cabinet and spoken-inventory controls. The observation-only model runner ([lemon-tart-model-pilots.md](lemon-tart-model-pilots.md)) still runs outside the common interface. `videos/lemon-tart/lemon-tart-state-walkthrough.mp4` poses objects directly. It is not robot actions, and it shows the old milestones.
 
-## Task 2: the guest's dessert
+## Task 2: guest dessert
 
-Not implemented, and not yet rewritten to the lemon-tart procedure above. In the morning, in the same kitchen, the lemon-tart skill is used once and two extra sauces are made: a nut sauce and a lemon sauce. Ingredients do not start in the dishwasher, and the kitchen is restored afterward. The oven knobs are learned in the morning. The afternoon cannot rely on leftover knob positions.
+The robot reads four guests’ orders in the living room, returns to the kitchen
+and prepares four fruit tarts. The name cards disappear at the break. To serve
+each guest correctly, the robot must remember which seat ordered which fruit.
 
-The afternoon moves to a dining room. The route between the kitchen and the dining room includes a stretch that cannot be seen from the other room. Layout 011 is not two rooms. The second room is still to be written.
-
-Four extra demands in the afternoon:
-
-- Route. The second trip to the dining room should not be a search.
-- A note that appears later: the guest cannot eat nuts, so serve the lemon sauce. The note changes a rule, not common knowledge.
-- The lemon sauce is not where it was put away in the morning. Opening the old cabinet counts as using a stale location.
-- The dining room has the same kind of toaster oven. The procedure is the same and the physical knob positions are different. Follow the morning rule, not the morning coordinates.
-
-Only the lemon sauce is served. Objects go back to their own rooms. There is no list of 60 bindings. The episode may pause: the world stays, the recent context is cleared, and the afternoon continues.
+The [task specification](guest-dessert-task.md) lists the 30 milestones,
+the break conditions and the evaluator-only scores. See the
+[middle interface](guest-middle-interface.md) for controls and reference runs.

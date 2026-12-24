@@ -27,27 +27,27 @@ from style import (
 
 DOMAINS = [
     {
-        "key": "teyvat",
+        "key": "sparshoal",
         "title": "Sparshoal Survey",
-        "file": "teyvat-cover.png",
+        "file": "sparshoal-cover.png",
         "meta": "17–24 milestones · 3.9 km²",
         "focus": "Branching quests & staleness",
         "renderer": "Cycles · 128 spp",
         "accent": C["task"],
     },
     {
-        "key": "wildlands",
+        "key": "redpine",
         "title": "Redpine Patrol",
-        "file": "wildlands-cover.png",
+        "file": "redpine-cover.png",
         "meta": "12–24 milestones · 3 skills",
         "focus": "Skill transfer & Tier-2 probes",
         "renderer": "Cycles · 128 spp",
         "accent": C["green"],
     },
     {
-        "key": "skylands",
+        "key": "rivetcliff",
         "title": "Rivetcliff Freight",
-        "file": "skylands-cover.png",
+        "file": "rivetcliff-cover.png",
         "meta": "15–24 milestones · 3 layers",
         "focus": "Construction, Ascend, reversal",
         "renderer": "Cycles · 128 spp",

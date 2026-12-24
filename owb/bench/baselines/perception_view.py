@@ -78,12 +78,12 @@ def _creatures(frame, env):
     return out
 
 
-def wildlands(env, limit=MAX_ENTRIES, creatures=True):
+def redpine(env, limit=MAX_ENTRIES, creatures=True):
     """Posts, plaques, movable blocks, staked plates and creatures visible in this frame.
 
     ``limit=None`` and ``creatures=False`` give the untruncated fixture list the
     evaluator-side ledger (``owb.bench.memory_ladder``) records."""
-    from ...env.wildlands_reference import Y
+    from ...env.redpine_reference import Y
     frame = Frame(env); items = []
     for tid, obj in sorted(env.targets.items()):
         role = obj['role']
@@ -113,7 +113,7 @@ def wildlands(env, limit=MAX_ENTRIES, creatures=True):
     return _finish(items, limit)
 
 
-def skylands(env, limit=MAX_ENTRIES, creatures=True):
+def rivetcliff(env, limit=MAX_ENTRIES, creatures=True):
     """Interaction targets (coarse visual category only) and creatures visible in this frame."""
     frame = Frame(env); items = []
     for tid, obj in sorted(env.targets.items()):

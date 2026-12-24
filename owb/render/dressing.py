@@ -33,7 +33,7 @@ from open_world_bench.render.meshes import MeshBatch
 TERRAIN = 7  # MATERIAL_NAMES index of "terrain"
 METAL = 4    # MATERIAL_NAMES index of "metal"
 LAYOUT_VERSION = 2
-TEYVAT_LAYOUT_VERSION = 3
+SPARSHOAL_LAYOUT_VERSION = 3
 
 
 def _rng(*identity):
@@ -219,9 +219,9 @@ def structure_template(kind, seed):
     rng = np.random.default_rng(seed)
     batch = MeshBatch()
     batch.current_material = STONE
-    from . import teyvat_scenery
-    if kind in teyvat_scenery.OBJECTS:
-        teyvat_scenery.OBJECTS[kind][1](batch, rng)
+    from . import sparshoal_scenery
+    if kind in sparshoal_scenery.OBJECTS:
+        sparshoal_scenery.OBJECTS[kind][1](batch, rng)
     elif kind == "ruin_wall":
         length, height = rng.uniform(5.5, 9.0), rng.uniform(1.4, 2.9)
         _wall(batch, rng, length, height)
@@ -440,7 +440,7 @@ def structure_template(kind, seed):
         batch.cone((.62, 2.86, 0), .12, .10, iron, sides=6, taper=1.4)
     elif kind in ("upland_ruin", "ancient_monolith", "wood_signpost", "supply_camp",
                   "reeds_cluster", "sandstone_mesa", "basalt_crag"):
-        from . import wildlands_assets as WA
+        from . import redpine_assets as WA
         WA.redpine_structure(batch, kind, seed)
     else:
         raise ValueError(f"unknown structure template {kind!r}")
@@ -523,7 +523,7 @@ def carpet_template(variant):
 # Kits: how each environment draws trees and bushes in its own style
 # ---------------------------------------------------------------------------
 
-def _teyvat_tree(species, seed, detail):
+def _sparshoal_tree(species, seed, detail):
     return _prop_template(species, seed, detail)
 
 
@@ -546,8 +546,8 @@ class Kit:
 
 
 @lru_cache(maxsize=16)
-def teyvat_carpet_template(variant):
-    """Lush Tideglass-style meadow grass and wildflower clump for Blender instancing."""
+def sparshoal_carpet_template(variant):
+    """Lush Sparshoal-style meadow grass and wildflower clump for Blender instancing."""
     rng = np.random.default_rng(8821 + variant)
     batch = MeshBatch()
     batch.current_material = FOLIAGE
@@ -567,7 +567,7 @@ def teyvat_carpet_template(variant):
                   np.clip(base * rng.uniform(.90, 1.10), 0, 1))
         batch.add([[p1 - side * width * .6, p1 + side * width * .6, p2]],
                   np.clip(tip * rng.uniform(.90, 1.12), 0, 1))
-    # Roughly half the clumps carry iconic Tideglass meadow wildflowers.
+    # Roughly half the clumps carry iconic Sparshoal meadow wildflowers.
     if variant % 2 == 0:
         palettes = ((.98, .86, .28), (.94, .36, .30), (.96, .96, .98), (.58, .86, .98))
         petal = np.asarray(palettes[(variant // 2) % len(palettes)])
@@ -587,8 +587,8 @@ def teyvat_carpet_template(variant):
 
 
 @lru_cache(maxsize=256)
-def _wildlands_tree(species, seed, detail):
-    from . import wildlands_assets as WA
+def _redpine_tree(species, seed, detail):
+    from . import redpine_assets as WA
     batch = MeshBatch()
     rng = np.random.default_rng(seed)
     WA.redpine_tree(batch, (0, 0, 0), float(rng.uniform(5.6, 9.0)), species, ("dressing", species, int(seed)), detail=detail)
@@ -596,9 +596,9 @@ def _wildlands_tree(species, seed, detail):
     return _pack(batch)
 
 
-TEYVAT_KIT = Kit("teyvat", _teyvat_tree, ("broadleaf", "sakura", "pine", "broadleaf"))
+SPARSHOAL_KIT = Kit("sparshoal", _sparshoal_tree, ("broadleaf", "sakura", "pine", "broadleaf"))
 VOXEL_KIT = Kit("voxel", _voxel_tree, ("oak", "pine", "oak", "birch"))
-WILDLANDS_KIT = Kit("wildlands", _wildlands_tree, ("oak", "pine", "oak", "birch", "autumn"))
+REDPINE_KIT = Kit("redpine", _redpine_tree, ("oak", "pine", "oak", "birch", "autumn"))
 
 
 # ---------------------------------------------------------------------------
@@ -711,7 +711,7 @@ def _build_piece(layout, identity, kind, xz, yaw):
                   town_fountain=3.6, street_lamp=1.0,
                   upland_ruin=4.4, ancient_monolith=2.4, wood_signpost=1.2, supply_camp=2.2,
                   reeds_cluster=2.2, sandstone_mesa=3.8, basalt_crag=3.8)[kind]
-    if kind == "column_pair" and layout.kit is TEYVAT_KIT:
+    if kind == "column_pair" and layout.kit is SPARSHOAL_KIT:
         radius = 6.3  # includes the fallen drums beside the two columns
     piece = Piece(identity, kind, np.asarray(xz, float), float(yaw), radius)
     species = _region_species(layout, xz)
@@ -1120,7 +1120,7 @@ def _with_mask(layout):
 
 
 def voxel_layout(native, *, identity, sites, routes, region, allowed, paths=(), courts=()):
-    """Layout for a voxel world (Wildlands/Skylands) from its top-surface heights."""
+    """Layout for a voxel world (Redpine/Rivetcliff) from its top-surface heights."""
     world = native.world
 
     def ground(x, z):
@@ -1140,7 +1140,7 @@ def layout_summary(layout):
     counts = {}
     for piece in layout.pieces:
         counts[piece.kind] = counts.get(piece.kind, 0) + 1
-    version = TEYVAT_LAYOUT_VERSION if layout.kit is TEYVAT_KIT else LAYOUT_VERSION
+    version = SPARSHOAL_LAYOUT_VERSION if layout.kit is SPARSHOAL_KIT else LAYOUT_VERSION
     summary = dict(version=version, kit=layout.kit.name, pieces=len(layout.pieces), kinds=counts,
                    route_margin=layout.route_margin, point_margin=layout.point_margin,
                    collision=False, observation=False)
@@ -1183,10 +1183,10 @@ def voxel_allowed(world, forbid, *, sea_level, min_clear=3):
     return allowed
 
 
-def wildlands_reference_layout(native):
-    """Set pieces on the natural ground around the Wildlands reference course."""
+def redpine_reference_layout(native):
+    """Set pieces on the natural ground around the Redpine reference course."""
     from scipy import ndimage
-    from ..env import wildlands_reference as W
+    from ..env import redpine_reference as W
     from ..world import mainland
     world = native.world
     # One world for every task and run: keyed to the facility map and WORLD_SEED.
@@ -1209,11 +1209,11 @@ def wildlands_reference_layout(native):
     roles = {"court": "survey", "balance": "lift", "thermal": "crossing", "depot": "exchange",
              "flow": "workshop", "kitchen": "lesson", "deck": "relay"}
     sites = [(f"{x},{z}", (x + 1.5, z), roles[kinds[0]]) for (x, z), kinds in sorted(W.FACILITIES.items())]
-    layout = voxel_layout(native, identity=("wildlands-reference-redpine-v2", W.WORLD_SEED, LAYOUT_VERSION),
+    layout = voxel_layout(native, identity=("redpine-reference-redpine-v2", W.WORLD_SEED, LAYOUT_VERSION),
                           sites=sites, routes=np.asarray(segments, float), paths=paths,
                           region=(4, world.size_x - 4, 4, world.size_z - 4),
                           allowed=voxel_allowed(world, forbid, sea_level=world.sea_level))
-    layout.kit = WILDLANDS_KIT
+    layout.kit = REDPINE_KIT
     layout.point_margin = 12.0
     layout.footprint, layout.relief = .45, 1.2
     plan_pieces(layout, ambient_spacing=11.0, ambient_density=.70)
@@ -1287,15 +1287,15 @@ def wildlands_reference_layout(native):
     return layout
 
 
-def wildlands_hidden_voxels(native):
+def redpine_hidden_voxels(native):
     """Voxel boxes the presentation redraws itself: the courtyard gate shafts
     and horizontal brick lintels.
 
     They stay solid in the simulation. The Cycles export leaves them out of the
-    voxel mesh and :func:`wildlands_course_trim` draws differentiated Redpine-style
+    voxel mesh and :func:`redpine_course_trim` draws differentiated Redpine-style
     timber stables, ancient shrines, aqueduct arches, workshops, and weathered
     Upland ruins inside the same footprint."""
-    from ..env import wildlands_reference as W
+    from ..env import redpine_reference as W
     boxes = [((x + dx, 29, z + 6), (x + dx + 1, 33, z + 7)) for x, z in W.PADS for dx in (-5, 5)]
     boxes += [((x - 5, 34, z + 6), (x + 6, 34, z + 7)) for x, z in W.PADS]
     return boxes
@@ -1313,7 +1313,7 @@ def gate_style(kinds, site=None):
     return next((style for kind, style in GATE_STYLES if kind in kinds), "ruin")
 
 
-def _wildlands_region_stone(x, z):
+def _redpine_region_stone(x, z):
     """Regional stone tint matching the shared mainland plan."""
     from ..world import mainland
     reg = mainland.REGIONS[int(mainland.regions((160, 160))[int(np.clip(x, 0, 159)), int(np.clip(z, 0, 159))])]
@@ -1647,19 +1647,19 @@ def _gate_crown(batch, rng, style, x, z, tone, reg="heartland"):
                 _stone(rng, np.clip(np.asarray(tone) * 1.12, 0, 1), .05), radius=.04)
 
 
-def wildlands_course_trim(native, batch):
+def redpine_course_trim(native, batch):
     """Differentiated Redpine architectures for the courtyard gateways & lanterns.
 
     The voxel columns and lintels remain solid collision geometry in the
     simulation, while Cycles renders them as distinct Redpine timber stables,
     ancient basalt shrines, limestone aqueducts, workshops, pavilions, and
     weathered regional Upland ruins."""
-    from ..env import wildlands_reference as W
+    from ..env import redpine_reference as W
     batch.current_material = STONE
     for x, z in W.PADS:
-        rng = _rng("wildlands-gate-v2", W.WORLD_SEED, x, z)
+        rng = _rng("redpine-gate-v2", W.WORLD_SEED, x, z)
         style = gate_style(W.FACILITIES[(x, z)], site=(x, z))
-        reg_stone, reg = _wildlands_region_stone(x, z)
+        reg_stone, reg = _redpine_region_stone(x, z)
         style_tones = dict(
             stable=reg_stone,
             shrine=(.25, .27, .31),
@@ -1961,7 +1961,7 @@ def _dress_river_bridges(batch, rng, world, W):
     batch.current_material = 0
 
 
-def wildlands_structures(native, batch):
+def redpine_structures(native, batch):
     """Presentation dressing for the facilities' voxel structures.
 
     Counterweight gates become framed timber gates, service towers get ancient
@@ -1969,7 +1969,7 @@ def wildlands_structures(native, batch):
     stores warehouse and coupling-bay store get pitched Redpine slate-and-timber
     roofs plus beamed warehouse interiors, and river crossings get stone bridge
     arches. Every piece sits on or outside its voxel faces and never collides."""
-    from ..env import wildlands_reference as W
+    from ..env import redpine_reference as W
     from ..core import blocks as B
     from . import palette as P
     from .fixtures import rounded_box
@@ -1982,17 +1982,17 @@ def wildlands_structures(native, batch):
     for (x, z), kinds in sorted(W.FACILITIES.items()):
         if "balance" in kinds:
             if solid((x + 6, 30, z), B.PLANK):
-                _timber_gate(batch, _rng("wildlands-balance-gate", W.WORLD_SEED, x, z),
+                _timber_gate(batch, _rng("redpine-balance-gate", W.WORLD_SEED, x, z),
                              (x + 6, 29, z - 2), (x + 7, 33, z + 3), wood)
             if "lift" in kinds:
                 for y in (29, 32):
                     if solid((x + 8, y, z), B.BRICK):
-                        _masonry_block(batch, _rng("wildlands-lift", W.WORLD_SEED, x, z), (x + 7, y, z - 2),
+                        _masonry_block(batch, _rng("redpine-lift", W.WORLD_SEED, x, z), (x + 7, y, z - 2),
                                        (x + 11, y + 1, z + 3), base=(.55, .47, .40), quoins=False)
         if "thermal" in kinds:
             if solid((x + 10, 32, z), B.BRICK):
-                rng_t = _rng("wildlands-tower", W.WORLD_SEED, x, z)
-                reg_stone, _ = _wildlands_region_stone(x, z)
+                rng_t = _rng("redpine-tower", W.WORLD_SEED, x, z)
+                reg_stone, _ = _redpine_region_stone(x, z)
                 _masonry_block(batch, rng_t, (x + 8, 29, z - 3), (x + 14, 33, z + 4), base=reg_stone)
                 # Corner stone buttresses & subtle recessed Relay slate/cyan inlay band
                 batch.current_material = STONE
@@ -2004,22 +2004,22 @@ def wildlands_structures(native, batch):
                 batch.box((x + 11.0, 31.45, z + 0.5), (6.16, .09, 7.16), (.22, .84, .92), emissive=.65)
                 batch.current_material = 0
             if solid((x + 1, 35, z + 4), B.PLANK):
-                _plank_deck(batch, _rng("wildlands-loft", W.WORLD_SEED, x, z), (x - 1, 35, z + 3), (x + 5, 36, z + 6), wood)
+                _plank_deck(batch, _rng("redpine-loft", W.WORLD_SEED, x, z), (x - 1, 35, z + 3), (x + 5, 36, z + 6), wood)
     lo, hi = W.DECK_PARAPET
     if solid(lo, B.BRICK):                      # the wind deck's parapet
-        _brick_wall(batch, _rng("wildlands-parapet", W.WORLD_SEED), lo, (hi[0] + 1, hi[1] + 1, hi[2] + 1))
+        _brick_wall(batch, _rng("redpine-parapet", W.WORLD_SEED), lo, (hi[0] + 1, hi[1] + 1, hi[2] + 1))
     if solid((129, 28, 96), B.PLANK):           # the storm bridge
-        _plank_deck(batch, _rng("wildlands-bridge", W.WORLD_SEED), (127, 28, 95), (132, 29, 98), wood)
+        _plank_deck(batch, _rng("redpine-bridge", W.WORLD_SEED), (127, 28, 95), (132, 29, 98), wood)
     # Stores warehouse (exterior + beamed interior), coupling-bay store, and river bridge stonework
     if solid((W.STORES[0], int(W.STORES_FLOOR), W.STORES[1]), B.BRICK):
-        _dress_stores_warehouse(batch, _rng("wildlands-stores-v2", W.WORLD_SEED), W)
+        _dress_stores_warehouse(batch, _rng("redpine-stores-v2", W.WORLD_SEED), W)
     if solid((W.BAY_STORE[0], 29, W.BAY_STORE[1]), B.BRICK):
-        _dress_bay_store(batch, _rng("wildlands-baystore-v2", W.WORLD_SEED), W)
-    _dress_river_bridges(batch, _rng("wildlands-bridges-v2", W.WORLD_SEED), world, W)
+        _dress_bay_store(batch, _rng("redpine-baystore-v2", W.WORLD_SEED), W)
+    _dress_river_bridges(batch, _rng("redpine-bridges-v2", W.WORLD_SEED), world, W)
 
 
-def skylands_campaign_layout(env):
-    """Surface-layer set pieces for a Skylands campaign world (static, whole world)."""
+def rivetcliff_campaign_layout(env):
+    """Surface-layer set pieces for a Rivetcliff campaign world (static, whole world)."""
     world = env.world
     surface = env.levels[1]
     forbid = np.zeros((world.size_x, world.size_z), bool)
@@ -2043,7 +2043,7 @@ def skylands_campaign_layout(env):
     roles = ("relay", "survey", "lift", "workshop", "sentinel", "crossing")
     sites = [(sid, xz, roles[k % len(roles)]) for k, (sid, xz, _) in enumerate(sites)]
     world_id = ((int(env.world_seed),) if getattr(env, "shared_world", False) else (int(env._seed), env.task))
-    layout = voxel_layout(env, identity=("skylands-campaign", *world_id, LAYOUT_VERSION),
+    layout = voxel_layout(env, identity=("rivetcliff-campaign", *world_id, LAYOUT_VERSION),
                           sites=sites, routes=np.empty((0, 2, 2)),
                           region=(12, world.size_x - 12, 12, world.size_z - 12),
                           allowed=voxel_allowed(world, forbid, sea_level=surface - 6))
@@ -2054,8 +2054,8 @@ def skylands_campaign_layout(env):
     return layout
 
 
-def teyvat_island_layout(native):
-    """coastal regional presentation dressing for the shared Teyvat island.
+def sparshoal_island_layout(native):
+    """coastal regional presentation dressing for the shared Sparshoal island.
 
     Presentation only: never collides, enters policy observations, or reads the
     simulation RNG. Every piece clears all task fixtures, pairwise corridors,
@@ -2174,8 +2174,8 @@ def teyvat_island_layout(native):
         return np.asarray(terrain.height_at(x, z), float)
 
     layout = Layout(
-        identity=("teyvat-island", WORLD_VERSION, round(scale, 3), TEYVAT_LAYOUT_VERSION),
-        kit=TEYVAT_KIT, ground=ground, region=region, routes=routes, points=all_points,
+        identity=("sparshoal-island", WORLD_VERSION, round(scale, 3), SPARSHOAL_LAYOUT_VERSION),
+        kit=SPARSHOAL_KIT, ground=ground, region=region, routes=routes, points=all_points,
         obstacles=obstacles, sites=[], paths=paths, courts=courts, allowed=allowed,
         route_margin=5.5, point_margin=9.5, footprint=.65, relief=.65,
     )
@@ -2252,13 +2252,13 @@ def teyvat_island_layout(native):
 
     # Smaller working areas fit closer to the courts than the large landmarks.
     # Retain every pairwise approach and the wider verge on the camp roads.
-    from . import teyvat_scenery
+    from . import sparshoal_scenery
     # On compact maps the fixed-size workstations force wider detours.
     layout.route_margin = 2.5
     layout.point_margin = 8.5 if scale < 1 else 4.5
     roads = np.concatenate(route_segs[road_start:])
-    teyvat_scenery.populate(layout, island, placed, roads)
+    sparshoal_scenery.populate(layout, island, placed, roads)
     layout.pieces = placed
     layout.mask_image = paint_ground(layout, resolution=2048, margin=24.0)
-    teyvat_scenery.dry_ground(layout, island)
+    sparshoal_scenery.dry_ground(layout, island)
     return layout

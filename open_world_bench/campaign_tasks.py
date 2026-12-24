@@ -1,4 +1,4 @@
-"""Tideglass Survey. Only native actions advance the campaign ledger."""
+"""Sparshoal Survey. Only native actions advance the campaign ledger."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -8,7 +8,7 @@ from .elements import Element
 from .events import Event
 from .world import EntityKind
 
-SUITE_VERSION = 'tideglass-survey-v4'
+SUITE_VERSION = 'sparshoal-survey-v4'
 GOALS = {
     'summit': 'Commission the weather mast on North Cap.',
     'cleansing': 'Send a storm warning to the fishing fleet from the coast radio.',

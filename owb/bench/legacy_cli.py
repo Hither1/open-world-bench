@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from ..bench import available_environments, make_env
-from .tasks import SURVEY_TASKS, WORLD_KEYS, backend_key
+from .tasks import SURVEY_TASKS
 from ..bench.rollout import DemoPolicy, RandomPolicy, run_episode
 from ..render.presentation import add_render_arguments
 
@@ -13,9 +13,9 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     # The demo and model policies drive a character; the robot task runs through `owb run`.
     characters = available_environments("character")
-    parser.add_argument("--env", nargs="+", choices=(*WORLD_KEYS, *characters), default=list(characters))
+    parser.add_argument("--env", nargs="+", choices=characters, default=list(characters))
     parser.add_argument("--seed", type=int, default=7)
-    parser.add_argument("--task", choices=(*SURVEY_TASKS, *SURVEY_TASKS.values()),
+    parser.add_argument("--task", choices=tuple(SURVEY_TASKS),
                         help="Sparshoal Survey assignment, requires --env sparshoal")
     parser.add_argument("--steps", type=int, default=100)
     parser.add_argument("--size", type=int, nargs=2, metavar=("WIDTH", "HEIGHT"), default=(160, 120))
@@ -41,9 +41,7 @@ def main(argv=None):
     parser.add_argument("--video-size", type=int, nargs=2, default=(960, 540), metavar=("WIDTH", "HEIGHT"))
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
-    args.env = [backend_key(name) for name in args.env]
-    args.task = SURVEY_TASKS.get(args.task, args.task)
-    if args.task is not None and args.env != ["teyvat"]:
+    if args.task is not None and args.env != ["sparshoal"]:
         parser.error("--task requires --env sparshoal")
     if args.steps <= 0 or min(*args.size, *args.video_size, args.samples, args.threads) <= 0:
         parser.error("steps and image dimensions must be positive")

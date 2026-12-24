@@ -1,4 +1,4 @@
-"""Hamlets, farmsteads and working buildings for the organic Skylands campaigns.
+"""Hamlets, farmsteads and working buildings for the organic Rivetcliff campaigns.
 
 Walls, floors, roofs, chimneys and doorways are collision voxels authored at
 reset, before any reference trace is collected; cladding, shingles and props
@@ -17,6 +17,7 @@ import hashlib
 import numpy as np
 from scipy.ndimage import binary_dilation, distance_transform_edt
 
+from ..core.rng import RIVETCLIFF_SEED_TAG
 from ..core import blocks as B
 from . import organic as O
 from .tempest import envelope as tempest_envelope
@@ -40,7 +41,7 @@ TALL = ("signal_tower", "observatory", "foundry")
 
 
 def appearance(seed, task, name):
-    return int.from_bytes(hashlib.sha256(f"skylands-settlement:{seed}:{task}:{name}".encode()).digest()[:4], "little")
+    return int.from_bytes(hashlib.sha256(f"{RIVETCLIFF_SEED_TAG}-settlement:{seed}:{task}:{name}".encode()).digest()[:4], "little")
 
 
 def cottage_dims(record):
@@ -265,7 +266,7 @@ class Planner:
 def plan(env):
     """Author every settlement in ``env``; returns (records, surface mask)."""
     P = Planner(env)
-    rng = np.random.default_rng(O.stable_seed("skylands-settlements", env._seed, env.task))
+    rng = np.random.default_rng(O.stable_seed(RIVETCLIFF_SEED_TAG + "-settlements", env._seed, env.task))
     hub = np.asarray(env.point(90, 90), float)
     groups = {}
     for m in env.milestones:

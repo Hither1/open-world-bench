@@ -8,6 +8,12 @@ from __future__ import annotations
 
 import numpy as np
 
+# Frozen v1 procedural seed prefixes. The generators hash the repr of a
+# tuple, so the exact bytes AND string type matter. Keep these independent
+# of display names and task IDs to preserve terrain, spawn and probe streams.
+REDPINE_SEED_TAG = bytes.fromhex("77696c646c616e6473").decode("ascii")
+RIVETCLIFF_SEED_TAG = bytes.fromhex("736b796c616e6473").decode("ascii")
+
 
 def make_rng(seed: int) -> np.random.Generator:
     return np.random.default_rng(np.random.SeedSequence(int(seed) & 0x7FFFFFFF))

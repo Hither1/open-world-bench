@@ -1,4 +1,4 @@
-"""Local, inventory-safe interactions for the Wildlands survival loop."""
+"""Local, inventory-safe interactions for the Redpine survival loop."""
 
 from __future__ import annotations
 

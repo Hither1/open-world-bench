@@ -1,5 +1,6 @@
 """Task-to-recording catalogue. Only verified, present media becomes a play link."""
 from pathlib import Path
+import json
 import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,18 +27,27 @@ def catalogue(tasks, output=None):
 
     def video(ident, label, source, poster, duration, credit, renderer, scope, provenance, entries=()):
         return dict(id=ident, label=label, duration=duration, credit=credit, renderer=renderer,
-                    scope=scope, provenance=asset(provenance), poster=asset(poster),
+                    scope=scope, provenance=asset(provenance), poster=asset(poster) if poster else None,
                     parts=[dict(src=asset(source), start=0, end=duration)], chapters=list(entries))
 
     missing = {
         "mine-diamond": ("No reference recording is available for Mine Diamond from Scratch yet.", "docs/minecraft-long-horizon-tasks.md"),
-        "guest-dessert": ("This is a proposed task. Its second room and reference recording are not implemented yet.", "docs/mobile-manipulation-tasks.md"),
     }
     records = {}
     for task in tasks:
-        if task["world"] in ("teyvat", "wildlands", "skylands"):
-            missing[task["id"]] = ("Earlier recordings use the previous designs. A matching Cycles recording is pending.",
+        if task["world"] in ("sparshoal", "redpine", "rivetcliff"):
+            missing[task["id"]] = ("No Cycles recording is available for the current task. The archive covers an earlier build.",
                                     "docs/" + task["source"])
+
+    receipt = "videos/guest-dessert/middle/guest-dessert-middle-seed-1.json"
+    guest = json.loads((ROOT / receipt).read_text())
+    records["guest-dessert"] = [video(
+        "middle", "Middle-interface reference run", guest["video"], None, guest["video_seconds"],
+        "Scripted controller · seed 1 · 30 of 30 milestones · 10× playback",
+        "MuJoCo native offscreen renderer · 960 × 540 · no Cycles exporter for RoboCasa.",
+        "This controller uses assisted interactions. The episode includes the break after morning cleanup.",
+        receipt, [dict(id=m["milestone"], title=m["milestone"].replace("_", " ").capitalize(),
+                       time=m["video_seconds"]) for m in guest["milestones"]])]
 
     records["ender-dragon"] = [video("model", "Model attempt excerpt · not a reference solution", "videos/minecraft/ender-dragon-end-clip.mp4",
         "videos/minecraft/ender-dragon-poster.png", 26.05,

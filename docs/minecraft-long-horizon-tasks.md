@@ -11,7 +11,7 @@ milestone specification and the scorer are in [`owb/tasks/minecraft.py`](../owb/
 | B: Ender Dragon | 24 | 36,000 steps | The whole game: Task A's chain, then obsidian, the Nether, blazes and endermen, eyes of ender, a stronghold and The End. |
 
 The milestone counts differ from the 12 and 24 of the
-[Redpine Patrol](wildlands-long-horizon-tasks.md) and [Sparshoal Survey](teyvat-long-horizon-tasks.md)
+[Redpine Patrol](redpine-long-horizon-tasks.md) and [Sparshoal Survey](sparshoal-long-horizon-tasks.md)
 designs. They are kept as
 published so that scores stay directly comparable with MCU-AgentBeats and the MFM paper.
 Do not renumber them, merge them or add to them.
@@ -110,8 +110,6 @@ print(tracker.summary())               # {'milestones_achieved': 13, 'score': 54
 ```
 
 The tracker is for the evaluator only. Its results must not be fed back to the agent.
-[`tests/test_minecraft_tasks.py`](../tests/test_minecraft_tasks.py) checks that the
-specification is identical to MFM's task YAML when a `../MFM` checkout is present.
 
 ## Where memory enters
 

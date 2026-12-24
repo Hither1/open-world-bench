@@ -10,7 +10,7 @@ In **Sound the Gale**, the inlet and jetty feed different wind stations.
 The forecast relies on both reports. In **Meridian Chart House**, cross the
 flats to piece together five charts, tune the horizon relays and recover
 the star atlas. A separate native exercise, **North Cap**, pairs pressure
-logs with weather masts. [Assignment details](teyvat-long-horizon-tasks.md)
+logs with weather masts. [Assignment details](sparshoal-long-horizon-tasks.md)
 
 ## Redpine Patrol
 
@@ -21,7 +21,7 @@ track health and stamina.
 
 **The Frostbound Pass** and **The Valley Before the Storm** ask the patrol to
 remember maintenance procedures and adapt them when a route changes.
-[Patrol guide](wildlands.md) · [Task designs](wildlands-long-horizon-tasks.md)
+[Patrol guide](redpine.md) · [Task designs](redpine-long-horizon-tasks.md)
 
 ## Rivetcliff Freight
 
@@ -32,7 +32,7 @@ gyro marks the navigation core.
 Build a barge for **The Fallen Observatory**. Restore three stations and
 make a relief delivery in **The Three-Layer Lifeline**. Service lifts have
 fixed stops. A cable car runs along its rail when dispatched and the
-operator controls its brake. [Transport guide](skylands.md) · [Task designs](skylands-long-horizon-tasks.md)
+operator controls its brake. [Transport guide](rivetcliff.md) · [Task designs](rivetcliff-long-horizon-tasks.md)
 
 ## Running current tasks
 
@@ -43,21 +43,24 @@ with owb.make_env("sparshoal", task="gale", variant="small") as env:
     observation, info = env.reset(seed=7)
 ```
 
-`owb list` shows public IDs. Use those IDs with `owb run --task`,
-`owb.make_task` or `owb.make_env`. The older keys still select the current
-implementation. They also appear in native module names, Gymnasium IDs,
-suite manifests and recording directories.
+Use the same environment names and task IDs in `owb list`, suite manifests,
+`owb run`, `owb.make_task`, `owb.make_env` and evaluation records.
+For these worlds, `task.id` and `task.public_id` are identical.
 
-| Public ID | Stored task ID | World revision |
-| --- | --- | --- |
-| `sparshoal/gale-v1` | `teyvat/cleansing-v1` | `sparshoal-survey-v4` |
-| `sparshoal/meridian-v1` | `teyvat/desert-v1` | `sparshoal-survey-v4` |
-| `redpine/task-a-v1` and `redpine/task-b-v1` | `wildlands/task-a-v1` and `wildlands/task-b-v1` | `redpine-patrol-v1` |
-| `rivetcliff/task-a-v1` and `rivetcliff/task-b-v1` | `skylands/task-a-v1` and `skylands/task-b-v1` | `rivetcliff-freight-v1` |
+| Task IDs | World revision |
+| --- | --- |
+| `sparshoal/gale-v1`, `sparshoal/meridian-v1` | `sparshoal-survey-v4` |
+| `redpine/task-a-v1`, `redpine/task-b-v1` | `redpine-patrol-v1` |
+| `rivetcliff/task-a-v1`, `rivetcliff/task-b-v1` | `rivetcliff-freight-v1` |
 
-Native survey trace hashes retain their original internal suite and map identifiers.
-New evaluator configurations store `task.id`, `task.public_id` and
-`task.world_revision`. Compare like revisions, scales, seeds and budgets.
+This is a breaking rename for native imports, Gymnasium registrations,
+world keys and recording paths. Update scripts to use the current names.
+Native survey slots are listed in the [assignment guide](sparshoal-long-horizon-tasks.md).
+Procedural terrain and probe seeds are fixed independently of public labels.
+
+Archive paths and labels have been updated for navigation. Archived source
+hashes and state digests describe the original build. Use fresh runs for
+current validation and compare like revisions, scales, seeds and budgets.
 For historical replay use the simulator version and dependencies recorded
 with the original run. The former platform command slot now means
 `dispatch`. Replaying a historical action sequence against current code can

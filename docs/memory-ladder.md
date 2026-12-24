@@ -1,7 +1,7 @@
 # Memory ladder: remembering vs. using memory to explore
 
 Status: implemented 2026-11-24 in the shared Redpine Patrol and Rivetcliff Freight model runner
-(`owb.scripts.wildlands_model`, `owb.scripts.skylands_model`). No model results yet.
+(`owb.scripts.redpine_model`, `owb.scripts.rivetcliff_model`). No model results yet.
 
 The kitchen tasks (lemon tart, guest dessert) are not on the ladder: their runners
 (`owb.scripts.lemon_tart_model`, `owb.scripts.guest_dessert_model`) have no `--condition`
@@ -107,7 +107,7 @@ has not arrived.
 
 ```bash
 for c in perception_oracle perfect_recall goal_location; do
-  sbatch owb/scripts/model_sweep.slurm wildlands --task a --seed 7 --start-milestone 2 5 8 \
+  sbatch tools/slurm/model_sweep.slurm redpine --task a --seed 7 --start-milestone 2 5 8 \
     --condition $c --checkpoint-memory clues --max-calls 60 --output runs/ladder-$c-clues \
     --transport codex --account-home ~/.codex-roboharness04 \
     --codex-executable .cache/codex-sol/node_modules/.bin/codex --model gpt-6.1-sol --effort medium

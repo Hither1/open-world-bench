@@ -271,8 +271,8 @@ def _hanging_lantern(batch, pos, chain_len=.55, color=(1.0, .78, .36)):
     batch.cone((px, y - .46, pz), .11, .08, (.20, .18, .17), sides=6, taper=1.4)
 
 
-def _hip_roof_tideglass(batch, rng, width, eave, rise, color, snowy=False):
-    """Gracefully sweeping double-curved Tideglass pavilion roof with upturned eaves & gold finial."""
+def _hip_roof_sparshoal(batch, rng, width, eave, rise, color, snowy=False):
+    """Gracefully sweeping double-curved Sparshoal pavilion roof with upturned eaves & gold finial."""
     def point(side, t, u):
         edge = np.array((width * t, width * t * u))
         angle = side * np.pi / 2
@@ -425,7 +425,7 @@ def _presentation_template(kind, appearance, foundation_depth=0.0, snowy=False):
         _presentation_window(batch, 0, 5.75, 2.42, np.pi, .82, 1.05, glow=.95, flowers=False, rng=rng, snowy=snowy)
         _presentation_window(batch, 2.42, 5.75, 0, np.pi / 2, .82, 1.05, glow=.90, flowers=False, rng=rng, snowy=snowy)
         _presentation_window(batch, -2.42, 5.75, 0, -np.pi / 2, .82, 1.05, glow=.90, flowers=False, rng=rng, snowy=snowy)
-        # Iconic Tideglass 4-sail windmill rotor with gilded hub and gold-trimmed canvas sails.
+        # Iconic Sparshoal 4-sail windmill rotor with gilded hub and gold-trimmed canvas sails.
         hub = np.array((0, 6.25, -2.98))
         _beam(batch, (0, 6.25, -2.15), hub, .20, wood)
         batch.current_material = METAL
@@ -446,7 +446,7 @@ def _presentation_template(kind, appearance, foundation_depth=0.0, snowy=False):
                   (.74, .24, .18) if not snowy else (.26, .62, .78), CLOTH, thickness=.03)
             _beam(batch, hub + direction * 1.15 + across * 1.05, hub + direction * 4.75 + across * 1.05, .055, wood)
     elif kind == "pavilion":
-        # Liyue / Inazuma sacred shrine pavilion: vermilion columns, dougong brackets,
+        # Shrine pavilion: vermilion columns, dougong brackets,
         # sweeping double-curved jade-tiled roof, gold finials, and 4 glowing paper lanterns.
         lacquer = (.68, .18, .13) if appearance % 2 == 0 else (.36, .15, .09)
         jade_roof = (.11, .43, .42) if appearance % 2 == 0 else (.18, .35, .44)
@@ -472,8 +472,8 @@ def _presentation_template(kind, appearance, foundation_depth=0.0, snowy=False):
             _box(batch, (s, 3.62, 0), (.28, .28, 5.5), lacquer, BARK)
             _box(batch, (0, 3.30, s), (4.6, .14, .12), GOLD, METAL)
             _box(batch, (s, 3.30, 0), (.12, .14, 4.6), GOLD, METAL)
-        # Lower eave skirt + sweeping upper Tideglass pagoda hip roof.
-        _hip_roof_tideglass(batch, rng, 3.95, 3.88, 2.35, jade_roof, snowy=snowy)
+        # Lower eave skirt + sweeping upper Sparshoal pagoda hip roof.
+        _hip_roof_sparshoal(batch, rng, 3.95, 3.88, 2.35, jade_roof, snowy=snowy)
         # Four warm glowing red-and-gold shrine lanterns hanging under the eaves.
         for x in (-2.05, 2.05):
             for z in (-2.38, 2.38):
@@ -513,7 +513,7 @@ def _presentation_template(kind, appearance, foundation_depth=0.0, snowy=False):
                 batch.cone((x + .16, 1.25, 1.04), .14, .32, (.24, .52, .56), sides=10, taper=.70)
         _hanging_lantern(batch, (0.0, 2.92, -.75), chain_len=.35)
     elif kind == "ruin_gate":
-        # Monumental ancient Tideglass ruin archway with fluted piers, deep 3D stone voussoir arch,
+        # Monumental ancient Sparshoal ruin archway with fluted piers, deep 3D stone voussoir arch,
         # weathered pediment cornice, and glowing ancient cyan/gold runic accents.
         rune_col = (.28, .86, .98) if snowy else (.24, .76, .74)
         for center, size, _ in solid_parts(kind, foundation_depth):

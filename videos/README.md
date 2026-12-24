@@ -1,12 +1,11 @@
-# Demo videos
+# Demo videos and reference traces
 
-> **Archive note** — The survey, patrol and freight recordings show earlier builds. Their chapter titles and paths identify the recorded tasks. See the [current world guide](../docs/world-identities.md).
+See the [current world guide](../docs/world-identities.md) for differences
+between these archives and the playable tasks.
 
-One folder per environment:
-
-- [skylands/](skylands/README.md) — Rivetcliff Freight campaign walkthroughs
-- [wildlands/](wildlands/README.md) — Redpine Patrol reference walkthroughs
-- [teyvat/](teyvat/README.md) — Sparshoal Survey task walkthroughs (Frostfall Spire, Fivefold Cleansing)
+- [Rivetcliff Freight](rivetcliff/README.md) — archived campaign traces and render settings
+- [Redpine Patrol](redpine/README.md) — archived course traces and render settings
+- [sparshoal/](sparshoal/README.md) — Sparshoal Survey task walkthroughs (Frostfall Spire, Fivefold Cleansing and Zenith Archive)
 - [minecraft/](minecraft/README.md) — Minecraft Ender Dragon clip (MFM harness, real game footage)
-- [clips/](clips/) — short Cycles preview clips (Rivetcliff Freight Task B, Redpine Patrol Task A)
 - [lemon-tart/](lemon-tart/README.md) — Lemon tart mobile-manipulation runs (MuJoCo renderer)
+- [guest-dessert/](guest-dessert/README.md) — RoboCasa guest dessert recordings (MuJoCo)

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "task": "Wildlands Task A (seed 7, GPT-6.1-Sol, 400-decision / 10h pilot)",
+    "task": "Redpine Task A (seed 7, GPT-6.1-Sol, 400-decision / 10h pilot)",
     "total_milestones": 12,
     "preliminary": true,
     "source": "open-world-bench/README.md (2026-12-01 pilot, replay-verified)"

@@ -1,4 +1,4 @@
-"""One fixed Tideglass island shared by every branching task.
+"""One fixed Sparshoal island shared by every branching task.
 
 Sounding Bay (``cleansing``, west), the North Cap (``summit``,
 centre) and the Meridian flats (``desert``, east) are three regions of the same
@@ -27,7 +27,7 @@ from .architecture import Architecture, Building, RADII
 from .scatter import PropField, scatter_props, PINE, ROCK, BOULDER, CRYSTAL
 from .terrain import Terrain, TerrainConfig
 
-WORLD_VERSION = 'tideglass-island-v3'
+WORLD_VERSION = 'sparshoal-island-v3'
 WORLD_SEED = 7                      # identity of the island's visual detail
 TASKS = ('cleansing', 'summit', 'desert')   # west to east
 REGIONS = dict(cleansing=(-420.0, 0.0), summit=(0.0, 0.0), desert=(420.0, 0.0))

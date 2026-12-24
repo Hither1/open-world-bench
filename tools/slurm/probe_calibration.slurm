@@ -7,7 +7,7 @@
 #SBATCH --time=03:00:00
 #SBATCH --output=assets/evaluation/memory-probes/calibration-%j.log
 
-# Calibrate the tier-2 Wildlands memory probes with controlled-memory scripted agents
+# Calibrate the tier-2 Redpine memory probes with controlled-memory scripted agents
 # (docs/memory-dimensions.md). No model calls.
 #   sbatch tools/slurm/probe_calibration.slurm
 #   sbatch --export=ALL,OUT=assets/evaluation/memory-probes/calibration-v1,INSTANCES=12 tools/slurm/probe_calibration.slurm

@@ -162,7 +162,7 @@ swap=0 keeps the current party member, 1..4 selects a supported slot. Skill/burs
 member. Bursts need energy_fraction=1 and cooldown readiness=1; skill readiness=1 means ready.
 slot is a zero-based inventory slot for eat/equip. ingredients has five entries: 0 unused,
 1..32 refers to slot 0..31 for cooking near a lit campfire. Use zeros for unused controls.
-Skylands: grab picks part=1..8 (0 nearest) within 9m. build_move=[east,up,south] shifts a held
+Rivetcliff: grab picks part=1..8 (0 nearest) within 9m. build_move=[east,up,south] shifts a held
 anchor one voxel on each axis with magnitude>=0.5, once per decision, before command execution.
 Part positions and cursor offsets are world-axis-relative to your feet. place needs can_place=1;
 rotate turns a held beam 90 degrees. Beams are solid after placement. Ascend passes through a

@@ -5,7 +5,7 @@ The public entry points are `owb` (equivalently `python -m owb`),
 `owb.make_task(task_id, seed=...)`, and `owb.task_specs()`. All of them return
 the shared [schema-6 interface](framework.md) for every task. Gymnasium
 registrations and `python -m owb.scripts.*` commands remain supported, and the
-native simulators (for example `owb.env.wildlands_reference.WildlandsReferenceEnv`)
+native simulators (for example `owb.env.redpine_reference.RedpineReferenceEnv`)
 stay importable for reference controllers and model baselines.
 
 See the [world identities and migration guide](world-identities.md) for public task IDs, versioned records and archived runs.
@@ -25,7 +25,7 @@ owb report runs/first-run
 
 Python 3.10 or newer is required. The base install includes NumPy, SciPy, and
 Gymnasium. No model credentials, display server, Blender, or video package is
-needed for this check. Use a new output directory for every run. It contains
+needed for this check. Allow about 12 GB of memory for the Rivetcliff world. Use a new output directory for every run. It contains
 `config.json`, `actions.jsonl`, `summary.json`, and `verification.json`.
 The fixed bridge demo is an interface demonstration, not a learned baseline.
 
@@ -78,7 +78,7 @@ full-episode native-observation suite.
 [examples/random_agent.py](../examples/random_agent.py) is a complete runnable example:
 
 ```bash
-owb run --task wildlands/task-a-v1 --agent examples.random_agent:Agent \
+owb run --task redpine/task-a-v1 --agent examples.random_agent:Agent \
   --seed 7 --max-steps 20 --output runs/custom
 ```
 
@@ -121,7 +121,7 @@ compact table. Legacy model runs still use `python -m owb.scripts.checkpoint_rep
 
 ## Data and optional tracks
 
-Package wheels include the small lemon-tart XML files. Large videos and
+Wheels include both kitchens’ XML, mesh and texture assets. Large videos and
 checkpoint banks are separate research artifacts, not installed with the package.
 Set `OWB_DATA_HOME` for a writable data/cache directory (default:
 `$XDG_CACHE_HOME/open-world-bench` or `~/.cache/open-world-bench`), or set
@@ -132,7 +132,7 @@ from silently restoring on changed simulators.
 
 ```bash
 export OWB_DATA_HOME=/path/to/benchmark-data
-python -m owb.scripts.checkpoint_bank collect --world wildlands --task a --seed 7
+python -m owb.scripts.checkpoint_bank collect --world redpine --task a --seed 7
 ```
 
 Existing banks documented as stale must be recollected before use. No automatic
@@ -141,8 +141,7 @@ download is offered until compatible versioned bank archives are published.
 Minecraft requires the external MCU/MineStudio setup described in
 [minecraft-long-horizon-tasks.md](minecraft-long-horizon-tasks.md). The kitchen
 track requires RoboCasa, RoboSuite, MuJoCo, and their assets; follow
-[mobile-manipulation-tasks.md](mobile-manipulation-tasks.md). Their task/scoring
-code is included, but these integrations are not registered with `owb run`.
+[mobile-manipulation-tasks.md](mobile-manipulation-tasks.md). Both kitchen tasks are registered with `owb run`. Minecraft uses its external harness.
 Install them in their documented environments rather than assuming base OWB
 installation supplies their engines. Their native rendering is not Cycles.
 
@@ -150,7 +149,7 @@ installation supplies their engines. Their native rendering is not Cycles.
 
 ```bash
 python -m pip install -e '.[dev]'
-python -m pytest tests/test_release.py tests/test_framework.py tests/test_minecraft_tasks.py tests/test_lemon_tart.py
+python -m pytest -q
 python -m build
 ```
 
@@ -158,10 +157,6 @@ CI tests the public interface, package resources, and quickstart from an install
 wheel outside the checkout on Python 3.10 and 3.12. Tests may use inexpensive
 sensor rendering. Full task replay, external engines, and GPU presentation
 jobs require separate integration resources; they are not implied by a smoke pass.
-The `checkpoint_bank` test marker identifies checks that require recollected,
-compatible banks. CI excludes those two integration tests; run
-`python -m pytest -m checkpoint_bank tests/test_wildlands_model.py` after collecting
-the current Redpine Patrol A seed-7 bank.
 
 Reusable evaluation code lives in `owb/bench`; compatibility commands stay in
 `owb/scripts`. Cluster templates live in [tools/slurm](../tools/slurm/README.md).

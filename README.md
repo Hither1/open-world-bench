@@ -11,7 +11,7 @@ recalled, re-grounded, and acted upon.
 
 ## Quickstart
 
-Python 3.10+. Run a short example without model credentials, Blender, or a display:
+Python 3.10+. The full Rivetcliff world needs about 12 GB of RAM, including for the bridge demo. Run a short example without model credentials, Blender, or a display:
 
 ```bash
 git clone https://github.com/Hither1/open-world-bench.git
@@ -37,22 +37,22 @@ owb evaluate --suite smoke-v1 --output runs/smoke
 [Installation, custom agents, suites, and replay](docs/release.md) ·
 [Example agent](examples/random_agent.py) ·
 [Shared API](docs/framework.md) · [Demo gallery](docs/demos.md) ·
-[Sparshoal crew and combat](docs/teyvat-combat.md)
+[Sparshoal crew and combat](docs/sparshoal-combat.md)
 
 `core-v1` is a versioned **candidate** evaluation protocol; full multi-seed
 validation is still required before a scored release. `owb list` distinguishes
-compact courses from full-scale tasks. Minecraft and RoboCasa require
-external setup and are not yet registered with the common CLI.
+compact courses from full-scale tasks. The two RoboCasa tasks are registered
+and require a separate kitchen installation. Minecraft runs through MineStudio.
 
 ## Environments
 
 Three OWB simulators share the agent interface. Each has a different field assignment.
 The landscape covers below are archived Cycles images from earlier builds.
-[Current designs and compatibility](docs/world-identities.md) lists the API keys and the changes to each task.
+[Current designs and task IDs](docs/world-identities.md) lists the API keys and the changes to each task.
 
-| [Sparshoal Survey](docs/teyvat-long-horizon-tasks.md) | [Redpine Patrol](docs/wildlands.md) | [Rivetcliff Freight](docs/skylands.md) |
+| [Sparshoal Survey](docs/sparshoal-long-horizon-tasks.md) | [Redpine Patrol](docs/redpine.md) | [Rivetcliff Freight](docs/rivetcliff.md) |
 | --- | --- | --- |
-| ![Archived island coast](assets/covers/teyvat-cover.png) | ![Archived mountain pass](assets/covers/wildlands-cover.png) | ![Archived aerial crossing](assets/covers/skylands-cover.png) |
+| ![Archived island coast](assets/covers/sparshoal-cover.png) | ![Archived mountain pass](assets/covers/redpine-cover.png) | ![Archived aerial crossing](assets/covers/rivetcliff-cover.png) |
 | A gale is closing in on the fleet. Read the tide gauges at the inlet and jetty, tune two wind stations and combine their readings at the forecast desk. Carry the warning back to the coast radio. | A landslide has cut the road to Reedbank. Ride to the mountain intake, learn how to run its machinery and reopen the evacuation route before the valley floods. | The freight network has failed. Rig a barge, send a cable car across a broken span and get the right cargo to a refuge three levels away. |
 
 The three archived covers use seed 7 and Blender Cycles with OptiX at native
@@ -175,7 +175,7 @@ environment interface (`owb/bench/baselines/model_policy.py`), with no built-in 
 note and no cross-baseline dependencies. Run any method uniformly across environments with:
 
 ```bash
-python -m owb.bench.baselines.memory --method <method> --world <wildlands|skylands|teyvat|lemon_tart|guest_dessert> \
+python -m owb.bench.baselines.memory --method <method> --world <redpine|rivetcliff|sparshoal|lemon_tart|guest_dessert> \
   --seed 7 --account-home ~/.codex --output runs/<name>
 ```
 
@@ -192,7 +192,7 @@ python -m owb.bench.baselines.memory --method <method> --world <wildlands|skylan
 | `prolong` | [PRO-LONG](https://arxiv.org/abs/2607.20064) | Sandboxed coding-agent harness (`bwrap`) with append-only episode log, frames, workspace files, and batched plans | [`owb/bench/baselines/memory/prolong.py`](owb/bench/baselines/memory/prolong.py), [`owb/bench/baselines/prolong.py`](owb/bench/baselines/prolong.py) | All OWB envs |
 | `vista` | [VISTA](https://arxiv.org/abs/2610.02200) | Containerized visual harness with `play`, `inspect`/`read_pixels`, `history`, and `GUIDE.md`/`WORKING.md` | [`owb/bench/baselines/memory/vista.py`](owb/bench/baselines/memory/vista.py), [`owb/bench/baselines/vista_course.py`](owb/bench/baselines/vista_course.py) | All OWB envs |
 
-*Shared infrastructure:* [`model_policy.py`](owb/bench/baselines/model_policy.py) (memory-free base actor), [`shim.py`](owb/bench/baselines/memory/shim.py) (local OpenAI-compatible shim for method LLM/embedding calls), [`vendor.py`](owb/bench/baselines/memory/vendor.py) (pinned clone loader via `$OWB_BASELINES`), [`teyvat_model.py`](owb/bench/baselines/teyvat_model.py) (Sparshoal Survey campaign policy/runner), and [`minecraft.py`](owb/bench/baselines/memory/minecraft.py) (Minecraft chassis adapter).
+*Shared infrastructure:* [`model_policy.py`](owb/bench/baselines/model_policy.py) (memory-free base actor), [`shim.py`](owb/bench/baselines/memory/shim.py) (local OpenAI-compatible shim for method LLM/embedding calls), [`vendor.py`](owb/bench/baselines/memory/vendor.py) (pinned clone loader via `$OWB_BASELINES`), [`sparshoal_model.py`](owb/bench/baselines/sparshoal_model.py) (Sparshoal Survey campaign policy/runner), and [`minecraft.py`](owb/bench/baselines/memory/minecraft.py) (Minecraft chassis adapter).
 
 ## Evaluation results
 
@@ -262,11 +262,8 @@ These numbers are preliminary and do not rank the methods yet:
 - ACE curates its playbook only after a completed task, and it completed one, so
   it made only two memory calls.
 
-Runs: `/n/netscratch/sham_lab/Lab/chloe00/mdb-runs/native-wildlands-a-20261201-65196248/`,
-from OWB `05a9107` and database-memory `70e0010`, plus the uncommitted `mdb/native`
-code archived in the run folder (Redpine Patrol Task A). Rivetcliff Freight Task A and Sparshoal Survey
-Frostfall Spire runs are in progress.
-MIRIX and the VISTA harness are wired in and pending.
+The Redpine Task A pilot used OWB `05a9107`, database-memory `70e0010`
+and local adapter changes. Its private run directory is outside this release.
 
 ## Demos
 
@@ -350,7 +347,7 @@ not explored stay in shadow.
 
 ```bash
 python -B -m owb.scripts.benchmark --env rivetcliff --seed 7 --steps 45 \
-  --size 384 216 --policy demo --video gif --output /tmp/owb-skylands-demo
+  --size 384 216 --policy demo --video gif --output /tmp/owb-rivetcliff-demo
 ```
 
 Record both with the same policy and recorder, using the presentation preset:
@@ -370,12 +367,12 @@ Use `--quality fast` for lower-cost rendering.
 The native Redpine Patrol demo is also available:
 
 ```bash
-python -m owb.scripts.wildlands --seed 7 --steps 100 --output /tmp/wildlands.ppm
-python -m owb.scripts.wildlands --interactive --steps 3000
+python -m owb.scripts.redpine --seed 7 --steps 100 --output /tmp/redpine.ppm
+python -m owb.scripts.redpine --interactive --steps 3000
 ```
 
-For agents, import `owb` and use `gymnasium.make("OpenWorldBench/Wildlands-Small-v0")`.
-See [the Redpine Patrol guide](docs/wildlands.md) for actions, observations, configuration,
+For agents, import `owb` and use `gymnasium.make("OpenWorldBench/Redpine-Small-v0")`.
+See [the Redpine Patrol guide](docs/redpine.md) for actions, observations, configuration,
 terminal controls, and current limitations. Rendering runs on the CPU without a display.
 
 ## License

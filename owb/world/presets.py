@@ -12,7 +12,7 @@ from ..core.config import WorldConfig
 
 PRESETS: dict[str, dict] = {
     # the default: everything in one map
-    "wildlands": dict(),
+    "redpine": dict(),
 
     # small, gentle, no monsters -- for debugging and unit tests
     "flatlands": dict(size_x=96, size_z=96, size_y=48, relief=4.0,
@@ -71,7 +71,7 @@ def apply_preset(cfg: WorldConfig) -> WorldConfig:
     so ``WorldConfig(preset="crags", seed=3, size_x=128)`` does what it looks
     like it does.
     """
-    name = cfg.preset or "wildlands"
+    name = cfg.preset or "redpine"
     over = PRESETS.get(name)
     if over is None:
         raise KeyError(f"unknown world preset {name!r}; "

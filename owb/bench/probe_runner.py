@@ -1,6 +1,6 @@
 """Run a model, published memory baseline, or pluggable memory method on tier-2 probes (docs/memory-dimensions.md).
 
-The default decision protocol is the memory-free Wildlands acting model (one image,
+The default decision protocol is the memory-free Redpine acting model (one image,
 allowlisted sensors, and six steps of recent history per decision). During a guided
 segment each decision receives one keyframe and its action is ignored, so repeats are
 forced to 1; during the agent's turn repeats apply as in the task runner. Probe state
@@ -34,15 +34,15 @@ import json
 from pathlib import Path
 import time
 
-from ..env.wildlands_probes import WildlandsProbeEnv
-from ..env.wildlands_reference import COMMANDS, plain
+from ..env.redpine_probes import RedpineProbeEnv
+from ..env.redpine_reference import COMMANDS, plain
 from .baselines.memory.probe import (
     MethodProbePolicy,
     MethodSession,
     PROBE_BASELINE_METHODS,
     is_baseline_method,
 )
-from .baselines.wildlands_model import describe
+from .baselines.redpine_model import describe
 from .probe_memory import (
     ExternalMemoryProbePolicy,
     NoMemoryProbePolicy,
@@ -57,13 +57,13 @@ from .probes import FAMILIES, RECENT_WINDOW, knobs_for
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCES = ('owb/bench/probes.py', 'owb/bench/probe_memory.py', 'owb/bench/probe_runner.py',
-           'owb/env/wildlands_probes.py', 'owb/env/wildlands_reference.py', 'owb/env/wildlands.py',
+           'owb/env/redpine_probes.py', 'owb/env/redpine_reference.py', 'owb/env/redpine.py',
            'owb/core/working_memory.py', 'owb/bench/baselines/model_policy.py',
-           'owb/bench/baselines/wildlands_model.py',
-           'owb/bench/baselines/wildlands_reference.py', 'owb/render/landscape.py',
+           'owb/bench/baselines/redpine_model.py',
+           'owb/bench/baselines/redpine_reference.py', 'owb/render/landscape.py',
            'owb/render/models.py', 'owb/render/raycast.py')
 
-MISSION = ('A guide will lead you around the Wildlands. While the guide leads, your actions are ignored; '
+MISSION = ('A guide will lead you around the Redpine. While the guide leads, your actions are ignored; '
            'watch and keep whatever you think may matter. Later it will be your turn to act: follow the '
            'instruction in the text observation, using what you observed.')
 
@@ -86,7 +86,7 @@ def save(path, data):
 
 
 def make_env(family, instance, knobs, control):
-    return WildlandsProbeEnv(family, instance, knobs=knobs, control=control, render_enabled=False)
+    return RedpineProbeEnv(family, instance, knobs=knobs, control=control, render_enabled=False)
 
 
 def restore_action(a):
@@ -102,13 +102,13 @@ def restore_action(a):
 def validate_decision(env, action, repeat):
     import numpy as np
     if not isinstance(action, dict):
-        raise ValueError('Policy returned a non-dict Wildlands action')
+        raise ValueError('Policy returned a non-dict Redpine action')
     checked = dict(action)
     if getattr(env.cfg, 'world_map', False) and getattr(env.cfg, 'action_space', None) == 'multi':
         checked.setdefault('pointer', np.zeros(2, np.float32))
         checked.setdefault('click', 0)
     if not env.action_space.contains(checked):
-        raise ValueError('Policy returned an action outside the Wildlands action space')
+        raise ValueError('Policy returned an action outside the Redpine action space')
     if type(repeat) is not int or not 1 <= repeat <= 30:
         raise ValueError(f'Invalid action repeat {repeat!r}; expected int in 1..30')
     cmd = COMMANDS[int(action['command'])]
@@ -160,14 +160,14 @@ def _build_policy(env, client, *, model, effort, max_calls, history_steps,
         agent_policy = NoMemoryProbePolicy(
             client, model=model, effort=effort, history_steps=history_steps, max_calls=max_calls,
         )
-        return agent_policy, 'none', 'wildlands_no_memory', parsed_cfg, None, None
+        return agent_policy, 'none', 'redpine_no_memory', parsed_cfg, None, None
     if isinstance(method, MethodProbePolicy):
-        return method, method.method.name, 'wildlands_baseline_memory', parsed_cfg, method.session.provenance, None
+        return method, method.method.name, 'redpine_baseline_memory', parsed_cfg, method.session.provenance, None
     if isinstance(method, MethodSession):
         agent_policy = MethodProbePolicy(
             client, method, model=model, effort=effort, history_steps=history_steps, max_calls=max_calls,
         )
-        return agent_policy, method.name, 'wildlands_baseline_memory', parsed_cfg, method.provenance, None
+        return agent_policy, method.name, 'redpine_baseline_memory', parsed_cfg, method.provenance, None
     if is_baseline_method(method):
         out_dir = Path(directory) / 'baseline' if directory is not None else Path('baseline')
         steps_override = task_steps if task_steps is not None else parsed_cfg.get('task_steps')
@@ -187,7 +187,7 @@ def _build_policy(env, client, *, model, effort, max_calls, history_steps,
         agent_policy = MethodProbePolicy(
             client, session, model=model, effort=effort, history_steps=history_steps, max_calls=max_calls,
         )
-        return agent_policy, session.name, 'wildlands_baseline_memory', parsed_cfg, session.provenance, session
+        return agent_policy, session.name, 'redpine_baseline_memory', parsed_cfg, session.provenance, session
     adapter, source = build_memory_adapter(
         method, config=parsed_cfg, client=client, model=model, effort=effort,
     )
@@ -195,7 +195,7 @@ def _build_policy(env, client, *, model, effort, max_calls, history_steps,
         client, adapter, model=model, effort=effort, history_steps=history_steps, max_calls=max_calls,
     )
     method_label = method if isinstance(method, str) else getattr(adapter, 'name', type(adapter).__qualname__)
-    return agent_policy, method_label, 'wildlands_external_memory', parsed_cfg, source, None
+    return agent_policy, method_label, 'redpine_external_memory', parsed_cfg, source, None
 
 
 def run(family, instance, directory, client, *, knobs=None, control=False, model='gpt-6.1-sol', effort='medium',
@@ -237,7 +237,7 @@ def run(family, instance, directory, client, *, knobs=None, control=False, model
     if callable(getattr(agent_policy, 'on_episode_start', None)):
         call_hook(agent_policy.on_episode_start, episode_meta, carry_memory=bool(carry_memory and episode_index > 0))
     config = dict(
-        tier=2, world='wildlands', family=family, dimension=FAMILIES[family].dimension, knobs=knobs,
+        tier=2, world='redpine', family=family, dimension=FAMILIES[family].dimension, knobs=knobs,
         control=control, instance=instance, episode_index=int(episode_index),
         world_seed=env.world_seed, model=model, transport=transport,
         reasoning_effort=effort, max_model_decisions=max_calls,

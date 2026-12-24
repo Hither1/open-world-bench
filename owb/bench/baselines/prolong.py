@@ -1,7 +1,7 @@
 """PRO-LONG baseline: a coding agent with an append-only episode log.
 
 Port of the ARC-AGI-3 research harness from https://github.com/alexisfox7/PRO-LONG
-(Fox et al., 2026, arXiv:2607.20064) to the Wildlands/Skylands model-pilot courses.
+(Fox et al., 2026, arXiv:2607.20064) to the Redpine/Rivetcliff model-pilot courses.
 
 The method, as in the original harness:
 
@@ -15,7 +15,7 @@ The method, as in the original harness:
 * the runner executes the batch, flushes the remainder when a milestone completes
   (PRO-LONG flushes on score change), logs the outcome and calls the agent again.
 
-Adaptations: an entry is one Wildlands/Skylands primitive action with the course's
+Adaptations: an entry is one Redpine/Rivetcliff primitive action with the course's
 ``repeat`` count (the shared action interface, minus the ``memory`` field, which the
 workspace replaces). Observations are the same allowlisted sensors as the standard
 model baseline plus the native RGB frame, saved as a PNG next to the log.

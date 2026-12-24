@@ -1,35 +1,61 @@
 """Identity, instrumentation and route checks without rendering a presentation."""
+import json
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
-from open_world_bench.campaign_env import TeyvatCampaignEnv
+from open_world_bench.campaign_env import SparshoalCampaignEnv
 from open_world_bench.character import CharacterState
 from open_world_bench.render import campaign_assets, meshes
+from owb import available_environments, make_env, task_specs
+from owb.bench.evaluation import load_suite, run_task, verify_task
 from owb.bench.framework import COMMANDS
 from owb.bench.tasks import get_task, resolve_task
 from owb.entities.npc import KINDS
-from owb.env.skylands_reference import SkylandsReferenceEnv
-from owb.render import creatures, hud, models, skylands_assets
+from owb.env.rivetcliff_reference import RivetcliffReferenceEnv
+from owb.render import creatures, hud, models, rivetcliff_assets
 
 
-def test_public_keys_resolve_to_existing_backends():
-    for world, task, key in (
-        ("sparshoal", "gale", "teyvat/cleansing-v1"),
-        ("sparshoal", "meridian", "teyvat/desert-v1"),
-        ("redpine", "task-a", "wildlands/task-a-v1"),
-        ("rivetcliff", "task-b", "skylands/task-b-v1"),
-    ):
-        assert resolve_task(world, task) is get_task(key)
-        assert get_task(f"{world}/{task}-v1") is get_task(key)
-        record = get_task(key).metadata()
-        assert record["public_id"] == f"{world}/{task}-v1"
-        assert record["world_revision"].startswith(world + "-")
+def test_canonical_task_ids_in_registry_and_suites():
+    worlds = {"sparshoal", "redpine", "rivetcliff"}
+    assert set(available_environments("character")) == worlds
+    specs = task_specs()
+    assert len({s.id for s in specs}) == len(specs)
+    for spec in specs:
+        assert get_task(spec.id) is resolve_task(spec.environment, spec.name) is spec
+        assert spec.id == spec.public_id == f"{spec.environment}/{spec.name}-v1"
+        if spec.environment in worlds:
+            record = spec.metadata()
+            assert record["public_id"] == record["id"]
+            assert record["world_revision"].startswith(spec.environment + "-")
+    suite_ids = {entry["task"] for name in ("smoke-v1", "core-v1", "memory-v1")
+                 for entry in load_suite(name)["tasks"]}
+    assert suite_ids == {s.id for s in specs}
+
+
+@pytest.mark.parametrize("task,slot", [("gale", "cleansing"), ("meridian", "desert")])
+def test_survey_assignment_uses_native_slot(task, slot):
+    with make_env("sparshoal", task=task, variant="small") as env:
+        assert env.config.task == task
+        assert env.native.task == slot
+
+
+def test_recorded_task_identity_and_replay(tmp_path):
+    output = tmp_path / "run"
+    summary = run_task("sparshoal/gale-v1", output, agent="demo", max_steps=2)
+    task = json.loads((output / "config.json").read_text())["task"]
+    assert task["id"] == task["public_id"] == summary["task_id"] == "sparshoal/gale-v1"
+    assert json.loads((output / "verification.json").read_text())["checked_actions"] == 2
+    with (output / "actions.jsonl").open("a") as log:
+        log.write("\n")
+    with pytest.raises(ValueError, match="checksum"):
+        verify_task(output)
+    assert not (output / "verification.json").exists()
 
 
 def test_forecast_depends_on_both_readings():
-    with TeyvatCampaignEnv("cleansing", 7, render_enabled=False, geography_scale=.5) as env:
+    with SparshoalCampaignEnv("cleansing", 7, render_enabled=False, geography_scale=.5) as env:
         env.reset(seed=7)
         c = env.campaign
         assert len(c.milestones) == 17
@@ -41,7 +67,7 @@ def test_forecast_depends_on_both_readings():
 
 
 def test_cable_car_and_lift_are_station_bound():
-    with SkylandsReferenceEnv("b", 7) as env:
+    with RivetcliffReferenceEnv("b", 7) as env:
         env.reset(seed=7)
         cars = [v for v in env.movers.values() if v["kind"] == "shuttle"]
         assert cars and all("history" not in v for v in cars)
@@ -68,8 +94,8 @@ def test_crew_and_station_meshes(detail):
     for kind in ("thorn_runner", "crag_beetle", "fire_spore_crab"):
         spec = KINDS[kind]
         creatures.emit(batch, [dict(kind=kind, color=spec.color, height=spec.height, pos=(0,1,0))], 0)
-    for draw in (skylands_assets.depot_control_terminal, skylands_assets.depot_hover_platform,
-                 skylands_assets.depot_navigation_core):
+    for draw in (rivetcliff_assets.depot_control_terminal, rivetcliff_assets.depot_hover_platform,
+                 rivetcliff_assets.depot_navigation_core):
         draw(batch, np.zeros(3))
     assert np.isfinite(np.concatenate(batch.verts)).all()
 

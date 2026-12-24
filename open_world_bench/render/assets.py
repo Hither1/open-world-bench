@@ -438,7 +438,7 @@ def add_detailed_entity(batch,kind,pos,yaw,used,obj_id,bob=0,*,identity=None,vis
             for y in (.18,.60):
                 batch.ellipsoid(local(x,y,-.415),(.026,.026,.018),(.54,.49,.34),yaw,obj_id,sides=5,rings=3)
     elif kind=="boss" and getattr(batch,"presentation_detail",False):
-        # Imposing Tideglass-style Ancient Corrupted Blightroot Sentinel construct.
+        # Imposing Sparshoal-style Ancient Corrupted Blightroot Sentinel construct.
         stone = np.array((.24,.23,.29))
         bronze = np.array((.66,.48,.22))
         core_glow = np.array((.96,.24,.48))

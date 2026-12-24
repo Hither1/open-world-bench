@@ -22,7 +22,7 @@ ladder: it also reveals roles, rules, mechanism state and failure reasons.
 decision points (or, for a checkpoint start with ``clues`` memory, every frame of
 the reference prefix), never from world state the agent did not observe. Movable
 objects keep their last *seen* position. ``objective_location`` gives a position
-and, in Skylands, a layer: no roles, target IDs, procedures or answers.
+and, in Rivetcliff, a layer: no roles, target IDs, procedures or answers.
 
 The :class:`SearchTracker` runs in every condition and never reaches the model. It
 splits each milestone segment into a *search* phase (until the agent is first
@@ -38,20 +38,20 @@ import math
 import numpy as np
 
 from .baselines import perception_view
-from .baselines.privileged_view import skylands_owners
+from .baselines.privileged_view import rivetcliff_owners
 
 CELL_M = 4.0            # horizontal revisit-grid cell
-CELL_H = 8.0            # vertical bucket, so Skylands layers stay separate
+CELL_H = 8.0            # vertical bucket, so Rivetcliff layers stay separate
 ARRIVE_M = 6.0          # arrival radius when an objective has no interaction targets
 RELATIVE = ('distance_m', 'bearing_deg')   # meaningless once the agent has moved
 
-PERCEIVE = {'wildlands': perception_view.wildlands, 'skylands_campaign': perception_view.skylands}
+PERCEIVE = {'redpine': perception_view.redpine, 'rivetcliff_campaign': perception_view.rivetcliff}
 TARGETED = {
-    'wildlands': {'interact', 'inspect', 'operate', 'grip', 'install'},
-    'skylands_campaign': {'inspect', 'pick', 'mount', 'load', 'unload', 'drive', 'use', 'take',
+    'redpine': {'interact', 'inspect', 'operate', 'grip', 'install'},
+    'rivetcliff_campaign': {'inspect', 'pick', 'mount', 'load', 'unload', 'drive', 'use', 'take',
                           'cache', 'retrieve', 'dispatch', 'cancel', 'haul'},
 }
-REACH = {'wildlands': 3.2, 'skylands_campaign': 4.5}
+REACH = {'redpine': 3.2, 'rivetcliff_campaign': 4.5}
 LADDER = ('observation_only', 'perception_oracle', 'perfect_recall', 'goal_location')
 
 
@@ -61,7 +61,7 @@ def readings(env):
     text = getattr(env, 'last_text', '')
     if text:
         out.append(text)
-    cue = getattr(env, 'wm_cue', None)          # Wildlands working-memory cue line
+    cue = getattr(env, 'wm_cue', None)          # Redpine working-memory cue line
     if cue and cue.get('text'):
         out.append(cue['text'])
     return out
@@ -122,18 +122,18 @@ def objective_location(env, world):
     m = env.current
     if m is None:
         return None
-    if world == 'wildlands':
-        from ..env.wildlands_reference import Y
+    if world == 'redpine':
+        from ..env.redpine_reference import Y
         x, z = m.site
         return dict(position=[float(x), float(Y), float(z)])
-    from ..env.skylands import LAYERS
+    from ..env.rivetcliff import LAYERS
     return dict(position=np.round(m.pos, 1).tolist(), layer=LAYERS[m.layer])
 
 
 def objective_targets(env, world, m):
     """(target ID, current position) for the milestone's own interaction targets."""
     out = []
-    if world == 'wildlands':
+    if world == 'redpine':
         for tid, obj in env.targets.items():
             if obj.get('milestone') != m.id:
                 continue
@@ -145,7 +145,7 @@ def objective_targets(env, world, m):
                 pos = body.pos
             out.append((tid, np.asarray(pos, float)))
         return out
-    _, owners = skylands_owners(env, m)
+    _, owners = rivetcliff_owners(env, m)
     probes = {k for k, p in getattr(env, 'wm', {}).items() if p.milestone == m.id}
     for tid, obj in env.targets.items():
         if obj['owner'] in owners or obj['owner'] in probes:

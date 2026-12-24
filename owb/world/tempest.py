@@ -133,10 +133,10 @@ def author_settlements(env):
 
 def author_tempest_works(env):
     """The engine island, the sky salvage canal (craft T01) and their two service
-    buildings. Part of the one Skylands world: authored once with the world and
+    buildings. Part of the one Rivetcliff world: authored once with the world and
     idle in every task except Tempest/Restoration, which reuse the craft state.
     Returns (forge position, the T01 site)."""
-    from ..env.skylands_reference import Site
+    from ..env.rivetcliff_reference import Site
     forge = author_engine(env)
     fx, y, fz = forge
     site = Site("T01", "Sky salvage canal", "raft", 2, fx, fz, elevation=y)
@@ -154,7 +154,7 @@ def author_tempest_works(env):
 
 def author_engine(env):
     """An accessible industrial sky island, with collision-backed engine and cover."""
-    from .skylands import _island
+    from .rivetcliff import _island
 
     w = env.world
     x, z = env.point(550, 600)

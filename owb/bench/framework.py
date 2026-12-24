@@ -19,7 +19,7 @@ from ..env import INVENTORY_COLUMNS, SURVIVAL_NAMES
 from ..sim.construction import MAX_PARTS, PART_COLUMNS, BUILD_STATE_NAMES, BUILD_COMMANDS
 
 # 3: pointer/click controls for the on-screen world map.
-# 4: the Wildlands and Skylands authored tasks: target/option/vector controls,
+# 4: the Redpine and Rivetcliff authored tasks: target/option/vector controls,
 #    their interaction commands (appended, so earlier indices are unchanged),
 #    and control_mask.
 # 5: the mobile-manipulation lemon tart: the `robot` control (the PandaOmron's
@@ -32,7 +32,7 @@ from ..sim.construction import MAX_PARTS, PART_COLUMNS, BUILD_STATE_NAMES, BUILD
 #    (appended; `take` already existed) on a `target` with an `option`.
 SCHEMA_VERSION = 6
 BUTTONS = ("jump", "sprint", "climb", "glide", "dive", "crouch")
-# Interactions of the Wildlands and Skylands authored tasks, then riding.
+# Interactions of the Redpine and Rivetcliff authored tasks, then riding.
 TASK_COMMANDS = (
     "inspect", "operate", "grip", "drag", "drop", "install",
     "pick", "mount", "turn_part", "load", "unload", "drive", "use", "take", "cache", "retrieve",
@@ -88,8 +88,8 @@ class BenchmarkConfig:
     include_goal_hint: bool = False
     render_quality: str = "fast"
     # Task name within the environment, as in `owb list` without the prefix and
-    # version: teyvat summit/cleansing/desert, wildlands survival/task-a/task-b/
-    # probe-<family>, skylands bridge/task-a/task-b. None means the default task.
+    # version: sparshoal gale/meridian, redpine survival/task-a/task-b/
+    # probe-<family>, rivetcliff bridge/task-a/task-b. None means the default task.
     task: str | None = None
 
     def __post_init__(self):
@@ -186,7 +186,7 @@ class NativeAdapter:
         return np.array([1, 0, 0, 0, 0], np.int8)
 
 
-class TeyvatAdapter(NativeAdapter):
+class SparshoalAdapter(NativeAdapter):
     buttons = BUTTONS[:-1]
 
     def __init__(self, native, config):
@@ -253,7 +253,7 @@ class TeyvatAdapter(NativeAdapter):
         return mask
 
 
-class WildlandsAdapter(NativeAdapter):
+class RedpineAdapter(NativeAdapter):
     commands = ("none", "interact", "attack", "eat", "cook", "equip", "stow")
     modalities = ("inventory", "survival", "minimap")
 
@@ -286,9 +286,9 @@ class WildlandsAdapter(NativeAdapter):
         return self.native.elapsed
 
 
-class SkylandsAdapter(WildlandsAdapter):
-    commands = WildlandsAdapter.commands + BUILD_COMMANDS
-    modalities = WildlandsAdapter.modalities + ("construction", "build_state")
+class RivetcliffAdapter(RedpineAdapter):
+    commands = RedpineAdapter.commands + BUILD_COMMANDS
+    modalities = RedpineAdapter.modalities + ("construction", "build_state")
 
     def translate(self, action):
         out = super().translate(action)
@@ -306,10 +306,10 @@ class SkylandsAdapter(WildlandsAdapter):
 
 
 class _AuthoredTask:
-    """Shared parts of the Wildlands and Skylands authored-task adapters.
+    """Shared parts of the Redpine and Rivetcliff authored-task adapters.
 
     These tasks name the object an interaction acts on (`target`) instead of
-    resolving it from the view, as Teyvat does. The instruction lists the ids
+    resolving it from the view, as Sparshoal does. The instruction lists the ids
     of controls in reach; the simulator still checks reach and line of sight.
     """
 
@@ -325,8 +325,8 @@ class _AuthoredTask:
             milestones=[m["id"] for m in info["milestones"]], **{key: info[key] for key in keys})
 
 
-class WildlandsTaskAdapter(_AuthoredTask, WildlandsAdapter):
-    """Wildlands authored tasks A and B and the memory probes."""
+class RedpineTaskAdapter(_AuthoredTask, RedpineAdapter):
+    """Redpine authored tasks A and B and the memory probes."""
     controls = ("target", "vector")
 
     def __init__(self, native, config):
@@ -342,8 +342,8 @@ class WildlandsTaskAdapter(_AuthoredTask, WildlandsAdapter):
         return self._task_metrics(info, "visited_cells", "discovered_landmarks")
 
 
-class SkylandsTaskAdapter(_AuthoredTask, SkylandsAdapter):
-    """Skylands full-scale tasks A and B."""
+class RivetcliffTaskAdapter(_AuthoredTask, RivetcliffAdapter):
+    """Rivetcliff full-scale tasks A and B."""
     controls = ("target", "option")
 
     def __init__(self, native, config):
@@ -359,13 +359,13 @@ class SkylandsTaskAdapter(_AuthoredTask, SkylandsAdapter):
         return self._task_metrics(info, "visited_cells", "discovered_landmarks")
 
 
-def _teyvat(config, native_config):
-    # Every Teyvat task runs on the one shared island; with no task, cleansing is used.
-    from open_world_bench.campaign_env import TeyvatCampaignEnv
+def _sparshoal(config, native_config):
+    from .tasks import SURVEY_TASKS
+    from open_world_bench.campaign_env import SparshoalCampaignEnv
 
     if native_config is not None:
-        raise ValueError("teyvat takes no native_config; choose task='cleansing' or 'desert'")
-    env = TeyvatCampaignEnv(config.task or "cleansing", config.seed, width=config.image_size[0],
+        raise ValueError("sparshoal takes no native_config; choose task='gale' or 'meridian'")
+    env = SparshoalCampaignEnv(SURVEY_TASKS[config.task], config.seed, width=config.image_size[0],
                             height=config.image_size[1],
                             geography_scale=.5 if config.variant == "small" else 2.0,
                             max_steps=config.max_steps, presentation=config.render_quality == "presentation")
@@ -373,13 +373,13 @@ def _teyvat(config, native_config):
     return env
 
 
-def _wildlands(config, native_config):
+def _redpine(config, native_config):
     from ..core.config import EnvConfig, RenderConfig
-    from ..env.wildlands_reference import WildlandsWorldEnv
+    from ..env.redpine_reference import RedpineWorldEnv
 
     if native_config is not None and not isinstance(native_config, EnvConfig):
-        raise TypeError("wildlands native_config must be owb.EnvConfig")
-    # Every Wildlands task runs in the one Wildlands world; the variant only
+        raise TypeError("redpine native_config must be owb.EnvConfig")
+    # Every Redpine task runs in the one Redpine world; the variant only
     # changes rendering, never the world.
     cfg = deepcopy(native_config) if native_config is not None else EnvConfig()
     if native_config is None and config.variant == "small":
@@ -393,17 +393,17 @@ def _wildlands(config, native_config):
     cfg.obs_rgb = cfg.obs_inventory = cfg.obs_minimap = cfg.obs_text = True
     cfg.obs_depth = cfg.obs_semantic = False
     cfg.minimap_size = 32
-    return WildlandsWorldEnv(cfg)
+    return RedpineWorldEnv(cfg)
 
 
-def _skylands(config, native_config):
+def _rivetcliff(config, native_config):
     from ..core.config import EnvConfig
-    from ..env.skylands import default_config
-    from ..env.skylands_world import SkylandsWorldEnv
+    from ..env.rivetcliff import default_config
+    from ..env.rivetcliff_world import RivetcliffWorldEnv
 
     if native_config is not None and not isinstance(native_config, EnvConfig):
-        raise TypeError("skylands native_config must be owb.EnvConfig")
-    # The bridge trial runs in the one Skylands world; the variant only changes rendering.
+        raise TypeError("rivetcliff native_config must be owb.EnvConfig")
+    # The bridge trial runs in the one Rivetcliff world; the variant only changes rendering.
     cfg = deepcopy(native_config) if native_config is not None else default_config(config.variant == "small")
     cfg.render_cfg = replace(cfg.render_cfg, width=config.image_size[0], height=config.image_size[1],
                              quality="high" if config.render_quality == "presentation" else "fast")
@@ -415,7 +415,7 @@ def _skylands(config, native_config):
     cfg.obs_rgb = cfg.obs_inventory = cfg.obs_minimap = cfg.obs_text = True
     cfg.obs_depth = cfg.obs_semantic = False
     cfg.minimap_size = 32
-    return SkylandsWorldEnv(cfg)
+    return RivetcliffWorldEnv(cfg)
 
 
 def _fit_task_env(native, config):
@@ -448,26 +448,26 @@ def _no_native_config(name, native_config):
         raise ValueError(f"{name} authored tasks take no native_config; their world and settings are fixed")
 
 
-def _wildlands_task(config, native_config, task):
-    from ..env.wildlands_reference import WildlandsReferenceEnv
+def _redpine_task(config, native_config, task):
+    from ..env.redpine_reference import RedpineReferenceEnv
 
-    _no_native_config("wildlands", native_config)
-    return _fit_task_env(WildlandsReferenceEnv(task, config.seed, render_enabled=True), config)
+    _no_native_config("redpine", native_config)
+    return _fit_task_env(RedpineReferenceEnv(task, config.seed, render_enabled=True), config)
 
 
-def _wildlands_probe(config, native_config, family):
-    from ..env.wildlands_probes import WildlandsProbeEnv
+def _redpine_probe(config, native_config, family):
+    from ..env.redpine_probes import RedpineProbeEnv
 
-    _no_native_config("wildlands", native_config)
+    _no_native_config("redpine", native_config)
     # The seed selects the probe instance; the world is fixed.
-    return _fit_task_env(WildlandsProbeEnv(family, config.seed, render_enabled=True), config)
+    return _fit_task_env(RedpineProbeEnv(family, config.seed, render_enabled=True), config)
 
 
-def _skylands_task(config, native_config, task):
-    from ..env.skylands_campaign import SkylandsCampaignEnv
+def _rivetcliff_task(config, native_config, task):
+    from ..env.rivetcliff_campaign import RivetcliffCampaignEnv
 
-    _no_native_config("skylands", native_config)
-    return _fit_task_env(SkylandsCampaignEnv(task, config.seed, render_enabled=True), config)
+    _no_native_config("rivetcliff", native_config)
+    return _fit_task_env(RivetcliffCampaignEnv(task, config.seed, render_enabled=True), config)
 
 
 class LemonTartAdapter(NativeAdapter):
@@ -602,14 +602,14 @@ class EnvironmentSpec:
 
 
 _REGISTRY = {
-    "teyvat": EnvironmentSpec("teyvat", _teyvat, TeyvatAdapter, "Sparshoal Survey | Signal and navigation fieldwork"),
-    "wildlands": EnvironmentSpec(
-        "wildlands", _wildlands, WildlandsAdapter, "Redpine Patrol | Survival and flood rescue",
-        {"wildlands_reference": (_wildlands_task, WildlandsTaskAdapter),
-         "wildlands_probe": (_wildlands_probe, WildlandsTaskAdapter)}),
-    "skylands": EnvironmentSpec(
-        "skylands", _skylands, SkylandsAdapter, "Rivetcliff Freight | Intermodal cargo and lift networks",
-        {"skylands_campaign": (_skylands_task, SkylandsTaskAdapter)}),
+    "sparshoal": EnvironmentSpec("sparshoal", _sparshoal, SparshoalAdapter, "Sparshoal Survey | Signal and navigation fieldwork"),
+    "redpine": EnvironmentSpec(
+        "redpine", _redpine, RedpineAdapter, "Redpine Patrol | Survival and flood rescue",
+        {"redpine_reference": (_redpine_task, RedpineTaskAdapter),
+         "redpine_probe": (_redpine_probe, RedpineTaskAdapter)}),
+    "rivetcliff": EnvironmentSpec(
+        "rivetcliff", _rivetcliff, RivetcliffAdapter, "Rivetcliff Freight | Intermodal cargo and lift networks",
+        {"rivetcliff_campaign": (_rivetcliff_task, RivetcliffTaskAdapter)}),
     # Planned: listed so make_env explains where they run today.
     "minecraft": EnvironmentSpec(
         "minecraft", None, None, "Real Minecraft through MineStudio; tasks run with MFM's harness "
@@ -650,9 +650,8 @@ def make_env(environment: str, *, config: BenchmarkConfig | None = None,
     task id from `owb list`: make_env("redpine", task="task-a") and
     make_env("redpine/task-a-v1") build the same env.
     """
-    from .tasks import backend_key, get_task, resolve_task
+    from .tasks import get_task, resolve_task
 
-    environment = backend_key(environment)
     if "/" in environment:
         if "task" in overrides or (config is not None and config.task is not None):
             raise ValueError("a full task id already names the task; do not also pass task")

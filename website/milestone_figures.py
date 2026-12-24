@@ -1,10 +1,4 @@
-"""Attach one still per milestone, from assets/milestones, to the explorer data.
-
-Stills are either Cycles renders of the verified Teyvat reference traces
-(teyvat.json) or single frames of existing recordings (recorded.json). A
-milestone without a still gets an explicit reason; another milestone's or
-task's image is never substituted.
-"""
+"""Attach recorded milestone stills and explain any unavailable images."""
 import json
 from pathlib import Path
 import shutil
@@ -16,7 +10,7 @@ SOURCE = ROOT / "assets/milestones"
 UNAVAILABLE = {
     "mine-diamond": "No recording or replayable reference trace is available for this task yet.",
     "ender-dragon": "No successful reference recording exists. The only video is a model attempt from a diagnostic start in The End.",
-    "guest-dessert": "This is a proposed task. Its second room is not implemented, so there is nothing to show.",
+    "guest-dessert": "No individual milestone stills have been published for the guest dessert.",
 }
 MISSING = {
     ("lemon-tart", "tools_restored"): "Not reached in the recorded run, which fails while removing the whisk from the dishwasher rack.",
@@ -38,24 +32,10 @@ def webp_size(path):
     raise ValueError(f"Unrecognised WebP: {path}")
 
 
-def records():
-    found = []
-    for name in ("teyvat.json", "recorded.json"):
-        path = SOURCE / name
-        if path.is_file():
-            found += json.loads(path.read_text())["records"]
-    return found
-
-
 def attach(tasks, output=None):
-    # The archived courses have different actions, visuals or milestone IDs.
-    archived = {"frostfall-spire", "fivefold-cleansing", "zenith-archive", "frostbound-pass",
-                "valley-before-storm", "fallen-observatory", "three-layer-lifeline"}
     figures = {}
-    for record in records():
-        key = (record["site_task"] if "site_task" in record else record["task"], record["milestone"])
-        if key[0] in archived:
-            continue
+    for record in json.loads((SOURCE / "recorded.json").read_text())["records"]:
+        key = (record["task"], record["milestone"])
         if key in figures:
             raise ValueError(f"Duplicate milestone figure: {key}")
         figures[key] = record
@@ -65,7 +45,7 @@ def attach(tasks, output=None):
         raise ValueError(f"Figures for unknown milestones: {unknown}")
     for task in tasks:
         for milestone in task["milestones"]:
-            if task["world"] in ("teyvat", "wildlands", "skylands"):
+            if task["world"] in ("sparshoal", "redpine", "rivetcliff"):
                 milestone["figureUnavailable"] = "A matching Cycles still is pending."
                 continue
             key = (task["id"], milestone["id"])

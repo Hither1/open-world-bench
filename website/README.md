@@ -12,7 +12,10 @@ Source for the GitHub Pages site at https://hither1.github.io/open-world-bench/.
   `docs/`. Box positions follow the milestone dependencies. It generates
   `_site/task-data.js` using Python 3's standard library. The build rejects
   missing, duplicate or unassigned milestone IDs and memory links to unknown
-  milestones. Edit the source documents for milestone text and this file for
+  milestones. It also checks both static task tables against the explorer.
+  When a title, task link or milestone count changes, update the tables in
+  `index.html` and `blog/memory-pilots/index.html` together. The pilot tables
+  retain their original counts. Edit the source documents for milestone text and this file for
   stage labels, branches and milestone-to-milestone memory connections.
 - `reference_videos.py`, `reference-player.js`: associate each task with its
   available recordings, render settings, scope and chapter timestamps. The
@@ -36,7 +39,7 @@ bash website/build.sh
 python website/preview.py --port 8000   # open http://127.0.0.1:8000
 ```
 
-Example task link: `http://localhost:8000/#explore/skylands/three-layer-lifeline`.
+Example task link: `http://localhost:8000/#explore/rivetcliff/three-layer-lifeline`.
 The preview server supports byte-range requests so browsers can seek in videos.
 The explorer is a presentation of task designs, not simulated progress. Its
 labels distinguish playable tasks, compact courses and unimplemented designs.
@@ -47,25 +50,14 @@ renderer metadata, the leaderboard and task catalogue remain available below.
 
 ## Task recordings
 
-The three OWB worlds currently show a recording status until matching
-walkthroughs are available. Older recordings remain in the repository.
+The three native simulators show recording availability for each task.
+Older Sparshoal recordings remain in the repository.
 The task player can still show Minecraft and robot footage. Where a recording
 has chapters, the selector seeks to a milestone. Switching tasks stops playback.
 
-The archived full freight recordings exceed GitHub's single-file limit. The files in
-`videos/skylands/reference/` contain every original encoded frame, remuxed
-at keyframes into consecutive MP4 parts. The player continues to the next part
-and maps chapter times across part boundaries. No video re-encoding, resolution
-change or new rendering is involved. Their manifests record hashes, exact time
-intervals, render settings and the matching original chapters. The earlier
-rectangular-world parts stay in `videos/skylands/reference-legacy/` and are not
-shown on the site; the short excerpts from the earlier worlds are labeled as such.
-
-`prepare_reference_videos.py` is an optional one-time preparation tool, not a
-build dependency. It needs the original local Rivetcliff Freight recordings, archived
-Redpine Patrol recordings and FFmpeg, then verifies packet or file hashes before
-writing the published receipts. The regular Pages build needs only tracked
-files and Python's standard library.
+The [freight](../videos/rivetcliff/README.md) and [patrol](../videos/redpine/README.md)
+archives preserve action logs and render records. The regular build uses tracked files and Python’s
+standard library.
 
 To feature a different clip, update the `data-src`, link and `<img>` in
 `index.html` and the matching `cp` line in `build.sh`. Keep the renderer and
@@ -80,20 +72,8 @@ the video caption: the cover and clip can show different courses.
 
 ## Milestone figures
 
-Selecting a milestone shows its still under the description, with the scope and
-renderer in the caption:
-
-- **Sparshoal Survey (26/26):** Blender Cycles renders of the current shared island. The
-  verified seed-7 full-scale reference traces are replayed exactly. Each still
-  shows the action that completes the milestone, or the action just before it
-  for pickups whose item disappears. Only the presentation camera moves.
-- **Redpine Patrol (36/36) and Rivetcliff Freight (39/39):** single frames from the existing
-  Cycles reference recordings at the end of each milestone's chapter. These show
-  the earlier task versions, and the captions say so.
-- **Lemon tart (20/21):** frames from the continuous MuJoCo run at the logged
-  step where each milestone latched. `tools_restored` was not reached.
-- **Mine Diamond, Ender Dragon and the guest's dessert:** no still. They have no
-  successful reference recording or implementation, so the panel states why.
+The explorer uses 20 recorded [lemon tart frames](../assets/milestones/README.md).
+It explains gaps for other tasks, including those awaiting current Cycles renders.
 
 ## Leaderboard
 
@@ -109,8 +89,8 @@ display as pending/unscored, with no numeric rank or filled score bar. An actual
 published zero-success evaluation displays as 0%.
 
 Each model's `results` is keyed first by information condition (`native`,
-`perception`, `privileged`), then by world (`minecraft`, `teyvat`, `wildlands`,
-`skylands`, `mobile`) or `overall`. A result has integer `successes` and `episodes`
+`perception`, `privileged`), then by world (`minecraft`, `sparshoal`, `redpine`,
+`rivetcliff`, `mobile`) or `overall`. A result has integer `successes` and `episodes`
 fields, with `0 <= successes <= episodes` and `episodes > 0`, plus a `reportUrl`
 link to its published evaluation report. The chart displays
 `100 * successes / episodes`, sorted descending, with tied scores sharing a rank.

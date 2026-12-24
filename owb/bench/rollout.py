@@ -33,8 +33,8 @@ class DemoPolicy:
     """A capability-aware demonstration, not a task-solving baseline.
 
     Reads only policy observations. Uses party skills when available, otherwise
-    demonstrates the fixed Skylands bridge course or gathers/cooks/eats at the
-    Wildlands starter camp. The bridge sequence is a showcase, not a general solver.
+    demonstrates the fixed Rivetcliff bridge course or gathers/cooks/eats at the
+    Redpine starter camp. The bridge sequence is a showcase, not a general solver.
     """
     def reset(self, seed):
         self.step = 0
@@ -96,7 +96,7 @@ class EpisodeRecorder:
                 import imageio.v2 as imageio
             except ImportError as exc:
                 raise ImportError('video recording requires pip install -e ".[video]"') from exc
-            if video_renderer is None and env.name in ("teyvat", "wildlands"):
+            if video_renderer is None and env.name in ("sparshoal", "redpine"):
                 video_renderer = "cycles"
             if video_renderer is not None:
                 from ..render.presentation import PresentationRenderer

@@ -1,0 +1,278 @@
+{
+  "task": "cleansing",
+  "title": "Fivefold Cleansing",
+  "goal": "End the valley blight by defeating the sealed Blightroot Heart.",
+  "suite_version": "sparshoal-campaign-v2",
+  "seed": 7,
+  "geography_scale": 2.0,
+  "trace": "assets/evaluation/sparshoal-campaign-v2/full-seed7/cleansing-seed-7-forward",
+  "trace_actions_sha256": "7802a1c2bea003c12afb639284acdd61e5e13c5bad158230d94510372d5484b5",
+  "final_state_digest": "85dc0a01f49ee3cbe718a5bb38cfca932a5436d462d3212555b88d39fad1d540",
+  "replay_verified": "position, events and state digest at every action",
+  "renderer": {
+    "engine": "CYCLES",
+    "backend": "cycles",
+    "width": 1280,
+    "height": 720,
+    "view": "chase",
+    "samples": 64,
+    "device": "OPTIX",
+    "process": "persistent",
+    "blender": "Blender 4.5.4 LTS",
+    "denoiser": "OPENIMAGEDENOISE",
+    "resolution": [
+      1280,
+      720
+    ],
+    "upscaled": false
+  },
+  "camera": {
+    "view": "chase",
+    "description": "policy orbit camera direction and pivot, boom shortened from 7 m to 5.0 m; presentation only, policy observations unchanged",
+    "boom_metres": 5.0,
+    "fov_y": 58.0
+  },
+  "video": {
+    "file": "walkthrough.mp4",
+    "fps": 10,
+    "frames": 1219,
+    "seconds": 121.9,
+    "rendered_states": 713,
+    "action_stride": 5,
+    "time_lapse": 10.0,
+    "holds_seconds": {
+      "start": 1.0,
+      "milestone": 1.5,
+      "action": 0.4,
+      "end": 2.5
+    }
+  },
+  "chapters": [
+    {
+      "milestone": "lens",
+      "title": "Recover the Echo Lens",
+      "action": 87,
+      "simulated_seconds": 17.4,
+      "video_seconds": 2.7
+    },
+    {
+      "milestone": "shrine_0_ward",
+      "title": "Recover shrine 1 ward",
+      "action": 280,
+      "simulated_seconds": 56.0,
+      "video_seconds": 8.0
+    },
+    {
+      "milestone": "shrine_0_puzzle",
+      "title": "Restore shrine 1 pattern",
+      "action": 362,
+      "simulated_seconds": 72.4,
+      "video_seconds": 12.7
+    },
+    {
+      "milestone": "shrine_0",
+      "title": "Cleanse shrine 1",
+      "action": 387,
+      "simulated_seconds": 77.4,
+      "video_seconds": 17.4
+    },
+    {
+      "milestone": "shrine_1_ward",
+      "title": "Recover shrine 2 ward",
+      "action": 873,
+      "simulated_seconds": 174.6,
+      "video_seconds": 28.6
+    },
+    {
+      "milestone": "shrine_1_puzzle",
+      "title": "Restore shrine 2 pattern",
+      "action": 932,
+      "simulated_seconds": 186.4,
+      "video_seconds": 32.8
+    },
+    {
+      "milestone": "shrine_1",
+      "title": "Cleanse shrine 2",
+      "action": 981,
+      "simulated_seconds": 196.2,
+      "video_seconds": 39.1
+    },
+    {
+      "milestone": "shrine_2_ward",
+      "title": "Recover shrine 3 ward",
+      "action": 1550,
+      "simulated_seconds": 310.0,
+      "video_seconds": 51.9
+    },
+    {
+      "milestone": "shrine_2_puzzle",
+      "title": "Restore shrine 3 pattern",
+      "action": 1616,
+      "simulated_seconds": 323.2,
+      "video_seconds": 56.3
+    },
+    {
+      "milestone": "shrine_2",
+      "title": "Cleanse shrine 3",
+      "action": 1667,
+      "simulated_seconds": 333.4,
+      "video_seconds": 62.6
+    },
+    {
+      "milestone": "shrine_3_ward",
+      "title": "Recover shrine 4 ward",
+      "action": 2225,
+      "simulated_seconds": 445.0,
+      "video_seconds": 75.2
+    },
+    {
+      "milestone": "shrine_3_puzzle",
+      "title": "Restore shrine 4 pattern",
+      "action": 2301,
+      "simulated_seconds": 460.2,
+      "video_seconds": 79.7
+    },
+    {
+      "milestone": "shrine_3",
+      "title": "Cleanse shrine 4",
+      "action": 2337,
+      "simulated_seconds": 467.4,
+      "video_seconds": 84.5
+    },
+    {
+      "milestone": "shrine_4_ward",
+      "title": "Recover shrine 5 ward",
+      "action": 2668,
+      "simulated_seconds": 533.6,
+      "video_seconds": 92.6
+    },
+    {
+      "milestone": "shrine_4_puzzle",
+      "title": "Restore shrine 5 pattern",
+      "action": 2726,
+      "simulated_seconds": 545.2,
+      "video_seconds": 96.8
+    },
+    {
+      "milestone": "shrine_4",
+      "title": "Cleanse shrine 5",
+      "action": 2769,
+      "simulated_seconds": 553.8,
+      "video_seconds": 101.8
+    },
+    {
+      "milestone": "final",
+      "title": "Defeat the Blightroot Heart",
+      "action": 3160,
+      "simulated_seconds": 632.0,
+      "video_seconds": 119.4
+    }
+  ],
+  "chunks": [
+    {
+      "chunk": 0,
+      "steps": [
+        0,
+        380
+      ],
+      "rendered": 30,
+      "wall_seconds": 523.3
+    },
+    {
+      "chunk": 1,
+      "steps": [
+        385,
+        820
+      ],
+      "rendered": 25,
+      "wall_seconds": 407.2
+    },
+    {
+      "chunk": 2,
+      "steps": [
+        825,
+        1195
+      ],
+      "rendered": 46,
+      "wall_seconds": 737.3
+    },
+    {
+      "chunk": 3,
+      "steps": [
+        1200,
+        1616
+      ],
+      "rendered": 36,
+      "wall_seconds": 659.0
+    },
+    {
+      "chunk": 4,
+      "steps": [
+        1620,
+        2015
+      ],
+      "rendered": 34,
+      "wall_seconds": 590.7
+    },
+    {
+      "chunk": 5,
+      "steps": [
+        2020,
+        2410
+      ],
+      "rendered": 34,
+      "wall_seconds": 574.9
+    },
+    {
+      "chunk": 6,
+      "steps": [
+        2415,
+        2795
+      ],
+      "rendered": 39,
+      "wall_seconds": 755.9
+    },
+    {
+      "chunk": 7,
+      "steps": [
+        2800,
+        3160
+      ],
+      "rendered": 51,
+      "wall_seconds": 877.3
+    }
+  ],
+  "sources": {
+    "owb/scripts/sparshoal_walkthrough.py": "44c3ed09b7dcb4da3ab0bf5f43602d0fe61ff241d020661bead2056d3af5bfbd",
+    "owb/render/scene_export.py": "77825b9ca364e01614dfc977b2da980aab533fbaeee9ea442be7717405745683",
+    "owb/render/blender_scene.py": "21b7005c472212674df59c035985af297056060c3c599d8acd6c0ec21ab2517a",
+    "owb/render/cycles_batch.py": "cbad2360348f5b7092cf25398a8cb7936a6827c1b36a29f37264eaf135f02791",
+    "owb/render/blender_batch.py": "b8e59f0aefc98c0f9a0b2567a482cb3a727a2f232fc3fc3d7fdf18e1731a2f95",
+    "owb/render/pose.py": "9d149cde3bedba9feace571b18b08c8f592d3f991483f6c9d9268b379e9f4496",
+    "open_world_bench/render/meshes.py": "a7d4050e25669a5cf3e61a08624e9c9709b6bca53c57633ac905e8fa10527409",
+    "open_world_bench/campaign_env.py": "788b9478041d2d2fd1ff05c3ac7eb0ff69040ca47e60241044becdb2f29ccaca",
+    "open_world_bench/campaign_world.py": "4f8985f8a3be107030ebb4e3c6dbeab1df89131b58030c151d9041c51a7c0cc8",
+    "open_world_bench/campaign_tasks.py": "ea830613fc3215af79c86c66a1f4831b1d6d87ded1d599e33a4df4d01ec42eda"
+  },
+  "source_sha256": "d7a094dda1d0038b226b06d0b19d9a59b88472b585bb87f4a271dc4b62c43f9c",
+  "processing": "FFmpeg stream copy at keyframes; no video re-encoding or rescaling",
+  "encoded_packet_hashes_match": true,
+  "parts": [
+    {
+      "path": "videos/sparshoal/fivefold-cleansing/walkthrough-part-01.mp4",
+      "start": 0.0,
+      "end": 65.1,
+      "frames": 651,
+      "bytes": 65014696,
+      "sha256": "3d5ffb695a0da2ac7519cbdc3ffa0825e4bff4eae6e43903e969053816307c63"
+    },
+    {
+      "path": "videos/sparshoal/fivefold-cleansing/walkthrough-part-02.mp4",
+      "start": 65.1,
+      "end": 121.9,
+      "frames": 568,
+      "bytes": 51243341,
+      "sha256": "47a57d5edd3afee0ae475a7f7ce1873a9437e58fefddc5292007e95083acfa31"
+    }
+  ]
+}

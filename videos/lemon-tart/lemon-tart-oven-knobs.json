@@ -119,5 +119,5 @@
   "success": true,
   "error": null,
   "renderer": "MuJoCo native offscreen renderer (no Cycles exporter for RoboCasa)",
-  "video": "/home/yirantao/long-horizon/open-world-bench/videos/lemon-tart/lemon-tart-oven-knobs.mp4"
+  "video": "videos/lemon-tart/lemon-tart-oven-knobs.mp4"
 }

@@ -1,13 +1,13 @@
-"""Run the VISTA harness as a baseline on the Wildlands/Skylands milestone courses.
+"""Run the VISTA harness as a baseline on the Redpine/Rivetcliff milestone courses.
 
 VISTA (https://github.com/joshhhhhan/VISTA) drives Claude Code or Codex CLI inside
 its sandboxed player container. The model acts only through `play`; VISTA adds
 `inspect`, `read_pixels`, `history` and GUIDE/WORKING notes. Logs match
-`owb.scripts.wildlands_model` and are replay-verified the same way.
+`owb.scripts.redpine_model` and are replay-verified the same way.
 
-    python -u -B -m owb.scripts.vista_model --world wildlands --task a \
+    python -u -B -m owb.scripts.vista_model --world redpine --task a \
       --backend codex --auth-file ~/.codex-roboharness04/auth.json \
-      --model gpt-6.1-sol --effort medium --output runs/vista-wildlands-pilot
+      --model gpt-6.1-sol --effort medium --output runs/vista-redpine-pilot
 """
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ def adapt_container_runtime():
 
     VISTA runs the player as `--user <uid>:<gid>`. Under rootless Podman that maps to
     a subordinate UID that cannot write the run directory, and the user namespace
-    drops the supplementary group that grants access to /n/holylfs06/LABS/...
+    drops the supplementary group that grants access to the shared project directory
     Container UID 0 is the invoking host user under rootless Podman (unprivileged on
     the host, all capabilities still dropped), so use `--user 0:0` plus
     `--group-add keep-groups`. Every other sandbox flag is unchanged. VISTA's socket
@@ -108,10 +108,10 @@ def check_transport(backend, binary):
 
 
 def course_for(world, privileged=False):
-    if world == 'wildlands':
-        from owb.scripts.wildlands_model import WILDLANDS as plain, WILDLANDS_PRIVILEGED as upper
+    if world == 'redpine':
+        from owb.scripts.redpine_model import REDPINE as plain, REDPINE_PRIVILEGED as upper
     else:
-        from owb.scripts.skylands_model import SKYLANDS as plain, SKYLANDS_PRIVILEGED as upper
+        from owb.scripts.rivetcliff_model import RIVETCLIFF as plain, RIVETCLIFF_PRIVILEGED as upper
     return upper if privileged else plain
 
 
@@ -155,8 +155,8 @@ def run(task, directory, backend_factory, *, course, backend, model, effort, see
     from owb.bench.local_eval import LocalActionEvaluator, env_health
     from owb.bench.milestones import (MilestoneTracker, extract_usage, reference_segments_from_bank,
                                       vista_token_usage)
-    from owb.scripts.wildlands_model import save, verify_run
-    from owb.scripts.wildlands_reference import sha
+    from owb.scripts.redpine_model import save, verify_run
+    from owb.scripts.redpine_reference import sha
     directory.mkdir(parents=True, exist_ok=False)
     (directory / 'observations').mkdir()
     env = course.make_env(task, seed)
@@ -268,7 +268,7 @@ def main(argv=None):
     vista_info = import_vista(known.vista_source)
     from vista.backends.launch import add_backend_arguments, prepare_backend, validate_backend_arguments
 
-    p.add_argument('--world', choices=('wildlands', 'skylands'), default='wildlands')
+    p.add_argument('--world', choices=('redpine', 'rivetcliff'), default='redpine')
     p.add_argument('--task', choices=('a', 'b'), default='a')
     p.add_argument('--seed', type=int, default=7)
     p.add_argument('--privileged', action='store_true',

@@ -115,7 +115,7 @@ def task(world, ident, title, doc, goal, status, phases, milestones=None,
 
 
 # Sparshoal Survey v4. Receipt IDs match Campaign.milestones.
-doc = "teyvat-long-horizon-tasks.md"
+doc = "sparshoal-long-horizon-tasks.md"
 ms = [item("meter", "Collect the field meter", "Look west of the expedition camp.")]
 ps = [phase("Field kit", "meter", "Unlock both coastal branches.")]
 for key, title in (("inlet", "Inlet gauge"), ("jetty", "Jetty gauge"), ("west", "West anemometer"),
@@ -128,7 +128,7 @@ for key, title in (("inlet", "Inlet gauge"), ("jetty", "Jetty gauge"), ("west", 
     ps.append(phase(title, f"{key}_read {key}_puzzle {key}", clue))
 ms.append(item("final", "Warn the fleet", "Return to the coast radio and broadcast the gale warning."))
 ps.append(phase("Coast radio", "final", "Send the combined forecast."))
-task("teyvat", "sound-the-gale", "Sound the Gale", doc, "Send a storm warning to the fishing fleet.", "Survey · 17 milestones", ps, ms, count=17,
+task("sparshoal", "sound-the-gale", "Sound the Gale", doc, "Send a storm warning to the fishing fleet.", "Survey · 17 milestones", ps, ms, count=17,
      edges=[[0,1],[0,2],[1,3],[2,4],[3,5],[4,5],[5,6]],
      memory=[["west_read","forecast_puzzle","Remember west readings one and three."],
              ["east_read","forecast_puzzle","Insert the second east reading."]],
@@ -160,12 +160,12 @@ links = []
 for first, last in ((0,6),(6,12),(12,16)):
     for k in range(first+1,last):
         links.extend([[first,k],[k,last]])
-task("teyvat", "meridian", "Meridian Chart House", doc, "Recover the lost navigation atlas.", "Survey · 24 milestones",
+task("sparshoal", "meridian", "Meridian Chart House", doc, "Recover the lost navigation atlas.", "Survey · 24 milestones",
      ps, ms, count=24, edges=links, memory=[[f"temple_{i}_puzzle",f"temple_{(i+1)%5}_record","Recall the sister station’s frequency."] for i in range(5)],
      route="Return to the archives after calibration, then use the charts to tune three distant relays.")
 
 # Milestone-based courses. Each stage labels consecutive source-table IDs.
-task("wildlands", "frostbound-pass", "The Frostbound Pass", "wildlands-long-horizon-tasks.md", "Repair the mountain intake, drain the flooded pass, and return to Reedbank with the road open.", "Task design · compact reference available", [
+task("redpine", "frostbound-pass", "The Frostbound Pass", "redpine-long-horizon-tasks.md", "Repair the mountain intake, drain the flooded pass, and return to Reedbank with the road open.", "Task design · compact reference available", [
     phase("Commission", "A01", "Read the work order and the ranger cache's landmark."),
     phase("Learn skills", "A02 A03", "Counterweights and safe updrafts, with feedback."),
     phase("Independent practice", span("A", 4, 5), "Check both skills without procedural hints."),
@@ -175,7 +175,7 @@ task("wildlands", "frostbound-pass", "The Frostbound Pass", "wildlands-long-hori
     phase("Delayed transfer", span("A", 9, 10), "Changed weights, rotated controls and a rainy shaft."),
     phase("Reopen the pass", span("A", 11, 12), "Recall the calibration and keep the intake operational.")], prefix="A", count=12,
     memory=[["A01", "A08", "Recall the ranger cache's landmark."], ["A04", "A09", "Retrieve the counterweight procedure after other work."], ["A05", "A10", "Retrieve the updraft procedure after other work."], ["A06", "A11", "Recall the surveyed intake calibration."]])
-task("wildlands", "valley-before-storm", "The Valley Before the Storm", "wildlands-long-horizon-tasks.md", "Restore the floodworks, divert water away from the designated refuge, and reopen its evacuation road.", "Task design · compact reference available", [
+task("redpine", "valley-before-storm", "The Valley Before the Storm", "redpine-long-horizon-tasks.md", "Restore the floodworks, divert water away from the designated refuge, and reopen its evacuation road.", "Task design · compact reference available", [
     phase("Commission", "B01", "Learn the designated refuge and the authorized basin."),
     phase("Learn & practice", span("B", 2, 7), "Counterweights, updrafts and flow routing."),
     phase("Survey depot", "B08", "Remember a depot that is not yet useful."),
@@ -192,14 +192,14 @@ task("wildlands", "valley-before-storm", "The Valley Before the Storm", "wildlan
     memory=[["B07", "B17", "Choose flow-routed cooling before updraft traversal when the plume is unsafe; familiar appearance alone is insufficient."], ["B08", "B20", "Return to the remembered depot, revising the old bridge route with B19's dated closure report."], ["B12", "B22", "Apply the valve-symbol map to the authorized basin."], ["B01", "B22", "Retain the authorized basin."], ["B01", "B24", "Retain the designated refuge."]],
     route="Supplies and couplings (B09–B11) may be gathered in any order after the depot survey. After the channel survey, wind, marsh and quarry branches may be interleaved. All regional outputs enable the return to the depot and final floodworks.")
 
-task("skylands", "fallen-observatory", "The Fallen Observatory", "skylands-long-horizon-tasks.md", "Recover the navigation core beneath Aster Reach and bring the sky observatory back online.", "Task design · full-scale reference available", [
+task("rivetcliff", "fallen-observatory", "The Fallen Observatory", "rivetcliff-long-horizon-tasks.md", "Recover the navigation core beneath Aster Reach and bring the sky observatory back online.", "Task design · full-scale reference available", [
     phase("Learn cargo & ascent", span("A", 1, 5), "Demonstrations followed by independent practice."),
     phase("Stage & survey", span("A", 6, 8), "Leave a return raft and locate the depths works."),
     phase("Extract the core", span("A", 9, 12), "Transfer skills to a flooded gallery and a heavy load."),
     phase("Recover the return raft", "A13", "Retrieve the raft at the dock you chose earlier."),
     phase("Restore navigation", "A14 A15", "Hoist the physical core and recall its calibration.")], prefix="A", count=15,
     memory=[["A05", "A09", "Find the next fixed service stop."], ["A06", "A11", "Reuse cargo construction after other work."], ["A06", "A13", "Retain the chosen dock and raft identity."], ["A07", "A15", "Recall the receiver calibration from the survey."]])
-task("skylands", "three-layer-lifeline", "The Three-Layer Lifeline", "skylands-long-horizon-tasks.md", "Restore three freight stations, then deliver the relief cargo to the refuge named in the commission.", "Task design · full-scale reference available", [
+task("rivetcliff", "three-layer-lifeline", "The Three-Layer Lifeline", "rivetcliff-long-horizon-tasks.md", "Restore three freight stations, then deliver the relief cargo to the refuge named in the commission.", "Task design · full-scale reference available", [
     phase("Learn & practice", span("B", 1, 7), "Cargo craft, service lifts and cable cars."),
     phase("Survey & cache", "B08 B09", "Read cross-layer landmarks and choose reserve caches."),
     phase("Depths station", span("B", 12, 15), "Retrieve the lamp kit, ferry the module and ascend."),
@@ -231,24 +231,55 @@ for line in (ROOT / "docs" / doc).read_text().splitlines():
     if re.match(r"\| `[a-z_]+` \|", line):
         ident, detail = [plain(c) for c in line.strip().strip("|").split("|")]
         ms.append(item(ident, ident.replace("_", " ").capitalize(), detail))
-task("mobile-manipulation", "lemon-tart", "Lemon tart", doc, "Make a lemon tart, return ingredient containers home, wash and restore the tools, and leave the oven closed with its knobs off.", "21-milestone design · implementation incomplete", [
+task("mobile-manipulation", "lemon-tart", "Lemon tart", doc, "Make a lemon tart, return ingredient containers home, wash and restore the tools, and leave the oven closed with its knobs off.", "RoboCasa · 21 milestones", [
     phase("Read & gather", "recipe_stowed ingredients_out tools_out", "Discover the recipe, knob order and ingredient homes."),
     phase("Prepare & bake crust", "butter_cut lemon_cut crust_mixed crust_in_pan crust_loaded crust_baked", "Mix, load and use this episode's knob sequence."),
     phase("Reset & make curd", "knobs_zeroed crust_out curd_mixed curd_started", "Reverse the knob order before cooking the filling."),
     phase("Bake the tart", "tart_filled tart_loaded tart_baked knobs_zeroed_again tart_out", "Reuse the oven procedure after intervening work."),
     phase("Restore the kitchen", "ingredients_restored tools_washed tools_restored", "Return ingredients to their own storage and restore tools.")], ms, count=21,
     memory=[["recipe_stowed", "tart_baked", "Retrieve the episode-specific knob order for the second bake; the first bake's knob positions have been reset."], ["ingredients_out", "ingredients_restored", "Recall ingredient homes after cooking. Tool-home recall is not part of the ingredient memory score."]],
-    route="The target 21-milestone procedure. The standard environment still scores the older nine milestones; the documented continuous run reaches 20/21. This diagram shows the design, not a completed evaluation.")
-ms = [item("morning", "Learn in the morning", "Use the lemon-tart skill in the kitchen and make nut and lemon sauces. Learn the oven rule and restore the kitchen."),
-      item("journey", "Learn the dining-room route", "The route includes a stretch not visible from either room. The second trip should use the remembered route."),
-      item("update", "Read the later guest note", "A new note says the guest cannot eat nuts. Update the serving decision to lemon sauce."),
-      item("relocate", "Find the moved lemon sauce", "The sauce is no longer in its morning location. Opening the old cabinet is a stale-location error."),
-      item("transfer", "Use the dining-room oven", "The same procedure applies, but knob positions differ. Transfer the learned rule, not the old coordinates or leftover knob settings."),
-      item("serve", "Serve and restore", "Serve only lemon sauce and return objects to their own rooms. An optional pause preserves the world while clearing recent agent context.")]
-task("mobile-manipulation", "guest-dessert", "The guest's dessert", doc, "Reuse the morning's cooking skill in another room after the guest's requirements and a storage location change.", "Proposed · not implemented", [phase(m["title"], m["id"], m["detail"].split(". ")[0] + ".") for m in ms], ms,
-     metric="Conceptual stages · milestone list not finalized",
-     memory=[["morning", "transfer", "Reuse the morning's oven rule with physically different knob positions."], ["morning", "relocate", "Update the sauce location instead of relying on stale storage memory."], ["update", "serve", "The later guest note changes which sauce may be served."]],
-     route="A conceptual design: the second room and revised lemon-tart procedure are not implemented. These stages are not scored milestone IDs.")
+    route="The standard course has 21 milestones. The archived continuous recording reaches 20 before the controller stalls at the dishwasher.")
+
+doc = "guest-dessert-task.md"
+table = (ROOT / "docs" / doc).read_text().split("### Milestone list", 1)[1].split("\n\n|", 1)[1]
+ms = []
+for line in table.split("\n\n", 1)[0].splitlines():
+    if re.match(r"\| \d+ \|", line):
+        _, ident, previous = [plain(c) for c in line.strip("|").split("|")]
+        detail = "Available from reset." if previous == "—" else "Requires " + previous.replace("_", " ") + "."
+        ms.append(item(ident, ident.replace("_", " ").capitalize(), detail))
+task("mobile-manipulation", "guest-dessert", "Guest dessert", doc,
+     "Read four name cards, bake the requested fruit tarts and remember each guest’s seat after a break.",
+     "RoboCasa · 30 milestones", [
+         phase("Take orders", "living_room_found cards_read back_in_kitchen recipe_stowed", "Remember the way back and who ordered each fruit."),
+         phase("Gather & prepare", "ingredients_out tools_out butter_cut fruit_cut", "Calculate the amounts from all four orders."),
+         phase("Bake crusts", "crusts_in_pans crusts_loaded crusts_baked knobs_zeroed crusts_out", "Learn the oven sequence and reset its knobs."),
+         phase("Cook & chill", "fillings_mixed fillings_cooking fillings_off_stove food_chilled", "Chill the crusts and fillings."),
+         phase("Morning cleanup", "ingredients_restored tools_washed tools_restored", "Restore the kitchen before the break. The cards are cleared."),
+         phase("Finish baking", "food_out tarts_filled tarts_loaded tarts_baked knobs_zeroed_again tarts_out", "Reuse the morning oven sequence."),
+         phase("Clean & serve", "saucepans_washed saucepans_restored living_room_returned tarts_served", "Return through the correct door and serve the right tart at each seat.")],
+     ms, count=30,
+     memory=[["cards_read", "tarts_served", "Match the four tarts to the seats without the name cards."],
+             ["crusts_baked", "tarts_baked", "Repeat the knob order from the morning bake."]],
+     route="One route through the task. Preparation and cleanup steps can interleave. The afternoon begins after the food is chilled and ingredients and tools are restored.")
+
+def check_catalogues(tasks):
+    """Keep the two static task tables usable without JavaScript."""
+    expected = sorted((f"{t['world']}/{t['id']}", t["title"], str(len(t["milestones"])))
+                      for t in tasks)
+    site = ROOT / "website"
+    tables = {
+        "index.html": r'<td class="task"><a href="#explore/([^"]+)">([^<]+)</a></td>\s*<td class="num">(\d+)</td>',
+        "blog/memory-pilots/index.html": r'<a href="../../#explore/([^"]+)">([^<]+) \((\d+)\)</a>',
+    }
+    for page, pattern in tables.items():
+        entries = sorted(re.findall(pattern, (site / page).read_text()))
+        if entries != expected:
+            missing = sorted(set(expected) - set(entries))
+            extra = sorted(set(entries) - set(expected))
+            raise ValueError(f"{page} catalogue differs from the explorer. "
+                             f"Missing {missing}, unexpected {extra}, {len(entries)} rows.")
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
@@ -256,6 +287,7 @@ if __name__ == "__main__":
     parser.add_argument("--media-output", type=Path)
     args = parser.parse_args()
     output = args.output
+    check_catalogues(TASKS)
     catalogue(TASKS, args.media_output)
     attach_figures(TASKS, args.media_output)
     output.write_text("// Generated by website/build_task_data.py from docs/.\nwindow.OWB_TASKS = " + json.dumps(TASKS, ensure_ascii=False, indent=2) + ";\n")

@@ -2,9 +2,9 @@
   "created": "2026-11-24",
   "purpose": "Website and GitHub environment covers",
   "images": {
-    "wildlands": {
+    "redpine": {
       "scene": {
-        "scope": "Shared-mainland Wildlands reference world (Task B, seed-7 reset)",
+        "scope": "Shared-mainland Redpine reference world (Task B, seed-7 reset)",
         "task": "b",
         "seed": 7,
         "world_shape": [
@@ -50,7 +50,7 @@
         "presentation_landscape": {
           "horizon_layers": 2,
           "version": 2,
-          "kit": "wildlands",
+          "kit": "redpine",
           "pieces": 30,
           "kinds": {
             "cairn": 1,
@@ -73,11 +73,11 @@
         "source_sha256": {
           "assets/covers/export.py": "75207cd0e1f72c0a6ca1531c3cdea817c05315b6d4a090e700c6cce98d75fffd",
           "assets/covers/render.py": "7f85f4ac0a5c8d07aab4b38f85ba7e2a5551a02ef5b2c422d7a395984301289f",
-          "owb/env/wildlands_reference.py": "1ca12395ea22a8ed9c233aaa3e685c5bfcdb36035b2981288ffc157c766a2e0d",
+          "owb/env/redpine_reference.py": "1ca12395ea22a8ed9c233aaa3e685c5bfcdb36035b2981288ffc157c766a2e0d",
           "owb/world/mainland.py": "968d3ae7f4ae2b8c0ff99302ec7d46c439d797f12febc0a08a77848154add65f",
           "owb/render/scene_export.py": "d8197d645d877d00ac5045ea030b7300063d7e72835236ea0b0a02e4b9211285",
           "owb/render/blender_scene.py": "1e477d0aea58410faaa3cc2ccee23ddce2710bbf6cba15823d9969dad6c694b3",
-          "owb/render/wildlands_assets.py": "9abe70044288b5c979e2b1193be3585d3e1bb5d683a88b2629a853cf7a37a8c0",
+          "owb/render/redpine_assets.py": "9abe70044288b5c979e2b1193be3585d3e1bb5d683a88b2629a853cf7a37a8c0",
           "owb/render/fixtures.py": "15e37fa5c472c3e9494b45347753c8683faec4a00eafb591b837b83523f78940",
           "owb/render/models.py": "56e05e68783115ff48e0e6ec3dedf89ea00def387884db1e7a72ae1b33c57322",
           "owb/render/dressing.py": "5a65c9a6ee15de6ac1c6638d97651e85cdc63605ab977d5618975272ff9d05a4"
@@ -105,11 +105,11 @@
         "output_color_mode": "RGBA"
       },
       "files": {
-        "wildlands-cover.png": {
-          "bytes": 3604200,
-          "sha256": "756aad37d1ac945175d8a4bc66584a30f96ed432e734a143a6706488e87ca8f8"
+        "redpine-cover.png": {
+          "bytes": 3604069,
+          "sha256": "3785dd7218072b06576bbbebc648e3bde30598558d3836539721ab202392cfe0"
         },
-        "wildlands-cover.webp": {
+        "redpine-cover.webp": {
           "bytes": 376740,
           "sha256": "3ecaa2250576e84432f5f0c8bc87892e73c968d49c00c5cc971e8c6052ae5ee5"
         }
@@ -121,51 +121,1789 @@
       },
       "source_directory": ".cache/redpine-fixture-check-20261223-v2"
     },
-    "skylands": {
+    "rivetcliff": {
       "scene": {
-        "scope": "Aster Reach introductory construction course, full-size variant, reset state",
+        "scope": "Full-scale Rivetcliff Sky archipelago (Task B, seed-7 reset)",
+        "task": "b",
         "seed": 7,
         "world_shape": [
-          96,
-          96,
-          96
+          1280,
+          144,
+          1408
         ],
+        "layer": 2,
         "camera": {
           "eye": [
-            25.0,
-            96.0,
-            50.5
+            912.0,
+            131.0,
+            991.0
           ],
           "target": [
-            25.957826614379883,
-            95.71265411376953,
-            50.5
+            946.0,
+            117.0,
+            1031.0
           ],
-          "fov_y": 41.554596568496
+          "fov_y": 50.0
         },
-        "time_of_day": 0.3,
-        "state_sha256_before": "40214fa35b206bf8c041ceaa84774b8e02140fbd0fbc928b13ac371a0f4c528b",
-        "state_sha256_after": "40214fa35b206bf8c041ceaa84774b8e02140fbd0fbc928b13ac371a0f4c528b",
+        "time_of_day": 0.38,
+        "state_sha256_before": "08f8cdf1d51eceaf3bd2adeb636e4baa13a50c3afd8fcfdb75b2936406bca12c",
+        "state_sha256_after": "08f8cdf1d51eceaf3bd2adeb636e4baa13a50c3afd8fcfdb75b2936406bca12c",
         "simulation_rng_unchanged": true,
-        "agent_position": [
-          41.5,
-          87.01000213623047,
-          50.5
-        ],
         "actions_executed": 0,
-        "scene_sha256": "9c0fc7982c0c1f66515c3015ac6981c8474cb93b9d7e440b0d8680b9b366a536",
+        "scene_sha256": "c0429dae0c085d31c592e04303a363ecf52a1677bd2c3390b8d789b0df98f83e",
+        "geometry_contract": {
+          "method": "lossless coplanar voxel face merging",
+          "exposed_face_area": 9818485,
+          "world_shape": [
+            1280,
+            144,
+            1408
+          ],
+          "spatial_culling": false,
+          "tree_detail": 2,
+          "ground_cover_repeats": 4,
+          "presentation_landscape": "horizon ridges and surface set pieces; no collision, not observed",
+          "architecture": [
+            {
+              "id": "sky-salvage-foundry",
+              "kind": "foundry",
+              "pos": [
+                855,
+                112,
+                1190
+              ],
+              "appearance": 3470047542
+            },
+            {
+              "id": "engine-service-gantry",
+              "kind": "gantry",
+              "pos": [
+                1143,
+                112,
+                1210
+              ],
+              "appearance": 742753028
+            },
+            {
+              "id": "A01-archive",
+              "kind": "archive",
+              "layer": 1,
+              "appearance": 1844296899,
+              "rotation": 0,
+              "pos": [
+                154,
+                48,
+                179
+              ]
+            },
+            {
+              "id": "A01-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 2959968153,
+              "rotation": 2,
+              "pos": [
+                181,
+                48,
+                156
+              ]
+            },
+            {
+              "id": "A01-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 3112735093,
+              "rotation": 3,
+              "pos": [
+                204,
+                48,
+                177
+              ]
+            },
+            {
+              "id": "A01-cottage-2",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 3119788393,
+              "rotation": 3,
+              "pos": [
+                199,
+                48,
+                202
+              ]
+            },
+            {
+              "id": "A01-cottage-3",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 4057278097,
+              "rotation": 1,
+              "pos": [
+                146,
+                48,
+                155
+              ]
+            },
+            {
+              "id": "A02-boathouse",
+              "kind": "boathouse",
+              "layer": 1,
+              "appearance": 714450137,
+              "rotation": 0,
+              "pos": [
+                344,
+                48,
+                160
+              ]
+            },
+            {
+              "id": "A02-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 3334242024,
+              "rotation": 0,
+              "pos": [
+                350,
+                48,
+                233
+              ]
+            },
+            {
+              "id": "A02-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 2230480303,
+              "rotation": 0,
+              "pos": [
+                328,
+                48,
+                240
+              ]
+            },
+            {
+              "id": "A03-workshop",
+              "kind": "workshop",
+              "layer": 1,
+              "appearance": 4252622650,
+              "rotation": 0,
+              "pos": [
+                577,
+                48,
+                304
+              ]
+            },
+            {
+              "id": "A03-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 1782822697,
+              "rotation": 1,
+              "pos": [
+                552,
+                48,
+                275
+              ]
+            },
+            {
+              "id": "A03-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 830731733,
+              "rotation": 0,
+              "pos": [
+                608,
+                48,
+                232
+              ]
+            },
+            {
+              "id": "A04-workshop",
+              "kind": "workshop",
+              "layer": 1,
+              "appearance": 3509041550,
+              "rotation": 0,
+              "pos": [
+                791,
+                48,
+                371
+              ]
+            },
+            {
+              "id": "A04-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 4273587079,
+              "rotation": 1,
+              "pos": [
+                808,
+                48,
+                312
+              ]
+            },
+            {
+              "id": "A04-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 1032261115,
+              "rotation": 3,
+              "pos": [
+                787,
+                48,
+                300
+              ]
+            },
+            {
+              "id": "A05-workshop",
+              "kind": "workshop",
+              "layer": 1,
+              "appearance": 1973206351,
+              "rotation": 0,
+              "pos": [
+                986,
+                48,
+                476
+              ]
+            },
+            {
+              "id": "A05-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 3532750746,
+              "rotation": 1,
+              "pos": [
+                953,
+                48,
+                508
+              ]
+            },
+            {
+              "id": "A05-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 1455398593,
+              "rotation": 0,
+              "pos": [
+                927,
+                48,
+                492
+              ]
+            },
+            {
+              "id": "A06-boathouse",
+              "kind": "boathouse",
+              "layer": 1,
+              "appearance": 252398665,
+              "rotation": 0,
+              "pos": [
+                183,
+                48,
+                967
+              ]
+            },
+            {
+              "id": "A06-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 2132765990,
+              "rotation": 1,
+              "pos": [
+                111,
+                48,
+                1009
+              ]
+            },
+            {
+              "id": "A06-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 1863290921,
+              "rotation": 2,
+              "pos": [
+                142,
+                48,
+                953
+              ]
+            },
+            {
+              "id": "A07-archive",
+              "kind": "archive",
+              "layer": 1,
+              "appearance": 3943603533,
+              "rotation": 0,
+              "pos": [
+                1014,
+                48,
+                771
+              ]
+            },
+            {
+              "id": "A07-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 3853113372,
+              "rotation": 3,
+              "pos": [
+                1024,
+                48,
+                802
+              ]
+            },
+            {
+              "id": "A07-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 2887839789,
+              "rotation": 3,
+              "pos": [
+                1014,
+                48,
+                825
+              ]
+            },
+            {
+              "id": "A08-workshop",
+              "kind": "workshop",
+              "layer": 0,
+              "appearance": 3777872126,
+              "rotation": 0,
+              "pos": [
+                854,
+                8,
+                769
+              ]
+            },
+            {
+              "id": "A09-shelter",
+              "kind": "shelter",
+              "layer": 0,
+              "appearance": 2662482890,
+              "rotation": 0,
+              "pos": [
+                168,
+                8,
+                851
+              ]
+            },
+            {
+              "id": "A10-archive",
+              "kind": "archive",
+              "layer": 0,
+              "appearance": 4218347743,
+              "rotation": 0,
+              "pos": [
+                254,
+                8,
+                889
+              ]
+            },
+            {
+              "id": "A11-boathouse",
+              "kind": "boathouse",
+              "layer": 0,
+              "appearance": 1865139814,
+              "rotation": 0,
+              "pos": [
+                322,
+                8,
+                837
+              ]
+            },
+            {
+              "id": "A14-gantry",
+              "kind": "gantry",
+              "layer": 1,
+              "appearance": 2512555381,
+              "rotation": 0,
+              "pos": [
+                946,
+                48,
+                1035
+              ]
+            },
+            {
+              "id": "A14-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 2252998747,
+              "rotation": 3,
+              "pos": [
+                939,
+                48,
+                1011
+              ]
+            },
+            {
+              "id": "A14-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 2382236608,
+              "rotation": 2,
+              "pos": [
+                970,
+                48,
+                1040
+              ]
+            },
+            {
+              "id": "A15-observatory",
+              "kind": "observatory",
+              "layer": 2,
+              "appearance": 738646558,
+              "rotation": 0,
+              "pos": [
+                946,
+                112,
+                1031
+              ]
+            },
+            {
+              "id": "B06-gantry",
+              "kind": "gantry",
+              "layer": 1,
+              "appearance": 2217576345,
+              "rotation": 0,
+              "pos": [
+                573,
+                48,
+                582
+              ]
+            },
+            {
+              "id": "B06-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 3635041984,
+              "rotation": 0,
+              "pos": [
+                606,
+                48,
+                628
+              ]
+            },
+            {
+              "id": "B06-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 1798326585,
+              "rotation": 1,
+              "pos": [
+                570,
+                48,
+                630
+              ]
+            },
+            {
+              "id": "B07-gantry",
+              "kind": "gantry",
+              "layer": 1,
+              "appearance": 2242855,
+              "rotation": 0,
+              "pos": [
+                270,
+                48,
+                649
+              ]
+            },
+            {
+              "id": "B07-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 2675522411,
+              "rotation": 0,
+              "pos": [
+                313,
+                48,
+                686
+              ]
+            },
+            {
+              "id": "B07-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 1243271599,
+              "rotation": 3,
+              "pos": [
+                279,
+                48,
+                696
+              ]
+            },
+            {
+              "id": "B08-signal_tower",
+              "kind": "signal_tower",
+              "layer": 2,
+              "appearance": 1346549113,
+              "rotation": 0,
+              "pos": [
+                827,
+                112,
+                197
+              ]
+            },
+            {
+              "id": "B09-shelter",
+              "kind": "shelter",
+              "layer": 1,
+              "appearance": 1882132254,
+              "rotation": 0,
+              "pos": [
+                156,
+                48,
+                262
+              ]
+            },
+            {
+              "id": "B09-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 1603119935,
+              "rotation": 0,
+              "pos": [
+                204,
+                48,
+                266
+              ]
+            },
+            {
+              "id": "B09-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 3454064633,
+              "rotation": 0,
+              "pos": [
+                131,
+                48,
+                248
+              ]
+            },
+            {
+              "id": "B10-workshop",
+              "kind": "workshop",
+              "layer": 1,
+              "appearance": 3450922988,
+              "rotation": 0,
+              "pos": [
+                934,
+                48,
+                885
+              ]
+            },
+            {
+              "id": "B10-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 330018695,
+              "rotation": 3,
+              "pos": [
+                989,
+                48,
+                875
+              ]
+            },
+            {
+              "id": "B10-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 1639643553,
+              "rotation": 3,
+              "pos": [
+                980,
+                48,
+                901
+              ]
+            },
+            {
+              "id": "B11-workshop",
+              "kind": "workshop",
+              "layer": 1,
+              "appearance": 1478779560,
+              "rotation": 0,
+              "pos": [
+                114,
+                48,
+                863
+              ]
+            },
+            {
+              "id": "B11-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 3715389973,
+              "rotation": 3,
+              "pos": [
+                164,
+                48,
+                858
+              ]
+            },
+            {
+              "id": "B11-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 3537759797,
+              "rotation": 1,
+              "pos": [
+                124,
+                48,
+                891
+              ]
+            },
+            {
+              "id": "B12-shelter",
+              "kind": "shelter",
+              "layer": 0,
+              "appearance": 2635028681,
+              "rotation": 0,
+              "pos": [
+                190,
+                8,
+                970
+              ]
+            },
+            {
+              "id": "B13-boathouse",
+              "kind": "boathouse",
+              "layer": 0,
+              "appearance": 1695907913,
+              "rotation": 0,
+              "pos": [
+                322,
+                8,
+                966
+              ]
+            },
+            {
+              "id": "B14-shelter",
+              "kind": "shelter",
+              "layer": 0,
+              "appearance": 2246954050,
+              "rotation": 0,
+              "pos": [
+                838,
+                8,
+                895
+              ]
+            },
+            {
+              "id": "B15-pump_house",
+              "kind": "pump_house",
+              "layer": 0,
+              "appearance": 1860421390,
+              "rotation": 0,
+              "pos": [
+                966,
+                8,
+                939
+              ]
+            },
+            {
+              "id": "B16-workshop",
+              "kind": "workshop",
+              "layer": 1,
+              "appearance": 412906567,
+              "rotation": 0,
+              "pos": [
+                628,
+                48,
+                678
+              ]
+            },
+            {
+              "id": "B16-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 4182501262,
+              "rotation": 2,
+              "pos": [
+                572,
+                48,
+                678
+              ]
+            },
+            {
+              "id": "B16-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 882995720,
+              "rotation": 2,
+              "pos": [
+                616,
+                48,
+                759
+              ]
+            },
+            {
+              "id": "B17-pump_house",
+              "kind": "pump_house",
+              "layer": 1,
+              "appearance": 1780100298,
+              "rotation": 0,
+              "pos": [
+                986,
+                48,
+                718
+              ]
+            },
+            {
+              "id": "B17-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 895842344,
+              "rotation": 2,
+              "pos": [
+                938,
+                48,
+                701
+              ]
+            },
+            {
+              "id": "B17-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 4004743603,
+              "rotation": 1,
+              "pos": [
+                946,
+                48,
+                746
+              ]
+            },
+            {
+              "id": "B19-observatory",
+              "kind": "observatory",
+              "layer": 2,
+              "appearance": 607415907,
+              "rotation": 0,
+              "pos": [
+                928,
+                112,
+                884
+              ]
+            },
+            {
+              "id": "B20-archive",
+              "kind": "archive",
+              "layer": 1,
+              "appearance": 1191604158,
+              "rotation": 0,
+              "pos": [
+                425,
+                48,
+                1100
+              ]
+            },
+            {
+              "id": "B20-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 2377792845,
+              "rotation": 0,
+              "pos": [
+                392,
+                48,
+                1108
+              ]
+            },
+            {
+              "id": "B20-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 1557443907,
+              "rotation": 0,
+              "pos": [
+                368,
+                48,
+                1107
+              ]
+            },
+            {
+              "id": "B21-workshop",
+              "kind": "workshop",
+              "layer": 1,
+              "appearance": 3209298624,
+              "rotation": 0,
+              "pos": [
+                521,
+                48,
+                1104
+              ]
+            },
+            {
+              "id": "B21-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 277464756,
+              "rotation": 0,
+              "pos": [
+                498,
+                48,
+                1104
+              ]
+            },
+            {
+              "id": "B21-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 1137447257,
+              "rotation": 0,
+              "pos": [
+                475,
+                48,
+                1094
+              ]
+            },
+            {
+              "id": "B23-foundry",
+              "kind": "foundry",
+              "layer": 1,
+              "appearance": 988002073,
+              "rotation": 0,
+              "pos": [
+                712,
+                48,
+                1128
+              ]
+            },
+            {
+              "id": "B23-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 2077196016,
+              "rotation": 1,
+              "pos": [
+                652,
+                48,
+                1092
+              ]
+            },
+            {
+              "id": "B23-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 3587901672,
+              "rotation": 0,
+              "pos": [
+                683,
+                48,
+                1127
+              ]
+            },
+            {
+              "id": "farmstead-00-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 196318467,
+              "rotation": 1,
+              "pos": [
+                113,
+                48,
+                1053
+              ]
+            },
+            {
+              "id": "farmstead-00-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 1794700917,
+              "rotation": 1,
+              "pos": [
+                121,
+                48,
+                1075
+              ]
+            },
+            {
+              "id": "farmstead-01-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 169123029,
+              "rotation": 3,
+              "pos": [
+                132,
+                48,
+                324
+              ]
+            },
+            {
+              "id": "farmstead-01-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 2231120760,
+              "rotation": 2,
+              "pos": [
+                152,
+                48,
+                325
+              ]
+            },
+            {
+              "id": "farmstead-02-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 3762237932,
+              "rotation": 1,
+              "pos": [
+                107,
+                48,
+                638
+              ]
+            },
+            {
+              "id": "farmstead-02-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 379872667,
+              "rotation": 1,
+              "pos": [
+                87,
+                48,
+                638
+              ]
+            },
+            {
+              "id": "farmstead-02-shelter",
+              "kind": "shelter",
+              "layer": 1,
+              "appearance": 463701134,
+              "rotation": 0,
+              "pos": [
+                104,
+                48,
+                664
+              ]
+            },
+            {
+              "id": "farmstead-03-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 4030197927,
+              "rotation": 1,
+              "pos": [
+                93,
+                48,
+                469
+              ]
+            },
+            {
+              "id": "farmstead-03-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 3843003938,
+              "rotation": 1,
+              "pos": [
+                94,
+                48,
+                489
+              ]
+            },
+            {
+              "id": "farmstead-04-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 915795496,
+              "rotation": 1,
+              "pos": [
+                227,
+                48,
+                702
+              ]
+            },
+            {
+              "id": "farmstead-04-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 3072431613,
+              "rotation": 1,
+              "pos": [
+                227,
+                48,
+                682
+              ]
+            },
+            {
+              "id": "farmstead-05-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 2495286691,
+              "rotation": 0,
+              "pos": [
+                415,
+                48,
+                633
+              ]
+            },
+            {
+              "id": "farmstead-05-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 1439536368,
+              "rotation": 0,
+              "pos": [
+                413,
+                48,
+                653
+              ]
+            },
+            {
+              "id": "farmstead-05-shelter",
+              "kind": "shelter",
+              "layer": 1,
+              "appearance": 2856970370,
+              "rotation": 0,
+              "pos": [
+                390,
+                48,
+                640
+              ]
+            },
+            {
+              "id": "farmstead-06-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 2860398300,
+              "rotation": 3,
+              "pos": [
+                161,
+                48,
+                530
+              ]
+            },
+            {
+              "id": "farmstead-06-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 3173437796,
+              "rotation": 3,
+              "pos": [
+                167,
+                48,
+                511
+              ]
+            },
+            {
+              "id": "farmstead-07-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 4036069593,
+              "rotation": 0,
+              "pos": [
+                888,
+                48,
+                471
+              ]
+            },
+            {
+              "id": "farmstead-07-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 3870637907,
+              "rotation": 3,
+              "pos": [
+                895,
+                48,
+                494
+              ]
+            },
+            {
+              "id": "farmstead-08-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 2456400493,
+              "rotation": 0,
+              "pos": [
+                260,
+                48,
+                1131
+              ]
+            },
+            {
+              "id": "farmstead-08-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 1404769884,
+              "rotation": 0,
+              "pos": [
+                280,
+                48,
+                1134
+              ]
+            },
+            {
+              "id": "farmstead-08-shelter",
+              "kind": "shelter",
+              "layer": 1,
+              "appearance": 2486549270,
+              "rotation": 0,
+              "pos": [
+                235,
+                48,
+                1137
+              ]
+            },
+            {
+              "id": "farmstead-09-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 2515612486,
+              "rotation": 0,
+              "pos": [
+                687,
+                48,
+                320
+              ]
+            },
+            {
+              "id": "farmstead-09-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 3712387869,
+              "rotation": 0,
+              "pos": [
+                707,
+                48,
+                320
+              ]
+            },
+            {
+              "id": "farmstead-10-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 1168196407,
+              "rotation": 3,
+              "pos": [
+                1053,
+                48,
+                1087
+              ]
+            },
+            {
+              "id": "farmstead-10-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 3023337168,
+              "rotation": 3,
+              "pos": [
+                1053,
+                48,
+                1107
+              ]
+            },
+            {
+              "id": "farmstead-11-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 2697244807,
+              "rotation": 1,
+              "pos": [
+                54,
+                48,
+                248
+              ]
+            },
+            {
+              "id": "farmstead-11-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 3591832556,
+              "rotation": 1,
+              "pos": [
+                55,
+                48,
+                228
+              ]
+            },
+            {
+              "id": "farmstead-11-shelter",
+              "kind": "shelter",
+              "layer": 1,
+              "appearance": 277826813,
+              "rotation": 0,
+              "pos": [
+                58,
+                48,
+                274
+              ]
+            },
+            {
+              "id": "farmstead-12-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 3140785492,
+              "rotation": 3,
+              "pos": [
+                986,
+                48,
+                611
+              ]
+            },
+            {
+              "id": "farmstead-12-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 2065984976,
+              "rotation": 3,
+              "pos": [
+                1005,
+                48,
+                606
+              ]
+            },
+            {
+              "id": "farmstead-13-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 3753880327,
+              "rotation": 0,
+              "pos": [
+                394,
+                48,
+                240
+              ]
+            },
+            {
+              "id": "farmstead-13-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 4233611928,
+              "rotation": 2,
+              "pos": [
+                390,
+                48,
+                260
+              ]
+            },
+            {
+              "id": "farmstead-14-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 3830236182,
+              "rotation": 0,
+              "pos": [
+                494,
+                48,
+                614
+              ]
+            },
+            {
+              "id": "farmstead-14-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 905224589,
+              "rotation": 3,
+              "pos": [
+                494,
+                48,
+                634
+              ]
+            },
+            {
+              "id": "farmstead-14-shelter",
+              "kind": "shelter",
+              "layer": 1,
+              "appearance": 776814699,
+              "rotation": 0,
+              "pos": [
+                519,
+                48,
+                632
+              ]
+            },
+            {
+              "id": "farmstead-15-cottage-0",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 399186346,
+              "rotation": 2,
+              "pos": [
+                540,
+                48,
+                210
+              ]
+            },
+            {
+              "id": "farmstead-15-cottage-1",
+              "kind": "cottage",
+              "layer": 1,
+              "appearance": 2533366913,
+              "rotation": 2,
+              "pos": [
+                539,
+                48,
+                190
+              ]
+            },
+            {
+              "id": "castle",
+              "kind": "castle",
+              "layer": 1,
+              "pos": [
+                695,
+                62,
+                547
+              ],
+              "rotation": 3,
+              "appearance": 898568816
+            },
+            {
+              "id": "camp-00",
+              "kind": "camp",
+              "layer": 1,
+              "pos": [
+                924,
+                48,
+                765
+              ],
+              "rotation": 0,
+              "appearance": 812626722,
+              "tents": [
+                {
+                  "pos": [
+                    921.4193532565181,
+                    48.0,
+                    768.2663887158051
+                  ],
+                  "yaw": 5.551482038397985,
+                  "style": 1,
+                  "size": 0.9578516062936818
+                },
+                {
+                  "pos": [
+                    927.0276317506351,
+                    48.0,
+                    761.6914284350918
+                  ],
+                  "yaw": 8.43990621592603,
+                  "style": 0,
+                  "size": 1.058050034713477
+                }
+              ]
+            },
+            {
+              "id": "camp-01",
+              "kind": "camp",
+              "layer": 1,
+              "pos": [
+                417,
+                48,
+                252
+              ],
+              "rotation": 0,
+              "appearance": 1766729500,
+              "tents": [
+                {
+                  "pos": [
+                    420.0207434800476,
+                    48.0,
+                    255.08253908373646
+                  ],
+                  "yaw": 3.939099216408036,
+                  "style": 0,
+                  "size": 1.1635584650257036
+                },
+                {
+                  "pos": [
+                    415.24822124865216,
+                    48.0,
+                    249.21757543521872
+                  ],
+                  "yaw": 7.252706214668345,
+                  "style": 0,
+                  "size": 1.189392642612015
+                }
+              ]
+            },
+            {
+              "id": "camp-02",
+              "kind": "camp",
+              "layer": 1,
+              "pos": [
+                593,
+                49,
+                754
+              ],
+              "rotation": 0,
+              "appearance": 942126040,
+              "tents": [
+                {
+                  "pos": [
+                    591.9632934071782,
+                    49.0,
+                    757.8469492975566
+                  ],
+                  "yaw": 5.142814795184659,
+                  "style": 0,
+                  "size": 0.9371465620255068
+                },
+                {
+                  "pos": [
+                    593.4466654545045,
+                    49.0,
+                    750.5495248466901
+                  ],
+                  "yaw": 7.840481661610109,
+                  "style": 1,
+                  "size": 1.1158139935722937
+                }
+              ]
+            },
+            {
+              "id": "camp-03",
+              "kind": "camp",
+              "layer": 1,
+              "pos": [
+                160,
+                49,
+                1117
+              ],
+              "rotation": 0,
+              "appearance": 15606016,
+              "tents": [
+                {
+                  "pos": [
+                    158.50082555106846,
+                    49.0,
+                    1120.641407835663
+                  ],
+                  "yaw": 5.2791401154163555,
+                  "style": 1,
+                  "size": 1.0638104483075572
+                },
+                {
+                  "pos": [
+                    157.08784772963153,
+                    49.0,
+                    1114.5547691841257
+                  ],
+                  "yaw": 6.995269562686612,
+                  "style": 1,
+                  "size": 1.139976179856455
+                },
+                {
+                  "pos": [
+                    164.20036567592263,
+                    49.0,
+                    1115.9737287840549
+                  ],
+                  "yaw": 9.033572318545978,
+                  "style": 0,
+                  "size": 0.9418546311800234
+                }
+              ]
+            },
+            {
+              "id": "camp-04",
+              "kind": "camp",
+              "layer": 1,
+              "pos": [
+                713,
+                49,
+                892
+              ],
+              "rotation": 0,
+              "appearance": 1156175559,
+              "tents": [
+                {
+                  "pos": [
+                    709.4541488436715,
+                    49.0,
+                    894.2470669613901
+                  ],
+                  "yaw": 5.875554870171528,
+                  "style": 0,
+                  "size": 1.077560101716282
+                },
+                {
+                  "pos": [
+                    718.0377058207492,
+                    49.0,
+                    892.3826696723551
+                  ],
+                  "yaw": 9.398926970234434,
+                  "style": 1,
+                  "size": 0.9301057293990033
+                }
+              ]
+            },
+            {
+              "id": "camp-05",
+              "kind": "camp",
+              "layer": 1,
+              "pos": [
+                956,
+                49,
+                908
+              ],
+              "rotation": 0,
+              "appearance": 9786153,
+              "tents": [
+                {
+                  "pos": [
+                    959.3912287060633,
+                    49.0,
+                    906.1190919783977
+                  ],
+                  "yaw": 8.735874977023279,
+                  "style": 1,
+                  "size": 1.1125881760320768
+                },
+                {
+                  "pos": [
+                    958.465792861719,
+                    49.0,
+                    911.6951388922207
+                  ],
+                  "yaw": 10.44402066054187,
+                  "style": 1,
+                  "size": 0.9648252187302553
+                },
+                {
+                  "pos": [
+                    951.9547719274947,
+                    49.0,
+                    908.8383800262561
+                  ],
+                  "yaw": 12.492060382741556,
+                  "style": 0,
+                  "size": 0.9590899745054464
+                }
+              ]
+            },
+            {
+              "id": "camp-06",
+              "kind": "camp",
+              "layer": 1,
+              "pos": [
+                327,
+                49,
+                978
+              ],
+              "rotation": 0,
+              "appearance": 1055569789,
+              "tents": [
+                {
+                  "pos": [
+                    323.453875309481,
+                    49.0,
+                    977.4960939851534
+                  ],
+                  "yaw": 6.5263894834058505,
+                  "style": 0,
+                  "size": 1.0597938397971127
+                },
+                {
+                  "pos": [
+                    331.11887079699454,
+                    49.0,
+                    980.1328841062649
+                  ],
+                  "yaw": 9.84864074781607,
+                  "style": 1,
+                  "size": 0.9166834016632616
+                }
+              ]
+            },
+            {
+              "id": "camp-07",
+              "kind": "camp",
+              "layer": 1,
+              "pos": [
+                747,
+                47,
+                368
+              ],
+              "rotation": 0,
+              "appearance": 1823108773,
+              "tents": [
+                {
+                  "pos": [
+                    750.2946429044338,
+                    47.0,
+                    371.7751510443142
+                  ],
+                  "yaw": 4.00598989570526,
+                  "style": 0,
+                  "size": 1.1687266900004254
+                },
+                {
+                  "pos": [
+                    743.6501183212931,
+                    47.0,
+                    370.12640030529155
+                  ],
+                  "yaw": 5.8834725926288405,
+                  "style": 1,
+                  "size": 1.0104335871212422
+                },
+                {
+                  "pos": [
+                    748.2213333323607,
+                    47.0,
+                    363.96882616171337
+                  ],
+                  "yaw": 8.011850409030266,
+                  "style": 1,
+                  "size": 1.1873629992122945
+                }
+              ]
+            },
+            {
+              "id": "camp-08",
+              "kind": "camp",
+              "layer": 1,
+              "pos": [
+                442,
+                47,
+                1060
+              ],
+              "rotation": 0,
+              "appearance": 36358128,
+              "tents": [
+                {
+                  "pos": [
+                    439.28452087503143,
+                    47.0,
+                    1058.165598245642
+                  ],
+                  "yaw": 6.911141307091558,
+                  "style": 1,
+                  "size": 1.078252119143475
+                },
+                {
+                  "pos": [
+                    446.21643855389203,
+                    47.0,
+                    1058.4310376274896
+                  ],
+                  "yaw": 8.91680103322557,
+                  "style": 1,
+                  "size": 0.9294112786059424
+                },
+                {
+                  "pos": [
+                    441.4532647421662,
+                    47.0,
+                    1064.575263879584
+                  ],
+                  "yaw": 11.24699040491938,
+                  "style": 1,
+                  "size": 0.9952536735563831
+                }
+              ]
+            },
+            {
+              "id": "camp-09",
+              "kind": "camp",
+              "layer": 1,
+              "pos": [
+                576,
+                47,
+                257
+              ],
+              "rotation": 0,
+              "appearance": 358148137,
+              "tents": [
+                {
+                  "pos": [
+                    580.9925134786583,
+                    47.0,
+                    258.1238670548889
+                  ],
+                  "yaw": 3.2795783349910606,
+                  "style": 0,
+                  "size": 0.9332023176382931
+                },
+                {
+                  "pos": [
+                    572.9511528140422,
+                    47.0,
+                    256.86035807458717
+                  ],
+                  "yaw": 6.461510078360661,
+                  "style": 1,
+                  "size": 0.9471244676219642
+                }
+              ]
+            },
+            {
+              "id": "camp-10",
+              "kind": "camp",
+              "layer": 1,
+              "pos": [
+                504,
+                47,
+                682
+              ],
+              "rotation": 0,
+              "appearance": 70714313,
+              "tents": [
+                {
+                  "pos": [
+                    504.35358780390817,
+                    47.0,
+                    686.706682314939
+                  ],
+                  "yaw": 4.747179608371929,
+                  "style": 0,
+                  "size": 0.9347827656236676
+                },
+                {
+                  "pos": [
+                    501.25216252498757,
+                    47.0,
+                    679.5639474547406
+                  ],
+                  "yaw": 7.018207228697806,
+                  "style": 1,
+                  "size": 1.0827879279367405
+                },
+                {
+                  "pos": [
+                    508.22496541454103,
+                    47.0,
+                    680.7379379112117
+                  ],
+                  "yaw": 8.982929046755231,
+                  "style": 1,
+                  "size": 1.0157946557284143
+                }
+              ]
+            }
+          ],
+          "trees": 1730,
+          "grass_instances": 4534180
+        },
         "presentation_landscape": {
-          "horizon_layers": 2
+          "horizon_layers": 2,
+          "version": 2,
+          "kit": "voxel",
+          "pieces": 1064,
+          "kinds": {
+            "ruin_wall": 31,
+            "outcrop": 351,
+            "cairn": 2,
+            "thicket": 313,
+            "ruin_stair": 2,
+            "grove": 310,
+            "column_pair": 3,
+            "boulders": 52
+          },
+          "route_margin": 2.5,
+          "point_margin": 10.0,
+          "collision": false,
+          "observation": false
         },
         "source_sha256": {
-          "assets/covers/export.py": "5278c07c23e28cd706c9d93ab3ed44ba36b72f008e63cae15e70e4405ac11faa",
-          "owb/render/scene_export.py": "cdfa39b46aafba3a22878c924d38ea164690f6e919dafda24c26523a10932749",
-          "owb/render/blender_scene.py": "ae3b16fa80e1dbc0148badcad620ddfb6b964745ad922d8f30df8333dea43990",
-          "owb/render/landscape.py": "962cc0032d566099efc22a7f2f6c5eaee1565bd9418f9ef99cb5021054f8cbd0",
-          "owb/render/models.py": "6d5e435356885ac7051e77a64609717171f866f00be74f2cf061ba00c49a66a3",
-          "owb/render/dressing.py": "0108db6882a9a68f7bb5f47a1ff5ecd0336c56e9f3eeecba1ef8726226f4d3cb",
-          "owb/world/skylands.py": "9cb36dc5aa8b7c82075e199fe03710c253a291285bd2f9d4dcf537a2d5a849ce",
-          "owb/world/worldgen.py": "192e3036bcbe9f82575a718b149aa08e028d6965eca808ee380dd60c21286951"
+          "assets/covers/export.py": "c1e8a59716af667e912a894678771a3875eb0c15dfefa3957b5b1ff996a5cfa8",
+          "assets/covers/render_rivetcliff.py": "9afa45b2c9e0e0ccb64999b4391ec49defd1b82954e98f1020d9a9df5e6e2799",
+          "owb/env/rivetcliff_campaign.py": "8a4ec97d9813a03c747a9dd42358a4ed263d991e1110ae658d77e8c2c8047b17",
+          "owb/world/mainland.py": "968d3ae7f4ae2b8c0ff99302ec7d46c439d797f12febc0a08a77848154add65f",
+          "owb/render/rivetcliff_campaign.py": "ed4bc2f4d4fd52e1b04a1e1433cf8186875e06b889255d1e3767c576f0258730",
+          "owb/render/rivetcliff_assets.py": "e46ceecac12d9c95cbf42d88c9ffe6fc4dda459aa46d7c6cc7a60348daad3b4d",
+          "owb/render/blender_campaign.py": "0a519dce733093adda501e034d898fe0108f039c463d8a76ac9b42d7a8665b15",
+          "owb/render/blender_campaign_baked.py": "9f9494b6a3e06b9d85aed3ec2ebce3669620c789d921b4f586677d7c71b4e298",
+          "owb/render/blender_scene.py": "1e477d0aea58410faaa3cc2ccee23ddce2710bbf6cba15823d9969dad6c694b3",
+          "owb/render/models.py": "48e45877c228153631df3e4c6b50e39214bba52620f5278a3bfadc9ac35c4f2c",
+          "owb/render/dressing.py": "c3008204de3ad6c7afc1ae99aa22488e3b2e6c048eaf8f12f761d19dad69301c"
         }
       },
       "renderer": {
@@ -174,7 +1912,7 @@
         "device": "GPU",
         "compute_device": "OPTIX",
         "accelerators": [
-          "NVIDIA A100-SXM4-40GB"
+          "NVIDIA RTX A6000"
         ],
         "samples": 128,
         "denoising": true,
@@ -184,19 +1922,46 @@
         "resolution_percentage": 100,
         "view_transform": "AgX",
         "look": "AgX - Medium High Contrast",
-        "exposure": 0.6499999761581421,
+        "exposure": 0.0,
         "transparent": false,
         "output_format": "PNG",
-        "output_color_mode": "RGBA"
+        "output_color_mode": "RGBA",
+        "ground_cover": {
+          "method": "fixed native meshes in one collection instance",
+          "source_instances": 4534180,
+          "triangles": 96533516,
+          "vertices": 193067032,
+          "stored_faces": 48266758,
+          "prototype_triangulation_verified": true,
+          "full_geometry": true,
+          "distance_culling": false
+        },
+        "name": "rivetcliff",
+        "scope": "Full-scale Rivetcliff Sky archipelago (Task B, seed-7 reset)",
+        "layer": 2,
+        "render_seconds": 48.7,
+        "camera": {
+          "eye": [
+            912.0,
+            131.0,
+            991.0
+          ],
+          "target": [
+            946.0,
+            117.0,
+            1031.0
+          ],
+          "fov_y": 50.0
+        }
       },
       "files": {
-        "skylands-cover.png": {
-          "bytes": 2906781,
-          "sha256": "4d6ac3b8708714d60256692dd6f4fda6af7d318353d47f995f2ecfc4ac320889"
+        "rivetcliff-cover.png": {
+          "bytes": 3974889,
+          "sha256": "1e880b2a3ae66f979879e103062cbfe72ad1b7c69043a29d4507212d3ab5129c"
         },
-        "skylands-cover.webp": {
-          "bytes": 193584,
-          "sha256": "2434817cb78c7a6f4189e18c5d0bf4f2137633a9dbc52b24f9da83d7fe69e13a"
+        "rivetcliff-cover.webp": {
+          "bytes": 516188,
+          "sha256": "676efe09074cd3584a1011cf84874e161f545156e4cd2ce980daf86d54627bbc"
         }
       },
       "webp": {
@@ -204,32 +1969,32 @@
         "method": 6,
         "resized": false
       },
-      "source_directory": ".cache/covers-20261124-v2"
+      "source_directory": ".cache/redpine-rivetcliff-covers-20261223-v2"
     },
-    "teyvat": {
+    "sparshoal": {
       "scene": {
-        "scope": "Blightroot Valley, cleansing task at its seed-7 reset state",
+        "scope": "Sounding Bay shrine pavilion (sparshoal-island-v3, cleansing seed-7 reset)",
         "task": "cleansing",
         "seed": 7,
-        "world": "teyvat-shared-world-v1",
+        "world": "sparshoal-island-v3",
         "island_extent_metres": 3200.0,
         "geography_scale": 2.0,
         "camera": {
           "eye": [
-            -1119.0,
-            22.897369384765625,
-            -82.0
+            -604.5,
+            19.68480682373047,
+            212.5
           ],
           "target": [
-            -1140.0,
-            16.597370147705078,
-            -103.0
+            -588.0,
+            18.18480682373047,
+            198.0
           ],
           "fov_y": 58.0
         },
         "time_of_day": 0.4,
-        "state_sha256_before": "81f102e29c573ed55e033bc5b4bbba846438fead16ce2d4b0577fb243628f103",
-        "state_sha256_after": "81f102e29c573ed55e033bc5b4bbba846438fead16ce2d4b0577fb243628f103",
+        "state_sha256_before": "94380d41a63b5961b3bd440d8e60d2a5a509f6833ad3f67be4509080239a9046",
+        "state_sha256_after": "94380d41a63b5961b3bd440d8e60d2a5a509f6833ad3f67be4509080239a9046",
         "simulation_rng_unchanged": true,
         "agent_position": [
           -840.0,
@@ -237,19 +2002,20 @@
           340.0
         ],
         "actions_executed": 0,
-        "scene_sha256": "fdd0718f97593c649e870b844eec3f40f0c70f7f1a00d5cbe4caa480a8eca2ff",
+        "scene_sha256": "ff266f4efbb8aa90b80d818741c8da834dd746e3c00832e46eca9125b142605f",
         "source_sha256": {
-          "assets/covers/export_teyvat.py": "ee38aeec4008ef6f1ed4b6efa58c5b5583f009e358454c1d644c7bcea7c2b5ab",
-          "assets/covers/export.py": "5278c07c23e28cd706c9d93ab3ed44ba36b72f008e63cae15e70e4405ac11faa",
-          "assets/covers/render.py": "ef0b4db4810ce4b3d636c0748caee57292025a110f99619d59f5c62611c74bb2",
-          "owb/render/scene_export.py": "e045686261ca74bdebaf017d43b7683a5efe7c9d5e3b124124833a28814c88a2",
-          "owb/render/blender_scene.py": "16acc786a02e34eb9652feee2cc6001960af1b73af7195d9150c27cdca15a0c1",
-          "open_world_bench/campaign_world.py": "b031379b3063c9b00fe96e13f27e87bc68b9429f6eb7b27af164d96c4963870b",
-          "open_world_bench/campaign_env.py": "788b9478041d2d2fd1ff05c3ac7eb0ff69040ca47e60241044becdb2f29ccaca",
-          "open_world_bench/campaign_tasks.py": "ea830613fc3215af79c86c66a1f4831b1d6d87ded1d599e33a4df4d01ec42eda",
-          "open_world_bench/render/assets.py": "11400d9c9ddc0d123d1a471e04aacea1da37df38e76c9afde9dc7ddf5f38cfb9",
-          "open_world_bench/render/campaign_assets.py": "2d41bcea960c4573502fef06f1afe1abe45a852c8ee969f2ecdc4daa9423ce39",
-          "open_world_bench/render/soft_renderer.py": "f60023ed0a13d5967308178289441020569232d4be964ec024a7c3872df729be",
+          "assets/covers/export_sparshoal.py": "85b7b62640320a5072228345f38466329a931e685ddac84d5614904a875406bb",
+          "assets/covers/export.py": "c1e8a59716af667e912a894678771a3875eb0c15dfefa3957b5b1ff996a5cfa8",
+          "assets/covers/render.py": "7f85f4ac0a5c8d07aab4b38f85ba7e2a5551a02ef5b2c422d7a395984301289f",
+          "owb/render/scene_export.py": "3400910c91b47ae6acb5e6e29eeb7a0058dda45bab33b524cf6b031df054b644",
+          "owb/render/blender_scene.py": "1e477d0aea58410faaa3cc2ccee23ddce2710bbf6cba15823d9969dad6c694b3",
+          "open_world_bench/campaign_world.py": "747b2a9a90df6dbf5462b947c6fc580ffbfef9d53f4399630fd35eba3eeeda0f",
+          "open_world_bench/campaign_env.py": "9e1a019a51e5e108c3459910c7ef0e45c2805f1d63b8580e46f1f4f3cc99eb6c",
+          "open_world_bench/campaign_tasks.py": "bada657dff9c6fccf4cc4725e68a646e6cc786e89b10db9247f9afe7e08d1444",
+          "open_world_bench/render/assets.py": "5b38dcd810c912e4d557af96b7c39f52059a46570e29f966d1ea1e57ec03dbed",
+          "open_world_bench/render/campaign_assets.py": "2e26aae8c0ef13d5f664147b848ad7f91eb6253a888a5f91b781f828bcfc1e82",
+          "open_world_bench/render/figure.py": "06dbe4244d5e1bdd2b0f1e3881bf16b15f479253679d32c275777056b7300d58",
+          "open_world_bench/render/soft_renderer.py": "39bf0e2eab5291360616192365b8b8e9567a6e7eaab32222963a0e60bbd118f6",
           "open_world_bench/world.py": "d4a095ea776d76bf3a8c155a8323a5a8b854f7ac03cf123b35e3697baa26d425"
         }
       },
@@ -269,21 +2035,27 @@
         "resolution_percentage": 100,
         "view_transform": "AgX",
         "look": "AgX - Medium High Contrast",
-        "exposure": 0.6499999761581421,
+        "exposure": 0.07999999821186066,
         "transparent": false,
         "output_format": "PNG",
         "output_color_mode": "RGBA"
       },
       "files": {
-        "teyvat-cover.png": {
-          "bytes": 2799333,
-          "sha256": "751f4552468504608d8f3026c140cebdf5b6a6796a3feb2cc596df9f99d14a65"
+        "sparshoal-cover.png": {
+          "bytes": 3792807,
+          "sha256": "707b55f0390900390f1d7537b54c8b369ff1e32d45eb315701757ebe8a754727"
         },
-        "teyvat-cover.webp": {
-          "bytes": 119636,
-          "sha256": "2a4143930084b054ffe6163fb885b32ce99e2b41d79938b4f812a1b08f6cb985"
+        "sparshoal-cover.webp": {
+          "bytes": 487574,
+          "sha256": "18d97bdd114cbc296d8aec26f8271d32955fd898b33095bd30e7c5c911453aec"
         }
-      }
+      },
+      "webp": {
+        "quality": 92,
+        "method": 6,
+        "resized": false
+      },
+      "source_directory": ".cache/sparshoal-covers-20261223-v3"
     },
     "minecraft": {
       "source": {
@@ -384,11 +2156,12 @@
   },
   "presentation_only": true,
   "sources": {
-    "assets/covers/export.py": "5278c07c23e28cd706c9d93ab3ed44ba36b72f008e63cae15e70e4405ac11faa",
-    "assets/covers/render.py": "ef0b4db4810ce4b3d636c0748caee57292025a110f99619d59f5c62611c74bb2",
-    "assets/covers/render.slurm": "94fc762046097067414fb55a0a10d43de6883232e32feaf04f444edb52c8a439",
-    "assets/covers/export_teyvat.py": "ee38aeec4008ef6f1ed4b6efa58c5b5583f009e358454c1d644c7bcea7c2b5ab",
-    "assets/covers/render_teyvat.slurm": "3501e1888e15140ca7c12bb196f4eb0c30954fcd5248e361c86fbcd90a322cc5",
+    "assets/covers/export.py": "75207cd0e1f72c0a6ca1531c3cdea817c05315b6d4a090e700c6cce98d75fffd",
+    "assets/covers/render.py": "7f85f4ac0a5c8d07aab4b38f85ba7e2a5551a02ef5b2c422d7a395984301289f",
+    "assets/covers/render_rivetcliff.py": "9afa45b2c9e0e0ccb64999b4391ec49defd1b82954e98f1020d9a9df5e6e2799",
+    "assets/covers/render.slurm": "6001e620e5a94088b1fb8c1d35da9907db5ac57f493ab2a6556835e13b26cefa",
+    "assets/covers/export_sparshoal.py": "85b7b62640320a5072228345f38466329a931e685ddac84d5614904a875406bb",
+    "assets/covers/render_sparshoal.slurm": "3501e1888e15140ca7c12bb196f4eb0c30954fcd5248e361c86fbcd90a322cc5",
     "assets/covers/extract_native.py": "e99dcba77861e2fb8a197b797abf6d8a5790fbc47599f986f8cc23218d55a555"
   },
   "updated": "2026-12-23",

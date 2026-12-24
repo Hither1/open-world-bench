@@ -88,7 +88,7 @@ def _fixture(role, seed, used, version, detail=0):
                                 (np.cos(a)*.22, 1.0, np.sin(a)*.22), .16, .68 + .16*(i%2),
                                 (1.0,.40,.08), sides=6, emissive=2.4)
         elif role in ('lens','slate','mural'):
-            # Carved ancient Tideglass shrine stele with stepped plinth, recessed frame,
+            # Carved ancient Sparshoal shrine stele with stepped plinth, recessed frame,
             # gilded celestial astrolabe ring, and glowing runic glyphs.
             b.box((0,.16,0), (1.58,.32,1.22), dark_stone)
             b.box((0,.42,0), (1.28,.22,.96), stone)

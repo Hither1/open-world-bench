@@ -1,0 +1,107 @@
+[
+  {
+    "id": "A01",
+    "title": "Take the observatory commission",
+    "video_seconds": 0,
+    "source_seconds": 0.2,
+    "step": 1
+  },
+  {
+    "id": "A02",
+    "title": "Restore the workshop cargo raft",
+    "video_seconds": 3.0,
+    "source_seconds": 2.400000000000001,
+    "step": 12
+  },
+  {
+    "id": "A03",
+    "title": "Deliver the practice load",
+    "video_seconds": 119.0,
+    "source_seconds": 176.79999999999424,
+    "step": 884
+  },
+  {
+    "id": "A04",
+    "title": "Open the ascent workshop",
+    "video_seconds": 157.6,
+    "source_seconds": 323.6000000000051,
+    "step": 1618
+  },
+  {
+    "id": "A05",
+    "title": "Recover the survey instrument",
+    "video_seconds": 162.5,
+    "source_seconds": 364.00000000001427,
+    "step": 1820
+  },
+  {
+    "id": "A06",
+    "title": "Stage the surface return raft",
+    "video_seconds": 174.8,
+    "source_seconds": 442.8000000000322,
+    "step": 2214
+  },
+  {
+    "id": "A07",
+    "title": "Survey the buried works",
+    "video_seconds": 240.4,
+    "source_seconds": 971.6000000001524,
+    "step": 4858
+  },
+  {
+    "id": "A08",
+    "title": "Establish the depths staging dock",
+    "video_seconds": 268.0,
+    "source_seconds": 1314.1999999999002,
+    "step": 6571
+  },
+  {
+    "id": "A09",
+    "title": "Open the vault service entrance",
+    "video_seconds": 408.1,
+    "source_seconds": 2136.799999999152,
+    "step": 10684
+  },
+  {
+    "id": "A10",
+    "title": "Extract and secure the navigation core",
+    "video_seconds": 424.7,
+    "source_seconds": 2362.399999998947,
+    "step": 11812
+  },
+  {
+    "id": "A11",
+    "title": "Ferry the core through the flooded gallery",
+    "video_seconds": 429.7,
+    "source_seconds": 2397.399999998915,
+    "step": 11987
+  },
+  {
+    "id": "A12",
+    "title": "Raise the core to the surface",
+    "video_seconds": 493.2,
+    "source_seconds": 2674.1999999986633,
+    "step": 13371
+  },
+  {
+    "id": "A13",
+    "title": "Recover the staged raft and ferry the core",
+    "video_seconds": 526.4,
+    "source_seconds": 2730.1999999986124,
+    "step": 13651
+  },
+  {
+    "id": "A14",
+    "title": "Raise the core to the observatory",
+    "video_seconds": 651.1,
+    "source_seconds": 4373.999999998381,
+    "step": 21870
+  },
+  {
+    "id": "A15",
+    "title": "Restore navigation service",
+    "video_seconds": 673.7,
+    "source_seconds": 4393.199999998451,
+    "step": 21966
+  }
+]

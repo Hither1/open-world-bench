@@ -32,7 +32,7 @@ touch "$OUT/.nojekyll"
 cp "$ROOT"/assets/demos/readme/{minecraft-ender-dragon,lemon-tart}.gif "$OUT/media/gif/"
 
 # Blender Cycles stills (seed 7).
-cp "$ROOT"/assets/screenshots/wildlands-blender.png "$OUT/media/img/"
+cp "$ROOT"/assets/screenshots/redpine-blender.png "$OUT/media/img/"
 
 # Environment covers: Cycles and native captures, WebP with PNG fallback.
 cp "$ROOT"/assets/covers/*-cover.{png,webp} "$OUT/media/img/"

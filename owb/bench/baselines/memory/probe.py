@@ -23,7 +23,7 @@ import time
 from typing import Any
 
 from ..model_policy import first_sentence
-from ..wildlands_model import WildlandsPolicy
+from ..redpine_model import RedpinePolicy
 from . import HARNESSES, METHODS, get
 from .policy import Method, REFUSED_NOTE, Step, THOUGHT_CHARS, THOUGHT_NOTE, Task
 from .shim import CodexChat, Shim
@@ -357,7 +357,7 @@ class MethodSession:
         self.close()
 
 
-class MethodProbePolicy(WildlandsPolicy):
+class MethodProbePolicy(RedpinePolicy):
     """Wrap any published :class:`Method` baseline for :mod:`owb.bench.probe_runner`.
 
     Keeps the exact ``native_policy`` contract (``thought`` field, method-native
@@ -367,8 +367,8 @@ class MethodProbePolicy(WildlandsPolicy):
     accounting.
     """
 
-    schema_name = "wildlands_action_baseline_memory"
-    policy_name = "wildlands_baseline_memory"
+    schema_name = "redpine_action_baseline_memory"
+    policy_name = "redpine_baseline_memory"
 
     def __init__(
         self,

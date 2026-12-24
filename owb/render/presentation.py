@@ -127,7 +127,7 @@ class PresentationRenderer:
 
 def add_render_arguments(parser, *, backend_flag="--renderer", default="cycles"):
     parser.add_argument(backend_flag, choices=("cycles", "cpu"), default=default,
-                        help="presentation renderer; Cycles is the default for Teyvat/Wildlands")
+                        help="presentation renderer; Cycles is the default for Sparshoal/Redpine")
     parser.add_argument("--blender", help="Blender executable (or set OWB_BLENDER)")
     parser.add_argument("--samples", type=int, default=48, help="Cycles samples per pixel")
     parser.add_argument("--threads", type=int, default=8, help="Cycles CPU threads")

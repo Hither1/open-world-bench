@@ -1,24 +1,14 @@
-"""Extract one still per milestone from the existing task recordings.
-
-No re-rendering: each still is a single decoded frame of a published recording,
-taken just before the milestone's chapter ends (Wildlands, Skylands) or at the
-logged control step where the milestone first latched (lemon tart). Frames keep
-their original renderer; captions carry each recording's scope. Unrecorded
-milestones get no still. Usage: python assets/milestones/extract_recorded.py
-"""
+"""Extract the 20 reached milestones from the archived lemon tart run."""
 import hashlib
-import io
 import json
 from pathlib import Path
 import subprocess
-
-from PIL import Image
+import shutil
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "assets/milestones"
-FFMPEG = ROOT / ".cache/render-tools/ffmpeg"
+FFMPEG = shutil.which("ffmpeg") or ROOT / ".cache/render-tools/ffmpeg"
 WIDTH = 960
-HOLD = 0.4  # seconds before a chapter ends: the completed state, before the next cut
 
 
 def sha(path):
@@ -27,46 +17,17 @@ def sha(path):
 
 def frame(video, seconds, target):
     """Decode the frame at ``seconds`` and store it as a 960-pixel-wide WebP."""
-    png = subprocess.run([str(FFMPEG), "-v", "error", "-i", str(ROOT / video), "-ss", f"{seconds:.3f}",
-                          "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"],
-                         check=True, capture_output=True).stdout
-    image = Image.open(io.BytesIO(png)).convert("RGB")
-    image = image.resize((WIDTH, round(image.height * WIDTH / image.width)), Image.LANCZOS)
     target.parent.mkdir(parents=True, exist_ok=True)
-    image.save(target, "WEBP", quality=80, method=6)
-
-
-def wildlands():
-    records = []
-    for task, letter in (("frostbound-pass", "a"), ("valley-before-storm", "b")):
-        receipt = f"videos/wildlands/reference-legacy/task-{letter}.json"
-        data = json.loads((ROOT / receipt).read_text())
-        for chapter in data["chapters"]:
-            seconds = chapter["end_seconds"] - HOLD
-            records.append(dict(task=task, milestone=chapter["id"], video=data["video"], seconds=seconds,
-                                provenance=receipt, video_sha256=data["source_sha256"],
-                                caption="Earlier compact Wildlands course (before the organic-world and working-memory-probe updates). "
-                                        "Privileged reference controller, seed 7. Frame at the end of this milestone's chapter.",
-                                renderer="Blender 4.5.4 Cycles · OptiX GPU · 48 samples · 960 × 540"))
-    return records
-
-
-def skylands():
-    records = []
-    for task, letter in (("fallen-observatory", "a"), ("three-layer-lifeline", "b")):
-        receipt = f"videos/skylands/reference-legacy/task-{letter}.json"
-        data = json.loads((ROOT / receipt).read_text())
-        chapters = data["chapters"]
-        for i, chapter in enumerate(chapters):
-            end = chapters[i + 1]["video_seconds"] if i + 1 < len(chapters) else data["duration"]
-            seconds = end - HOLD
-            part = next(p for p in data["parts"] if p["start"] <= seconds < p["end"])
-            records.append(dict(task=task, milestone=chapter["id"], video=part["path"], seconds=seconds - part["start"],
-                                recording_seconds=seconds, provenance=receipt, video_sha256=part["sha256"],
-                                caption="Earlier rectangular-world Skylands campaign (before the organic-world and working-memory-probe updates). "
-                                        "Privileged reference controller, seed 7. Frame at the end of this milestone's chapter.",
-                                renderer="Blender 4.5.4 Cycles · OptiX GPU · 64 samples · 1280 × 720 scene in a 1600 × 900 annotated frame"))
-    return records
+    subprocess.run(
+        [
+            str(FFMPEG), "-y", "-nostdin", "-v", "error",
+            "-ss", f"{max(0.0, seconds):.3f}", "-i", str(ROOT / video),
+            "-frames:v", "1", "-vf", f"scale={WIDTH}:-2:flags=lanczos",
+            "-c:v", "libwebp", "-quality", "80", "-compression_level", "6",
+            str(target),
+        ],
+        check=True,
+    )
 
 
 def lemon_tart():
@@ -87,17 +48,15 @@ def lemon_tart():
 
 
 def main():
-    records = wildlands() + skylands() + lemon_tart()
+    records = lemon_tart()
     for record in records:
         target = OUT / record["task"] / f"{record['milestone']}.webp"
         frame(record["video"], record["seconds"], target)
         record.update(image=str(target.relative_to(ROOT)), image_sha256=sha(target),
                       seconds=round(record["seconds"], 3))
-        print("FRAME", record["task"], record["milestone"], f"{record['seconds']:.1f}s", flush=True)
-    (OUT / "recorded.json").write_text(json.dumps(dict(
-        method="One decoded frame per milestone from existing recordings; no re-rendering, upscaling or edits beyond a 960-pixel-wide WebP.",
-        records=records), indent=2) + "\n")
-    print(f"Extracted {len(records)} milestone stills", flush=True)
+    manifest = dict(method="One decoded frame per milestone from existing recordings; no re-rendering, upscaling or edits beyond a 960-pixel-wide WebP.",
+                    records=records)
+    (OUT / "recorded.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
 
 if __name__ == "__main__":

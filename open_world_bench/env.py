@@ -1,7 +1,7 @@
-"""Gymnasium environment for the one Teyvat island (`campaign_world`).
+"""Gymnasium environment for the one Sparshoal island (`campaign_world`).
 
 The base environment is free roam on the shared island with no task; the
-branching tasks (`campaign_env.TeyvatCampaignEnv`) add live fixtures and goals.
+branching tasks (`campaign_env.SparshoalCampaignEnv`) add live fixtures and goals.
 
 Observation (Dict):
     rgb        (H, W, 3) uint8   third-person cel-shaded view

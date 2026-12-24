@@ -1,4 +1,4 @@
-"""Presentation meshes for Skylands river craft: lashed log rafts.
+"""Presentation meshes for Rivetcliff river craft: lashed log rafts.
 
 Cycles stills and walkthroughs only. The simulated craft is unchanged: a 3 x 3
 plank deck one cell below the rider's feet (``_write_deck``) plus four mount
@@ -142,7 +142,7 @@ def loose(batch, kind, at, ident):
 
 
 def raft(batch, r, ident, parts, elapsed):
-    """The whole craft for ``r`` (a SkylandsReferenceEnv raft dict).
+    """The whole craft for ``r`` (a RivetcliffReferenceEnv raft dict).
 
     ``parts`` maps mount index to part kind for the occupied mounts."""
     top = np.asarray(r['pos'], float) + (.5, 0, .5)    # deck centre, rider's feet height

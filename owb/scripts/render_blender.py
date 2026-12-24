@@ -1,6 +1,6 @@
 """Export and render actual environment snapshots with an external Blender 4.5+.
 
-python -m owb.scripts.render_blender --env teyvat wildlands --output /tmp/owb-blender
+python -m owb.scripts.render_blender --env sparshoal redpine --output /tmp/owb-blender
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from ..render.presentation import resolve_blender
 def showcase(env):
     """Use the fixed README viewpoints. This is explicitly a presentation mode."""
     native = env.native
-    if env.name == "teyvat":
+    if env.name == "sparshoal":
         native.char.yaw = -0.5
         native.cam = native.camera_rig.reset(native.char, yaw=native.char.yaw)
     else:
@@ -38,7 +38,7 @@ def showcase(env):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--env", nargs="+", choices=("teyvat", "wildlands"), default=["teyvat", "wildlands"])
+    parser.add_argument("--env", nargs="+", choices=("sparshoal", "redpine"), default=["sparshoal", "redpine"])
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--variant", choices=("small", "full"), default="full")
     parser.add_argument("--size", nargs=2, type=int, default=(960, 540), metavar=("WIDTH", "HEIGHT"))

@@ -9,18 +9,16 @@ harness to the Redpine Patrol and Rivetcliff Freight milestone courses. The port
 [`owb/bench/baselines/prolong.py`](../owb/bench/baselines/prolong.py) and
 [`owb/scripts/prolong_model.py`](../owb/scripts/prolong_model.py).
 
-Status: the integration and its offline contract tests are in place
-(`tests/test_prolong.py`). No scored live episode has run yet. A live smoke test
-ran the full sandbox and CLI path, but its token was revoked (HTTP 401).
+No scored live episode has been reported.
 
 ```bash
 python -u -B -m owb.scripts.prolong_model \
-  --world wildlands --task a --seed 7 \
+  --world redpine --task a --seed 7 \
   --backend claude-code --account-home PROFILE_DIR \
   --model claude-opus-5-5 --effort high \
   --max-calls 200 --action-cap 20 --max-actions 6000 \
   --wall-seconds 14400 --timeout 1800 \
-  --output runs/prolong-wildlands-YYYYMMDD
+  --output runs/prolong-redpine-YYYYMMDD
 ```
 
 `--backend codex --account-home ~/.codex-roboharness04 --executable

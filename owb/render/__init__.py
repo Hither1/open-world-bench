@@ -1,4 +1,4 @@
-"""Wildlands rendering backends."""
+"""Redpine rendering backends."""
 
 
 def make_renderer(cfg):
