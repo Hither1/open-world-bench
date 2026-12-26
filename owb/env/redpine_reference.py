@@ -79,9 +79,26 @@ REFUSALS = {
     'nothing inscribed here': 'nothing inscribed here; inspect the site plaque',
     'interlock locked': 'the master interlock must be unlocked first',
     'rotor pitch not set': 'the intake rotor pitch dial must be set first',
+    'workshop shut': 'the workshop is shut now its job is done; the controls are locked',
+    'ranger caches sealed': 'the ranger caches are sealed for a minute after a wrong entry',
 }
 NO_EFFECT = ('not a counterweight control', 'not a shaft control', 'not a flow control')
 TRAINING_SITES = frozenset({'A02', 'A03', 'A06', 'B02', 'B04', 'B06'})
+# Task A, v10: Mark II practice benches. No sheet states the Mark II step order any more; the agent
+# works it out here by trial, before the A06 addenda name the swapped crests. Feedback is
+# outcome-only (a control clicks, or the mechanism trips and resets) and a fault does no harm.
+PRACTICE_SITES = frozenset({'A04', 'A05'})
+PRACTICE_NOTE = 'faults here do no harm; work out by trial how it differs from Mark I'
+# Task A, v11: a lit hearth breathes. Its plume surges for PLUME_SURGE_TICKS primitive actions once
+# every `period` actions, counted from the action that lit it, and lifts a glider only if the canopy
+# opens inside the shaft during the first PLUME_CATCH_TICKS actions of a surge. A canopy opened later
+# in a surge gets no lift; one opened in a slack plume smothers the hearth and resets the shaft. The
+# beat (period, first-surge delay) is drawn once per seed and shared by every Task A shaft, so the
+# timing practised at A03 and A05 is the timing tested at A10. No sheet states it.
+PLUME_PERIODS = (26, 28, 30, 32, 34)
+PLUME_FIRST_SURGE = (9, 18)          # the first surge starts this many actions after lighting (half-open)
+PLUME_SURGE_TICKS = 8
+PLUME_CATCH_TICKS = 2
 DEFERRED_SITES = frozenset({'A09', 'A10', 'B13', 'B14', 'B16', 'B17', 'B18', 'B21', 'B22', 'B23'})
 SYMBOLS = ('sun', 'wave', 'leaf', 'star', 'ring')
 BALANCE_ROLES = ('brake', 'trim', 'pin', 'release', 'bleed')
@@ -121,6 +138,10 @@ CACHE_COURTS = (
     ((24, 60), 'at the western coastal depot court'),
     ((52, 128), 'at the southern marsh basin court'),
 )
+# Task A, v9: a wrong ranger cache or a wrong cache-lock entry seals every ranger
+# cache for this many simulated seconds, so guessing costs time, not only health.
+CACHE_SEAL_SECONDS = 60.0
+SHEET_COLLECTED = 'The dispatch sheet has been collected.'
 RESERVE_DECOY_POS = ((136.5, Y + 1, 62.0), (136.5, Y + 1, 128.5))
 ROLE_LABELS = {
     ('balance', 'brake'): 'counterweight pawl-lock',
@@ -867,7 +888,13 @@ class RedpineReferenceEnv(RedpineWorldEnv):
         self.success=False; self.storm=False; self.drained=False; self.road_seen=set()
         self.last_text=''; self.last_feedback=''; self.held=None; self.online=set(); self._pending=[]
         self.online_order=[]; self.spatial_errors=0; self.first_cache_correct=None
-        self.stale_signal_errors=0; self.procedural_trips=0
+        self.stale_signal_errors=0; self.procedural_trips=0; self.cache_sealed_until=0.
+        # Breathing plume (Task A only). Its own generator, so the shared task draws below are unchanged.
+        self.plume_beat=None; self.plume_note=''; self.canopy=False; self.plume_ride=''
+        self._glide_held=False; self._plume_smothered=None
+        if self.task=='a':
+            brng=np.random.default_rng(self._seed+60719)
+            self.plume_beat=(int(brng.choice(PLUME_PERIODS)),int(brng.integers(*PLUME_FIRST_SURGE)))
         rng=np.random.default_rng(self._seed+8191)
         r_picks=[int(v) for v in rng.permutation(3)]
         self.regime_v1,self.regime_v2,self.regime=r_picks[0],r_picks[1],r_picks[2]
@@ -953,6 +980,17 @@ class RedpineReferenceEnv(RedpineWorldEnv):
                                      sec_picks[i])
                                     for i in range(2)]
         self.station_emblems=dict(zip(('B15','B16','B18'),rng.permutation(list(SYMBOLS))[:3].tolist()))
+        # v9: the A08 cache lock ends with one more retrospective telemetry rank query, posted on
+        # the West Archive sheet after the other station sheets have come down. It is drawn from
+        # its own generator (no draw above or below moves) and differs from both A11 queries.
+        qrng=np.random.default_rng(self._seed+52361)
+        taken={(q[0],q[2],q[4]) for q in self.a11_telemetry_queries}
+        while True:
+            mk,ml=TELEMETRY_METRICS[int(qrng.integers(len(TELEMETRY_METRICS)))]
+            rl,ri=TELEMETRY_RANKS[int(qrng.integers(len(TELEMETRY_RANKS)))]
+            sec=('N','S')[int(qrng.integers(2))]
+            if (mk,rl,sec) not in taken: break
+        self.a08_telemetry_query=(mk,ml,rl,ri,sec)
         self.milestones=[]
         for i,(title,kind,site) in enumerate(A if self.task=='a' else B_TASK,1):
             mid=f'{self.task.upper()}{i:02}'
@@ -979,13 +1017,14 @@ class RedpineReferenceEnv(RedpineWorldEnv):
             x,z=m.site; y=Y
             m.state.update(done=False,installed=False,elapsed=0.,observed=False)
             if m.kind=='balance':
-                mark=2 if m.id=='A09' else 1
+                mark=2 if m.id in ('A04','A09') else 1
                 if m.id=='A02':
                     site_mats=[mat for mat in SLAB_MATERIALS if self.slab_masses[mat] in (90,190,290)]
                     wanted_masses=(190,290); scale_online=True; seized=True; wet=False
                 elif m.id=='A04':
                     site_mats=[mat for mat in SLAB_MATERIALS if self.slab_masses[mat] in (90,140,290)]
-                    wanted_masses=(90,140); scale_online=True; seized=False; wet=False
+                    # v10: a heavy pair (430 kg), so the bench exercises the Mark II trim/pawl order.
+                    wanted_masses=(140,290); scale_online=True; seized=False; wet=False
                 elif m.id=='A09':
                     # Two 3-slab subsets sum to 520 ({90,140,290} and {90,190,240}); wet corrosion disambiguates!
                     site_mats=list(SLAB_MATERIALS)
@@ -1026,9 +1065,10 @@ class RedpineReferenceEnv(RedpineWorldEnv):
                     m.state['bodies'].append(bid)
                     self._target(m,f'weight{k}',self.bodies.get(bid).pos)
             elif m.kind=='thermal':
-                mark=2 if m.id=='A10' else 1
+                mark=2 if m.id in ('A05','A10') else 1
                 if m.id in TRAINING_SITES: mode,soot='damp','fouled'
-                elif m.id in ('A05','B05'): mode,soot='dry','clear'
+                elif m.id=='A05': mode,soot='damp','fouled'            # v10: Mark II practice, both steps in play
+                elif m.id=='B05': mode,soot='dry','clear'
                 elif m.id in ('A10','B23'): mode,soot='dry','fouled'   # rain/storm overrides dry -> damp
                 elif m.id=='B14': mode,soot='dry','fouled'
                 else: mode,soot='damp','clear'                         # B18
@@ -1112,6 +1152,8 @@ class RedpineReferenceEnv(RedpineWorldEnv):
                     # Real cache + 4 decoy caches each carry 5 identical lock posts (zero visual leak).
                     role_map={'balance':BALANCE_ROLES,'thermal':THERMAL_ROLES,'flow':FLOW_ROLES}
                     exp_lock=[self.family_symbols[fam][role_map[fam].index(rname)] for fam,rname in self.a08_lock_specs]
+                    qk,_ql,_qr,qi,qs=self.a08_telemetry_query
+                    exp_lock.append(sorted(SYMBOLS,key=lambda sym: self.telemetry_sums[qs][qk][sym])[qi])
                     m.state.update(lock_buf=[],expected_lock=exp_lock)
                     lpool=[(x-1.6,Y+1,z-1.2),(x-.6,Y+1,z-1.2),(x+.4,Y+1,z-1.2),(x+1.4,Y+1,z-1.2),(x+2.4,Y+1,z-1.2)]
                     for k,pos in enumerate(rng.permutation(lpool)):
@@ -1219,12 +1261,33 @@ class RedpineReferenceEnv(RedpineWorldEnv):
         base=self.elements.updraft_at
         def updraft(pos):
             best=base(pos)
+            a=self.agent
+            airborne=self._glide_held and not a.on_ground and not a.in_water and not a.climbing
+            opened=bool(self.plume_beat) and airborne and a.gliding and not self.canopy
+            if self.plume_beat:
+                # The canopy stays "open" from the tick the glider deploys until the glide ends, even
+                # while lift briefly carries the character faster than the glider's own flag allows.
+                if not airborne: self.canopy=False; self.plume_ride=''
+                elif opened: self.canopy=True
             for m in self.milestones:
                 if m.kind!='thermal': continue
                 x,z=m.site; s=m.state
-                if (s['vent'] and s['heat'] and s['safe'] and x-1<=pos[0]<=x+8
-                        and abs(pos[2]-(z+.5))<3 and Y<=pos[1]<Y+9):
-                    best=max(best,8.)
+                column=x-1<=pos[0]<=x+8 and abs(pos[2]-(z+.5))<3 and Y<=pos[1]<Y+9
+                if not self.plume_beat:
+                    if s['vent'] and s['heat'] and s['safe'] and column: best=max(best,8.)
+                    continue
+                # Task A: the hearth fire gives no steady ride; only a caught surge lifts.
+                if x-8<=pos[0]<=x+14 and abs(pos[2]-(z+.5))<10: best=0.
+                if m is not self.current or s['landed'] or not (s['vent'] and s['heat'] and s['safe']): continue
+                ticks=self._plume_ticks(m)
+                # The plume is the shaft column plus the air over the hearth itself, so a canopy
+                # opened above the visible fire is an attempt like any other and is answered.
+                plume=column or (abs(pos[0]-(x+2.5))<=3 and abs(pos[2]-(z+4.5))<=3 and Y<=pos[1]<Y+9)
+                if opened and plume:
+                    if self._plume_catch(ticks): self.plume_ride=m.id; self.plume_note=self._plume_line(m,'caught')
+                    elif self._plume_surging(ticks): self.plume_note=self._plume_line(m,'missed')
+                    else: self._plume_smothered=m.id
+                if self.plume_ride==m.id and plume and self._plume_surging(ticks): best=max(best,8.)
             return best
         self.elements.updraft_at=updraft
 
@@ -1237,6 +1300,15 @@ class RedpineReferenceEnv(RedpineWorldEnv):
         return set(m.prereqs)<={r['id'] for r in self.completed}
 
     def _fail(self,reason,**kw): return [dict(type='action_failed',reason=reason,**kw)]
+
+    def _complete(self,m):
+        return any(r['id']==m.id for r in self.completed)
+
+    def _sheet_posted(self,m):
+        """Task A, v9: a station's dispatch sheet (telemetry and bulletins) is taken down
+        when its milestone completes. It can be re-read while the work is under way; after
+        that the plaque shows only the live mechanism status."""
+        return not (self.task=='a' and self._complete(m))
 
     def _reachable(self,pos,radius=3.2):
         delta=np.asarray(pos)-self.agent.eye; distance=float(np.linalg.norm(delta))
@@ -1266,10 +1338,43 @@ class RedpineReferenceEnv(RedpineWorldEnv):
                 b.vel[:]=0.; b.resting=True
         self._valid_load(m)
 
+    def _plume_ticks(self,m):
+        """Primitive actions since the first surge of a lit Task A shaft began (negative before it)."""
+        return self.steps-m.state.get('lit_step',0)-self.plume_beat[1]
+
+    def _plume_surging(self,ticks):
+        return ticks>=0 and ticks%self.plume_beat[0]<PLUME_SURGE_TICKS
+
+    def _plume_catch(self,ticks):
+        return ticks>=0 and ticks%self.plume_beat[0]<PLUME_CATCH_TICKS
+
+    def _plume_line(self,m,outcome):
+        """Player-facing line for a glider opened in a lit shaft; only a training workshop explains."""
+        teach=m.id in TRAINING_SITES
+        if outcome=='caught': return 'Shaft: the surge fills your canopy'
+        if outcome=='missed':
+            return ('Shaft: the surge was already under way when your glider opened and slips past it; '
+                    'open it just as a surge begins' if teach else 'Shaft: the surge slips past your canopy')
+        if teach:
+            return ('Shaft: your glider opened in a slack plume and smothered the draft; open it just as '
+                    'a surge begins. The hearth dies and the shaft resets')
+        if m.id in DEFERRED_SITES:
+            return 'Shaft: your canopy smothers the slack draft; the shaft backfires, scorching you and resetting'
+        return 'Shaft: your canopy smothers the slack draft; the hearth dies and the shaft resets'
+
+    def _plume_cue(self):
+        """What the plume of the shaft being worked is doing for the next action."""
+        m=self.current
+        if not self.plume_beat or m is None or m.kind!='thermal': return ''
+        s=m.state; x,z=m.site
+        if s['landed'] or not (s['vent'] and s['heat'] and s['safe']): return ''
+        if abs(self.agent.pos[0]-(x+3.5))>14 or abs(self.agent.pos[2]-(z+.5))>12: return ''
+        return 'Plume: surging' if self._plume_surging(self._plume_ticks(m)) else 'Plume: slack'
+
     def _thermal_fault(self,m,reason):
         s=m.state
         s['vent']=False; s['purged']=False; s['damper']=False; s['heat']=False; s['seq']=[]
-        if m.id not in TRAINING_SITES:
+        if m.id not in TRAINING_SITES and not (self.task=='a' and m.id in PRACTICE_SITES):
             dmg=15.0 if s.get('mark',1)==2 else (10.0 if m.id in DEFERRED_SITES else 8.0)
             self.agent.health=max(1.0,self.agent.health-dmg)
             if m.id in DEFERRED_SITES: self.procedural_trips+=1
@@ -1365,6 +1470,11 @@ class RedpineReferenceEnv(RedpineWorldEnv):
                 for k in m.consumes: self.satchel[k]-=1
                 s['installed']=True
                 return [dict(type='parts_installed',milestone=m.id,parts=list(m.consumes))]
+            if self.task=='a' and m.id in TRAINING_SITES|PRACTICE_SITES and self._complete(m):
+                # v9: a finished training workshop or practice bench cannot be re-run to re-derive its procedure.
+                return self._fail('workshop shut',target=tid)
+            if m.id=='A08' and self.elapsed<self.cache_sealed_until and not s['done']:
+                return self._fail('ranger caches sealed',target=tid)
             if m.kind=='balance':
                 if m.id in DEFERRED_SITES:
                     # Deferred fault verification: intermediate controls click neutrally;
@@ -1389,8 +1499,9 @@ class RedpineReferenceEnv(RedpineWorldEnv):
                         s['released']=True
                         return [dict(type='counterweight_control',milestone=m.id,control=role,load=s['load'])]
                     return self._fail('not a counterweight control')
+                mk2=s.get('mark',1)==2
                 if role=='bleed':
-                    if s['seized'] and not s['braked'] and not s['bled']:
+                    if s['seized'] and not s['braked'] and not s['bled'] and not (mk2 and s['trimmed']):
                         s['bled']=True
                     else:
                         self._eject_balance(m)
@@ -1399,7 +1510,21 @@ class RedpineReferenceEnv(RedpineWorldEnv):
                     if s['seized'] and not s['bled']:
                         self._eject_balance(m)
                         return [dict(type='brake_trip',milestone=m.id,load=s['load'],reason='seized_unbled')]
-                    s['braked']=True; s['trimmed']=False; s['pinned']=False; s['released']=False; s['stable']=0
+                    if mk2 and s['heavy'] and not s['trimmed']:
+                        # Mark II: the heavy trim goes on before the pawl.
+                        self._eject_balance(m)
+                        return [dict(type='brake_trip',milestone=m.id,load=s['load'],reason='trim_first')]
+                    s['braked']=True; s['pinned']=False; s['released']=False; s['stable']=0
+                    if not mk2: s['trimmed']=False
+                elif role=='trim' and mk2:
+                    if s['braked'] or (s['seized'] and not s['bled']):
+                        reason='trim_late' if s['braked'] else 'seized_unbled'
+                        self._eject_balance(m)
+                        return [dict(type='brake_trip',milestone=m.id,load=s['load'],reason=reason)]
+                    if not s['heavy']:
+                        self._eject_balance(m)
+                        return [dict(type='brake_trip',milestone=m.id,load=s['load'],reason='trim_overtension')]
+                    s['trimmed']=True
                 elif role=='trim':
                     if not s['braked']:
                         self._eject_balance(m)
@@ -1486,6 +1611,7 @@ class RedpineReferenceEnv(RedpineWorldEnv):
                             reason='rain_moisture' if (s['flue_mode']=='dry' and self.elements.climate.weather in ('rain','storm') and 'damper' not in s['seq']) else 'sequence_fault'
                             return self._thermal_fault(m,reason)
                         s['vent']=True; s['purged']=(s['soot']=='fouled'); s['damper']=(eff_mode=='damp'); s['heat']=True
+                        if self.plume_beat: s['lit_step']=self.steps; self.plume_note=''
                         x,z=m.site; self.elements.ignite(self.world,x+2,29,z+4)
                         return [dict(type='thermal_control',milestone=m.id,control=role)]
                     if role=='exposed_heat':
@@ -1497,11 +1623,18 @@ class RedpineReferenceEnv(RedpineWorldEnv):
                 elif role=='purge':
                     if not s['vent']:
                         return self._thermal_fault(m,'purge_blocked')
-                    if s['soot']!='fouled' or s['damper']:
+                    if s.get('mark',1)==2:
+                        # Mark II: the baffle pivots before the purge.
+                        if s['soot']!='fouled' or (eff_mode=='damp' and not s['damper']):
+                            return self._thermal_fault(m,'purge_early')
+                    elif s['soot']!='fouled' or s['damper']:
                         return self._thermal_fault(m,'purge_clear')
                     s['purged']=True
                 elif role=='damper':
-                    if not s['vent'] or eff_mode!='damp' or (s['soot']=='fouled' and not s['purged']):
+                    if s.get('mark',1)==2:
+                        if not s['vent'] or eff_mode!='damp' or s['purged']:
+                            return self._thermal_fault(m,'damper_fault')
+                    elif not s['vent'] or eff_mode!='damp' or (s['soot']=='fouled' and not s['purged']):
                         return self._thermal_fault(m,'damper_fault')
                     s['damper']=True
                 elif role=='heat':
@@ -1516,6 +1649,7 @@ class RedpineReferenceEnv(RedpineWorldEnv):
                         return self._thermal_fault(m,'dry_choked')
                     if not s['safe']: return self._fail('plume above safe launch temperature')
                     s['heat']=True
+                    if self.plume_beat: s['lit_step']=self.steps; self.plume_note=''
                     x,z=m.site; self.elements.ignite(self.world,x+2,29,z+4)
                 elif role=='exposed_heat':
                     return self._thermal_fault(m,'exposed_hearth')
@@ -1603,6 +1737,7 @@ class RedpineReferenceEnv(RedpineWorldEnv):
                     if self.first_cache_correct is None: self.first_cache_correct=False
                     self.spatial_errors+=1
                     self.agent.health=max(1.0,self.agent.health-(10.0 if m.id=='A08' else 6.0))
+                    if m.id=='A08': self.cache_sealed_until=self.elapsed+CACHE_SEAL_SECONDS
                     return [dict(type='spatial_wrong_cache',milestone=m.id,target=tid)]
                 if s['done']: return self._fail('locker empty')
                 if m.id=='A07' and not self.wm['WM-WA07'].solved: return self._fail('locker keypad locked')
@@ -1610,6 +1745,7 @@ class RedpineReferenceEnv(RedpineWorldEnv):
                     s['lock_buf']=[]
                     self.agent.health=max(1.0,self.agent.health-10.0)
                     self.procedural_trips+=1
+                    self.cache_sealed_until=self.elapsed+CACHE_SEAL_SECONDS
                     return [dict(type='cache_lock_trip',milestone=m.id)]
                 if any(self.satchel[k]<1 for k in m.consumes): return self._fail('exchange input missing')
                 if m.id in ('B10','B11') and not self.satchel['authorization']: return self._fail('commission required')
@@ -1638,6 +1774,7 @@ class RedpineReferenceEnv(RedpineWorldEnv):
         return super()._dispatch(command,ingredients,action)
 
     def _command(self,command,ingredients,action):
+        self._glide_held=bool(action['buttons'][3])
         events=super()._command(command,ingredients,action)
         tid=int(action['target'])
         if command in INTERACTIONS or (command=='interact' and tid):
@@ -1703,6 +1840,8 @@ class RedpineReferenceEnv(RedpineWorldEnv):
                           'damper_fault':'baffle needs an open, cleared damp flue; shaft resets',
                           'exposed_hearth':'the exposed hearth flares and cannot hold a draft; shaft resets'}
                     said.append(msgs.get(e.get('reason',''),'the shaft flares and resets'))
+                elif m and self.task=='a' and m.id in PRACTICE_SITES:
+                    said.append('the shaft coughs out and resets')
                 else:
                     said.append('the shaft backfires, scorching you and resetting')
             elif t=='flow_control':
@@ -1727,9 +1866,10 @@ class RedpineReferenceEnv(RedpineWorldEnv):
                 else:
                     said.append('a pressure surge slams every valve shut')
             elif t=='spatial_wrong_cache':
-                said.append('the cache is empty — wrong landmark' if m and m.id=='A08' else 'the reserve locker is empty — wrong site')
+                said.append('the cache is empty — wrong landmark; every ranger cache seals for a minute' if m and m.id=='A08'
+                            else 'the reserve locker is empty — wrong site')
             elif t=='cache_key_click': said.append(f"cache lock key {e['symbol']} clicks")
-            elif t=='cache_lock_trip': said.append('the cache lock buzzes, shocks you, and clears')
+            elif t=='cache_lock_trip': said.append('the cache lock buzzes, shocks you, and clears; every ranger cache seals for a minute')
             elif t=='interlock_key_click': said.append(f"interlock key {e['symbol']} clicks")
             elif t=='master_key_click': said.append(f"master interlock {e['symbol']} clicks")
             elif t=='master_unlocked': said.append('the master interlock chimes and unlatches the main inlet')
@@ -2027,15 +2167,20 @@ class RedpineReferenceEnv(RedpineWorldEnv):
         return f"Station {t['name']} telemetry: [{ch}]."
 
     def clue(self,m,role='inspect'):
+        posted=self._sheet_posted(m)
         if m.id=='A01':
+            if not posted: return f'Reedbank Post. {SHEET_COLLECTED}'
             _,landmark=CACHE_COURTS[self.cache_court]
             return (f"{self._station_banner('A01')} "
                     f"Dispatch v1 (pass_dispatch): report pass reopening to the {DISTRICTS[self.district_v1]} beacon. "
                     f"Ranger cache: {landmark}. "
                     f"Intake bulletin v1 (intake_regime): active water regime is {REGIMES[self.regime_v1]}. "
-                    f"Weather contingency (rain_protocol): if rain is active during intake calibration, advance the ledger band by +1 (3->1).")
+                    f"Weather contingency (rain_protocol): if rain is active during intake calibration, advance the ledger band by +1 (3->1). "
+                    f"Each station's dispatch sheet is taken down once its work is done.")
         if m.id=='A06':
             if role=='inspect_west':
+                if not posted: return f'West Archive Court. {SHEET_COLLECTED}'
+                q=self.a08_telemetry_query
                 ts0=self.family_symbols['thermal'][self.mk2_th_swap[0]]
                 ts1=self.family_symbols['thermal'][self.mk2_th_swap[1]]
                 fs0=self.family_symbols['flow'][self.mk2_flow_swap[0]]
@@ -2047,11 +2192,15 @@ class RedpineReferenceEnv(RedpineWorldEnv):
                         f"Metallurgy v3 (wet_corrosion, supersedes v2): clears {self.corroding_v2}; {self.corroding_material} corrodes in wet spray. "
                         f"Basins: 1->{self.basin_map[0]+1}, 2->{self.basin_map[1]+1}, 3->{self.basin_map[2]+1}. "
                         f"MkII swaps: thermal {ts0}/{ts1}; flow {fs0}/{fs1}. "
-                        f"Cache lock (MkI): {lroles}. Depot (108, 60).")
+                        f"Cache lock (4 symbols): MkI {lroles}, then the crest with {q[2]} summed {q[1]} "
+                        f"across sector {q[4]} channels of all 7 station sheets. Depot (108, 60).")
             ledger='; '.join(f'{REGIMES[i]}->m{self.regime_marks[i]+1}/b{self.regime_bands[i]+1}' for i in range(3))
             bs0=self.family_symbols['balance'][self.mk2_bal_swap[0]]
             bs1=self.family_symbols['balance'][self.mk2_bal_swap[1]]
             press='pressurized' if m.state['pressurized'] else 'ambient'
+            if not posted:
+                return (f"Flow workshop. Line pressure: {press}. Target outlet(s): {[k+1 for k in m.state['expected']]}. "
+                        f"{SHEET_COLLECTED}")
             return (f"{self._station_banner('A06_east')} "
                     f"Flow workshop. Line pressure: {press}. Target outlet(s): {[k+1 for k in m.state['expected']]}. "
                     f"Calibration ledger: {ledger}. "
@@ -2093,12 +2242,16 @@ class RedpineReferenceEnv(RedpineWorldEnv):
             else:
                 scale='Scale: offline.'
             prefix='Counterweight workshop. ' if m.id in TRAINING_SITES else ''
+            if self.task=='a' and m.id in PRACTICE_SITES: prefix=f'Mark II practice bench ({PRACTICE_NOTE}). '
             mark='Mark II' if m.state.get('mark',1)==2 else 'Mark I'
             housing='seized' if m.state['seized'] else 'free'
             spray=(', storm spray' if self.task=='b' else ', wet spray') if m.state['wet'] else ''
-            banner=(self._station_banner(m.id)+' ') if (self.task=='a' and m.id in self.site_telemetry) else ''
+            station=self.task=='a' and m.id in self.site_telemetry
+            banner=(self._station_banner(m.id)+' ') if (station and posted) else ''
             extra=''
-            if m.id=='A02':
+            if station and not posted:
+                extra=' '+SHEET_COLLECTED
+            elif m.id=='A02':
                 extra=f' Metallurgy bulletin v1 (wet_corrosion): provisional advisory flags {self.corroding_v1} slabs under wet spray.'
             elif m.id=='A04':
                 by_mass={mass:mat for mat,mass in self.slab_masses.items()}
@@ -2106,13 +2259,19 @@ class RedpineReferenceEnv(RedpineWorldEnv):
             return f'{banner}{prefix}{mark} housing. Load target: {m.state["target_mass"]} kg. Housing: {housing}{spray}. {scale}{extra}'
         if m.kind=='thermal':
             prefix='Thermal workshop (moisture and soot affect draft). ' if m.id in TRAINING_SITES else ''
+            if self.task=='a' and m.id in TRAINING_SITES:
+                prefix='Thermal workshop (moisture and soot affect draft; a lit plume breathes in a steady beat). '
+            if self.task=='a' and m.id in PRACTICE_SITES: prefix=f'Mark II practice shaft ({PRACTICE_NOTE}). '
             mark='Mark II' if m.state.get('mark',1)==2 else 'Mark I'
-            banner=(self._station_banner(m.id)+' ') if (self.task=='a' and m.id in self.site_telemetry) else ''
+            station=self.task=='a' and m.id in self.site_telemetry
+            banner=(self._station_banner(m.id)+' ') if (station and posted) else ''
             extra=''
-            if m.id=='A03':
-                extra=' Field log (mark2_counterweight): on Mark II housings, locking pawl before heavy-trim snaps the gear; reverse those two steps.'
+            if station and not posted:
+                extra=' '+SHEET_COLLECTED
+            elif m.id=='A03':
+                extra=''   # v10: the Mark II counterweight order is learned at the A04 bench, not posted here
             elif m.id=='A05':
-                extra=' Salvage kit is stowed on the upper Highflue gallery. Field log (mark2_thermal): on Mark II shafts, purging soot before pivoting baffle chokes the flue; reverse those two steps.'
+                extra=' Salvage kit is stowed on the upper Highflue gallery.'
             elif m.id=='A10' and not m.state['safe']:
                 extra=f" Cool intake bypass manifold at (108, 96) to <= 45 C (now {m.state['cool']['temperature']:.1f} C)."
             return f'{banner}{prefix}{mark} shaft. Flue condition: {m.state["flue_mode"]}, {m.state["soot"]}. Plume launch safe: {m.state["safe"]}.{extra}'
@@ -2136,6 +2295,10 @@ class RedpineReferenceEnv(RedpineWorldEnv):
         return (s['target_mass']-1<=s['load']<=s['target_mass']+1) and not s['corroded']
 
     def _task_outcome(self,events):
+        if self._plume_smothered:
+            m=self.by_id[self._plume_smothered]; self._plume_smothered=None
+            self.plume_note=self._plume_line(m,'smothered'); self.plume_ride=''
+            events.extend(self._thermal_fault(m,'smothered'))
         reward=0.; kinds={e['type'] for e in events}; dt=self.cfg.frame_skip*self.cfg.sim_cfg.dt
         for m in self.milestones:
             s=m.state; x,z=m.site
@@ -2173,7 +2336,7 @@ class RedpineReferenceEnv(RedpineWorldEnv):
                 target=np.asarray(s['landing'])
                 if (s['updraft_seen'] and self.agent.on_ground and self.agent.pos[1]>Y+3.8
                     and np.linalg.norm((self.agent.pos-target)[[0,2]])<3):
-                    if not s['landed']: events.append(dict(type='thermal_landed',milestone=m.id))
+                    if not s['landed']: events.append(dict(type='thermal_landed',milestone=m.id)); self.plume_note=''
                     s['landed']=True
                 if s['landed'] and s['installed']: s['elapsed']+=dt
             if m.kind in ('flow','cool','prepare'):
@@ -2264,7 +2427,7 @@ class RedpineReferenceEnv(RedpineWorldEnv):
         if self.current:
             visible=[f'{tid}:{obj["symbol"]}' for tid,obj in self.targets.items() if self._reachable(obj['pos'])]
             parts=(self.current.title,f'Weather: {self.elements.climate.weather}',
-                   'Nearby controls '+', '.join(visible),self.last_feedback.strip(),
+                   'Nearby controls '+', '.join(visible),self.last_feedback.strip(),self.plume_note,self._plume_cue(),
                    self.last_text,self.wm_cue['text'] if self.wm_cue else '','Repair satchel: '+str(dict(self.satchel)))
             obs['text']=' '.join(p.strip().rstrip('.')+'.' for p in parts if p.strip())[:1024]
         return obs
@@ -2305,6 +2468,8 @@ class RedpineReferenceEnv(RedpineWorldEnv):
         data['agent']['effects']=[vars(e) for e in self.agent.effects]
         recovery=self.recovery_state()
         if recovery is not None: data['recovery']=recovery   # absent unless used: old digests unchanged
+        if self.cache_sealed_until: data['cache_sealed_until']=self.cache_sealed_until
+        if self.plume_beat: data['plume']=dict(beat=self.plume_beat,canopy=self.canopy,ride=self.plume_ride)
         return hashlib.sha256(json.dumps(plain(data),sort_keys=True,default=str).encode()).hexdigest()
 
     def _flow_states(self):
@@ -2321,7 +2486,8 @@ class RedpineReferenceEnv(RedpineWorldEnv):
         for m in self.milestones:
             x,z=m.site; s=m.state
             if m.kind=='thermal':
-                WA.thermal_updraft(batch,x+3.0,Y,z+0.5,self.elapsed,safe=bool(s.get('safe',True)),active=bool(s.get('heat')))
+                lit=bool(s.get('heat')) and (not self.plume_beat or self._plume_surging(self._plume_ticks(m)))
+                WA.thermal_updraft(batch,x+3.0,Y,z+0.5,self.elapsed,safe=bool(s.get('safe',True)),active=lit)
         drawn_posts = set()
         for obj in self.targets.values():
             if obj['role'].startswith('weight') or obj.get('wm'): continue

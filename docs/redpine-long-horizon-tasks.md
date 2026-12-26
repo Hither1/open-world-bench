@@ -425,7 +425,7 @@ skill, applicability test, final composition, and bridge update after those
 mechanisms are reliable. Full session and paired-snapshot studies follow complete
 state restoration; uninterrupted rollouts can establish the initial behavior.
 
-## Hardened v8 executable course notes (`redpine/task-a-v1`, `owb/env/redpine_reference.py`)
+## Hardened v11 executable course notes (`redpine/task-a-v1`, `owb/env/redpine_reference.py`)
 
 Both compact Redpine Patrol reference courses (*The Frostbound Pass* / Task A and
 *The Valley Before the Storm* / Task B) harden all **five memory dimensions**
@@ -434,8 +434,56 @@ world geometry or supplying recipes/symbol tables on plaques:
 
 - **Global target-ID shuffling & anti-oracle gating:** All numeric target IDs are
   globally permuted per episode after construction, Task A station plaques are gated
-  until their milestone is eligible (re-readable afterward), and out-of-reach
-  `inspect` failures hide the target's label (`#<id>`).
+  until their milestone is eligible, and out-of-reach `inspect` failures hide the
+  target's label (`#<id>`).
+- **No second look (Task A, v9):** a lapse can no longer be repaired by walking back.
+  - A station's dispatch sheet (its telemetry and bulletins) can be re-read while the
+    station's work is under way and is taken down when its milestone completes. The
+    plaque then shows only the live mechanism status and `The dispatch sheet has been
+    collected.` The `A01` sheet says so.
+  - A finished training workshop (`A02`, `A03`, `A06`) is shut: its controls answer
+    `the workshop is shut now its job is done`, so its role feedback cannot be re-run.
+  - A wrong ranger cache or a wrong cache-lock entry seals every ranger cache for 60
+    simulated seconds, on top of the `-10 HP`.
+- **A timing skill (Task A, v11): the breathing plume.** Riding a lit shaft's plume to
+  its service deck is no longer automatic.
+  - A lit hearth breathes: its plume surges for 8 primitive actions once per beat. The
+    beat (a period of 26–34 actions and a first-surge delay of 9–17 actions after the
+    `heat` action) is drawn once per seed from its own generator and is the same at
+    `A03`, `A05` and `A10`. No sheet states it.
+  - A surge lifts a glider only if the canopy opens inside the shaft during the first
+    2 actions of the surge. A jump with the glider held opens it two actions later, so
+    the jump has to anticipate the surge. A canopy opened later in a surge gets no
+    lift (free retry on the next beat); one opened in a slack plume smothers the
+    hearth and resets the shaft, which then has to be relit.
+  - The observation text reports `Plume: slack` or `Plume: surging` for the next
+    action while the agent is near the lit shaft it is working, and one line for the
+    last canopy outcome. Only the `A03` training workshop explains a miss or a
+    smother; `A05` (practice) reports outcomes and does no harm; `A10` charges
+    `-15 HP` per smother. The hearth fire itself no longer gives steady lift in Task A.
+  - The plume is the shaft column plus the air within 3 m of the hearth fire. A canopy
+    opened anywhere in it is an attempt and gets an outcome line. (The first v11 run had
+    the column only, which starts beside the fire: canopies opened over the visible
+    fire got no lift and no feedback.)
+  - Task B shafts are unchanged (continuous lift).
+- **Skills learned by practice (Task A, v10):** no sheet states how a Mark II mechanism
+  is worked any more; the order has to be found by trial and carried forward.
+  - `A04` (Millrace Gate) is a **Mark II practice bench**: a free housing with a heavy
+    `430 kg` two-slab target, Mark II crests, and the Mark II order (heavy-trim before
+    the pawl). `A05` (Highflue Shaft) is a **Mark II practice shaft**: a damp, fouled
+    flue with the Mark II order (baffle before purge). Their plaques say only that
+    faults do no harm and that the agent must work out how the bench differs from
+    Mark I.
+  - Feedback at a practice bench is outcome-only: a control clicks, or the mechanism
+    trips and resets (slabs slide back to the rack). No role or reason is named, and
+    no health is lost. A finished bench is shut like a finished workshop.
+  - The `A03` and `A05` field logs that used to state the Mark II order are gone. The
+    `A06` East/West addenda still name the swapped crests, which arrive after both
+    benches and keep `A11`'s `Mark II <role>` symbol identifiable when the swapped
+    pair is also the reordered pair.
+  - `A09` and `A10` test the practised procedures under deferred validation
+    (`-15 HP` and a full reset per wrong sequence). `A09` adds a seized housing, so
+    the Mark II bleed crest, which never clicks at `A04`, has to be inferred.
 - **All three skill families (`S1` Balance, `S2` Thermal, `S3` Pressurized Flow) in Task A:**
   - `A05` explicitly names `Highflue Shaft` and notes the salvage kit is stowed on
     the upper Highflue gallery so navigation stays fair.
@@ -460,10 +508,15 @@ world geometry or supplying recipes/symbol tables on plaques:
 - **Distributed inductive rules, 2-slab scales, & 3-family cache lock (Procedural + Semantic + Spatial):**
   - `A02` and `A04` enforce a **2-slab minimum** on scales (`A04` adds `foundry_alloys`
     for the never-weighed `240 kg` alloy needed on `A09`'s 3-slab `520 kg` wet lift).
-  - Mark II order deltas and symbol swaps are distributed across `A03`, `A05`, and
-    `A06` East/West with strictly neutral deferred fault feedback (`-15 HP`).
+  - Mark II symbol swaps are posted on `A06` East/West; the Mark II order deltas are
+    learned at the `A04`/`A05` practice benches (v10) and tested at `A09`/`A10` with
+    strictly neutral deferred fault feedback (`-15 HP`).
   - `A08` places identical `"ranger cache"` + 5-symbol lock post sets across all **5**
-    candidate courtyards (`-10 HP` per decoy or wrong 3-family Mark I lock sequence);
+    candidate courtyards (`-10 HP` and a 60 s seal per decoy or wrong lock sequence).
+    The lock has 4 symbols: the 3-family Mark I roles, then the crest answering one
+    more filtered sector×metric rank query (drawn apart from the two `A11` queries).
+    The query is posted on the `A06` West sheet, after the `A01`–`A05` sheets have
+    come down, so a retrospective query now binds three milestones before `A11`;
     opening or re-inspecting the unlocked cache delivers the `v3` dispatches.
 - **3-version belief chains (`v1 → v2 → v3`) & dormant rain contingency:**
   - All three named beliefs supersede twice (`v1 → v2 → v3`): `pass_dispatch`

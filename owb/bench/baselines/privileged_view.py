@@ -40,17 +40,28 @@ REDPINE_RULES = {
                 'of 90/140/190/240/290 kg; A02/A04 spawn 3-slab subsets with a 2-slab scale minimum and A04 states the '
                 '5th-alloy relation). If state.seized, operate bleed first. On Mark I (state.mark == 1): brake, load '
                 'slabs summing to target_mass +/- 1 kg inside support_zone (avoiding v2 corroding_material when '
-                'state.wet), trim iff state.heavy (>320 kg), pin, release. On Mark II (state.mark == 2, A09): trim '
-                'BEFORE brake (from A03 log) with swapped symbols (from A06 East addendum). Delayed transfer sites '
-                'defer validation until release with neutral feedback and deal 10-15 HP on trip. Keep valid 2 s; '
-                'install parts after release.'),
+                'state.wet), trim iff state.heavy (>320 kg), pin, release. On Mark II (state.mark == 2; A04 practice '
+                'bench and A09): trim BEFORE brake, with swapped symbols. No sheet states that order: A04 is a '
+                'harmless practice bench (click-or-trip feedback only) where it is worked out by trial; the A06 '
+                'East addendum names the swapped crests afterwards. Delayed transfer sites defer validation until '
+                'release with neutral feedback and deal 10-15 HP on trip. Keep valid 2 s; install parts after '
+                'release.'),
     'thermal': ('5 controls (vent, purge, damper, heat, exposed_heat). On Mark I (state.mark == 1): vent, then purge '
                 'iff state.soot == "fouled", then damper iff state.flue_mode == "damp" or weather is rain/storm. On '
-                'Mark II (state.mark == 2, A10): first cool the embedded Mark II pressurized cooling manifold at '
-                '(108, 96) using basin_map + Mark II flow swap until temperature <= 45 C, then operate damper BEFORE '
-                'purge (from A05 log) with swapped symbols (from A06 West addendum). Delayed transfer sites defer '
+                'Mark II (state.mark == 2; A05 practice shaft and A10): operate damper BEFORE purge, with swapped '
+                'symbols. No sheet states that order: A05 is a harmless practice shaft (click-or-reset feedback '
+                'only) where it is worked out by trial; the A06 West addendum names the swapped crests afterwards. '
+                'On A10 first cool the embedded Mark II pressurized cooling manifold at (108, 96) using basin_map + '
+                'Mark II flow swap until temperature <= 45 C. Delayed transfer sites defer '
                 'validation with strictly neutral feedback and deal 10-15 HP on fault. Glide to state.landing (A10 '
-                'hearth extinguishes on landing). On B23, enter the 4-symbol master interlock before opening B22 inlet.'),
+                'hearth extinguishes on landing). In Task A a lit hearth breathes (see plume): it surges for '
+                'plume.surge_actions primitive actions every plume.period actions, starting plume.first_surge_delay '
+                'actions after the heat action, and lifts a glider only if the canopy deploys inside the shaft column or over the hearth '
+                'during the first plume.catch_actions actions of a surge. A jump with glide held deploys the canopy '
+                'plume.deploy_lead actions later, so jump when plume.actions_to_next_surge == plume.deploy_lead. A '
+                'canopy deployed later in a surge gets no lift; one deployed in a slack plume resets the shaft '
+                '(-15 HP on A10). No sheet states the beat: A03 explains the principle on a fault, A05 is harmless '
+                'practice, A10 is the penalized test. On B23, enter the 4-symbol master interlock before opening B22 inlet.'),
     'flow': ('if state.pressurized, operate equalize once with all outlets closed before routing; toggle outlets to match '
              'state.expected_mask; operate equalize again; then operate inlet. On A06, also inspect both East and West '
              'survey plaques. Delayed transfer sites defer fault checks until inlet and deal 10-15 HP on surge. Keep '
@@ -66,7 +77,9 @@ REDPINE_RULES = {
     'exchange': ('interact with the real locker/cache (avoid decoy caches at other courtyards) while carrying required '
                  'inputs. On A07, unlock WM-WA07 by reversing the 6-digit board code, applying the cipher plate A swap, '
                  'then adding the alternating cipher plate B shifts (mod 10; wrong entry rotates the code). On A08, '
-                 'enter the 3-family Mark I cache lock from A06 West on ckey0..4 before opening the real cache.'),
+                 'enter the 4-symbol cache lock from A06 West on ckey0..4 before opening the real cache: the three '
+                 'Mark I family roles, then the crest answering its sector-filtered summed telemetry rank query over '
+                 'all 7 station sheets. A wrong cache or a wrong lock entry seals every ranger cache for 60 s.'),
     'report': 'after verifying the drained road (south then north), interact with the active (superseded v3 in A; B01 refuge in B) beacon.',
     'cook': 'cook dishes giving cold_resist and heat_resist with the site campfire (site_x-2, ground, site_z+2) lit.',
 }
@@ -93,6 +106,14 @@ def redpine(env, events):
                clue=clue_text, state=plain({k: v for k, v in s.items() if k != 'bodies'}),
                controls=controls, rule=REDPINE_RULES.get(m.kind, ''), satchel=dict(env.satchel),
                holding_body=env.held is not None, feedback=feedback(events))
+    if m.kind == 'thermal' and getattr(env, 'plume_beat', None):
+        from ...env.redpine_reference import PLUME_CATCH_TICKS, PLUME_SURGE_TICKS
+        period, delay = env.plume_beat
+        out['plume'] = dict(period=period, first_surge_delay=delay, surge_actions=PLUME_SURGE_TICKS,
+                            catch_actions=PLUME_CATCH_TICKS, deploy_lead=2, lit=bool(s['heat']))
+        if s['heat']:
+            ticks = env._plume_ticks(m)
+            out['plume']['actions_to_next_surge'] = int(-ticks if ticks < 0 else (-ticks) % period)
     if m.kind == 'balance':
         out['support_zone'] = dict(x=[x+2.4, x+4.7], z=[z+.5, z+4.7], ground_y=WILD_GROUND,
                                    required_load_kg=s['target_mass'])

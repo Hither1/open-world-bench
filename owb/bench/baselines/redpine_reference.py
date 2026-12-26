@@ -9,6 +9,9 @@ from ...sim.riding import MOUNTED_OK, GAITS
 from ...entities.npc import CHASE, ATTACK
 
 
+PLUME_LEAD = 2   # a jump with the glider held deploys it two actions later
+
+
 def neutral():
     return dict(move=np.zeros(2,np.float32),look=np.zeros(2,np.float32),buttons=np.zeros(5,np.int8),
                 command=0,slot=0,ingredients=np.zeros(5,np.int64),target=0,vector=np.zeros(3,np.float32),
@@ -278,13 +281,21 @@ class RedpineReferencePolicy:
                         return self.at_target(m.targets[expected_seq[len(s['seq'])]])
                 else:
                     if not s['vent']: return self.at_target(m.targets['vent'])
+                    damp=e._effective_flue_mode(m)=='damp'
+                    if s.get('mark',1)==2 and damp and not s['damper']: return self.at_target(m.targets['damper'])
                     if s['soot']=='fouled' and not s['purged']: return self.at_target(m.targets['purge'])
-                    if e._effective_flue_mode(m)=='damp' and not s['damper']: return self.at_target(m.targets['damper'])
+                    if damp and not s['damper']: return self.at_target(m.targets['damper'])
                 return self.at_target(m.targets['heat'])
             if not s['landed']:
                 if e.agent.on_ground and e.agent.pos[1]<Y+1:
                     launch=np.array((x+.5,Y,z+.5))
                     if np.linalg.norm((e.agent.pos-launch)[[0,2]])>.45: return self.navigate(launch)
+                    beat=getattr(e,'plume_beat',None)
+                    if beat and (e._plume_ticks(m)+PLUME_LEAD)%beat[0]:
+                        # Breathing plume: face the deck and wait; the glider deploys PLUME_LEAD
+                        # actions after the jump, which must be the first action of a surge.
+                        a=self.steer(s['landing']); a['move'][:]=0
+                        self.explanation='Wait for the plume to surge'; return a
                     return self.steer(s['landing'],jump=True,glide=True)
                 landing=np.asarray(s['landing'])
                 if e.agent.pos[0]>x+8.6 and e.agent.pos[1]>Y+3.6:
